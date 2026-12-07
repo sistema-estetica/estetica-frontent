@@ -32,8 +32,9 @@ import { areaDoRegistro, tipoDaAcao } from "./auditoriaClassificacao";
 
 const agora = Date.now();
 const HOJE = new Date(agora - 60 * 1000).toISOString();
-// 23h de ontem (26h atrás vira "anteontem" de madrugada).
-const ONTEM = new Date(new Date().setHours(0, 0, 0, 0) - 3600 * 1000).toISOString();
+// 24h atrás é sempre "ontem" no fuso da tela (São Paulo, sem horário de verão). A meia-noite do
+// relógio da máquina não serve: no CI (UTC) entre 00h e 03h ela cai no mesmo dia de São Paulo.
+const ONTEM = new Date(agora - 24 * 3600 * 1000).toISOString();
 const reg = (id, extra = {}) => ({
   id,
   criadoEm: HOJE,
