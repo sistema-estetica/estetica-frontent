@@ -174,7 +174,9 @@ describe(
       const segunda = () =>
         screen.getByRole("switch", { name: /^Segunda-feira/ });
       expect(segunda()).toHaveAttribute("aria-checked", "true");
-      expect(screen.queryByText("Alterações não salvas")).toBeNull();
+      // A barra de salvar (06/12) não tem mais o texto "Alterações não salvas": a edição pendente é o Salvar aceso.
+      const salvar = () => screen.getByRole("button", { name: "Salvar" });
+      expect(salvar()).toBeDisabled();
 
       await virar(segunda());
       expect(segunda()).toHaveAttribute("aria-checked", "false");
@@ -186,7 +188,7 @@ describe(
       expect(caminhoAtual()).toBe("/configuracoes/horarios");
       expect(screen.queryByText(/Deseja sair sem salvar/)).toBeNull();
       expect(segunda()).toHaveAttribute("aria-checked", "false");
-      expect(screen.getByText("Alterações não salvas")).toBeInTheDocument();
+      expect(salvar()).toBeEnabled();
 
       await tocar("Feriados");
       await tocar("Sair sem salvar");
