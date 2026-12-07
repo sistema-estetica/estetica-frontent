@@ -64,10 +64,17 @@ describe("tailwind.config.js", () => {
               "handler",
             ],
           ],
+          [
+            "object",
+            [
+              "config",
+              "handler",
+            ],
+          ],
         ],
         "secoes": {
           "content": "7d46ddd78ba25bed",
-          "plugins": "1138ad1c6910ead6",
+          "plugins": "9c3ff04f9b5c3233",
           "theme": "59437e7bf8c6a6f2",
         },
         "tema": {

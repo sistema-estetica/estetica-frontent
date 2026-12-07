@@ -1,7 +1,6 @@
 // Auditoria refeita, onda 1 (só tela; protótipo aprovado de 03/12).
-// O servidor pagina, ordena (mais nova primeiro) e filtra por pessoa, "para conferir" e busca:
-// a tela pede 30 por vez. Período, área e tipo filtram o que já chegou (o servidor ganha esses
-// filtros na onda 2). Exportar busca TODAS as páginas do filtro de agora.
+// O servidor pagina, ordena (mais nova primeiro) e filtra por pessoa, "para conferir", busca,
+// período (de), áreas e tipos: a tela pede 30 por vez. Exportar busca TODAS as páginas do filtro de agora.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
@@ -28,7 +27,8 @@ import {
 } from "../../utils/datasClinica";
 import { useFusoClinica } from "../hooks/useFusoClinica";
 import { ConfigCardStackSkeleton } from "../shared/ConfigPanelSkeletons";
-import { dentroDoPeriodo } from "./AuditoriaUtils";
+import { inicioDoPeriodo } from "./AuditoriaUtils";
+import { agendaEnterClass } from "../agenda/agendaEnterClasses.js";
 import { semTrechoDeAlteracao } from "./auditoriaAlteracoes";
 import {
   AREAS,
@@ -399,7 +399,7 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
   const [termoBusca, setTermoBusca] = useState("");
   const [buscaAplicada, setBuscaAplicada] = useState("");
   const [soConferir, setSoConferir] = useState(false);
-  // Filtros que a tela faz sobre o que chegou.
+  // Período, área e tipo também vão ao servidor (de/areas/tipos).
   const [periodo, setPeriodo] = useState("tudo");
   const [areas, setAreas] = useState(SEM_LISTA);
   const [tipos, setTipos] = useState(SEM_LISTA);
@@ -419,6 +419,7 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
   const [aberto, setAberto] = useState(null);
   const [exportarAberto, setExportarAberto] = useState(false);
   const [exportando, setExportando] = useState(false);
+  const [showEntrance, setShowEntrance] = useState(true);
   const refPessoa = useRef(null);
   const refFiltros = useRef(null);
 
@@ -428,12 +429,21 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
       roleUserId: pessoa || undefined,
       search: buscaAplicada || undefined,
       suspeito: soConferir ? true : undefined,
+      de: inicioDoPeriodo(periodo, fuso) || undefined,
+      areas: areas.length ? areas : undefined,
+      tipos: tipos.length ? tipos : undefined,
     }),
-    [pessoa, buscaAplicada, soConferir],
+    [pessoa, buscaAplicada, soConferir, periodo, areas, tipos, fuso],
   );
   const chave = JSON.stringify([filtrosServidor, recarga]);
   const chaveConferir = JSON.stringify([pessoa, recarga]);
   const carregando = dados.chave !== chave;
+
+  useEffect(() => {
+    if (!showEntrance) return undefined;
+    const timer = setTimeout(() => setShowEntrance(false), 1800);
+    return () => clearTimeout(timer);
+  }, [showEntrance]);
 
   useEffect(() => {
     const t = setTimeout(() => setBuscaAplicada(termoBusca.trim()), ESPERA_BUSCA_MS);
@@ -555,25 +565,9 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
       .finally(() => setCarregandoMais(false));
   }, [avisos, carregandoMais, dados, filtrosServidor]);
 
-  const filtroDaTela = useCallback(
-    (reg) =>
-      (periodo === "tudo" || dentroDoPeriodo(reg.criadoEm, periodo, fuso)) &&
-      (areas.length === 0 || areas.includes(areaDoRegistro(reg))) &&
-      (tipos.length === 0 || tipos.includes(tipoDaAcao(reg.acao))),
-    [periodo, areas, tipos, fuso],
-  );
-  const lista = useMemo(
-    () => dados.itens.filter(filtroDaTela),
-    [dados.itens, filtroDaTela],
-  );
-  // A lista vem da mais nova para a mais antiga: passou do período, acabou.
-  const ultimo = dados.itens[dados.itens.length - 1];
-  const passouDoPeriodo =
-    periodo !== "tudo" && !!ultimo && !dentroDoPeriodo(ultimo.criadoEm, periodo, fuso);
-  const podeMais = dados.temMais && !passouDoPeriodo;
-  const filtroLocal = periodo !== "tudo" || areas.length > 0 || tipos.length > 0;
-  const qtdAcoes = filtroLocal ? lista.length : dados.total;
-  const aproximado = filtroLocal && podeMais;
+  const lista = dados.itens;
+  const podeMais = dados.temMais;
+  const qtdAcoes = dados.total;
 
   const hoje = hojeDaClinica(fuso);
   const dias = useMemo(() => {
@@ -665,15 +659,10 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
       return;
     }
     try {
-      const { linhas, cortado } = await buscarTodas(
-        auditoriaApi.list,
-        filtrosServidor,
-        {
-          manter: filtroDaTela,
-          parar: (reg) =>
-            periodo !== "tudo" && !dentroDoPeriodo(reg.criadoEm, periodo, fuso),
-        },
-      );
+      const { linhas, cortado } = await buscarTodas(auditoriaApi.list, {
+        ...filtrosServidor,
+        de: inicioDoPeriodo(periodo, fuso) || undefined,
+      });
       const aviso = cortado
         ? `Exportadas as ${LIMITE_EXPORTACAO} ações mais recentes do filtro.`
         : "";
@@ -744,16 +733,6 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
           Nada com esses filtros em “{ROTULO_PERIODO[periodo]}”.
         </p>
         <div className="mt-3 flex flex-wrap justify-center gap-2">
-          {podeMais && (
-            <button
-              type="button"
-              className={BOTAO_SEC}
-              disabled={carregandoMais}
-              onClick={carregarMais}
-            >
-              Procurar nas mais antigas
-            </button>
-          )}
           <button type="button" className={BOTAO_SEC} onClick={limparTudo}>
             Limpar filtros
           </button>
@@ -796,9 +775,7 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
             <>
               <span>
                 Mostrando {lista.length}{" "}
-                {filtroLocal
-                  ? `de ${dados.itens.length} carregadas (${dados.total} no total)`
-                  : `de ${dados.total}`}
+                de {dados.total}
               </span>
               <button
                 type="button"
@@ -821,7 +798,9 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
 
   return (
     <section className="text-app-ink" aria-label="Histórico de auditoria">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div
+        className={`mb-4 flex flex-wrap items-center gap-3 ${agendaEnterClass(showEntrance, "agenda-delay-100")}`}
+      >
         {!embutido && (
           <p className="mr-auto text-[13px] text-slate-500">
             Quem fez o quê, quando e em qual registro da clínica.
@@ -859,8 +838,8 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
       <div className="mb-4 grid grid-cols-2 gap-2.5 md:grid-cols-4">
         <Numero
           rotulo="Ações"
-          valor={exibir(aproximado ? `${qtdAcoes}+` : qtdAcoes)}
-          dica={filtroLocal ? "nas carregadas" : "com os filtros de agora"}
+          valor={exibir(qtdAcoes)}
+          dica="com os filtros de agora"
           ativo={false}
           aoClicar={limparTudo}
         />
@@ -893,7 +872,10 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
         />
       </div>
 
-      <div ref={refFiltros} className="mb-2 flex flex-wrap items-center gap-2">
+      <div
+        ref={refFiltros}
+        className={`mb-2 flex flex-wrap items-center gap-2 ${agendaEnterClass(showEntrance, "agenda-delay-200")}`}
+      >
         <label className="relative min-w-[220px] flex-1">
           <Search
             size={16}
@@ -1016,20 +998,18 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
             ? "Carregando…"
             : dados.falhou
               ? "Histórico indisponível"
-              : `${aproximado ? `${qtdAcoes}+` : qtdAcoes} ${qtdAcoes === 1 ? "ação" : "ações"}`}
+              : `${qtdAcoes} ${qtdAcoes === 1 ? "ação" : "ações"}`}
         </span>
       </div>
-      {filtroLocal && !carregando && !dados.falhou && podeMais && (
-        <p className="mb-3 text-xs text-slate-500">
-          Período, área e tipo filtram as ações já carregadas. Use “Carregar
-          mais” para ir mais longe.
-        </p>
-      )}
 
       <div
         className={`grid gap-4 ${aberto ? "lg:grid-cols-[minmax(0,1fr)_400px]" : ""}`}
       >
-        <div className={aberto ? "order-2 lg:order-1" : ""}>{corpo}</div>
+        <div
+          className={`${aberto ? "order-2 lg:order-1" : ""} ${agendaEnterClass(showEntrance, "agenda-delay-250")}`}
+        >
+          {corpo}
+        </div>
         {aberto && (
           <div className="order-1 lg:order-2">
             <AuditoriaDetalhePainel
@@ -1049,7 +1029,6 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
       {exportarAberto && canExportPdf && (
         <ModalExportar
           qtd={qtdAcoes}
-          aproximado={aproximado}
           exportando={exportando}
           aoEscolher={exportar}
           aoFechar={() => !exportando && setExportarAberto(false)}

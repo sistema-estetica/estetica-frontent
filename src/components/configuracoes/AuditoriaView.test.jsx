@@ -28,10 +28,13 @@ vi.mock("./auditoriaExportar", async (orig) => ({
 }));
 
 import { AuditoriaView } from "./AuditoriaView";
+import { areaDoRegistro, tipoDaAcao } from "./auditoriaClassificacao";
 
 const agora = Date.now();
 const HOJE = new Date(agora - 60 * 1000).toISOString();
-const ONTEM = new Date(agora - 26 * 3600 * 1000).toISOString();
+// 24h atrás é sempre "ontem" no fuso da tela (São Paulo, sem horário de verão). A meia-noite do
+// relógio da máquina não serve: no CI (UTC) entre 00h e 03h ela cai no mesmo dia de São Paulo.
+const ONTEM = new Date(agora - 24 * 3600 * 1000).toISOString();
 const reg = (id, extra = {}) => ({
   id,
   criadoEm: HOJE,
@@ -50,6 +53,9 @@ function servidor(todas, { total } = {}) {
     let l = todas;
     if (o.suspeito) l = l.filter((r) => r.suspeito);
     if (o.roleUserId) l = l.filter((r) => r.roleUserId === o.roleUserId);
+    if (o.tipos) l = l.filter((r) => o.tipos.includes(tipoDaAcao(r.acao)));
+    if (o.areas) l = l.filter((r) => o.areas.includes(areaDoRegistro(r)));
+    if (o.de) l = l.filter((r) => r.criadoEm >= o.de);
     const size = o.size ?? 20;
     const page = o.page ?? 0;
     return {
@@ -111,15 +117,68 @@ describe("AuditoriaView · onda 1", () => {
     expect(screen.queryByText(/_/)).toBeNull();
   });
 
-  it("número 'Excluiu ou cancelou' filtra e vira chip; tirar o chip volta", async () => {
+  it("número 'Excluiu ou cancelou' filtra no servidor e vira chip; tirar o chip volta", async () => {
     servidor([reg("a", { acao: "CANCELAR_AGENDA" }), reg("b")]);
     await monta();
     fireEvent.click(screen.getByRole("button", { name: /Excluiu ou cancelou/ }));
-    expect(linhas()).toHaveLength(1);
+    await waitFor(() => expect(linhas()).toHaveLength(1));
+    expect(chamadas()).toContainEqual({ tipos: ["exc"], page: 0, size: 30 });
     const chip = screen.getByTestId("audit-chip");
     expect(chip).toHaveTextContent("Excluiu ou cancelou");
     fireEvent.click(within(chip).getByRole("button"));
+    await waitFor(() => expect(linhas()).toHaveLength(2));
+  });
+
+  it("período, área e tipo vão ao servidor com de/areas/tipos e recarregam da página 0", async () => {
+    const ANTIGO = new Date(agora - 10 * 86400 * 1000).toISOString();
+    servidor([reg("a"), reg("b", { criadoEm: ANTIGO })]);
+    await monta();
     expect(linhas()).toHaveLength(2);
+    expect(chamadas().at(-1)).not.toHaveProperty("de");
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Período" }), {
+      target: { value: "7" },
+    });
+    await waitFor(() => expect(chamadas().some((c) => c.de)).toBe(true));
+    const comDe = chamadas().find((c) => c.de);
+    expect(comDe).toMatchObject({ page: 0, size: 30 });
+    expect(Date.now() - Date.parse(comDe.de)).toBeGreaterThan(7 * 86400 * 1000 - 10000);
+    expect(Date.now() - Date.parse(comDe.de)).toBeLessThan(7 * 86400 * 1000 + 10000);
+    await waitFor(() => expect(linhas()).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole("button", { name: /Tipo/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Criou/ }));
+    await waitFor(() =>
+      expect(chamadas()).toContainEqual(
+        expect.objectContaining({ tipos: ["cri"], de: expect.any(String), page: 0 }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Área/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Pacientes/ }));
+    await waitFor(() =>
+      expect(chamadas()).toContainEqual(
+        expect.objectContaining({ areas: ["pac"], tipos: ["cri"], page: 0 }),
+      ),
+    );
+  });
+
+  it("a lista não é filtrada no navegador: o que o servidor devolve é o que aparece", async () => {
+    // O servidor devolve um registro de ontem mesmo com "Últimos 7 dias" e ação que não é exclusão
+    // com o tipo "exc": a tela mostra tudo, sem refiltrar.
+    h.api.auditoriaApi.list.mockImplementation(async () => ({
+      content: [reg("a", { criadoEm: ONTEM }), reg("b")],
+      totalElements: 2,
+      totalPages: 1,
+    }));
+    await monta();
+    fireEvent.change(screen.getByRole("combobox", { name: "Período" }), {
+      target: { value: "7" },
+    });
+    await waitFor(() => expect(chamadas().some((c) => c.de)).toBe(true));
+    await waitFor(() => expect(screen.getByTestId("audit-chip")).toBeInTheDocument());
+    expect(linhas()).toHaveLength(2);
+    expect(screen.queryByText(/filtram as ações já carregadas/)).toBeNull();
   });
 
   it("'Para conferir' (número e filtro) vai ao servidor com suspeito=true", async () => {
@@ -180,6 +239,23 @@ describe("AuditoriaView · onda 1", () => {
     expect(h.api.auditoriaApi.registrarExportacao).toHaveBeenCalled();
     expect(h.csv.mock.calls[0][0]).toHaveLength(150);
     expect(chamadas()).toContainEqual({ page: 1, size: 100 });
+  });
+
+  it("exportar com período e área manda de/areas ao servidor em todas as páginas", async () => {
+    servidor([reg("a")]);
+    await monta();
+    fireEvent.change(screen.getByRole("combobox", { name: "Período" }), {
+      target: { value: "30" },
+    });
+    await waitFor(() => expect(chamadas().some((c) => c.de)).toBe(true));
+    await waitFor(() => expect(linhas()).toHaveLength(1));
+    h.api.auditoriaApi.list.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Exportar" }));
+    fireEvent.click(screen.getByRole("button", { name: /Planilha/ }));
+    await waitFor(() => expect(h.csv).toHaveBeenCalled());
+    expect(chamadas()).toContainEqual(
+      expect.objectContaining({ de: expect.any(String), page: 0, size: 100 }),
+    );
   });
 
   it("sem registrar a exportação, nada é exportado", async () => {

@@ -30,10 +30,10 @@ describe(".env.example (rede): nomes e marcas", () => {
     expect(linhas.filter((l) => l.trim() === "")).toHaveLength(11);
   });
 
-  it("sequência de comentários e brancos, fim de linha CRLF e quebra final", () => {
+  // Sem checar CRLF: o git guarda LF e só o Windows (autocrlf) converte; no CI Linux o arquivo vem LF.
+  it("sequência de comentários e brancos e quebra final", () => {
     const tipos = linhas.map((l) => (ehComentario(l) ? "c" : "b")).join("");
     expect(tipos).toBe("ccbccbcccccccbccbccbccbccbccccbccbccbcccb");
-    expect(bruto.includes("\r\n")).toBe(true);
     expect(bruto.endsWith("\n")).toBe(true);
   });
 });

@@ -1708,7 +1708,9 @@ export const disponibilidadeApi = {
 export const auditoriaApi = {
   /**
    * Lista paginada (o servidor ordena do mais novo para o mais antigo); vão na query
-   * `page`, `size`, `roleUserId`, `search` e `suspeito`, nessa ordem. `suspeito` só vai quando é booleano.
+   * `page`, `size`, `roleUserId`, `search`, `suspeito`, `de`, `areas` e `tipos`, nessa ordem.
+   * `suspeito` só vai quando é booleano; `de` é instante ISO-8601 UTC (criado_em >= de);
+   * `areas` e `tipos` são arrays de códigos, enviados separados por vírgula e só se não vazios.
    */
   list: (opts = {}) => {
     const params = new URLSearchParams();
@@ -1717,6 +1719,9 @@ export const auditoriaApi = {
     if (opts.roleUserId) params.set('roleUserId', String(opts.roleUserId));
     if (opts.search) params.set('search', String(opts.search));
     if (typeof opts.suspeito === 'boolean') params.set('suspeito', String(opts.suspeito));
+    if (opts.de) params.set('de', String(opts.de));
+    if (opts.areas?.length) params.set('areas', opts.areas.join(','));
+    if (opts.tipos?.length) params.set('tipos', opts.tipos.join(','));
     const query = params.toString();
     return request(`/api/v1/auditoria${query ? `?${query}` : ''}`);
   },

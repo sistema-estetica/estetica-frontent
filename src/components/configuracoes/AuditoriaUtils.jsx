@@ -4,6 +4,7 @@ import {
   diaDoInstante,
   formatarInstante,
   hojeDaClinica,
+  instanteDoHorarioDaClinica,
   instanteMs,
 } from "../../utils/datasClinica";
 
@@ -252,6 +253,23 @@ export function dentroDoPeriodo(criadoEm, periodo, fuso, agoraMs = Date.now()) {
   if (periodo === "mes") return dia >= `${hoje.slice(0, 7)}-01`;
   if (periodo === "ano") return dia >= `${hoje.slice(0, 4)}-01-01`;
   return true;
+}
+
+/**
+ * ISO (UTC) do início do período, mesma regra de `dentroDoPeriodo` (um registro com
+ * criadoEm >= isso está dentro). "tudo" ou período desconhecido → null (sem corte).
+ */
+export function inicioDoPeriodo(periodo, fuso, agoraMs = Date.now()) {
+  const JANELA_MS = { "1h": 3600000, semana: 604800000, 7: 604800000, 30: 2592000000 };
+  let ms = NaN;
+  if (JANELA_MS[periodo]) {
+    ms = agoraMs - JANELA_MS[periodo];
+  } else {
+    const hoje = hojeDaClinica(fuso, agoraMs);
+    const dia = { hoje, mes: `${hoje.slice(0, 7)}-01`, ano: `${hoje.slice(0, 4)}-01-01` }[periodo];
+    if (dia) ms = instanteDoHorarioDaClinica(dia, "00:00", fuso);
+  }
+  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
 }
 
 const semAcento = (texto) =>
