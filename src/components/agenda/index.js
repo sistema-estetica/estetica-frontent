@@ -1,0 +1,1 @@
+export { AgendaDashboard } from './AgendaDashboard';

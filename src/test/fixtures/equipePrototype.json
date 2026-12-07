@@ -1,0 +1,882 @@
+{
+  "catalog": [
+    {
+      "permissaoId": "agenda:VER",
+      "codigo": "AGENDA_VER",
+      "nome": "Acessar Aba Agenda",
+      "modulo": "Agenda",
+      "moduloCodigo": "AGENDA"
+    },
+    {
+      "permissaoId": "AGENDA_MULTI_VER",
+      "codigo": "AGENDA_MULTI_VER",
+      "nome": "Visualizar Grade de Todos os Profissionais",
+      "modulo": "Agenda",
+      "moduloCodigo": "AGENDA"
+    },
+    {
+      "permissaoId": "agenda:PROPRIA_VER",
+      "codigo": "AGENDA_PROPRIA_VER",
+      "nome": "Visualizar Agenda Própria",
+      "modulo": "Agenda",
+      "moduloCodigo": "AGENDA"
+    },
+    {
+      "permissaoId": "AGENDA_CRIAR",
+      "codigo": "AGENDA_CRIAR",
+      "nome": "Criar Agendamento",
+      "modulo": "Agenda",
+      "moduloCodigo": "AGENDA"
+    },
+    {
+      "permissaoId": "AGENDA_EDITAR",
+      "codigo": "AGENDA_EDITAR",
+      "nome": "Editar/Reagendar",
+      "modulo": "Agenda",
+      "moduloCodigo": "AGENDA"
+    },
+    {
+      "permissaoId": "AGENDA_TROCAR_PROFISSIONAL",
+      "codigo": "AGENDA_TROCAR_PROFISSIONAL",
+      "nome": "Transferir Profissional do Agendamento",
+      "modulo": "Agenda",
+      "moduloCodigo": "AGENDA"
+    },
+    {
+      "permissaoId": "AGENDA_EXCLUIR",
+      "codigo": "AGENDA_EXCLUIR",
+      "nome": "Cancelamento de Agendamento",
+      "modulo": "Agenda",
+      "moduloCodigo": "AGENDA"
+    },
+    {
+      "permissaoId": "agenda:BLOQUEIO",
+      "codigo": "AGENDA_BLOQUEIO_GERENCIAR",
+      "nome": "Gerenciar Bloqueios de Horário",
+      "modulo": "Agenda",
+      "moduloCodigo": "AGENDA"
+    },
+    {
+      "permissaoId": "AGENDA_FORA_DISP_ENCAIXAR",
+      "codigo": "AGENDA_FORA_DISP_ENCAIXAR",
+      "nome": "Encaixar Fora da Disponibilidade",
+      "modulo": "Agenda",
+      "moduloCodigo": "AGENDA"
+    },
+    {
+      "permissaoId": "AGENDA_APARECER",
+      "codigo": "AGENDA_APARECER",
+      "nome": "Aparecer na Agenda da Clínica",
+      "modulo": "Agenda",
+      "moduloCodigo": "AGENDA"
+    },
+    {
+      "permissaoId": "PACIENTE_VER",
+      "codigo": "PACIENTE_VER",
+      "nome": "Acessar Aba Pacientes",
+      "modulo": "Pacientes",
+      "moduloCodigo": "PACIENTE"
+    },
+    {
+      "permissaoId": "PACIENTE_CRIAR",
+      "codigo": "PACIENTE_CRIAR",
+      "nome": "Cadastrar Paciente",
+      "modulo": "Pacientes",
+      "moduloCodigo": "PACIENTE"
+    },
+    {
+      "permissaoId": "PACIENTE_EDITAR",
+      "codigo": "PACIENTE_EDITAR",
+      "nome": "Editar Paciente",
+      "modulo": "Pacientes",
+      "moduloCodigo": "PACIENTE"
+    },
+    {
+      "permissaoId": "PACIENTE_INATIVAR",
+      "codigo": "PACIENTE_INATIVAR",
+      "nome": "Inativar / Reativar Paciente",
+      "modulo": "Pacientes",
+      "moduloCodigo": "PACIENTE"
+    },
+    {
+      "permissaoId": "PRONTUARIO_VER",
+      "codigo": "PRONTUARIO_VER",
+      "nome": "Visualizar Prontuário Eletrônico",
+      "modulo": "Prontuário",
+      "moduloCodigo": "PRONTUARIO"
+    },
+    {
+      "permissaoId": "PRONTUARIO_EDITAR",
+      "codigo": "PRONTUARIO_EDITAR",
+      "nome": "Evoluir Prontuário Eletrônico",
+      "modulo": "Prontuário",
+      "moduloCodigo": "PRONTUARIO"
+    },
+    {
+      "permissaoId": "paciente:GALERIA_VER",
+      "codigo": "PACIENTE_GALERIA_VER",
+      "nome": "Visualizar Fotos do Prontuário",
+      "modulo": "Galeria de Fotos",
+      "moduloCodigo": "GALERIA"
+    },
+    {
+      "permissaoId": "PDF_EXPORTAR",
+      "codigo": "PDF_EXPORTAR",
+      "nome": "Exportar Fichas e Prontuários em PDF",
+      "modulo": "Documentos",
+      "moduloCodigo": "DOCUMENTOS"
+    },
+    {
+      "permissaoId": "PACIENTE_ORCAMENTO_VER",
+      "codigo": "PACIENTE_ORCAMENTO_VER",
+      "nome": "Visualizar Orçamentos",
+      "modulo": "Orçamentos",
+      "moduloCodigo": "ORCAMENTOS"
+    },
+    {
+      "permissaoId": "PACIENTE_ORCAMENTO_EDITAR",
+      "codigo": "PACIENTE_ORCAMENTO_EDITAR",
+      "nome": "Gerenciar Orçamentos",
+      "modulo": "Orçamentos",
+      "moduloCodigo": "ORCAMENTOS"
+    },
+    {
+      "permissaoId": "paciente:DOCUMENTO_VER",
+      "codigo": "PACIENTE_DOCUMENTO_VER",
+      "nome": "Visualizar Documentos Assinados",
+      "modulo": "Termos",
+      "moduloCodigo": "TERMOS"
+    },
+    {
+      "permissaoId": "PACIENTE_ANAMNESE_VER",
+      "codigo": "PACIENTE_ANAMNESE_VER",
+      "nome": "Visualizar Histórico de Anamnese",
+      "modulo": "Anamnese",
+      "moduloCodigo": "ANAMNESE"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_REALIZAR",
+      "codigo": "ATENDIMENTO_REALIZAR",
+      "nome": "Realizar Atendimento Clínico",
+      "modulo": "Atendimento",
+      "moduloCodigo": "ATENDIMENTO"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_ANAMNESE_VER",
+      "codigo": "ATENDIMENTO_ANAMNESE_VER",
+      "nome": "Visualizar Anamnese na Consulta",
+      "modulo": "Anamnese",
+      "moduloCodigo": "ANAMNESE"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_ANAMNESE_PREENCHER",
+      "codigo": "ATENDIMENTO_ANAMNESE_PREENCHER",
+      "nome": "Preencher Anamnese (Ciclo Pleno)",
+      "modulo": "Anamnese",
+      "moduloCodigo": "ANAMNESE"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_AVALIACAO_VER",
+      "codigo": "ATENDIMENTO_AVALIACAO_VER",
+      "nome": "Visualizar Avaliação Clínica",
+      "modulo": "Atendimento",
+      "moduloCodigo": "ATENDIMENTO"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_AVALIACAO_GERENCIAR",
+      "codigo": "ATENDIMENTO_AVALIACAO_GERENCIAR",
+      "nome": "Gerenciar Avaliação Clínica (Ciclo Pleno)",
+      "modulo": "Atendimento",
+      "moduloCodigo": "ATENDIMENTO"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_PLANEJAMENTO_VER",
+      "codigo": "ATENDIMENTO_PLANEJAMENTO_VER",
+      "nome": "Visualizar Planejamento",
+      "modulo": "Atendimento",
+      "moduloCodigo": "ATENDIMENTO"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_PLANEJAMENTO_GERENCIAR",
+      "codigo": "ATENDIMENTO_PLANEJAMENTO_GERENCIAR",
+      "nome": "Gerenciar Planejamento (Ciclo Pleno)",
+      "modulo": "Atendimento",
+      "moduloCodigo": "ATENDIMENTO"
+    },
+    {
+      "permissaoId": "atendimento:TERMOS_VER",
+      "codigo": "ATENDIMENTO_TERMOS_VER",
+      "nome": "Visualizar Termos na Consulta",
+      "modulo": "Termos",
+      "moduloCodigo": "TERMOS"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_TERMO_COLETAR",
+      "codigo": "ATENDIMENTO_TERMO_COLETAR",
+      "nome": "Coleta de Assinatura",
+      "modulo": "Termos",
+      "moduloCodigo": "TERMOS"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_PROCEDIMENTO_VER",
+      "codigo": "ATENDIMENTO_PROCEDIMENTO_VER",
+      "nome": "Visualizar Procedimento na Consulta",
+      "modulo": "Atendimento",
+      "moduloCodigo": "ATENDIMENTO"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_PROCEDIMENTO_EXECUTAR",
+      "codigo": "ATENDIMENTO_PROCEDIMENTO_EXECUTAR",
+      "nome": "Executar Procedimento Clínico (Ciclo Pleno)",
+      "modulo": "Atendimento",
+      "moduloCodigo": "ATENDIMENTO"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_RETORNO_VER",
+      "codigo": "ATENDIMENTO_RETORNO_VER",
+      "nome": "Visualizar Retorno na Consulta",
+      "modulo": "Atendimento",
+      "moduloCodigo": "ATENDIMENTO"
+    },
+    {
+      "permissaoId": "ATENDIMENTO_RETORNO_GERENCIAR",
+      "codigo": "ATENDIMENTO_RETORNO_GERENCIAR",
+      "nome": "Gerenciar Retorno Clínico (Ciclo Pleno)",
+      "modulo": "Atendimento",
+      "moduloCodigo": "ATENDIMENTO"
+    },
+    {
+      "permissaoId": "ANAMNESE_MODELO_VER",
+      "codigo": "ANAMNESE_MODELO_VER",
+      "nome": "Acessar Aba Anamnese (Modelos)",
+      "modulo": "Anamnese",
+      "moduloCodigo": "ANAMNESE"
+    },
+    {
+      "permissaoId": "ANAMNESE_MODELO_CRIAR",
+      "codigo": "ANAMNESE_MODELO_CRIAR",
+      "nome": "Criar Modelo de Anamnese",
+      "modulo": "Anamnese",
+      "moduloCodigo": "ANAMNESE"
+    },
+    {
+      "permissaoId": "ANAMNESE_MODELO_EDITAR",
+      "codigo": "ANAMNESE_MODELO_EDITAR",
+      "nome": "Editar Modelo de Anamnese",
+      "modulo": "Anamnese",
+      "moduloCodigo": "ANAMNESE"
+    },
+    {
+      "permissaoId": "ANAMNESE_MODELO_EXCLUIR",
+      "codigo": "ANAMNESE_MODELO_EXCLUIR",
+      "nome": "Excluir Modelo de Anamnese",
+      "modulo": "Anamnese",
+      "moduloCodigo": "ANAMNESE"
+    },
+    {
+      "permissaoId": "DOC_MODELO_VER",
+      "codigo": "DOC_MODELO_VER",
+      "nome": "Acessar Aba Termos & Modelos de Documentos",
+      "modulo": "Termos",
+      "moduloCodigo": "TERMOS"
+    },
+    {
+      "permissaoId": "DOC_MODELO_EDITAR",
+      "codigo": "DOC_MODELO_EDITAR",
+      "nome": "Configurar Modelos de Documentos e Termos",
+      "modulo": "Termos",
+      "moduloCodigo": "TERMOS"
+    },
+    {
+      "permissaoId": "TERMO_MODELO_EXCLUIR",
+      "codigo": "TERMO_MODELO_EXCLUIR",
+      "nome": "Excluir Modelo de Termo",
+      "modulo": "Termos",
+      "moduloCodigo": "TERMOS"
+    },
+    {
+      "permissaoId": "sistema:NOTIFICACAO_VER",
+      "codigo": "NOTIFICACAO_VER",
+      "nome": "Acessar Aba Notificações",
+      "modulo": "Notificação",
+      "moduloCodigo": "NOTIFICACAO"
+    },
+    {
+      "permissaoId": "MSG_TEMPLATE_GERENCIAR",
+      "codigo": "MSG_TEMPLATE_GERENCIAR",
+      "nome": "Configurar Templates de Mensagem",
+      "modulo": "Notificação",
+      "moduloCodigo": "NOTIFICACAO"
+    },
+    {
+      "permissaoId": "ACESSO_CONFIGURACOES_VER",
+      "codigo": "ACESSO_CONFIGURACOES_VER",
+      "nome": "Acessar Aba Acesso & Equipe",
+      "modulo": "Acesso & Equipe",
+      "moduloCodigo": "ACESSO"
+    },
+    {
+      "permissaoId": "ACESSO_COLABORADORES_CRIAR",
+      "codigo": "ACESSO_COLABORADORES_CRIAR",
+      "nome": "Convidar Colaborador",
+      "modulo": "Acesso & Equipe",
+      "moduloCodigo": "ACESSO"
+    },
+    {
+      "permissaoId": "ACESSO_COLABORADORES_EDITAR",
+      "codigo": "ACESSO_COLABORADORES_EDITAR",
+      "nome": "Editar Colaborador",
+      "modulo": "Acesso & Equipe",
+      "moduloCodigo": "ACESSO"
+    },
+    {
+      "permissaoId": "ACESSO_COLABORADORES_INATIVAR",
+      "codigo": "ACESSO_COLABORADORES_INATIVAR",
+      "nome": "Inativar Matrícula de Colaborador",
+      "modulo": "Acesso & Equipe",
+      "moduloCodigo": "ACESSO"
+    },
+    {
+      "permissaoId": "ACESSO_PERFIL_CRIAR",
+      "codigo": "ACESSO_PERFIL_CRIAR",
+      "nome": "Criar Perfil de Acesso Local",
+      "modulo": "Acesso & Equipe",
+      "moduloCodigo": "ACESSO"
+    },
+    {
+      "permissaoId": "ACESSO_PERFIL_EDITAR",
+      "codigo": "ACESSO_PERFIL_EDITAR",
+      "nome": "Editar Perfil de Acesso Local",
+      "modulo": "Acesso & Equipe",
+      "moduloCodigo": "ACESSO"
+    },
+    {
+      "permissaoId": "ACESSO_PERFIL_EXCLUIR",
+      "codigo": "ACESSO_PERFIL_EXCLUIR",
+      "nome": "Excluir Perfil de Acesso",
+      "modulo": "Acesso & Equipe",
+      "moduloCodigo": "ACESSO"
+    },
+    {
+      "permissaoId": "acesso:PERMISSOES_ATRIBUIR",
+      "codigo": "ACESSO_PERMISSOES_ATRIBUIR",
+      "nome": "Atribuir Permissões Granulares",
+      "modulo": "Acesso & Equipe",
+      "moduloCodigo": "ACESSO"
+    },
+    {
+      "permissaoId": "CLINICA_DADOS_VER",
+      "codigo": "CLINICA_DADOS_VER",
+      "nome": "Acessar Aba Clínica & Catálogo",
+      "modulo": "Clínica",
+      "moduloCodigo": "CLINICA"
+    },
+    {
+      "permissaoId": "CLINICA_DADOS_EDITAR",
+      "codigo": "CLINICA_DADOS_EDITAR",
+      "nome": "Editar Dados da Clínica",
+      "modulo": "Clínica",
+      "moduloCodigo": "CLINICA"
+    },
+    {
+      "permissaoId": "clinica:HORARIOS_VER",
+      "codigo": "CLINICA_HORARIOS_VER",
+      "nome": "Visualizar Horários de Funcionamento",
+      "modulo": "Clínica",
+      "moduloCodigo": "CLINICA"
+    },
+    {
+      "permissaoId": "CLINICA_HORARIOS_EDITAR",
+      "codigo": "CLINICA_HORARIOS_EDITAR",
+      "nome": "Editar Horários de Funcionamento",
+      "modulo": "Clínica",
+      "moduloCodigo": "CLINICA"
+    },
+    {
+      "permissaoId": "CLINICA_CATALOGO_VER",
+      "codigo": "CLINICA_CATALOGO_VER",
+      "nome": "Visualizar Catálogo de Serviços",
+      "modulo": "Catálogo",
+      "moduloCodigo": "CATALOGO"
+    },
+    {
+      "permissaoId": "CLINICA_CATALOGO_CRIAR",
+      "codigo": "CLINICA_CATALOGO_CRIAR",
+      "nome": "Criar Procedimento no Catálogo",
+      "modulo": "Catálogo",
+      "moduloCodigo": "CATALOGO"
+    },
+    {
+      "permissaoId": "CLINICA_CATALOGO_EDITAR",
+      "codigo": "CLINICA_CATALOGO_EDITAR",
+      "nome": "Editar Procedimento no Catálogo",
+      "modulo": "Catálogo",
+      "moduloCodigo": "CATALOGO"
+    },
+    {
+      "permissaoId": "CLINICA_CATALOGO_EXCLUIR",
+      "codigo": "CLINICA_CATALOGO_EXCLUIR",
+      "nome": "Excluir Procedimento do Catálogo",
+      "modulo": "Catálogo",
+      "moduloCodigo": "CATALOGO"
+    },
+    {
+      "permissaoId": "catalogo:PRECOS_VER",
+      "codigo": "CLINICA_PRECOS_VER",
+      "nome": "Visualizar Tabela de Preços",
+      "modulo": "Clínica",
+      "moduloCodigo": "CLINICA"
+    },
+    {
+      "permissaoId": "CLINICA_PRECOS_EDITAR",
+      "codigo": "CLINICA_PRECOS_EDITAR",
+      "nome": "Editar Tabela de Preços",
+      "modulo": "Clínica",
+      "moduloCodigo": "CLINICA"
+    },
+    {
+      "permissaoId": "AUDITORIA_VER",
+      "codigo": "AUDITORIA_VER",
+      "nome": "Acessar Auditoria Geral",
+      "modulo": "Sistema",
+      "moduloCodigo": "SISTEMA"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "dono",
+      "nome": "Dono",
+      "descricao": "Responsável pela clínica, com acesso a tudo.",
+      "codigo": "DONO",
+      "organizacaoSaudeDonaId": null
+    },
+    {
+      "id": "adm",
+      "nome": "Administrador",
+      "descricao": "Gestão administrativa e operacional da clínica.",
+      "codigo": "ADMINISTRADOR",
+      "organizacaoSaudeDonaId": null
+    },
+    {
+      "id": "soc",
+      "nome": "Sócio / Investidor",
+      "descricao": "Visão ampla da clínica, sem rotina clínica.",
+      "codigo": "SOCIO",
+      "organizacaoSaudeDonaId": null
+    },
+    {
+      "id": "prof",
+      "nome": "Profissional Clínico",
+      "descricao": "Atende pacientes e registra a evolução clínica.",
+      "codigo": "PROFISSIONAL_CLINICO",
+      "organizacaoSaudeDonaId": null
+    },
+    {
+      "id": "sec3",
+      "nome": "Secretaria-3",
+      "descricao": "Recepção com agenda de todos e cadastro de pacientes.",
+      "codigo": "SEC3",
+      "organizacaoSaudeDonaId": "0a7e4c10-5b2d-4f6a-9c33-7d1e8b2a4f90"
+    },
+    {
+      "id": "sec2",
+      "nome": "Secretaria-2",
+      "descricao": "Recepção com agenda e cadastro básico.",
+      "codigo": "SEC2",
+      "organizacaoSaudeDonaId": "0a7e4c10-5b2d-4f6a-9c33-7d1e8b2a4f90"
+    },
+    {
+      "id": "sec1",
+      "nome": "Secretaria-1",
+      "descricao": "Apoio de balcão: só consulta agenda e pacientes.",
+      "codigo": "SEC1",
+      "organizacaoSaudeDonaId": "0a7e4c10-5b2d-4f6a-9c33-7d1e8b2a4f90"
+    }
+  ],
+  "people": [
+    {
+      "id": "5e1c0000-0000-4000-8000-000000000001",
+      "nomeCompleto": "Helena Barros",
+      "email": "helena.barros@clinica-exemplo.test",
+      "roleName": "DENTISTA",
+      "ativo": true,
+      "perfilAcessoId": "dono",
+      "perfilAcessoCodigo": "DONO",
+      "perfilAcessoNome": "Dono",
+      "apareceNaAgenda": true
+    },
+    {
+      "id": "5e1c0000-0000-4000-8000-000000000002",
+      "nomeCompleto": "Otávio Reis",
+      "email": "otavio.reis@clinica-exemplo.test",
+      "roleName": "DENTISTA",
+      "ativo": true,
+      "perfilAcessoId": "adm",
+      "perfilAcessoCodigo": "ADMINISTRADOR",
+      "perfilAcessoNome": "Administrador",
+      "apareceNaAgenda": false
+    },
+    {
+      "id": "5e1c0000-0000-4000-8000-000000000003",
+      "nomeCompleto": "Marina Duarte",
+      "email": "marina.duarte@clinica-exemplo.test",
+      "roleName": "DENTISTA",
+      "ativo": true,
+      "perfilAcessoId": "soc",
+      "perfilAcessoCodigo": "SOCIO",
+      "perfilAcessoNome": "Sócio / Investidor",
+      "apareceNaAgenda": false
+    },
+    {
+      "id": "5e1c0000-0000-4000-8000-000000000004",
+      "nomeCompleto": "Caio Mendonça",
+      "email": "caio.mendonca@clinica-exemplo.test",
+      "roleName": "DENTISTA",
+      "ativo": true,
+      "perfilAcessoId": "prof",
+      "perfilAcessoCodigo": "PROFISSIONAL_CLINICO",
+      "perfilAcessoNome": "Profissional Clínico",
+      "apareceNaAgenda": true
+    },
+    {
+      "id": "5e1c0000-0000-4000-8000-000000000005",
+      "nomeCompleto": "Lívia Prado",
+      "email": "livia.prado@clinica-exemplo.test",
+      "roleName": "DENTISTA",
+      "ativo": true,
+      "perfilAcessoId": "prof",
+      "perfilAcessoCodigo": "PROFISSIONAL_CLINICO",
+      "perfilAcessoNome": "Profissional Clínico",
+      "apareceNaAgenda": true
+    },
+    {
+      "id": "5e1c0000-0000-4000-8000-000000000006",
+      "nomeCompleto": "Rogério Teles",
+      "email": "rogerio.teles@clinica-exemplo.test",
+      "roleName": "DENTISTA",
+      "ativo": true,
+      "perfilAcessoId": "prof",
+      "perfilAcessoCodigo": "PROFISSIONAL_CLINICO",
+      "perfilAcessoNome": "Profissional Clínico",
+      "apareceNaAgenda": true
+    },
+    {
+      "id": "5e1c0000-0000-4000-8000-000000000007",
+      "nomeCompleto": "Sabrina Fontes",
+      "email": "sabrina.fontes@clinica-exemplo.test",
+      "roleName": "DENTISTA",
+      "ativo": true,
+      "perfilAcessoId": "prof",
+      "perfilAcessoCodigo": "PROFISSIONAL_CLINICO",
+      "perfilAcessoNome": "Profissional Clínico",
+      "apareceNaAgenda": true
+    },
+    {
+      "id": "5e1c0000-0000-4000-8000-000000000008",
+      "nomeCompleto": "Tiago Arantes",
+      "email": "tiago.arantes@clinica-exemplo.test",
+      "roleName": "DENTISTA",
+      "ativo": true,
+      "perfilAcessoId": "prof",
+      "perfilAcessoCodigo": "PROFISSIONAL_CLINICO",
+      "perfilAcessoNome": "Profissional Clínico",
+      "apareceNaAgenda": true
+    },
+    {
+      "id": "5e1c0000-0000-4000-8000-000000000009",
+      "nomeCompleto": "Yara Cordeiro",
+      "email": "yara.cordeiro@clinica-exemplo.test",
+      "roleName": "RECEPCIONISTA",
+      "ativo": true,
+      "perfilAcessoId": "sec3",
+      "perfilAcessoCodigo": "SEC3",
+      "perfilAcessoNome": "Secretaria-3",
+      "apareceNaAgenda": false
+    },
+    {
+      "id": "5e1c0000-0000-4000-8000-000000000010",
+      "nomeCompleto": "Davi Quintela",
+      "email": "davi.quintela@clinica-exemplo.test",
+      "roleName": "RECEPCIONISTA",
+      "ativo": true,
+      "perfilAcessoId": "sec2",
+      "perfilAcessoCodigo": "SEC2",
+      "perfilAcessoNome": "Secretaria-2",
+      "apareceNaAgenda": false
+    },
+    {
+      "id": "5e1c0000-0000-4000-8000-000000000011",
+      "nomeCompleto": "Nádia Peixoto",
+      "email": "nadia.peixoto@clinica-exemplo.test",
+      "roleName": "RECEPCIONISTA",
+      "ativo": true,
+      "perfilAcessoId": "sec1",
+      "perfilAcessoCodigo": "SEC1",
+      "perfilAcessoNome": "Secretaria-1",
+      "apareceNaAgenda": false
+    }
+  ],
+  "permissions": {
+    "dono": [
+      "agenda:VER",
+      "AGENDA_MULTI_VER",
+      "agenda:PROPRIA_VER",
+      "AGENDA_CRIAR",
+      "AGENDA_EDITAR",
+      "AGENDA_TROCAR_PROFISSIONAL",
+      "AGENDA_EXCLUIR",
+      "agenda:BLOQUEIO",
+      "AGENDA_FORA_DISP_ENCAIXAR",
+      "AGENDA_APARECER",
+      "PACIENTE_VER",
+      "PACIENTE_CRIAR",
+      "PACIENTE_EDITAR",
+      "PACIENTE_INATIVAR",
+      "PRONTUARIO_VER",
+      "PRONTUARIO_EDITAR",
+      "paciente:GALERIA_VER",
+      "PDF_EXPORTAR",
+      "PACIENTE_ORCAMENTO_VER",
+      "PACIENTE_ORCAMENTO_EDITAR",
+      "paciente:DOCUMENTO_VER",
+      "PACIENTE_ANAMNESE_VER",
+      "ATENDIMENTO_REALIZAR",
+      "ATENDIMENTO_ANAMNESE_VER",
+      "ATENDIMENTO_ANAMNESE_PREENCHER",
+      "ATENDIMENTO_AVALIACAO_VER",
+      "ATENDIMENTO_AVALIACAO_GERENCIAR",
+      "ATENDIMENTO_PLANEJAMENTO_VER",
+      "ATENDIMENTO_PLANEJAMENTO_GERENCIAR",
+      "atendimento:TERMOS_VER",
+      "ATENDIMENTO_TERMO_COLETAR",
+      "ATENDIMENTO_PROCEDIMENTO_VER",
+      "ATENDIMENTO_PROCEDIMENTO_EXECUTAR",
+      "ATENDIMENTO_RETORNO_VER",
+      "ATENDIMENTO_RETORNO_GERENCIAR",
+      "ANAMNESE_MODELO_VER",
+      "ANAMNESE_MODELO_CRIAR",
+      "ANAMNESE_MODELO_EDITAR",
+      "ANAMNESE_MODELO_EXCLUIR",
+      "DOC_MODELO_VER",
+      "DOC_MODELO_EDITAR",
+      "TERMO_MODELO_EXCLUIR",
+      "sistema:NOTIFICACAO_VER",
+      "MSG_TEMPLATE_GERENCIAR",
+      "ACESSO_CONFIGURACOES_VER",
+      "ACESSO_COLABORADORES_CRIAR",
+      "ACESSO_COLABORADORES_EDITAR",
+      "ACESSO_COLABORADORES_INATIVAR",
+      "ACESSO_PERFIL_CRIAR",
+      "ACESSO_PERFIL_EDITAR",
+      "ACESSO_PERFIL_EXCLUIR",
+      "acesso:PERMISSOES_ATRIBUIR",
+      "CLINICA_DADOS_VER",
+      "CLINICA_DADOS_EDITAR",
+      "clinica:HORARIOS_VER",
+      "CLINICA_HORARIOS_EDITAR",
+      "CLINICA_CATALOGO_VER",
+      "CLINICA_CATALOGO_CRIAR",
+      "CLINICA_CATALOGO_EDITAR",
+      "CLINICA_CATALOGO_EXCLUIR",
+      "catalogo:PRECOS_VER",
+      "CLINICA_PRECOS_EDITAR",
+      "AUDITORIA_VER"
+    ],
+    "sec1": ["agenda:VER", "PACIENTE_VER"],
+    "sec2": [
+      "agenda:VER",
+      "AGENDA_MULTI_VER",
+      "AGENDA_CRIAR",
+      "AGENDA_EDITAR",
+      "PACIENTE_VER",
+      "PACIENTE_CRIAR",
+      "sistema:NOTIFICACAO_VER"
+    ],
+    "sec3": [
+      "agenda:VER",
+      "AGENDA_MULTI_VER",
+      "AGENDA_CRIAR",
+      "AGENDA_EDITAR",
+      "AGENDA_TROCAR_PROFISSIONAL",
+      "AGENDA_EXCLUIR",
+      "PACIENTE_VER",
+      "PACIENTE_CRIAR",
+      "PACIENTE_EDITAR",
+      "paciente:DOCUMENTO_VER",
+      "PACIENTE_ORCAMENTO_VER",
+      "DOC_MODELO_VER",
+      "sistema:NOTIFICACAO_VER"
+    ],
+    "adm": [
+      "agenda:VER",
+      "AGENDA_MULTI_VER",
+      "agenda:PROPRIA_VER",
+      "AGENDA_CRIAR",
+      "AGENDA_EDITAR",
+      "AGENDA_TROCAR_PROFISSIONAL",
+      "AGENDA_EXCLUIR",
+      "agenda:BLOQUEIO",
+      "AGENDA_FORA_DISP_ENCAIXAR",
+      "PACIENTE_VER",
+      "PACIENTE_CRIAR",
+      "PACIENTE_EDITAR",
+      "PACIENTE_INATIVAR",
+      "PRONTUARIO_VER",
+      "PRONTUARIO_EDITAR",
+      "paciente:GALERIA_VER",
+      "PDF_EXPORTAR",
+      "PACIENTE_ORCAMENTO_VER",
+      "PACIENTE_ORCAMENTO_EDITAR",
+      "paciente:DOCUMENTO_VER",
+      "PACIENTE_ANAMNESE_VER",
+      "ATENDIMENTO_REALIZAR",
+      "ATENDIMENTO_ANAMNESE_VER",
+      "ATENDIMENTO_ANAMNESE_PREENCHER",
+      "ATENDIMENTO_AVALIACAO_VER",
+      "ATENDIMENTO_AVALIACAO_GERENCIAR",
+      "ATENDIMENTO_PLANEJAMENTO_VER",
+      "ATENDIMENTO_PLANEJAMENTO_GERENCIAR",
+      "atendimento:TERMOS_VER",
+      "ATENDIMENTO_TERMO_COLETAR",
+      "ATENDIMENTO_PROCEDIMENTO_VER",
+      "ATENDIMENTO_PROCEDIMENTO_EXECUTAR",
+      "ATENDIMENTO_RETORNO_VER",
+      "ATENDIMENTO_RETORNO_GERENCIAR",
+      "ANAMNESE_MODELO_VER",
+      "ANAMNESE_MODELO_CRIAR",
+      "ANAMNESE_MODELO_EDITAR",
+      "ANAMNESE_MODELO_EXCLUIR",
+      "DOC_MODELO_VER",
+      "DOC_MODELO_EDITAR",
+      "TERMO_MODELO_EXCLUIR",
+      "sistema:NOTIFICACAO_VER",
+      "MSG_TEMPLATE_GERENCIAR",
+      "ACESSO_CONFIGURACOES_VER",
+      "ACESSO_COLABORADORES_CRIAR",
+      "ACESSO_COLABORADORES_EDITAR",
+      "ACESSO_COLABORADORES_INATIVAR",
+      "ACESSO_PERFIL_CRIAR",
+      "ACESSO_PERFIL_EDITAR",
+      "ACESSO_PERFIL_EXCLUIR",
+      "acesso:PERMISSOES_ATRIBUIR",
+      "CLINICA_DADOS_VER",
+      "CLINICA_DADOS_EDITAR",
+      "clinica:HORARIOS_VER",
+      "CLINICA_HORARIOS_EDITAR",
+      "CLINICA_CATALOGO_VER",
+      "CLINICA_CATALOGO_CRIAR",
+      "CLINICA_CATALOGO_EDITAR",
+      "CLINICA_CATALOGO_EXCLUIR",
+      "catalogo:PRECOS_VER",
+      "CLINICA_PRECOS_EDITAR",
+      "AUDITORIA_VER"
+    ],
+    "soc": [
+      "agenda:VER",
+      "AGENDA_MULTI_VER",
+      "agenda:PROPRIA_VER",
+      "AGENDA_CRIAR",
+      "AGENDA_EDITAR",
+      "AGENDA_TROCAR_PROFISSIONAL",
+      "AGENDA_EXCLUIR",
+      "agenda:BLOQUEIO",
+      "AGENDA_FORA_DISP_ENCAIXAR",
+      "PACIENTE_VER",
+      "PACIENTE_CRIAR",
+      "PACIENTE_EDITAR",
+      "PACIENTE_INATIVAR",
+      "PRONTUARIO_VER",
+      "PRONTUARIO_EDITAR",
+      "paciente:GALERIA_VER",
+      "PDF_EXPORTAR",
+      "PACIENTE_ORCAMENTO_VER",
+      "PACIENTE_ORCAMENTO_EDITAR",
+      "paciente:DOCUMENTO_VER",
+      "PACIENTE_ANAMNESE_VER",
+      "ATENDIMENTO_REALIZAR",
+      "ATENDIMENTO_ANAMNESE_VER",
+      "ATENDIMENTO_ANAMNESE_PREENCHER",
+      "ATENDIMENTO_AVALIACAO_VER",
+      "ATENDIMENTO_AVALIACAO_GERENCIAR",
+      "ATENDIMENTO_PLANEJAMENTO_VER",
+      "ATENDIMENTO_PLANEJAMENTO_GERENCIAR",
+      "atendimento:TERMOS_VER",
+      "ATENDIMENTO_TERMO_COLETAR",
+      "ATENDIMENTO_PROCEDIMENTO_VER",
+      "ATENDIMENTO_PROCEDIMENTO_EXECUTAR",
+      "ATENDIMENTO_RETORNO_VER",
+      "ATENDIMENTO_RETORNO_GERENCIAR",
+      "ANAMNESE_MODELO_VER",
+      "ANAMNESE_MODELO_CRIAR",
+      "ANAMNESE_MODELO_EDITAR",
+      "ANAMNESE_MODELO_EXCLUIR",
+      "DOC_MODELO_VER",
+      "DOC_MODELO_EDITAR",
+      "TERMO_MODELO_EXCLUIR",
+      "sistema:NOTIFICACAO_VER",
+      "MSG_TEMPLATE_GERENCIAR",
+      "ACESSO_CONFIGURACOES_VER",
+      "ACESSO_COLABORADORES_CRIAR",
+      "ACESSO_COLABORADORES_EDITAR",
+      "ACESSO_COLABORADORES_INATIVAR",
+      "ACESSO_PERFIL_CRIAR",
+      "ACESSO_PERFIL_EDITAR",
+      "ACESSO_PERFIL_EXCLUIR",
+      "acesso:PERMISSOES_ATRIBUIR",
+      "CLINICA_DADOS_VER",
+      "CLINICA_DADOS_EDITAR",
+      "clinica:HORARIOS_VER",
+      "CLINICA_HORARIOS_EDITAR",
+      "CLINICA_CATALOGO_VER",
+      "CLINICA_CATALOGO_CRIAR",
+      "CLINICA_CATALOGO_EDITAR",
+      "CLINICA_CATALOGO_EXCLUIR",
+      "catalogo:PRECOS_VER",
+      "CLINICA_PRECOS_EDITAR",
+      "AUDITORIA_VER"
+    ],
+    "prof": [
+      "agenda:VER",
+      "agenda:PROPRIA_VER",
+      "AGENDA_CRIAR",
+      "AGENDA_EDITAR",
+      "AGENDA_EXCLUIR",
+      "agenda:BLOQUEIO",
+      "AGENDA_FORA_DISP_ENCAIXAR",
+      "AGENDA_APARECER",
+      "PACIENTE_VER",
+      "PACIENTE_CRIAR",
+      "PACIENTE_EDITAR",
+      "PRONTUARIO_VER",
+      "PRONTUARIO_EDITAR",
+      "paciente:DOCUMENTO_VER",
+      "PACIENTE_ANAMNESE_VER",
+      "PACIENTE_ORCAMENTO_VER",
+      "PDF_EXPORTAR",
+      "paciente:GALERIA_VER",
+      "ATENDIMENTO_REALIZAR",
+      "ATENDIMENTO_ANAMNESE_VER",
+      "ATENDIMENTO_ANAMNESE_PREENCHER",
+      "ATENDIMENTO_AVALIACAO_VER",
+      "ATENDIMENTO_AVALIACAO_GERENCIAR",
+      "ATENDIMENTO_PLANEJAMENTO_VER",
+      "ATENDIMENTO_PLANEJAMENTO_GERENCIAR",
+      "atendimento:TERMOS_VER",
+      "ATENDIMENTO_TERMO_COLETAR",
+      "ATENDIMENTO_PROCEDIMENTO_VER",
+      "ATENDIMENTO_PROCEDIMENTO_EXECUTAR",
+      "ATENDIMENTO_RETORNO_VER",
+      "ATENDIMENTO_RETORNO_GERENCIAR",
+      "ANAMNESE_MODELO_VER",
+      "DOC_MODELO_VER",
+      "CLINICA_CATALOGO_VER",
+      "sistema:NOTIFICACAO_VER",
+      "MSG_TEMPLATE_GERENCIAR",
+      "PACIENTE_ORCAMENTO_EDITAR",
+      "catalogo:PRECOS_VER",
+      "CLINICA_DADOS_VER",
+      "clinica:HORARIOS_VER",
+      "DOC_MODELO_EDITAR"
+    ]
+  }
+}

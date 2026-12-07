@@ -1,0 +1,17 @@
+# Cache busting: index.html e HTML de entrada sem cache; bundles Vite em /assets com hash.
+# Ordem importa: regra mais específica (/assets/*) antes do catch-all (/*).
+# SPA fallback permanece em public/_redirects (copiado para dist/ no build).
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+# Estilo em linha continua permitido, e chamadas https nao ficam presas a um dominio.
+# A folha e as fontes ainda saem de fora da clinica, entao a regra ficou larga.
+# Quando der, a regra passa a citar so os servidores que o sistema usa.
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"

@@ -1,0 +1,13 @@
+/* Gestão de Equipe: cabeçalho, indicadores, trilho de perfis, barra de ferramentas e lista de pessoas. */
+.procedi-equipe-content {
+  padding: 24px 32px 40px;
+  background: var(--app-bg, #f8fafc);
+}
+.prototype-equipe {
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .procedi-equipe-content {
+    padding: 16px 16px 96px;
+  }
+}

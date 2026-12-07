@@ -1,0 +1,17 @@
+export const LGPD_TEMPLATE_BRUTO = [
+  "Eu, [NOME DO PACIENTE], inscrito no CPF [CPF DO PACIENTE], autorizo o tratamento dos meus dados pessoais e dos meus dados sensíveis, com base na lei de proteção de dados.",
+  "",
+  "1. O que é coletado",
+  "Entram dados de cadastro e dados de saúde, inclusive a fotografia de evolução.",
+  "",
+  "2. Para que serve",
+  "O uso cobre avaliação, agenda, documentos e acompanhamento.",
+  "",
+  "3. Onde fica",
+  "A guarda é feita no sistema da clínica, que opera esses dados, sem venda a terceiro.",
+  "",
+  "4. O que posso pedir",
+  "Posso pedir acesso, correção, anonimização e eliminação, e posso revogar esta autorização, salvo a guarda exigida por lei.",
+  "",
+  "Aceito este termo.",
+].join("\n");

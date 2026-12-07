@@ -1,0 +1,54 @@
+# Registros de execucao
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+
+# Saidas de build e arquivos so desta maquina
+server/.env
+dist-ssr
+*.local
+
+# Secrets locais (Vite / Supabase etc.)
+.env
+.env.local
+
+# Arquivos de editor e do sistema
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Temporários
+.tmp-cookies.txt
+.tmp-openapi.json
+conflito.txt
+diff_availability.txt
+scratch/
+
+# Agentes / Skills locais
+.agents/
+AGENTS.md
+graphify-out/
+
+# Documentos exportados para leitura / WhatsApp
+docs_export/
+*.html
+
+# Relatorios de teste do Playwright
+playwright-report/
+test-results/
+
+# Cofre Procedi (Junction local para documentacao/Obsidian)
+cofre/
