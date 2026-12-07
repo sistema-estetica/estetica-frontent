@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dentroDoPeriodo, formatData } from './AuditoriaUtils.jsx';
+import { dentroDoPeriodo, formatData, inicioDoPeriodo } from './AuditoriaUtils.jsx';
 
 const DF = 'America/Sao_Paulo';
 const AC = 'America/Rio_Branco';
@@ -33,5 +33,25 @@ describe('Auditoria — instantes no fuso da clínica', () => {
     expect(dentroDoPeriodo('2026-09-30T23:45:00Z', '1h', DF, AGORA)).toBe(true);
     expect(dentroDoPeriodo('2026-09-30T23:15:00Z', '1h', DF, AGORA)).toBe(false);
     expect(dentroDoPeriodo('2026-09-30T23:45:00', '1h', DF, AGORA)).toBe(false);
+  });
+});
+
+describe('inicioDoPeriodo — mesma regra de dentroDoPeriodo', () => {
+  const periodos = ['1h', 'semana', '7', '30', 'hoje', 'mes', 'ano'];
+  it.each([DF, AC])('no limite entra; 1 ms antes sai (%s)', (fuso) => {
+    for (const p of periodos) {
+      const de = inicioDoPeriodo(p, fuso, AGORA);
+      const ms = Date.parse(de);
+      expect(dentroDoPeriodo(new Date(ms).toISOString(), p, fuso, AGORA)).toBe(true);
+      expect(dentroDoPeriodo(new Date(ms - 1).toISOString(), p, fuso, AGORA)).toBe(false);
+    }
+  });
+
+  it('valores conhecidos e "tudo" sem corte', () => {
+    expect(inicioDoPeriodo('hoje', DF, AGORA)).toBe('2026-09-30T03:00:00.000Z');
+    expect(inicioDoPeriodo('mes', DF, AGORA)).toBe('2026-09-01T03:00:00.000Z');
+    expect(inicioDoPeriodo('1h', DF, AGORA)).toBe('2026-09-30T23:30:00.000Z');
+    expect(inicioDoPeriodo('tudo', DF, AGORA)).toBeNull();
+    expect(inicioDoPeriodo(undefined, DF, AGORA)).toBeNull();
   });
 });

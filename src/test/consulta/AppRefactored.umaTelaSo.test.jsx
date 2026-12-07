@@ -2,7 +2,7 @@
  * Telas de Configurações e de Gestão de Equipe montadas no aplicativo inteiro: o horário da clínica
  * chega ao profissional, a permissão esconde a edição e a saída com alteração pendente pede confirmação.
  */
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { PERMISSOES } from "../../constants/permissoes.js";
 import { limparAmbienteSnapshot as restaurarRelogioEFetch } from "../snapshotConsulta.jsx";
@@ -186,7 +186,8 @@ describe(
       await tocar("Continuar editando");
 
       expect(caminhoAtual()).toBe("/configuracoes/horarios");
-      expect(screen.queryByText(/Deseja sair sem salvar/)).toBeNull();
+      // O ViewportDialog segura o diálogo 150 ms (EXIT_MS) para a animação de saída: esperar, não checar na hora.
+      await waitFor(() => expect(screen.queryByText(/Deseja sair sem salvar/)).toBeNull());
       expect(segunda()).toHaveAttribute("aria-checked", "false");
       expect(salvar()).toBeEnabled();
 

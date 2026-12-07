@@ -1,6 +1,7 @@
 // Classificação das linhas da auditoria (onda 1 da auditoria refeita, protótipo de 03/12):
 // tipo da ação (ícone e cor) e área (onde aconteceu), lidos só do código da ação e da
 // entidade que o servidor já manda. Nada aqui depende de campo novo no servidor.
+// Espelhada em AuditoriaClassificacao.java do servidor (filtro de área/tipo): mudar os dois juntos.
 import { ACOES_MAP } from "./AuditoriaUtils";
 
 export const TIPOS = {

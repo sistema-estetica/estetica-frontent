@@ -21,6 +21,7 @@ describe("rede - AuditoriaUtils: exports e mapas", () => {
         "formatData",
         "formatarEntidade",
         "getIconForEntidade",
+        "inicioDoPeriodo",
         "rotuloDaAcao",
       ].sort(),
     );
