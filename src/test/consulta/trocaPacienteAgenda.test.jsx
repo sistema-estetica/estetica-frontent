@@ -15,6 +15,7 @@ import {
   clicarBotao,
   consultaDto,
   emConsulta,
+  naExecucaoDoRetorno,
   escritasDe,
   montarApp,
   resumoDto,
@@ -111,10 +112,10 @@ async function selecionarPacienteAEIrParaAgenda() {
   await assentarMuito(6);
 }
 
-async function concluirRetornoDoHub() {
-  expect(emConsulta()).toBe(true);
-  clicarBotao(/Retorno \/ Retoque/);
-  await assentarMuito(4);
+async function concluirRetornoDireto() {
+  // O retorno abre direto na execução, sem passar pelo hub.
+  expect(naExecucaoDoRetorno()).toBe(true);
+  expect(screen.queryAllByText(/Retorno em andamento/)).toHaveLength(0);
   clicarBotao(/^Concluir Retorno$/);
   await assentarMuito(6);
 }
@@ -153,7 +154,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     await selecionarPacienteAEIrParaAgenda();
     clicarBotao('Iniciar atendimento');
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
@@ -170,7 +171,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     await assentarMuito(4);
     clicarBotao('Iniciar atendimento');
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
@@ -188,7 +189,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     await assentarMuito();
     clicarBotao(/^Manter e iniciar$/);
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
@@ -206,7 +207,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     await assentarMuito();
     clicarBotao(/^Adiantar para agora$/);
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
@@ -225,7 +226,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Iniciar atendimento' }));
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
@@ -241,7 +242,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     await selecionarPacienteAEIrParaAgenda();
     clicarBotao('Iniciar atendimento');
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
@@ -315,5 +316,63 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     fireEvent.click(screen.getAllByText(PACIENTE_B.nomeCompleto)[0]);
     await assentarMuito();
     expect(emConsulta()).toBe(false);
+  }, TIMEOUT);
+});
+
+describe('Retorno: um caminho de saída só (o Concluir retorno), de qualquer tela', () => {
+  afterEach(() => {
+    limparMidia();
+    limparAmbienteSnapshot();
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  async function entrarNoRetornoEVoltarAoHub() {
+    const srv = await montarApp({
+      agendas: [retornoAgendaB()],
+      view: 'pacientes',
+      rotas: rotasBaseTroca(retornoConsultaDto()),
+    });
+    await selecionarPacienteAEIrParaAgenda();
+    clicarBotao('Iniciar atendimento');
+    await assentarMuito(6);
+    expect(naExecucaoDoRetorno()).toBe(true);
+    clicarBotao(/Voltar ao hub/);
+    await assentarMuito(4);
+    expect(screen.queryAllByText(/Retorno em andamento/).length).toBeGreaterThan(0);
+    return srv;
+  }
+
+  function assertSoConcluirRetorno(srv) {
+    const encerrar = escritasDe(srv, 'POST', ENCERRAR);
+    expect(encerrar).toHaveLength(1);
+    // Nunca o encerramento comum (COMPLETO): ele trataria o retorno da toxina como toxina nova e pediria o termo.
+    expect(encerrar[0].body).toMatchObject({ modo: 'SOMENTE_FECHAR' });
+    const iniciar = srv.escritas.filter((e) => e.method === 'POST' && PROC_INICIAR.test(e.path));
+    expect(iniciar).toHaveLength(1);
+    expect(iniciar[0].body.procedimentoFeitoOrigemId).toBe(PF_ORIGEM_B);
+    expect(srv.escritas.filter((e) => e.method === 'PATCH' && PROC_FINALIZAR.test(e.path))).toHaveLength(1);
+  }
+
+  it('no hub do retorno não existe "Encerrar consulta"; o "Concluir retorno" do topo conclui o retorno', async () => {
+    const srv = await entrarNoRetornoEVoltarAoHub();
+    expect(screen.queryByRole('button', { name: /^Encerrar consulta$/ })).toBeNull();
+
+    clicarBotao(/^Concluir retorno$/);
+    await assentarMuito(6);
+
+    assertSoConcluirRetorno(srv);
+  }, TIMEOUT);
+
+  it('em outra tela do hub (Termos) o rodapé também é o "Concluir retorno"', async () => {
+    const srv = await entrarNoRetornoEVoltarAoHub();
+    clicarBotao(/Termos/);
+    await assentarMuito(4);
+    expect(screen.queryByRole('button', { name: /^Encerrar consulta$/ })).toBeNull();
+
+    clicarBotao(/^Concluir retorno$/);
+    await assentarMuito(6);
+
+    assertSoConcluirRetorno(srv);
   }, TIMEOUT);
 });

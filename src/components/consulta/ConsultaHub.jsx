@@ -140,6 +140,8 @@ const RETORNO_MODULE_CARD = {
   exige: "canRealizarAtendimento",
 };
 
+// No retorno a consulta abre direto na execução; o hub é o comum (mesmas ferramentas e avisos), só que o
+// cartão de execução leva de volta ao retorno em andamento no lugar de Procedimento / novo retorno.
 function buildModuleCards(isRetorno, papel) {
   const cards = isRetorno
     ? MODULE_CARDS.filter(
@@ -157,6 +159,9 @@ export function ConsultaHub({
   onSelectModule,
   onIniciarRetornoAvulso,
   onEncerrarConsulta,
+  /** Retorno: o botão do topo vira "Concluir retorno" e faz o mesmo que o da tela do retorno (um caminho só). */
+  onConcluirRetorno,
+  concluindoRetorno = false,
   getPatientInitials,
   catalogoIds = [],
   /** Item do plano de cada catálogo, por posição em `catalogoIds` ('' = avulso). */
@@ -192,7 +197,7 @@ export function ConsultaHub({
     chaveRebusca: chavePlanos,
   });
   const anamneseStatus = useAnamneseStatusPaciente(paciente, {
-    enabled: Boolean(paciente?.id) && !isRetorno,
+    enabled: Boolean(paciente?.id),
     chaveRebusca: chaveAnamnese,
   });
   const progressoPlano = (() => {
@@ -243,7 +248,16 @@ export function ConsultaHub({
             )}
           </div>
         </div>
-        {typeof onEncerrarConsulta === "function" ? (
+        {isRetorno && typeof onConcluirRetorno === "function" ? (
+          <button
+            type="button"
+            onClick={onConcluirRetorno}
+            disabled={concluindoRetorno}
+            className="rounded-xl bg-[#00a88e] px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#009580] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {concluindoRetorno ? "Concluindo..." : "Concluir retorno"}
+          </button>
+        ) : typeof onEncerrarConsulta === "function" ? (
           <button
             type="button"
             onClick={onEncerrarConsulta}
@@ -328,7 +342,7 @@ export function ConsultaHub({
           Termos.
         </p>
       ) : null}
-      {!isRetorno && semVinculo.length > 0 ? (
+      {semVinculo.length > 0 ? (
         <p className="text-[12px] text-[#94a3b8]">
           Este procedimento não exige termo vinculado.
         </p>
