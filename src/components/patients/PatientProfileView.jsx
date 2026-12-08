@@ -113,6 +113,7 @@ import { buildGroupedChips } from './alertaGrouping.js';
 import { calcSessoesPlano } from '../../utils/planejamentoProfileMetrics.js';
 import { AlertasClinicosPanel, AlertasGroupCards } from './AlertasClinicosPanel.jsx';
 import { DocumentosAssinadosTab } from './documentos/DocumentosAssinadosTab.jsx';
+import { AbasDoPerfil } from './AbasDoPerfil.jsx';
 import { DynamicQuestion } from '../anamnese/DynamicQuestion.jsx';
 import { mapGetToState as mapPerfilClinicoResponseToState } from '../../hooks/usePerfilClinico';
 
@@ -1841,41 +1842,22 @@ export function PatientProfileView({
             </div>
           ) : null}
           <div className="overflow-hidden rounded-[18px] border border-[#e2e8f0] bg-white shadow-md">
-            <div className="sticky top-0 z-10 flex w-full min-w-0 flex-wrap items-stretch gap-0.5 border-b border-[#e2e8f0] bg-white px-2 sm:gap-1 sm:px-3">
-              {[
-                { key: 'planos', label: 'Planos & Evolução', title: 'Planos de Tratamento & Evolução Fotográfica', icon: BookOpen, visivel: canSeeOrcamentos },
-                { key: 'avulsos', label: 'Atendimentos Sem Plano', title: 'Procedimentos e Atendimentos Sem Plano', icon: Sparkles, visivel: true },
+            <AbasDoPerfil
+              abas={[
+                { key: 'planos', label: 'Planos & Evolução', curto: 'Planos', title: 'Planos de Tratamento & Evolução Fotográfica', icon: BookOpen, visivel: canSeeOrcamentos },
+                { key: 'avulsos', label: 'Atendimentos Sem Plano', curto: 'Sem plano', title: 'Procedimentos e Atendimentos Sem Plano', icon: Sparkles, visivel: true },
                 { key: 'prontuario', label: 'Prontuário', title: 'Prontuário Eletrônico', icon: ClipboardList, visivel: canSeeProntuario },
                 { key: 'anamnese', label: 'Anamnese', title: 'Anamnese', icon: Activity, visivel: canStartAnamnese || canSeeRespostasAnamnese },
                 { key: 'documentos', label: 'Documentos', title: 'Documentos Assinados', icon: FileText, visivel: canSeeDocumentos },
-              ]
-                .filter((aba) => aba.visivel)
-                .map(({ key, label, title, icon }) => {
-                  const TabIcon = icon;
-                  const active = patientDetailTab === key;
-                  return (
-                  <button
-                    key={key}
-                    type="button"
-                    title={title}
-                    aria-label={title}
-                    aria-pressed={embutido ? active : undefined}
-                    onClick={() =>
-                      embutido
-                        ? trocarAbaEmbutida(key)
-                        : irPara(caminhos.paciente(rota.pacienteId, key === 'planos' ? undefined : key))
-                    }
-                    className={`flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-2.5 text-[12px] font-semibold transition-colors sm:px-3 sm:text-[12.5px] ${active
-                      ? '-mb-px border-b-2 border-[#00a88e] text-[#00a88e]'
-                      : 'border-b-2 border-transparent text-[#64748b] hover:text-[#0f172a]'
-                      }`}
-                  >
-                    <TabIcon className="h-4 w-4 shrink-0" strokeWidth={2.25} aria-hidden />
-                    <span className="whitespace-nowrap">{label}</span>
-                  </button>
-                  );
-                })}
-            </div>
+              ].filter((aba) => aba.visivel)}
+              ativa={patientDetailTab}
+              embutido={embutido}
+              onTrocar={(key) =>
+                embutido
+                  ? trocarAbaEmbutida(key)
+                  : irPara(caminhos.paciente(rota.pacienteId, key === 'planos' ? undefined : key))
+              }
+            />
             <div className="p-5 sm:p-6">
               {patientDetailTab === 'prontuario' && (
                 <div className="space-y-4">

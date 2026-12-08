@@ -115,7 +115,7 @@ describe("faixa de abas e aba Documentos montada", () => {
     };
   });
 
-  it("a faixa quebra linha, sem rolagem, e as 5 abas ficam no DOM", () => {
+  it("a faixa fica em uma linha, sem rolagem e sem quebra, e as 5 abas ficam no DOM", () => {
     montar();
     const botoes = ROTULOS.map((nome) =>
       screen.getByRole("button", { name: nome }),
@@ -123,8 +123,13 @@ describe("faixa de abas e aba Documentos montada", () => {
     const faixa = botoes[0].parentElement;
     expect(faixa.className).not.toContain("overflow-x-auto");
     expect(faixa.className).not.toContain("no-scrollbar");
-    expect(faixa.className).toContain("flex-wrap");
-    expect(faixa.className).not.toContain("flex-nowrap");
+    expect(faixa.className).toContain("flex-nowrap");
+    expect(faixa.className).not.toContain("flex-wrap");
+    // a faixa responde à própria largura (container), não à da janela
+    expect(faixa.parentElement.className).toContain("[container-type:inline-size]");
+    // abas com nome longo têm nome curto para a faixa estreita; o completo continua no DOM
+    expect(botoes[0]).toHaveTextContent("Planos");
+    expect(botoes[1]).toHaveTextContent("Sem plano");
     expect(botoes[0]).toHaveTextContent("Planos & Evolução");
     expect(botoes[1]).toHaveTextContent("Atendimentos Sem Plano");
     expect(botoes[2]).toHaveTextContent("Prontuário");
