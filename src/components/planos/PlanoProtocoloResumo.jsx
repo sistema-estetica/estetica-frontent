@@ -2,6 +2,21 @@ import React, { useMemo } from 'react';
 import { instanteMs } from '../../utils/datasClinica.js';
 import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
 
+const STATUS_RETORNO_FORA_DA_CONTA = new Set(['cancelado', 'reagendado', 'falta']);
+
+function statusSessao(sessao) {
+  return String(sessao?.statusCodigo ?? sessao?.status ?? '').trim().toLowerCase();
+}
+
+function retornosQueContam(item) {
+  const sessoes = Array.isArray(item?.sessoes) ? item.sessoes : [];
+  return sessoes.filter(
+    (r) =>
+      String(r?.tipoProcedimentoCodigo ?? '').trim().toLowerCase() === 'retorno' &&
+      !STATUS_RETORNO_FORA_DA_CONTA.has(statusSessao(r)),
+  );
+}
+
 export function PlanoProtocoloResumo({ itens = [], plano }) {
   const { concluidos, agendados, semData } = useMemo(() => {
     let conc = 0;
@@ -16,11 +31,18 @@ export function PlanoProtocoloResumo({ itens = [], plano }) {
       } else {
         sem += 1;
       }
+      // Retornos do item contam como sessão (fora cancelado/reagendado/falta e item cancelado).
+      if (s === 'cancelado') return;
+      retornosQueContam(it).forEach((r) => {
+        if (statusSessao(r) === 'realizado') conc += 1;
+        else if (r.dataAgendamento) agen += 1;
+        else sem += 1;
+      });
     });
     return { concluidos: conc, agendados: agen, semData: sem };
   }, [itens]);
 
-  const total = itens.length;
+  const total = concluidos + agendados + semData;
   const pctConcluido = total > 0 ? (concluidos / total) * 100 : 0;
   const pctAgendado = total > 0 ? (agendados / total) * 100 : 0;
   const pctSemData = total > 0 ? (semData / total) * 100 : 0;
@@ -52,7 +74,7 @@ export function PlanoProtocoloResumo({ itens = [], plano }) {
           {diasAberto != null
             ? `Aberto há ${diasAberto} ${diasAberto === 1 ? 'dia' : 'dias'} · `
             : 'Iniciado hoje · '}
-          {total} procedimento{total !== 1 ? 's' : ''}
+          {itens.length} procedimento{itens.length !== 1 ? 's' : ''}
         </span>
       </div>
 
