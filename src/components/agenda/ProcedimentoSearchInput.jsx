@@ -21,7 +21,7 @@ export function ProcedimentoSearchInput({
   readOnly = false,
   selectionMode = 'multi',
   selectedVariant = 'list',
-  showDuracao = true,
+  showDuracao = false,
   onSelect,
   itensPlano = [],
 }) {

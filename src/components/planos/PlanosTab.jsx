@@ -186,17 +186,6 @@ function resolverDataProcedimentoHistorico(proc, fuso) {
   return { dataValor: null, sortMs: 0 };
 }
 
-function formatarTempoCadeira(minutos) {
-  const m = Number(minutos) || 0;
-  if (m <= 0) return '0 min';
-  if (m >= 60) {
-    const h = Math.floor(m / 60);
-    const rest = m % 60;
-    return `${h}h${rest ? String(rest).padStart(2, '0') : ''}`;
-  }
-  return `${m}min`;
-}
-
 /** @param {string} dataIso data de calendário  @param {string} hojeIso hoje no fuso da clínica */
 function formatDataHumana(dataIso, hojeIso) {
   if (!dataIso) return '';
@@ -409,16 +398,10 @@ function renderItensComIntervalo({
   onRemoverItem,
   selecionados = new Set(),
   onToggleSelecao,
-  catalogoOptions = [],
+  catalogoOptions: _catalogoOptions = [],
   procedimentosFeitos = [],
   hojeIso = null,
 }) {
-  const catalogoMap = new Map();
-  catalogoOptions.forEach((c) => {
-    catalogoMap.set(String(c.id), c);
-    if (c.catalogoProcedimentoSaudeId) catalogoMap.set(String(c.catalogoProcedimentoSaudeId), c);
-  });
-
   const contagemProcedimentosFeitos = new Map();
   (procedimentosFeitos || []).forEach((proc) => {
     const id = String(proc.catalogoProcedimentoSaudeId || proc.id || '').trim();
@@ -467,11 +450,6 @@ function renderItensComIntervalo({
     (a, b) => compararCalendario(a.data, b.data),
   );
 
-  const duracaoSemData = poolSemData.reduce((acc, it) => {
-    const c = catalogoMap.get(String(it.catalogoProcedimentoSaudeId || it.catalogoId));
-    return acc + (Number(c?.duracaoMin) || 30);
-  }, 0);
-
   const valorSemData = poolSemData.reduce((acc, it) => acc + (Number(it.valorOrcado) || 0), 0);
 
   return (
@@ -483,7 +461,7 @@ function renderItensComIntervalo({
             <span>Escolhidos, sem data</span>
             <span className="font-semibold normal-case text-slate-400">
               {poolSemData.length} procedimento{poolSemData.length !== 1 ? 's' : ''} ·{' '}
-              {formatarTempoCadeira(duracaoSemData)} de cadeira · {formatValorBrl(valorSemData)}
+              {formatValorBrl(valorSemData)}
             </span>
           </div>
 
@@ -491,7 +469,6 @@ function renderItensComIntervalo({
             {poolSemData.map((item, idx) => {
               const key = itemReactKey(item);
               const isSel = selecionados.has(String(item.id || key));
-              const cat = catalogoMap.get(String(item.catalogoProcedimentoSaudeId || item.catalogoId));
               const vezes = getVezesFeitas(item);
 
               return (
@@ -518,7 +495,6 @@ function renderItensComIntervalo({
                   selecionado={isSel}
                   onToggleSelecao={() => onToggleSelecao?.(String(item.id || key))}
                   vezesFeitas={vezes}
-                  duracaoMin={cat?.duracaoMin}
                 />
               );
             })}
@@ -535,11 +511,6 @@ function renderItensComIntervalo({
 
           <div className="relative pl-4 border-l-2 border-[#00a88e] space-y-4">
             {visitasAgrupadas.map((visita, idx) => {
-              const duracaoVisita = visita.itens.reduce((acc, it) => {
-                const c = catalogoMap.get(String(it.catalogoProcedimentoSaudeId || it.catalogoId));
-                return acc + (Number(c?.duracaoMin) || 30);
-              }, 0);
-
               const todosFinalizados = visita.itens.every((it) => {
                 const s = String(it.statusItem || it.statusItemNome || '').toLowerCase();
                 return s === 'finalizado' || s === 'realizado';
@@ -563,9 +534,6 @@ function renderItensComIntervalo({
                             {String(visita.dataHoraInicio).slice(0, 5)}
                           </span>
                         )}
-                        <span className="text-[11px] text-slate-400">
-                          ({formatarTempoCadeira(duracaoVisita)})
-                        </span>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -600,7 +568,6 @@ function renderItensComIntervalo({
                       {visita.itens.map((item, itemIdx) => {
                         const key = itemReactKey(item);
                         const isSel = selecionados.has(String(item.id || key));
-                        const cat = catalogoMap.get(String(item.catalogoProcedimentoSaudeId || item.catalogoId));
                         const vezes = getVezesFeitas(item);
 
                         return (
@@ -629,7 +596,6 @@ function renderItensComIntervalo({
                             selecionado={isSel}
                             onToggleSelecao={() => onToggleSelecao?.(String(item.id || key))}
                             vezesFeitas={vezes}
-                            duracaoMin={cat?.duracaoMin}
                           />
                         );
                       })}
@@ -2858,14 +2824,6 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
       .reduce((acc, it) => acc + (Number(it.valorOrcado) || 0), 0);
     const valorTotalGeral = valorRealizado + valorAgendado + valorSemData;
 
-    // Tempo de cadeira da próxima visita
-    const tempoProximaVisitaMin = itensProximaData.reduce((acc, it) => {
-      const cat = catalogoOptions.find(
-        (c) => String(c.id) === String(it.catalogoProcedimentoSaudeId || it.catalogoId),
-      );
-      return acc + (Number(cat?.duracaoMinutos || cat?.duracaoPadraoMinutos) || 30);
-    }, 0);
-
     // Formatação de data e idade do paciente
     const rawDataCadastro =
       pacienteData?.createdAt ||
@@ -3082,10 +3040,6 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
                     {itensProximaData.map((it) => it.catalogoNome).join(' + ')}
                   </p>
                   <div className="flex items-center gap-3 text-[11px] text-slate-500">
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3 text-slate-400" />
-                      {tempoProximaVisitaMin} min de cadeira
-                    </span>
                     <span className="font-mono font-medium text-slate-600">
                       {formatValorBrl(
                         itensProximaData.reduce((acc, it) => acc + (Number(it.valorOrcado) || 0), 0),
