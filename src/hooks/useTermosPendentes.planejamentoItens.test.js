@@ -47,4 +47,45 @@ describe('useTermosPendentes — planejamentoItemIds', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(termosApi.resolver.mock.calls).toEqual([[{ pacienteId: 'pac-1', catalogoIds: ['cat-a', 'cat-b'] }]]);
   });
+
+  it('catalogosAvulsosMistos dispara 2ª chamada sem planejamentoItemIds e mescla faltantes', async () => {
+    termosApi.resolver
+      .mockResolvedValueOnce({
+        faltantes: [],
+        termosExigidos: [{ termoId: 't-1', titulo: 'Termo A', vigente: true, assinaturaId: 'ass-1', status: 'VIGENTE' }],
+      })
+      .mockResolvedValueOnce({
+        faltantes: [{ termoId: 't-1', titulo: 'Termo A' }],
+        termosExigidos: [{ termoId: 't-1', titulo: 'Termo A', vigente: false, assinaturaId: null, status: 'AUSENTE' }],
+      });
+    const { result } = renderHook(() =>
+      useTermosPendentes('pac-1', {
+        catalogoIds: ['cat-a'],
+        planejamentoItemIds: ['item-a'],
+        catalogosAvulsosMistos: ['cat-a'],
+        atendimentoId: 'atend-1',
+      }),
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(termosApi.resolver).toHaveBeenCalledTimes(2);
+    expect(termosApi.resolver).toHaveBeenNthCalledWith(1, {
+      pacienteId: 'pac-1',
+      catalogoIds: ['cat-a'],
+      planejamentoItemIds: ['item-a'],
+      atendimentoId: 'atend-1',
+    });
+    expect(termosApi.resolver).toHaveBeenNthCalledWith(2, {
+      pacienteId: 'pac-1',
+      catalogoIds: ['cat-a'],
+      atendimentoId: 'atend-1',
+    });
+    expect(result.current.count).toBe(1);
+    expect(result.current.pendentes).toEqual([{ id: 't-1', titulo: 'Termo A' }]);
+    expect(result.current.resolucao.termosExigidos[0]).toMatchObject({
+      termoId: 't-1',
+      vigente: false,
+      assinaturaId: null,
+      status: 'AUSENTE',
+    });
+  });
 });

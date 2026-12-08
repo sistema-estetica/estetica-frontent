@@ -166,6 +166,7 @@ export function ConsultaHub({
   catalogoIds = [],
   /** Item do plano de cada catálogo, por posição em `catalogoIds` ('' = avulso). */
   planejamentoItemIds = [],
+  catalogosAvulsosMistos = [],
   exigirFilaVinculo = true,
   _nomeProcedimento,
   _atoJaIniciado = false,
@@ -187,6 +188,7 @@ export function ConsultaHub({
   const termosPendentes = useTermosPendentes(paciente?.id, {
     catalogoIds,
     planejamentoItemIds,
+    catalogosAvulsosMistos,
     exigirFilaVinculo,
     chaveRebusca: chaveTermos,
     atendimentoId,

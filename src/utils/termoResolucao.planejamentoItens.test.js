@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { planejamentoItemIdsDaSessao } from './termoResolucao.js';
+import {
+  catalogosAvulsosEmConflitoComPlano,
+  mesclarResolucoesTermos,
+  planejamentoItemIdsDaSessao,
+} from './termoResolucao.js';
 
 describe('planejamentoItemIdsDaSessao', () => {
   it("item de plano sai na posição do catálogo dele; avulso e catálogo sem linha saem ''", () => {
@@ -37,5 +41,67 @@ describe('planejamentoItemIdsDaSessao', () => {
     ['sem catálogos nem sessão', undefined, undefined],
   ])('nenhum de plano devolve [] (%s)', (_nome, catalogoIds, sessao) => {
     expect(planejamentoItemIdsDaSessao(catalogoIds, sessao)).toEqual([]);
+  });
+});
+
+describe('catalogosAvulsosEmConflitoComPlano', () => {
+  it('retorna catálogo que tem item de plano E item avulso sem PF persistido', () => {
+    const sessao = [
+      { catalogoProcedimentoSaudeId: 'cat-a', planejamentoItemId: 'item-a', id: 'pf-1' },
+      { catalogoProcedimentoSaudeId: 'cat-a', isAvulso: true, id: 'cat-a' },
+      { catalogoProcedimentoSaudeId: 'cat-b', planejamentoItemId: 'item-b', id: 'pf-2' },
+    ];
+    expect(catalogosAvulsosEmConflitoComPlano(['cat-a', 'cat-b'], sessao)).toEqual(['cat-a']);
+  });
+
+  it('não retorna conflito quando o item avulso já tem PF persistido na linha', () => {
+    const sessao = [
+      { catalogoProcedimentoSaudeId: 'cat-a', planejamentoItemId: 'item-a', id: 'pf-1' },
+      { catalogoProcedimentoSaudeId: 'cat-a', isAvulso: true, id: 'pf-avulso-2' },
+    ];
+    expect(catalogosAvulsosEmConflitoComPlano(['cat-a'], sessao)).toEqual([]);
+  });
+
+  it('retorna [] quando há apenas plano ou apenas avulso', () => {
+    expect(
+      catalogosAvulsosEmConflitoComPlano(['cat-a'], [{ catalogoId: 'cat-a', planejamentoItemId: 'item-a' }]),
+    ).toEqual([]);
+    expect(
+      catalogosAvulsosEmConflitoComPlano(['cat-a'], [{ catalogoId: 'cat-a', isAvulso: true }]),
+    ).toEqual([]);
+  });
+});
+
+describe('mesclarResolucoesTermos', () => {
+  it('retorna principal inalterada quando avulsaExtra é nula ou sem faltantes', () => {
+    const principal = { faltantes: [], termosExigidos: [{ termoId: 't-1', vigente: true }] };
+    expect(mesclarResolucoesTermos(principal, null)).toBe(principal);
+    expect(mesclarResolucoesTermos(principal, { faltantes: [] })).toBe(principal);
+  });
+
+  it('mescla faltantes sem duplicar e marca termosExigidos correspondentes como AUSENTE', () => {
+    const principal = {
+      faltantes: [{ termoId: 't-0', titulo: 'Termo 0' }],
+      termosExigidos: [
+        { termoId: 't-1', titulo: 'Termo 1', vigente: true, assinaturaId: 'ass-1', status: 'VIGENTE' },
+      ],
+    };
+    const avulsaExtra = {
+      faltantes: [
+        { termoId: 't-0', titulo: 'Termo 0' },
+        { termoId: 't-1', titulo: 'Termo 1' },
+        { termoId: 't-2', titulo: 'Termo 2' },
+      ],
+      termosExigidos: [
+        { termoId: 't-1', titulo: 'Termo 1', vigente: false, assinaturaId: null, status: 'AUSENTE' },
+        { termoId: 't-2', titulo: 'Termo 2', vigente: false, assinaturaId: null, status: 'AUSENTE' },
+      ],
+    };
+    const merged = mesclarResolucoesTermos(principal, avulsaExtra);
+    expect(merged.faltantes.map((f) => f.termoId)).toEqual(['t-0', 't-1', 't-2']);
+    expect(merged.termosExigidos).toEqual([
+      { termoId: 't-1', titulo: 'Termo 1', vigente: false, assinaturaId: null, status: 'AUSENTE' },
+      { termoId: 't-2', titulo: 'Termo 2', vigente: false, assinaturaId: null, status: 'AUSENTE' },
+    ]);
   });
 });
