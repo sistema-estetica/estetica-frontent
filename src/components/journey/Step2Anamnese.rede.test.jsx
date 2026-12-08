@@ -428,8 +428,13 @@ describe("Step2Anamnese rede — carregamento e estado inicial", () => {
     const setStep2Errors = vi.fn();
     montar({ setStep2Errors, savedAnamneseState: SALVO });
     await screen.findByText("Fuma?");
-    const fns = setStep2Errors.mock.calls.map((c) => c[0]);
-    const f = fns.find((x) => typeof x === "function");
+    // O efeito que limpa roda depois que a ficha aparece (mostrarQueixaExpectativas vira false): em máquina lenta
+    // (CI) ele ainda não rodou no findByText. Espera a chamada em vez de ler na hora.
+    let f;
+    await waitFor(() => {
+      f = setStep2Errors.mock.calls.map((c) => c[0]).find((x) => typeof x === "function");
+      expect(typeof f).toBe("function");
+    });
     expect(f({ outro: 1, queixa: true, expectativas: true })).toEqual({
       outro: 1,
       queixa: false,
