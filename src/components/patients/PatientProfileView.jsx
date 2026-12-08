@@ -34,7 +34,7 @@ import {
   latestProcedureOccurredInstantIso,
   patientUltimaVisitaDayFromDto,
 } from '../../utils/patientProfileDerivedDates.js';
-import { nomeDoProcedimentoDaVisita } from '../../utils/patientLastProcedure.js';
+import { nomeDoProcedimentoDaVisita, ROTULO_CONSULTA } from '../../utils/patientLastProcedure.js';
 import { formatarInstante, instanteMs, parseDataCalendario } from '../../utils/datasClinica.js';
 import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
 import { validatePacienteFormBasics } from '../../utils/patientFormValidation';
@@ -577,8 +577,10 @@ export function PatientProfileView({
 
   const ultimaVisitaMeta = useMemo(() => {
     const dias = formatDiasAtrasPtBr(ultimaVisitaIso, fuso, hojeIso);
-    // Nome só de procedimento do MESMO dia da última visita (consulta sem procedimento não herda o de outra).
-    const procName = nomeDoProcedimentoDaVisita(apiProcedures, ultimaVisitaIso, fuso);
+    // Nome só de procedimento do MESMO dia da última visita (consulta sem procedimento vira "Consulta", não herda o de outra).
+    const procName = ultimaVisitaIso
+      ? nomeDoProcedimentoDaVisita(apiProcedures, ultimaVisitaIso, fuso) || ROTULO_CONSULTA
+      : null;
     const parts = [dias, procName].filter(Boolean);
     return parts.length ? parts.join(' · ') : null;
   }, [ultimaVisitaIso, apiProcedures, fuso, hojeIso]);

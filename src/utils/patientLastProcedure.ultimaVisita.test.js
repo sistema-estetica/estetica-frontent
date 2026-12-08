@@ -7,10 +7,14 @@ const FUSO_SP = 'America/Sao_Paulo';
 const procOntem = { id: 'p1', nome: 'Toxina botulínica', horaFim: '2026-12-06T15:00:00Z', statusNome: 'finalizado' };
 
 describe('última visita · nome do procedimento é da MESMA visita da data', () => {
-  it('consulta de hoje sem procedimento: data de hoje e nenhum nome de outra visita', () => {
+  it('consulta de hoje sem procedimento: data de hoje e "Consulta", nunca o nome de outra visita', () => {
     const paciente = { ultimaVinda: '2026-12-07T14:00:00Z', procedures: [procOntem] };
     expect(lastProcedureDateForCard(paciente, FUSO_SP)).toBe('07/12/2026');
-    expect(lastProcedureLabel(paciente, FUSO_SP)).toBe('—');
+    expect(lastProcedureLabel(paciente, FUSO_SP)).toBe('Consulta');
+  });
+
+  it('sem nenhuma visita: "—"', () => {
+    expect(lastProcedureLabel({ ultimaVinda: null, procedures: [] }, FUSO_SP)).toBe('—');
   });
 
   it('procedimento no mesmo dia da última visita: mostra o nome', () => {

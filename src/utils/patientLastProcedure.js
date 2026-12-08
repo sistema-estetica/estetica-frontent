@@ -12,6 +12,9 @@ function msOuZero(iso) {
   return Number.isNaN(ms) ? 0 : ms;
 }
 
+/** Última visita sem procedimento no dia (consulta, avaliação, anamnese…). */
+export const ROTULO_CONSULTA = 'Consulta';
+
 function ehCancelado(proc) {
   return String(proc?.statusNome || proc?.status || '').toLowerCase().includes('cancel');
 }
@@ -49,9 +52,14 @@ function instanteDaUltimaVisita(p) {
   return ultima;
 }
 
-/** Nome para "Última visita: data · nome" — sempre da mesma visita da data (lastProcedureDateForCard). */
+/**
+ * Nome para "Última visita: data · nome" — sempre da mesma visita da data (lastProcedureDateForCard).
+ * Visita sem procedimento no dia → "Consulta"; sem visita → '—'.
+ */
 export function lastProcedureLabel(p, fuso) {
-  return nomeDoProcedimentoDaVisita(p?.procedures, instanteDaUltimaVisita(p), fuso) || '—';
+  const visita = instanteDaUltimaVisita(p);
+  if (!visita) return '—';
+  return nomeDoProcedimentoDaVisita(p?.procedures, visita, fuso) || ROTULO_CONSULTA;
 }
 
 /**
