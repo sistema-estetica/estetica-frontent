@@ -69,7 +69,7 @@ export function PontosResumoPanel({ gruposPontos, gruposSessao, unidadeMedida, i
                 <ul className="space-y-1 pl-5">
                   {(g.pontos || []).map((p) => (
                     <li key={p.localId} className="text-[12px] font-medium text-[#64748b]">
-                      #{p.ordem} · {p.quantidade}{unitSuffix}
+                      #{p.ordem} · {p.quantidade != null && p.quantidade !== '' ? `${p.quantidade}${unitSuffix}` : 'sem dose'}
                     </li>
                   ))}
                 </ul>

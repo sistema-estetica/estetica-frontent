@@ -46,6 +46,8 @@ import { normalizeListaPlanos, enriquecerPlanosComCatalogo } from '../../../util
 import { isItemFinalizado, isItemCancelado } from '../../../utils/planejamentoStatusUi.js';
 import { deduplicarProcedimentosPorCatalogo } from '../../../utils/deduplicarProcedimentosMapa.js';
 import { ehLinhaConsultaSemCatalogo } from '../../consulta/consultaServidor.js';
+import { normalizarDose } from '../../../constants/mapeamentoMarcador.js';
+import { lerRegistrarDose, salvarRegistrarDose } from './preferenciaRegistrarDose.js';
 
 // Padrão estável: `= []` no parâmetro cria lista nova a cada render e re-dispara efeitos que dependem dela.
 const LISTA_VAZIA = [];
@@ -201,11 +203,18 @@ export function MapeamentoFullscreenOverlay({
   const transformWrapperRef = useRef(null);
   const isMdUp = useMediaQuery('(min-width: 768px)');
 
-  const [configMarcacao, setConfigMarcacao] = useState({
+  const [configMarcacao, setConfigMarcacao] = useState(() => ({
     dosePadrao: 1,
     profundidade: '',
     confirmarDose: false,
-  });
+    // "Registrar dose" (padrão ligada). Desligada: o ponto vai sem dose e as doses não aparecem.
+    registrarDose: lerRegistrarDose(),
+  }));
+  const registrarDose = configMarcacao.registrarDose !== false;
+  useEffect(() => {
+    salvarRegistrarDose(registrarDose);
+  }, [registrarDose]);
+  const mostrarDosesNaFoto = registrarDose && mostrarValores;
 
   // Modo controlado (quando os handlers de pontos vêm de fora, ex: MapeamentoFacialPanel / ConsultaRetornoFlow)
   const isControlledMode = typeof propOnAddPonto === 'function';
@@ -673,7 +682,11 @@ export function MapeamentoFullscreenOverlay({
         posX: pontoData.posX,
         posY: pontoData.posY,
         vertices: pontoData.vertices || [],
-        quantidade: pontoData.quantidade != null ? Number(pontoData.quantidade) : (configMarcacao.dosePadrao || 1),
+        quantidade: !registrarDose
+          ? null
+          : pontoData.quantidade != null
+            ? normalizarDose(pontoData.quantidade)
+            : (configMarcacao.dosePadrao || 1),
         tamanho: pontoData.tamanho || tamanhoGlobalPonto,
         tipoGeometria: pontoData.tipoGeometria || (pontoData.vertices?.length > 1 ? 'traco' : 'ponto'),
         catalogoProcedimentoSaudeId: isRealUuid(catId) ? catId : null,
@@ -687,7 +700,7 @@ export function MapeamentoFullscreenOverlay({
       setInternalPontos((prev) => [...prev, novoPonto]);
       setIsDirty(true);
     },
-    [isControlledMode, propOnAddPonto, activeProc, activeCor, tamanhoGlobalPonto, configMarcacao.dosePadrao]
+    [isControlledMode, propOnAddPonto, activeProc, activeCor, tamanhoGlobalPonto, configMarcacao.dosePadrao, registrarDose]
   );
 
   const handleEditarPonto = useCallback(
@@ -1009,7 +1022,7 @@ export function MapeamentoFullscreenOverlay({
           return {
             anguloFotoCodigo: anguloCanonico,
             tipoGeometria: pt.tipoGeometria || (pt.vertices?.length > 1 ? 'traco' : 'ponto'),
-            quantidade: pt.quantidade != null ? Number(pt.quantidade) : 1,
+            quantidade: normalizarDose(pt.quantidade),
             tamanho: pt.tamanho != null ? Number(pt.tamanho) : 1,
             procedimentoIndex: procIndex >= 0 ? procIndex : 0,
             catalogoProcedimentoSaudeId: ptCatId,
@@ -1261,7 +1274,7 @@ export function MapeamentoFullscreenOverlay({
         setModo={setModo}
         tamanho={tamanhoGlobalPonto}
         setTamanho={setTamanhoGlobalPonto}
-        mostrarValores={mostrarValores}
+        mostrarValores={mostrarDosesNaFoto}
         onToggleMostrarValores={() => setMostrarValores((v) => !v)}
         onDesfazerUltimo={handleDesfazerUltimo}
         onOpenResumo={() => setResumoModalOpen(true)}
@@ -1365,8 +1378,8 @@ export function MapeamentoFullscreenOverlay({
         <AssistiveTouchToolbar
           modo={modo}
           setModo={setModo}
-          mostrarDoses={mostrarValores}
-          setMostrarDoses={setMostrarValores}
+          mostrarDoses={mostrarDosesNaFoto}
+          setMostrarDoses={registrarDose ? setMostrarValores : undefined}
           onUndo={handleDesfazerUltimo}
           canUndo={countPontosTotal > 0}
           activeCor={activeCor}
@@ -1414,7 +1427,7 @@ export function MapeamentoFullscreenOverlay({
           externalModo={modo}
           onModoChange={setModo}
           configMarcacao={configMarcacao}
-          mostrarValores={mostrarValores}
+          mostrarValores={mostrarDosesNaFoto}
           desenhoBloqueado={Boolean(scope === 'procedure' && (execucaoBloqueadaPorTermos || termosValidando))}
           onDesenhoBloqueadoClick={() =>
             toast.warning(

@@ -419,7 +419,8 @@ export function AssistiveTouchToolbar({
             </span>
           </div>
 
-          {/* 6. Alternar Doses (Eye / EyeOff) */}
+          {/* 6. Alternar Doses (Eye / EyeOff) — some quando "Registrar dose" está desligado (sem setter) */}
+          {setMostrarDoses ? (
           <div className="relative group">
             <button
               type="button"
@@ -439,6 +440,7 @@ export function AssistiveTouchToolbar({
               {mostrarDoses ? 'Ocultar Doses (D)' : 'Mostrar Doses (D)'}
             </span>
           </div>
+          ) : null}
         </div>
       )}
 

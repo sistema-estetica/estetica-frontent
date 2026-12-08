@@ -196,7 +196,7 @@ export function MapaMarcacoesOverlay({
                   </div>
                   <div className="w-2 h-2 rotate-45 bg-slate-900 border-r border-b border-slate-700/90 -mt-1" />
                 </div>
-              ) : showDoses ? (
+              ) : showDoses && p.quantidade != null && p.quantidade !== '' ? (
                 <span
                   className="pointer-events-none absolute bottom-[calc(100%+5px)] left-1/2 -translate-x-1/2 whitespace-nowrap rounded px-2 py-1 text-[14px] font-medium leading-none text-white shadow-sm select-none"
                   style={{ backgroundColor: cor }}

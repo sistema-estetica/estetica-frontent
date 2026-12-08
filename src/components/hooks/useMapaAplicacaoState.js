@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import {
+  normalizarDose,
   normalizeTamanho,
   TAMANHO_DEFAULT,
 } from '../../constants/mapeamentoMarcador.js';
@@ -220,8 +221,9 @@ export function useMapaAplicacaoState() {
     ) => {
       const vista = String(vistaCodigo || vistaAtual || '').trim();
       if (!vista) return false;
-      const qty = Number(quantidade);
-      if (!Number.isFinite(qty) || qty <= 0) return false;
+      // Sem dose (null) é válido: ponto marcado só no local. Dose informada precisa ser > 0.
+      const qty = normalizarDose(quantidade);
+      if (quantidade != null && quantidade !== '' && qty == null) return false;
 
       const catId = catalogoProcedimentoSaudeId || catalogoId || null;
 
@@ -418,7 +420,7 @@ export function useMapaAplicacaoState() {
           localId: nextLocalId(),
           posX: Number(p.posX),
           posY: Number(p.posY),
-          quantidade: Number(p.quantidade),
+          quantidade: normalizarDose(p.quantidade),
           tamanho: normalizeTamanho(p.tamanho ?? TAMANHO_DEFAULT),
           regiaoFacial: p.regiaoFacial != null ? String(p.regiaoFacial) : undefined,
           ordem: idx + 1,

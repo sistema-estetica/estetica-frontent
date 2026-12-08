@@ -23,8 +23,19 @@ export function markerSizePx(tamanho) {
 /** Sufixo de unidade na etiqueta do marcador (catálogo futuro pode substituir). */
 export const UNIDADE_PADRAO = 'u';
 
-/** Ex.: 1.5 → "1.5 UI", 2 → "2u". Unidade opcional (catálogo). */
+/**
+ * Dose do ponto: número positivo, ou null quando o ponto foi marcado sem dose
+ * (preferência "Registrar dose" desligada). Vazio, zero ou inválido → null.
+ */
+export function normalizarDose(quantidade) {
+  if (quantidade == null || quantidade === '') return null;
+  const n = Number(quantidade);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Ex.: 1.5 → "1.5 UI", 2 → "2u". Unidade opcional (catálogo). Sem dose → "sem dose". */
 export function formatQuantidadeEtiqueta(quantidade, unidadeMedida = UNIDADE_PADRAO) {
+  if (quantidade == null || quantidade === '') return 'sem dose';
   const n = Number(quantidade);
   const unit = String(unidadeMedida || UNIDADE_PADRAO).trim() || UNIDADE_PADRAO;
   if (!Number.isFinite(n) || n <= 0) return `0 ${unit}`;

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import {
+  normalizarDose,
   normalizeTamanho,
   TAMANHO_DEFAULT,
 } from '../../constants/mapeamentoMarcador.js';
@@ -18,7 +19,7 @@ export function mapApiPontoToLocal(apiPonto, ordem) {
     localId: nextLocalId(),
     posX: Number(p.posX), // fallback legado
     posY: Number(p.posY), // fallback legado
-    quantidade: Number(p.quantidade),
+    quantidade: normalizarDose(p.quantidade),
     tamanho: normalizeTamanho(p.tamanho),
     ordem: Number(ordem) || 1,
     tipoGeometria: p.tipoGeometria || 'ponto',
@@ -102,8 +103,9 @@ export function useMapeamentoFacialState() {
       const catId = String(procedimentoArmado.id).trim();
       const vista = String(vistaCodigo || vistaAtual || '').trim();
       if (!vista) return false;
-      const qty = Number(quantidade);
-      if (!Number.isFinite(qty) || qty <= 0) return false;
+      // Sem dose (null) é válido: ponto marcado só no local. Dose informada precisa ser > 0.
+      const qty = normalizarDose(quantidade);
+      if (quantidade != null && quantidade !== '' && qty == null) return false;
 
       setPlanoPorProcedimento((prev) => {
         const next = { ...prev };
