@@ -1,4 +1,4 @@
-import { normalizeTamanho } from '../constants/mapeamentoMarcador.js';
+import { normalizarDose, normalizeTamanho } from '../constants/mapeamentoMarcador.js';
 import { pacientesGaleriaApi, planejamentosApi, mapasApi } from '../services/api.js';
 import {
   formatGaleriaLegendaForUpload,
@@ -12,7 +12,7 @@ function toApiPonto(p, fotoGaleriaId) {
   const row = {
     posX: p.posX != null ? Number(p.posX) : undefined,
     posY: p.posY != null ? Number(p.posY) : undefined,
-    quantidade: Number(p.quantidade),
+    quantidade: normalizarDose(p.quantidade),
     tamanho: normalizeTamanho(p.tamanho),
     tipoGeometria: p.tipoGeometria || 'ponto',
     vertices: Array.isArray(p.vertices) ? p.vertices.map(v => ({ posX: Number(v.posX || v.x), posY: Number(v.posY || v.y) })) : []

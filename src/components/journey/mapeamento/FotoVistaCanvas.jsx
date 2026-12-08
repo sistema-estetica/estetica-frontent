@@ -335,16 +335,18 @@ export function FotoVistaCanvasCore({
   const handlePointerUpOrCancel = (e) => {
     dedosAtivosRef.current.delete(e.pointerId);
     if (readOnly) return;
+    // "Registrar dose" desligado: marca só o local, sem dose e sem abrir a janela da dose.
+    const semDose = configMarcacao?.registrarDose === false;
 
     const pendente = pontoPendenteRef.current;
     if (pendente && pendente.pointerId === e.pointerId && modo === 'ponto') {
       pontoPendenteRef.current = null;
       const { coords } = pendente;
-      if (configMarcacao?.confirmarDose === false) {
+      if (configMarcacao?.confirmarDose === false || semDose) {
         const catId = procedimentoArmado?.catalogoProcedimentoSaudeId || procedimentoArmado?.catalogoId || procedimentoArmado?.id;
         onAddPonto?.(vistaAtual, {
           ...coords,
-          quantidade: configMarcacao.dosePadrao || 1,
+          quantidade: semDose ? null : configMarcacao.dosePadrao || 1,
           tamanho: tamanhoGlobalPonto,
           profundidade: configMarcacao.profundidade ? Number(configMarcacao.profundidade) : undefined,
           tipoGeometria: 'ponto',
@@ -370,11 +372,11 @@ export function FotoVistaCanvasCore({
       // RDP para simplificar. 0.5 de tolerância (em %).
       const simplified = simplifyCurveRDP(finalVertices, 0.5);
       if (simplified.length > 1) {
-        if (configMarcacao?.confirmarDose === false) {
+        if (configMarcacao?.confirmarDose === false || semDose) {
           const catId = procedimentoArmado?.catalogoProcedimentoSaudeId || procedimentoArmado?.catalogoId || procedimentoArmado?.id;
           onAddPonto?.(vistaAtual, {
             vertices: simplified,
-            quantidade: configMarcacao.dosePadrao || 1,
+            quantidade: semDose ? null : configMarcacao.dosePadrao || 1,
             tamanho: tamanhoGlobalPonto,
             tipoGeometria: 'traco',
             catalogoId: catId,

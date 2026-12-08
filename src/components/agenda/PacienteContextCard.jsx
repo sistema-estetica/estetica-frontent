@@ -30,7 +30,7 @@ export function PacienteContextCard({
   const telefone = patient?.telefone || fallbackTelefone || '';
   const { fuso } = useFusoClinica();
   const ultimaData = patient ? lastProcedureDateForCard(patient, fuso) : '—';
-  const ultimoProc = patient ? lastProcedureLabel(patient) : '—';
+  const ultimoProc = patient ? lastProcedureLabel(patient, fuso) : '—';
   const allergy = patient ? allergyAlertText(patient) : null;
   const anamneseVencida = Boolean(patient?.anamneseDesatualizada);
 
@@ -68,7 +68,8 @@ export function PacienteContextCard({
             <p className="truncate text-[12px] font-medium text-gray-500">{telefone}</p>
           ) : null}
           <p className="mt-1 text-[11px] font-medium text-gray-500">
-            Última visita: {ultimaData} · {ultimoProc}
+            Última visita: {ultimaData}
+            {ultimoProc !== '—' ? ` · ${ultimoProc}` : null}
           </p>
           {(allergy || anamneseVencida) && (
             <div className="mt-2 flex flex-wrap gap-1.5">

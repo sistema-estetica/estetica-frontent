@@ -577,7 +577,9 @@ export function PlanoFotoLightbox({
                           >
                             <span>Ponto #{pt.ordemPonto}</span>
                             <span className="text-slate-400">·</span>
-                            <span className="font-semibold">{pt.quantidade} {pt.unidadeMedida}</span>
+                            <span className="font-semibold">
+                              {pt.quantidade != null && pt.quantidade !== '' ? `${pt.quantidade} ${pt.unidadeMedida || ''}`.trim() : 'sem dose'}
+                            </span>
                           </button>
                         );
                       })}

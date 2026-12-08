@@ -1,7 +1,9 @@
 import {
+  diaDoValorData,
   formatCartaoDiaPtBr,
   latestProcedureOccurredInstantIso,
   patientUltimaVisitaDayFromDto,
+  procedureOccurredInstantIso,
 } from './patientProfileDerivedDates.js';
 import { instanteMs } from './datasClinica.js';
 
@@ -10,17 +12,54 @@ function msOuZero(iso) {
   return Number.isNaN(ms) ? 0 : ms;
 }
 
-export function lastProcedureLabel(p) {
-  const procs = Array.isArray(p?.procedures) ? p.procedures : [];
-  if (!procs.length) return '—';
-  const sorted = [...procs].sort((a, b) => {
-    const ta = msOuZero(latestProcedureOccurredInstantIso([a]));
-    const tb = msOuZero(latestProcedureOccurredInstantIso([b]));
-    return tb - ta;
-  });
-  const last = sorted[0] || procs[procs.length - 1];
-  const n = last?.nome || last?.nomeProcedimento;
-  return n ? String(n) : '—';
+/** Última visita sem procedimento no dia (consulta, avaliação, anamnese…). */
+export const ROTULO_CONSULTA = 'Consulta';
+
+function ehCancelado(proc) {
+  return String(proc?.statusNome || proc?.status || '').toLowerCase().includes('cancel');
+}
+
+/**
+ * Nome do procedimento da ÚLTIMA VISITA: só um procedimento (não cancelado) do mesmo dia da visita,
+ * no calendário da clínica. A data vem do servidor (consulta com conteúdo OU procedimento) e pode ser de
+ * uma consulta sem procedimento; nesse caso não há nome — nunca o de outra visita.
+ * @returns {string | null}
+ */
+export function nomeDoProcedimentoDaVisita(procedures, visitaIso, fuso) {
+  const diaVisita = diaDoValorData(visitaIso, fuso);
+  if (!diaVisita) return null;
+  let melhor = null;
+  let melhorMs = -Infinity;
+  for (const proc of Array.isArray(procedures) ? procedures : []) {
+    if (ehCancelado(proc)) continue;
+    const iso = procedureOccurredInstantIso(proc);
+    if (!iso || diaDoValorData(iso, fuso) !== diaVisita) continue;
+    const ms = msOuZero(iso);
+    if (ms > melhorMs) {
+      melhorMs = ms;
+      melhor = proc;
+    }
+  }
+  const n = melhor?.procedimentoNome || melhor?.nome || melhor?.nomeProcedimento;
+  return n ? String(n) : null;
+}
+
+/** Instante da última visita: o mais recente entre ultimaVinda do DTO e os procedimentos. */
+function instanteDaUltimaVisita(p) {
+  const isoProcs = latestProcedureOccurredInstantIso(p?.procedures || []);
+  const ultima = p?.ultimaVinda != null && String(p.ultimaVinda).trim() !== '' ? p.ultimaVinda : null;
+  if (isoProcs && msOuZero(isoProcs) >= msOuZero(ultima)) return isoProcs;
+  return ultima;
+}
+
+/**
+ * Nome para "Última visita: data · nome" — sempre da mesma visita da data (lastProcedureDateForCard).
+ * Visita sem procedimento no dia → "Consulta"; sem visita → '—'.
+ */
+export function lastProcedureLabel(p, fuso) {
+  const visita = instanteDaUltimaVisita(p);
+  if (!visita) return '—';
+  return nomeDoProcedimentoDaVisita(p?.procedures, visita, fuso) || ROTULO_CONSULTA;
 }
 
 /**

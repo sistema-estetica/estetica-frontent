@@ -1,12 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import '@fontsource/cormorant-garamond/latin-600.css';
-import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Menu } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { usePapelExibicao } from '../../contexts/PreviaAcessoContext';
-import { ClinicaIdentityBlock } from './ClinicaIdentityBlock.jsx';
-import { UsuarioIdentityCard, UsuarioAvatarInner } from './UsuarioIdentityCard.jsx';
 import { ProcediSymbol } from './ProcediSymbol.jsx';
-import { resolveIdentity } from './identityDisplay';
 import { gruposVisiveis } from './navGrupos';
 
 const FOCO = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-accent';
@@ -105,43 +102,6 @@ function NavGruposAbertos({ grupos, fechados, alternar, activeView, irParaTela, 
   );
 }
 
-/** Menu sem grupos (identidadeNoHeader falso): trilho de icones, ou lista com rotulo. */
-function NavLegado({ itens, activeView, irParaTela, trilho = false, pendenciasEquipe }) {
-  return (
-    <nav className={trilho ? 'flex flex-1 flex-col gap-2 px-1 pt-1' : 'flex flex-1 flex-col space-y-2 px-2 lg:px-4'}>
-      {itens.map((item) => {
-        const NavIcon = item.icon;
-        const ativo = activeView === item.view;
-        return (
-          <button
-            key={item.view}
-            type="button"
-            title={item.label}
-            aria-label={trilho ? undefined : nomeItem(item, pendenciasEquipe)}
-            onClick={() => irParaTela(item.view)}
-            className={
-              trilho
-                ? `mx-auto flex h-10 w-10 items-center justify-center rounded-xl transition-all ${
-                    ativo
-                      ? 'bg-emerald-50 text-app-accent-deep shadow-sm ring-1 ring-emerald-200/60'
-                      : 'text-[#64748b] hover:bg-app-nav-hover active:bg-app-nav-active hover:text-app-accent-deep'
-                  }`
-                : `flex min-h-[44px] w-full items-center gap-3 rounded-xl pl-2 pr-4 py-3 text-left text-[14px] font-semibold transition-all border-l-2 ${
-                    ativo
-                      ? 'border-l-app-accent bg-emerald-50 text-app-accent-deep'
-                      : 'border-l-transparent bg-white text-[#64748b] hover:bg-app-nav-hover active:bg-app-nav-active hover:text-app-accent-deep'
-                  }`
-            }
-          >
-            <NavIcon className="h-5 w-5 shrink-0" strokeWidth={2} />
-            {!trilho && <span>{item.label}</span>}
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
-
 const DESKTOP_COLLAPSED_KEY = 'procedi.sidebar.desktopCollapsed';
 
 function readDesktopCollapsed() {
@@ -154,20 +114,13 @@ function readDesktopCollapsed() {
 }
 
 /**
+ * Menu lateral único do sistema: o mesmo em todas as telas autenticadas, inclusive no hub de atendimento.
+ * A identidade (clínica e usuário) fica no GlobalHeader; nas telas sem ele (consulta) ela não aparece aqui.
  * @param {{
  *   activeView: string,
  *   irParaTela: (v: string) => void,
  *   handleLogout: () => void,
- *   authUser?: object,
  *   onRailWidthPxChange?: (px: number) => void,
- *   clinicaNome?: string,
- *   clinicaLogoUrl?: string,
- *   perfilNomeCompleto?: string,
- *   perfilApelido?: string,
- *   perfilFotoUrl?: string,
- *   onOpenClinicaSettings?: () => void,
- *   onOpenPerfilSettings?: () => void,
- *   identidadeNoHeader?: boolean,
  *   pendenciasEquipe?: number,
  * }} props
  */
@@ -175,35 +128,15 @@ export function Sidebar({
   activeView,
   irParaTela,
   handleLogout,
-  authUser,
   onRailWidthPxChange,
-  clinicaNome,
-  clinicaLogoUrl,
-  perfilNomeCompleto,
-  perfilApelido,
-  perfilFotoUrl,
-  onOpenClinicaSettings,
-  onOpenPerfilSettings,
-  identidadeNoHeader = false,
   pendenciasEquipe = 0,
 }) {
-  const { tituloClinica, clinicaLogoResolved, displayName, shortName, perfilFotoResolved, roleLabel } =
-    resolveIdentity({
-      clinicaNome,
-      clinicaLogoUrl,
-      perfilNomeCompleto,
-      perfilApelido,
-      perfilFotoUrl,
-      authUser,
-    });
   const isTabletSidebar = useMediaQuery('(min-width: 768px) and (max-width: 1023px)');
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [tabletExpanded, setTabletExpanded] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(readDesktopCollapsed);
   const papel = usePapelExibicao();
-  const { canSeeConfig } = papel;
   const grupos = gruposVisiveis(papel);
-  const visibleNavItems = grupos.flatMap((g) => g.itens);
   const [fechados, setFechados] = useState({});
   const alternarGrupo = (id) => setFechados((f) => ({ ...f, [id]: !f[id] }));
 
@@ -243,7 +176,7 @@ export function Sidebar({
     if (isDesktop) setDesktopCollapsed(false);
   };
 
-  const mostrarBotaoFio = identidadeNoHeader && (isDesktop || isTabletSidebar);
+  const mostrarBotaoFio = isDesktop || isTabletSidebar;
   const alternarMenu = () => {
     if (narrowRail) openRailWide();
     else if (isDesktop) setDesktopCollapsed(true);
@@ -255,26 +188,6 @@ export function Sidebar({
       <span className="procedi-marca-simbolo"><ProcediSymbol viewBox="8.5 1.5 15 29" className="h-[42px] w-[21.7px] shrink-0" /></span>
       <span className="procedi-marca-nome font-brand">Procedi</span>
     </div>
-  );
-  const clinica = (variant) => (
-    <ClinicaIdentityBlock
-      variant={variant}
-      tituloClinica={tituloClinica}
-      clinicaLogoResolved={clinicaLogoResolved}
-      canSeeConfig={canSeeConfig}
-      onOpenClinicaSettings={onOpenClinicaSettings}
-    />
-  );
-  const usuario = (
-    <UsuarioIdentityCard
-      variant="sidebar"
-      displayName={displayName}
-      shortName={shortName}
-      perfilFotoResolved={perfilFotoResolved}
-      roleLabel={roleLabel}
-      canSeeConfig={canSeeConfig}
-      onOpenPerfilSettings={onOpenPerfilSettings}
-    />
   );
   const propsNav = { grupos, activeView, irParaTela, pendenciasEquipe };
   const abertos = <NavGruposAbertos {...propsNav} fechados={fechados} alternar={alternarGrupo} />;
@@ -290,52 +203,20 @@ export function Sidebar({
       </button>
     </div>
   );
-  const botaoRecolher = (aoClicar, classe) => (
-    <button type="button" onClick={aoClicar} className={classe} aria-label="Recolher menu" title="Recolher">
-      <ChevronLeft className="h-5 w-5 shrink-0" strokeWidth={2.25} />
-    </button>
-  );
-  const avatarTrilho = (
-    <div className="flex justify-center py-3" data-testid="sidebar-rail-avatar">
-      {canSeeConfig || onOpenPerfilSettings ? (
-        <button
-          type="button"
-          onClick={() => onOpenPerfilSettings?.()}
-          className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#00a88e] text-sm font-bold text-white transition-opacity duration-200 hover:opacity-95"
-          title={displayName}
-          aria-label="Abrir perfil do profissional"
-        >
-          <UsuarioAvatarInner perfilFotoResolved={perfilFotoResolved} displayName={displayName} />
-        </button>
-      ) : (
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#00a88e] text-sm font-bold text-white" title={displayName}>
-          <UsuarioAvatarInner perfilFotoResolved={perfilFotoResolved} displayName={displayName} />
-        </span>
-      )}
-    </div>
-  );
-
   const trilho = (
     <>
-      <div className={identidadeNoHeader ? 'procedi-marca procedi-marca--recolhida w-full' : 'flex w-full flex-col items-center border-b border-app-border pb-2 pt-1 transition-opacity duration-200'}>
+      <div className="procedi-marca procedi-marca--recolhida w-full">
         <button
           type="button"
           onClick={openRailWide}
-          className={identidadeNoHeader
-            ? `flex h-full w-full items-center justify-center ${FOCO}`
-            : `mx-auto mt-3 flex h-10 w-10 toque:h-11 toque:w-11 items-center justify-center rounded-xl text-[#64748b] transition-all hover:bg-app-nav-hover active:bg-app-nav-active hover:text-app-accent-deep ${FOCO}`}
+          className={`flex h-full w-full items-center justify-center ${FOCO}`}
           aria-label="Expandir menu"
           title="Menu"
         >
-          {identidadeNoHeader ? (
-            <span className="procedi-marca-simbolo"><ProcediSymbol viewBox="8.5 1.5 15 29" className="h-[30px] w-[15.5px] shrink-0" /></span>
-          ) : (
-            <Menu className="h-5 w-5 shrink-0" strokeWidth={2.25} />
-          )}
+          <span className="procedi-marca-simbolo"><ProcediSymbol viewBox="8.5 1.5 15 29" className="h-[30px] w-[15.5px] shrink-0" /></span>
         </button>
       </div>
-      {!identidadeNoHeader && avatarTrilho}
-      {identidadeNoHeader ? <NavTrilhoAgrupado {...propsNav} /> : <NavLegado itens={visibleNavItems} activeView={activeView} irParaTela={irParaTela} trilho />}
+      <NavTrilhoAgrupado {...propsNav} />
       <div className="mt-auto border-t border-app-border p-3">
         <button
           type="button"
@@ -351,37 +232,16 @@ export function Sidebar({
 
   const desktopAberto = (
     <>
-      <div className={identidadeNoHeader ? 'procedi-marca' : 'flex items-center gap-2 border-b border-app-border p-4 pl-4 pr-3 transition-opacity duration-200'}>
-        {identidadeNoHeader ? marca('sidebar-brand') : clinica('sidebar-desktop')}
-        {!identidadeNoHeader &&
-          botaoRecolher(
-            () => setDesktopCollapsed(true),
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-app-border text-[#64748b] transition-all hover:bg-app-nav-hover active:bg-app-nav-active hover:text-app-accent-deep',
-          )}
-      </div>
-      {!identidadeNoHeader && usuario}
-      {identidadeNoHeader ? abertos : <NavLegado itens={visibleNavItems} activeView={activeView} irParaTela={irParaTela} />}
+      <div className="procedi-marca">{marca('sidebar-brand')}</div>
+      {abertos}
       {sairAberto}
     </>
   );
 
   const tabletAberto = (
     <>
-      <div className={identidadeNoHeader ? 'procedi-marca w-full' : 'flex w-full items-center gap-2 border-b border-app-border px-4 pt-3'}>
-        {identidadeNoHeader
-          ? marca('sidebar-tablet-brand')
-          : botaoRecolher(
-              () => setTabletExpanded(false),
-              `flex h-10 w-10 toque:h-11 toque:w-11 shrink-0 items-center justify-center rounded-xl text-[#64748b] transition-all hover:bg-app-nav-hover active:bg-app-nav-active hover:text-app-accent-deep ${FOCO}`,
-            )}
-      </div>
-      {!identidadeNoHeader && (
-        <>
-          {clinica('sidebar-tablet')}
-          {usuario}
-        </>
-      )}
-      {identidadeNoHeader ? abertos : <NavLegado itens={visibleNavItems} activeView={activeView} irParaTela={irParaTela} pendenciasEquipe={pendenciasEquipe} />}
+      <div className="procedi-marca w-full">{marca('sidebar-tablet-brand')}</div>
+      {abertos}
       {sairAberto}
     </>
   );
@@ -411,7 +271,7 @@ export function Sidebar({
           </button>
         ) : null}
         <aside
-          className={`relative flex h-full w-full flex-col overflow-hidden border-r border-app-border ${identidadeNoHeader ? 'procedi-menu-fundo' : 'bg-white'} shadow-app-sidebar`}
+          className={`relative flex h-full w-full flex-col overflow-hidden border-r border-app-border procedi-menu-fundo shadow-app-sidebar`}
         >
           {narrowRail && trilho}
           {!narrowRail && isDesktop && desktopAberto}
