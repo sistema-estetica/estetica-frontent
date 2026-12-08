@@ -121,7 +121,7 @@ const PATIENT_CARD_MAX_STATUS_BADGES = 3;
 function PatientListCard({ patient, selected, onSelect, getPatientInitials }) {
   const { fuso } = useFusoClinica();
   const clinical = hasClinicalAlert(patient);
-  const lastProc = lastProcedureLabel(patient);
+  const lastProc = lastProcedureLabel(patient, fuso);
   const lastProcDate = lastProcedureDateForCard(patient, fuso);
   const cardStatuses = getPatientCardStatuses(patient, fuso);
   const visibleStatuses = cardStatuses.slice(0, PATIENT_CARD_MAX_STATUS_BADGES);
