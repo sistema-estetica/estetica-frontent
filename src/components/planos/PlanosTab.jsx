@@ -42,10 +42,12 @@ import {
   isItemAgendado,
   isItemPendente,
   isItemFinalizado,
+  isItemCancelado,
 } from '../../utils/planejamentoStatusUi.js';
 import {
   calcSessoesPlano,
   dataReferenciaHistorico,
+  progressoSessoesPlano,
   motivoEncerramentoPlano,
 } from '../../utils/planejamentoProfileMetrics.js';
 import { usePlanosPaciente } from './usePlanosPaciente.js';
@@ -731,7 +733,8 @@ function PlanoCard({
               </>
             )}
           </div>
-          <ProgressBar progresso={plano.progresso} />
+          {/* Progresso contado na tela para incluir os retornos; o do servidor conta só itens. */}
+          <ProgressBar progresso={itens.length > 0 ? progressoSessoesPlano(itens) : plano.progresso} />
         </div>
 
         <div className="flex items-center gap-2.5 self-end sm:self-auto">
@@ -986,7 +989,7 @@ function PlanoAtivoProfileCard({
               Procedimentos
             </p>
             <p className="mt-1 font-display text-[20px] font-extrabold tabular-nums text-ink-900">
-              {total}
+              {itens.filter((i) => !isItemCancelado(i?.statusItem ?? i?.statusItemNome)).length}
             </p>
           </div>
           <div>
