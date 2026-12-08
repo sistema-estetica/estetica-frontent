@@ -110,7 +110,11 @@ describe("PerfilProfissionalPanel em StrictMode: o carregando desliga", () => {
     const repetir = screen.getByRole("button", { name: "Tentar novamente" });
     fireEvent.click(repetir);
 
-    expect(await campoNome()).toHaveValue("Maria Souza");
+    // Ao tentar de novo, o formulário aparece vazio e é preenchido quando a resposta chega:
+    // espera o valor, não só o campo (com a suíte carregada o campo vinha antes do dado).
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Nome completo/)).toHaveValue("Maria Souza"),
+    );
     expect(carregando()).toBeNull();
     expect(dado.ler).toHaveBeenCalledTimes(2);
   });
