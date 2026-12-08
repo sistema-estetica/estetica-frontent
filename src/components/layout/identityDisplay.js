@@ -47,7 +47,7 @@ export function resolveIdentity({
   authUser,
 } = {}) {
   const tituloClinica =
-    (typeof clinicaNome === 'string' && clinicaNome.trim()) || 'Procedi';
+    (typeof clinicaNome === 'string' && clinicaNome.trim()) || 'Esteli';
   const clinicaLogoResolved =
     clinicaLogoUrl && String(clinicaLogoUrl).trim() ? clinicaLogoDisplaySrc(clinicaLogoUrl) : '';
   const displayName =

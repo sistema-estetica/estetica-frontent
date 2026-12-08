@@ -474,7 +474,7 @@ describe("Step3Termos — recusa e próximo termo", () => {
       "PROFISSIONAL",
       "Dra",
       "Profissional · Registro/CPF: 1",
-      "Procedi · Termo de Consentimento Informado",
+      "Esteli · Termo de Consentimento Informado",
       "Página 1 de 1",
     ]);
     expect(folhas.some((f) => f.op === "addImage")).toBe(false);

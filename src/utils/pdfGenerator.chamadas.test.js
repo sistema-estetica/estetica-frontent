@@ -105,7 +105,7 @@ describe("generateTermoPdf", () => {
       "PROFISSIONAL",
       "Dra Lua",
       "Profissional · Registro/CPF: 1",
-      "Procedi · Termo de Consentimento Informado",
+      "Esteli · Termo de Consentimento Informado",
       "Página 1 de 1",
     ]);
   });
@@ -121,7 +121,7 @@ describe("generateTermoPdf", () => {
 
     const linhas = textos();
     expect(linhas).toContain("TERMO DE CONSENTIMENTO LGPD");
-    expect(linhas).toContain("Procedi · Termo de Consentimento (continuação)");
+    expect(linhas).toContain("Esteli · Termo de Consentimento (continuação)");
     expect(linhas).toContain("Página 1 de 2");
     expect(linhas).toContain("Página 2 de 2");
   });

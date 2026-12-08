@@ -374,7 +374,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
   const [sidebarRailWidthPx, setSidebarRailWidthPx] = useState(220);
   const { pendencias: pendenciasEquipe, recarregar: recarregarPendencias } = usePendenciasEquipe(Boolean(canSeeConfigEquipe && authSessionReady));
   const [clinicaInfo, setClinicaInfo] = useState({
-    nome: 'Procedi',
+    nome: 'Esteli',
     logoUrl: '',
   });
   const recarregarClinicaGenerationRef = useRef(0);

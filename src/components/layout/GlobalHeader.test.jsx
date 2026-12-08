@@ -54,7 +54,7 @@ describe('cabeçalho e o trecho da página', () => {
 
     const trecho = within(screen.getByRole('banner')).getByTestId(ID_DO_TRECHO);
     expect(trecho).toHaveTextContent('Agenda do dia');
-    expect(screen.queryByText('Procedi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Esteli')).not.toBeInTheDocument();
   });
 
   it('sem pageSlot não sobra nem a caixa nem o divisor', () => {
@@ -80,11 +80,11 @@ describe('cabeçalho e o trecho da página', () => {
 });
 
 describe('GlobalHeader com identidade', () => {
-  it('a marca Procedi não aparece no header', () => {
+  it('a marca Esteli não aparece no header', () => {
     render(<GlobalHeader activeView="pacientes" clinicaNome="Clínica Teste" />);
 
     expect(screen.queryByTestId('global-header-brand')).not.toBeInTheDocument();
-    expect(screen.queryByText('Procedi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Esteli')).not.toBeInTheDocument();
   });
 
   it('mostra o bloco da clínica em todas as larguras, com logo de 36px e 40px a partir de lg', () => {

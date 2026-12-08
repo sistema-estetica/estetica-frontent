@@ -40,7 +40,7 @@ describe('MobileNavigation', () => {
     const d = await abrir();
     expect(d.parentElement.parentElement).toBe(document.body);
     expect(d).toHaveAttribute('aria-modal', 'true');
-    for (const t of ['Dia a dia', 'Gestão', 'Sistema', 'Procedi']) expect(screen.getByText(t)).toBeInTheDocument();
+    for (const t of ['Dia a dia', 'Gestão', 'Sistema', 'Esteli']) expect(screen.getByText(t)).toBeInTheDocument();
   });
 
   it('4) sem equipe nem auditoria, o grupo Gestão some', async () => {
@@ -155,7 +155,7 @@ describe('MobileNavigation: onda 1 (itens 1 e 2)', () => {
     montar();
     const d = await abrir();
     expect(d).toHaveClass('procedi-menu-fundo');
-    const nome = screen.getByText('Procedi');
+    const nome = screen.getByText('Esteli');
     expect(nome).toHaveClass('procedi-marca-nome', 'font-brand');
     const topo = nome.closest('.procedi-marca');
     expect(topo).not.toBeNull();

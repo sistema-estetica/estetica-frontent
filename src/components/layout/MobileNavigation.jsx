@@ -101,7 +101,7 @@ export function MobileNavigation({ activeView, irParaTela, onLogout, pendenciasE
         <div className="procedi-marca justify-between">
           <span className="flex items-center gap-3">
             <span className="procedi-marca-simbolo"><ProcediSymbol viewBox="8.5 1.5 15 29" className="h-[42px] w-[21.7px] shrink-0" /></span>
-            <span className="procedi-marca-nome font-brand">Procedi</span>
+            <span className="procedi-marca-nome font-brand">Esteli</span>
           </span>
           <button ref={fecharRef} type="button" onClick={fechar} aria-label="Fechar menu" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${FOCO}`}>
             <X className="h-5 w-5 shrink-0" />

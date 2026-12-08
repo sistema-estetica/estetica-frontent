@@ -35,7 +35,7 @@ vi.mock('virtual:pwa-register/react', async () => {
 
 const MOTIVOS = ['consulta', 'config', 'ficha', 'horario', 'm1', 'm2']
 const MARCA = 'procedi_atualizado'
-const TEXTO_FAIXA = /Atualização disponível|Nova versão do Procedi|Outra aba está em consulta/
+const TEXTO_FAIXA = /Atualização disponível|Nova versão do Esteli|Outra aba está em consulta/
 let roteador
 let reload
 
@@ -149,7 +149,7 @@ describe('AvisoAtualizacao', () => {
     await espereFaixa('Atualização disponível')
     act(() => travar('m1'))
     const salvar = await espereFaixa('salvar e sair desta tela')
-    expect(salvar).toHaveTextContent('Nova versão do Procedi')
+    expect(salvar).toHaveTextContent('Nova versão do Esteli')
     expect(botao('Ok')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Atualizar agora' })).toBeNull()
     act(() => liberar('m1'))
@@ -366,13 +366,13 @@ describe('AvisoAtualizacao', () => {
   it('11a: marca de atualização sem versão em espera mostra o toast uma vez e apaga a marca', async () => {
     sessionStorage.setItem(MARCA, '1')
     await montar()
-    expect(await screen.findByText('Procedi atualizado')).toBeInTheDocument()
+    expect(await screen.findByText('Esteli atualizado')).toBeInTheDocument()
     expect(sessionStorage.getItem(MARCA)).toBeNull()
     cleanup()
     sw.reg.update.mockClear()
     await montar()
     await waitFor(() => expect(sw.reg.update).toHaveBeenCalledTimes(1)) // sinal positivo: o registro da 2ª montagem terminou (procurar é o último passo)
-    expect(screen.queryByText('Procedi atualizado')).toBeNull()
+    expect(screen.queryByText('Esteli atualizado')).toBeNull()
   })
 
   it('11b: marca com versão ainda em espera não mostra toast, não aplica e mostra a faixa', async () => {
@@ -383,7 +383,7 @@ describe('AvisoAtualizacao', () => {
     await montar()
     await espereFaixa('Atualização disponível')
     await waitFor(() => expect(sw.reg.update).toHaveBeenCalled())
-    expect(screen.queryByText('Procedi atualizado')).toBeNull()
+    expect(screen.queryByText('Esteli atualizado')).toBeNull()
     expect(sessionStorage.getItem(MARCA)).toBeNull()
     expect(w.postMessage).not.toHaveBeenCalled()
     expect(reload).not.toHaveBeenCalled()

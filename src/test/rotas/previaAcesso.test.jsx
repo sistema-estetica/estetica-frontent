@@ -102,7 +102,7 @@ describe("Ver como (prévia de acesso) com o App montado", () => {
 
       expect(
         screen.getByText(
-          /Prévia\. É assim que Bruno Silva \(Secretária\) vê o Procedi/,
+          /Prévia\. É assim que Bruno Silva \(Secretária\) vê o Esteli/,
         ),
       ).toBeTruthy();
       expect(temMenu("Pacientes")).toBe(true);

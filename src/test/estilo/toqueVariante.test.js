@@ -30,10 +30,10 @@ describe('variante toque e fonte brand', () => {
     root.each((n) => { if (n.type === 'rule') expect(n.toString()).not.toContain('2.75rem') })
   })
 
-  it('font-brand gera Cormorant Garamond', async () => {
+  it('font-brand gera Marcellus', async () => {
     const root = await compilar()
     let ff
     root.walkRules('.font-brand', (r) => r.walkDecls('font-family', (d) => { ff = d.value }))
-    expect(ff).toBe('"Cormorant Garamond", serif')
+    expect(ff).toBe('Marcellus, Georgia, serif')
   })
 })
