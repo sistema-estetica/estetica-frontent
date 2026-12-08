@@ -4892,6 +4892,12 @@ function AppRefactoredInner({ onCanalAvisos }) {
   );
 
   const encerrarAtendimento = React.useCallback(async (opts = {}) => {
+    // Retorno nunca passa pelo encerramento comum (o servidor trataria o item como procedimento comum, pedindo o
+    // termo do catálogo); o único caminho é o Concluir retorno.
+    if (journeyState.isAgendaRetorno) {
+      await handleConcluirRetorno();
+      return;
+    }
     if (finishJourneyLockRef.current) return;
     finishJourneyLockRef.current = true;
     setIsFinishing(true);
@@ -4943,6 +4949,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
     aguardarMapaRetorno,
     consultaEncerraNoServidor,
     encerrarPeloServidor,
+    handleConcluirRetorno,
+    journeyState.isAgendaRetorno,
     journeyState.nomeProcedimento,
     journeyState.nomeProcedimentoCatalogoId,
     journeyState.procedimentosSessao,
@@ -4981,7 +4989,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
       if (decision === 'finalizar') {
         try {
-          if (consultaModule === 'retorno') {
+          // Retorno tem UM caminho de saída: de qualquer tela (hub, termos, anamnese...) o finalizar é o Concluir retorno.
+          if (consultaModule === 'retorno' || journeyState.isAgendaRetorno) {
             await handleConcluirRetorno();
           } else {
             await encerrarAtendimento({ pularGateTermos: true });
@@ -5814,6 +5823,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     onSelectModule={trocarModuloPeloUsuario}
                     onIniciarRetornoAvulso={handleIniciarRetornoAvulso}
                     onEncerrarConsulta={requestEncerrarConsulta}
+                    onConcluirRetorno={handleConcluirRetorno}
+                    concluindoRetorno={isSalvandoRetorno}
                     getPatientInitials={getPatientInitials}
                     catalogoIds={catalogoIdsConsulta}
                     planejamentoItemIds={planejamentoItemIdsDaSessao(catalogoIdsConsulta, journeyState.procedimentosSessao)}
@@ -6119,7 +6130,16 @@ function AppRefactoredInner({ onCanalAvisos }) {
                   />
                 ) : null}
                 {consultaModule !== 'hub' && consultaModule !== 'retorno' ? (
-                  <ConsultaEncerrarFooter onEncerrarConsulta={requestEncerrarConsulta} isFinishing={isFinishing} />
+                  journeyState.isAgendaRetorno ? (
+                    <ConsultaEncerrarFooter
+                      onEncerrarConsulta={handleConcluirRetorno}
+                      isFinishing={isSalvandoRetorno}
+                      rotulo="Concluir retorno"
+                      rotuloOcupado="Concluindo..."
+                    />
+                  ) : (
+                    <ConsultaEncerrarFooter onEncerrarConsulta={requestEncerrarConsulta} isFinishing={isFinishing} />
+                  )
                 ) : null}
               </div>
             </ConsultaViewShell>

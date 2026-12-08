@@ -159,6 +159,9 @@ export function ConsultaHub({
   onSelectModule,
   onIniciarRetornoAvulso,
   onEncerrarConsulta,
+  /** Retorno: o botão do topo vira "Concluir retorno" e faz o mesmo que o da tela do retorno (um caminho só). */
+  onConcluirRetorno,
+  concluindoRetorno = false,
   getPatientInitials,
   catalogoIds = [],
   /** Item do plano de cada catálogo, por posição em `catalogoIds` ('' = avulso). */
@@ -245,7 +248,16 @@ export function ConsultaHub({
             )}
           </div>
         </div>
-        {typeof onEncerrarConsulta === "function" ? (
+        {isRetorno && typeof onConcluirRetorno === "function" ? (
+          <button
+            type="button"
+            onClick={onConcluirRetorno}
+            disabled={concluindoRetorno}
+            className="rounded-xl bg-[#00a88e] px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#009580] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {concluindoRetorno ? "Concluindo..." : "Concluir retorno"}
+          </button>
+        ) : typeof onEncerrarConsulta === "function" ? (
           <button
             type="button"
             onClick={onEncerrarConsulta}
