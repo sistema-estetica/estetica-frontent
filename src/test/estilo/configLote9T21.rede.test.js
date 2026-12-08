@@ -163,26 +163,26 @@ describe("package.json", () => {
   it("mantém seções, ordem e valores", () => {
     expect({ chaves: Object.keys(pkg), secoes: porChave(pkg) })
       .toMatchInlineSnapshot(`
-      {
-        "chaves": [
-          "name",
-          "private",
-          "version",
-          "type",
-          "scripts",
-          "dependencies",
-          "devDependencies",
-        ],
-        "secoes": {
-          "dependencies": "bcc28f85134b2745",
-          "devDependencies": "cc6680b3e522caef",
-          "name": "1bf960ab906cd804",
-          "private": "b5bea41b6c623f7c",
-          "scripts": "4a1ae54a2d8cf6ce",
-          "type": "51b03279c071bc2e",
-          "version": "03091d605ba0cafd",
-        },
-      }
-    `);
+        {
+          "chaves": [
+            "name",
+            "private",
+            "version",
+            "type",
+            "scripts",
+            "dependencies",
+            "devDependencies",
+          ],
+          "secoes": {
+            "dependencies": "15f115facef3bbd1",
+            "devDependencies": "cc6680b3e522caef",
+            "name": "1bf960ab906cd804",
+            "private": "b5bea41b6c623f7c",
+            "scripts": "4a1ae54a2d8cf6ce",
+            "type": "51b03279c071bc2e",
+            "version": "03091d605ba0cafd",
+          },
+        }
+      `);
   });
 });

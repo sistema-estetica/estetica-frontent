@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FILTROS_GALERIA_INICIAIS,
   agruparPorDia,
+  estadoParaAjuste,
   limitarAjuste,
   momentoDaFoto,
   origemDaFoto,
@@ -113,5 +114,14 @@ describe('galeriaAba', () => {
     expect(limitarAjuste({ z: 1, x: 0.4, y: -0.4 })).toEqual({ z: 1, x: 0, y: 0 });
     expect(limitarAjuste({ z: 3, x: 2, y: -2 })).toEqual({ z: 3, x: 1, y: -1 });
     expect(limitarAjuste({ z: 9, x: 0, y: 0 }).z).toBe(4);
+  });
+
+  it('zoom da comparação vira o ajuste da imagem baixada', () => {
+    expect(estadoParaAjuste({ scale: 1, positionX: 0, positionY: 0 }, 400, 500)).toEqual({ z: 1, x: 0, y: 0 });
+    // 2x centralizado: o conteúdo começa em -W/2
+    expect(estadoParaAjuste({ scale: 2, positionX: -200, positionY: -250 }, 400, 500)).toEqual({ z: 2, x: 0, y: 0 });
+    // 2x encostado no canto superior esquerdo: desloca meio quadro
+    expect(estadoParaAjuste({ scale: 2, positionX: 0, positionY: 0 }, 400, 500)).toEqual({ z: 2, x: 0.5, y: 0.5 });
+    expect(estadoParaAjuste({ scale: 2, positionX: 0, positionY: 0 }, 0, 0)).toEqual({ z: 1, x: 0, y: 0 });
   });
 });

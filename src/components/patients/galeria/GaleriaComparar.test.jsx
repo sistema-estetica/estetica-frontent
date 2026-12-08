@@ -1,0 +1,60 @@
+import React from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom';
+
+vi.mock('./FotoGaleria.jsx', () => ({ FotoGaleria: ({ foto }) => <span data-testid="foto">{foto.id}</span> }));
+
+const { GaleriaComparar } = await import('./GaleriaComparar.jsx');
+
+const f = (id, dia, momento) => ({ id, dia, momento, procs: [{ nome: 'Toxina', cor: '#7c3aed' }], nomesProcs: ['Toxina'], planejamentoId: 'p1' });
+const a = f('a', '2026-12-05', 'antes');
+const b = f('b', '2026-12-20', 'depois');
+const c = f('c', '2026-12-10', 'pos_imediato');
+
+const montar = (props = {}) => {
+  const p = { onFechar: vi.fn(), onTrocar: vi.fn(), onExportar: vi.fn(), ...props };
+  render(<GaleriaComparar fotos={[a, b]} opcoes={[a, b, c]} rotuloPlano={() => 'Rejuvenescimento'} pacienteId="p" {...p} />);
+  return p;
+};
+
+describe('GaleriaComparar', () => {
+  it('cabeçalho diz o procedimento, os dias e o plano; lado a lado com legenda fora da foto', () => {
+    montar();
+    expect(screen.getByText('15 dias depois')).toBeInTheDocument();
+    expect(screen.getByText(/Rejuvenescimento/)).toBeInTheDocument();
+    expect(screen.getByTestId('quadro-antes')).toBeInTheDocument();
+    expect(screen.getByTestId('quadro-depois')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: /Zoom junto/ })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('Deslizar troca para a cortina, com um selo por foto e sem a chave de zoom junto', () => {
+    montar();
+    fireEvent.click(screen.getByRole('radio', { name: /Deslizar/ }));
+    const cortina = screen.getByTestId('cortina');
+    expect(within(cortina).getByText(/Antes · 05\/12/)).toBeInTheDocument();
+    expect(within(cortina).getByText(/Depois · 20\/12/)).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /Zoom junto/ })).not.toBeInTheDocument();
+  });
+
+  it('Trocar abre a folha sem a foto do outro lado e devolve a escolhida', () => {
+    const p = montar();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Trocar$/ })[0]);
+    const folha = screen.getByRole('dialog', { name: 'Trocar a foto do antes' });
+    expect(within(folha).queryByRole('button', { name: /20\/12\/2026/ })).not.toBeInTheDocument();
+    fireEvent.click(within(folha).getByRole('button', { name: /10\/12\/2026/ }));
+    expect(p.onTrocar).toHaveBeenCalledWith(0, c);
+  });
+
+  it('Esc fecha a folha primeiro e depois a comparação; baixar manda os 2 enquadramentos', () => {
+    const p = montar();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Trocar$/ })[1]);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Trocar a foto/ })).not.toBeInTheDocument();
+    expect(p.onFechar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Baixar com marca/ }));
+    expect(p.onExportar).toHaveBeenCalledWith([{ z: 1, x: 0, y: 0 }, { z: 1, x: 0, y: 0 }]);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(p.onFechar).toHaveBeenCalled();
+  });
+});

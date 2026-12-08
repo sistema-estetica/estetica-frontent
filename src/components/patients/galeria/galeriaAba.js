@@ -236,3 +236,16 @@ export function limitarAjuste({ z, x, y }) {
   const c = (v) => Math.min(lim, Math.max(-lim, Number(v) || 0)) + 0;
   return { z: zz, x: c(x), y: c(y) };
 }
+
+/**
+ * Converte o estado do zoom (pixels, origem no canto) no ajuste da imagem baixada:
+ * zoom em volta do centro + deslocamento como fração do quadro (marcaDagua.retanguloCover).
+ */
+export function estadoParaAjuste({ scale, positionX, positionY }, largura, altura) {
+  if (!largura || !altura) return { z: 1, x: 0, y: 0 };
+  return limitarAjuste({
+    z: scale,
+    x: (positionX + ((scale - 1) * largura) / 2) / largura,
+    y: (positionY + ((scale - 1) * altura) / 2) / altura,
+  });
+}

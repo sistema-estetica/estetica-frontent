@@ -1,264 +1,324 @@
-import React, { useRef, useState } from 'react';
-import { Columns2, Download, Minus, Plus, Repeat, SplitSquareHorizontal, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
+import { ReactCompareSlider } from 'react-compare-slider';
+import { ChevronsLeftRight, Columns2, Download, Link2, Minus, Plus, Repeat, RotateCcw, Unlink2, X } from 'lucide-react';
 import { diferencaDias, formatarDataCalendario } from '../../../utils/datasClinica.js';
-import { ZOOM_MAX, ZOOM_MIN, limitarAjuste, rotuloCurtoDaFoto } from './galeriaAba.js';
+import { ZOOM_MAX, ZOOM_MIN, estadoParaAjuste, rotuloCurtoDaFoto } from './galeriaAba.js';
 import { FotoGaleria } from './FotoGaleria.jsx';
+import './galeriaComparar.css';
 
-const AJUSTE_INICIAL = { z: 1, x: 0, y: 0 };
-const BTN_ICONE =
-  'inline-flex h-11 w-11 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 disabled:opacity-35 focus-visible:ring-2 focus-visible:ring-[#5eead4]';
-const MARCELLUS = { fontFamily: 'Marcellus, Georgia, serif', letterSpacing: '0.16em' };
+const MARCELLUS = { fontFamily: 'Marcellus, Georgia, serif', letterSpacing: '0.18em' };
+const ESTADO_INICIAL = { scale: 1, positionX: 0, positionY: 0 };
+const PERTO = (a, b) => Math.abs(a - b) < 0.5;
+const BTN_REDONDO =
+  'inline-flex h-11 w-11 items-center justify-center rounded-full text-white/85 transition-colors duration-150 hover:bg-white/10 hover:text-white disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4]';
+const NOME_LADO = ['antes', 'depois'];
 
-/** Liga/desliga em pílula (Zoom junto, Datas, Marcações). */
-function Chave({ ligado, onClick, children }) {
+/** Foto com zoom (pinça, roda, duplo toque) e arrasto; o estado sai por onMudou para sincronizar o outro lado. */
+function FotoComZoom({ foto, pacienteId, apiRef, onMudou }) {
+  return (
+    <TransformWrapper
+      ref={apiRef}
+      minScale={ZOOM_MIN}
+      maxScale={ZOOM_MAX}
+      limitToBounds
+      centerZoomedOut
+      doubleClick={{ mode: 'toggle', step: 1.2, animationTime: 220 }}
+      wheel={{ step: 0.06 }}
+      pinch={{ step: 6 }}
+      panning={{ velocityDisabled: true, excluded: ['galeria-sem-arrasto'] }}
+      onTransform={(ref, estado) => onMudou?.(ref, estado)}
+    >
+      <TransformComponent wrapperClass="!h-full !w-full" contentClass="!h-full !w-full">
+        <div className="pointer-events-none h-full w-full select-none" draggable={false}>
+          <FotoGaleria foto={foto} pacienteId={pacienteId} marcacoes={false} density="preview" />
+        </div>
+      </TransformComponent>
+    </TransformWrapper>
+  );
+}
+
+/** Chave em pílula (Zoom junto). */
+function Chave({ ligado, onClick, iconeLigado, iconeDesligado, children }) {
+  const Icone = ligado ? iconeLigado : iconeDesligado;
   return (
     <button
       type="button"
       role="switch"
       aria-checked={ligado}
       onClick={onClick}
-      className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${ligado ? 'bg-white text-[#0a2e23]' : 'bg-white/10 text-white/80 hover:bg-white/15'}`}
+      className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-colors duration-150 ${ligado ? 'bg-white/[0.14] text-white ring-1 ring-white/25' : 'text-white/60 hover:text-white'}`}
     >
-      <span className={`h-2 w-2 rounded-full ${ligado ? 'bg-[#0d7a5f]' : 'bg-white/40'}`} aria-hidden />
+      <Icone className="h-4 w-4" aria-hidden />
       {children}
     </button>
   );
 }
 
-/** Foto com zoom e arrasto (mouse, dedo e roda). */
-function Imagem({ foto, pacienteId, marcacoes, ajuste, onAjuste, arrastavel = true }) {
-  const ref = useRef(null);
-  const arrasto = useRef(null);
-  const inicio = (e) => {
-    if (!arrastavel || ajuste.z <= 1) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    arrasto.current = { px: e.clientX, py: e.clientY, x: ajuste.x, y: ajuste.y };
-  };
-  const mover = (e) => {
-    const a = arrasto.current;
-    const box = ref.current?.getBoundingClientRect();
-    if (!a || !box?.width) return;
-    onAjuste(limitarAjuste({ z: ajuste.z, x: a.x + (e.clientX - a.px) / box.width, y: a.y + (e.clientY - a.py) / box.height }));
-  };
-  const fim = () => {
-    arrasto.current = null;
-  };
-  const roda = (e) => {
-    if (!arrastavel) return;
-    onAjuste(limitarAjuste({ ...ajuste, z: ajuste.z * (e.deltaY < 0 ? 1.1 : 0.9) }));
-  };
+/** Escolher outra foto para um lado, numa folha que sobe de baixo. */
+function Escolher({ fotos, atual, outra, pacienteId, lado, onEscolher, onFechar }) {
   return (
-    <div
-      ref={ref}
-      className={`absolute inset-0 touch-none overflow-hidden ${ajuste.z > 1 && arrastavel ? 'cursor-grab active:cursor-grabbing' : ''}`}
-      onPointerDown={inicio}
-      onPointerMove={mover}
-      onPointerUp={fim}
-      onPointerCancel={fim}
-      onWheel={roda}
-    >
-      <div className="h-full w-full" style={{ transform: `translate(${ajuste.x * 100}%, ${ajuste.y * 100}%) scale(${ajuste.z})` }}>
-        <FotoGaleria foto={foto} pacienteId={pacienteId} marcacoes={marcacoes} density="preview" />
-      </div>
-    </div>
-  );
-}
-
-/** "ANTES" / "DEPOIS" em Marcellus com a data, no pé da foto. */
-function Legenda({ titulo, foto, direita = false }) {
-  return (
-    <div className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent px-5 pb-4 pt-16 ${direita ? 'text-right' : ''}`}>
-      <p className="text-[22px] uppercase leading-none text-white sm:text-[26px]" style={MARCELLUS}>{titulo}</p>
-      <p className="mt-1.5 text-[13px] font-medium text-white/85">{formatarDataCalendario(foto.dia)}{foto.momento === 'mapa' ? ` · ${rotuloCurtoDaFoto(foto)}` : ''}</p>
-    </div>
-  );
-}
-
-/** Controles de um lado: −, %, + e Trocar. */
-function Controles({ lado, ajuste, onAjuste, onTrocar }) {
-  return (
-    <div className="flex items-center justify-center gap-1 rounded-full bg-black/45 px-1 backdrop-blur">
-      <button type="button" aria-label={`Diminuir zoom (${lado})`} disabled={ajuste.z <= ZOOM_MIN} onClick={() => onAjuste(limitarAjuste({ ...ajuste, z: ajuste.z - 0.25 }))} className={BTN_ICONE}>
-        <Minus className="h-5 w-5" aria-hidden />
-      </button>
-      <span className="w-11 text-center text-[13px] tabular-nums text-white/85">{Math.round(ajuste.z * 100)}%</span>
-      <button type="button" aria-label={`Aumentar zoom (${lado})`} disabled={ajuste.z >= ZOOM_MAX} onClick={() => onAjuste(limitarAjuste({ ...ajuste, z: ajuste.z + 0.25 }))} className={BTN_ICONE}>
-        <Plus className="h-5 w-5" aria-hidden />
-      </button>
-      <button type="button" onClick={onTrocar} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-white/90 hover:bg-white/15">
-        <Repeat className="h-4 w-4" aria-hidden />
-        Trocar
-      </button>
-    </div>
-  );
-}
-
-/** Escolher outra foto para um lado, sem voltar para a grade. */
-function Escolher({ fotos, atual, pacienteId, onEscolher, onFechar, lado }) {
-  return (
-    <div className="absolute inset-x-0 bottom-0 z-10 rounded-t-2xl bg-[#0b1512]/95 p-3 backdrop-blur" role="dialog" aria-label={`Trocar a foto (${lado})`}>
-      <div className="mb-2 flex items-center gap-2">
-        <p className="flex-1 text-[14px] font-semibold text-white">Escolha a foto do {lado}</p>
-        <button type="button" onClick={onFechar} aria-label="Fechar" className={BTN_ICONE}>
-          <X className="h-5 w-5" aria-hidden />
-        </button>
-      </div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {fotos.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => onEscolher(f)}
-            aria-label={`${rotuloCurtoDaFoto(f)} · ${formatarDataCalendario(f.dia)}`}
-            className={`relative h-24 w-20 shrink-0 overflow-hidden rounded-xl border-2 ${f.id === atual ? 'border-[#5eead4]' : 'border-transparent hover:border-white/40'}`}
-          >
-            <FotoGaleria foto={f} pacienteId={pacienteId} marcacoes={false} />
-            <span className="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-[10px] font-semibold text-white">{formatarDataCalendario(f.dia, 'diaMes')}</span>
+    <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/40 motion-safe:animate-[galeria-surge_160ms_ease-out]" onClick={onFechar}>
+      <div
+        role="dialog"
+        aria-label={`Trocar a foto do ${lado}`}
+        className="rounded-t-3xl bg-[#0d1a16]/95 px-4 pb-5 pt-3 shadow-2xl ring-1 ring-white/10 backdrop-blur-xl motion-safe:animate-[galeria-sobe_220ms_cubic-bezier(.2,.8,.2,1)] sm:px-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" aria-hidden />
+        <div className="mb-3 flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold text-white">Trocar o {lado}</p>
+            <p className="text-[12.5px] text-white/55">Da mais recente à mais antiga</p>
+          </div>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className={BTN_REDONDO}>
+            <X className="h-5 w-5" aria-hidden />
           </button>
-        ))}
+        </div>
+        <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
+          {fotos.filter((f) => f.id !== outra).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => onEscolher(f)}
+              aria-label={`${rotuloCurtoDaFoto(f)} · ${formatarDataCalendario(f.dia)}`}
+              aria-current={f.id === atual}
+              className="group w-24 shrink-0 text-left focus-visible:outline-none"
+            >
+              <span className={`block aspect-[4/5] overflow-hidden rounded-2xl ring-2 transition ${f.id === atual ? 'ring-[#5eead4]' : 'ring-transparent group-hover:ring-white/40 group-focus-visible:ring-white/60'}`}>
+                <FotoGaleria foto={f} pacienteId={pacienteId} marcacoes={false} />
+              </span>
+              <span className="mt-1.5 block truncate text-[12px] font-semibold text-white/90">{rotuloCurtoDaFoto(f)}</span>
+              <span className="block text-[11.5px] text-white/50">{formatarDataCalendario(f.dia)}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
 }
 
 /**
- * Antes × depois: lado a lado ou deslizando a cortina, zoom junto ou separado, trocar cada lado,
- * datas e marcações liga/desliga. O enquadramento vai para a imagem baixada.
+ * Antes × depois. Lado a lado (zoom e arrasto juntos, pinça, roda e duplo toque) ou Deslizar (cortina).
+ * Cada legenda fica presa à sua foto: nada de degradê empilhado por cima da imagem.
+ * O enquadramento escolhido vai para a imagem baixada.
  */
 export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, onFechar, onTrocar, onExportar }) {
   const [modo, setModo] = useState('lado');
-  const [ajustes, setAjustes] = useState([AJUSTE_INICIAL, AJUSTE_INICIAL]);
   const [junto, setJunto] = useState(true);
-  const [datas, setDatas] = useState(true);
-  const [marcacoes, setMarcacoes] = useState(false);
-  const [cortina, setCortina] = useState(50);
+  const [zoom, setZoom] = useState(1);
   const [trocando, setTrocando] = useState(null);
-  const palco = useRef(null);
+  const apiA = useRef(null);
+  const apiB = useRef(null);
+  const estados = useRef([ESTADO_INICIAL, ESTADO_INICIAL]);
+  const quadros = useRef([null, null]);
   const [a, b] = fotos;
 
-  const ajustar = (i) => (novo) =>
-    setAjustes((prev) => (junto || modo === 'cortina' ? [novo, novo] : prev.map((p, j) => (j === i ? novo : p))));
-  const moverCortina = (e) => {
-    const box = palco.current?.getBoundingClientRect();
-    if (!box?.width) return;
-    setCortina(Math.min(100, Math.max(0, ((e.clientX - box.left) / box.width) * 100)));
+  const sincronizar = useCallback(
+    (i) => (_ref, estado) => {
+      estados.current[i] = estado;
+      if (i === 0 || !junto) setZoom(estado.scale);
+      if (!junto && modo === 'lado') return;
+      const outro = (i === 0 ? apiB : apiA).current;
+      const s = outro?.instance?.state || outro?.state;
+      if (!outro || !s) return;
+      if (PERTO(s.positionX, estado.positionX) && PERTO(s.positionY, estado.positionY) && Math.abs(s.scale - estado.scale) < 0.001) return;
+      outro.setTransform(estado.positionX, estado.positionY, estado.scale, 0);
+    },
+    [junto, modo],
+  );
+
+  const aproximar = (passo) => {
+    const alvos = junto || modo === 'cortina' ? [apiA] : [apiA, apiB];
+    alvos.forEach((r) => (passo > 0 ? r.current?.zoomIn(0.4, 200) : r.current?.zoomOut(0.4, 200)));
+  };
+  const voltar = () => [apiA, apiB].forEach((r) => r.current?.resetTransform(220));
+
+  useEffect(() => {
+    const tecla = (e) => {
+      if (e.key !== 'Escape') return;
+      if (trocando != null) setTrocando(null);
+      else onFechar();
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [trocando, onFechar]);
+
+  // novo modo ou nova foto: os quadros mudam, começa enquadrado
+  useEffect(() => {
+    estados.current = [ESTADO_INICIAL, ESTADO_INICIAL];
+    setZoom(1);
+  }, [modo, a?.id, b?.id]);
+
+  const baixar = () => {
+    const ajustes = [0, 1].map((i) => {
+      const el = quadros.current[i];
+      return estadoParaAjuste(estados.current[i], el?.offsetWidth, el?.offsetHeight);
+    });
+    onExportar(modo === 'cortina' ? [ajustes[0], ajustes[0]] : ajustes);
   };
 
-  const procs = [...new Set([...(a?.procs || []), ...(b?.procs || [])].map((p) => p.nome))];
-  const cores = Object.fromEntries([...(a?.procs || []), ...(b?.procs || [])].map((p) => [p.nome, p.cor || '#5eead4']));
+  const procs = [...new Map([...(a?.procs || []), ...(b?.procs || [])].map((p) => [p.nome, p.cor || '#5eead4'])).entries()];
   const dias = a && b ? diferencaDias(a.dia, b.dia) : 0;
   const plano = a?.planejamentoId && a.planejamentoId === b?.planejamentoId ? rotuloPlano?.(a.planejamentoId) : null;
-  const ladoNome = (i) => (i === 0 ? 'antes' : 'depois');
+  const textoDias = dias > 0 ? `${dias} ${dias === 1 ? 'dia' : 'dias'} depois` : 'no mesmo dia';
+
+  const legendaAbaixo = (f, i) => (
+    <figcaption className={`flex items-end gap-3 pt-3 ${i === 1 ? 'flex-row-reverse text-right' : ''}`}>
+      <div className="min-w-0 flex-1">
+        <p className="text-[17px] uppercase leading-none text-white sm:text-[19px]" style={MARCELLUS}>{i === 0 ? 'Antes' : 'Depois'}</p>
+        <p className="mt-1.5 truncate text-[12.5px] text-white/55">
+          {formatarDataCalendario(f.dia)}
+          {f.momento !== (i === 0 ? 'antes' : 'depois') ? ` · ${rotuloCurtoDaFoto(f)}` : ''}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => setTrocando(i)}
+        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-white/70 ring-1 ring-white/15 transition-colors hover:bg-white/10 hover:text-white toque:min-h-[44px]"
+      >
+        <Repeat className="h-3.5 w-3.5" aria-hidden />
+        Trocar
+      </button>
+    </figcaption>
+  );
+
+  const selo = (texto, direita) => (
+    <span
+      className={`pointer-events-none absolute top-3 z-[1] rounded-full bg-black/35 px-3 py-1.5 text-[11.5px] uppercase text-white ring-1 ring-white/20 backdrop-blur-md ${direita ? 'right-3' : 'left-3'}`}
+      style={MARCELLUS}
+    >
+      {texto}
+    </span>
+  );
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Comparar fotos"
-      className="fixed inset-0 z-[240] flex flex-col text-white"
-      style={{ background: 'radial-gradient(120% 90% at 50% 0%, #12312a 0%, #07120f 60%, #050b09 100%)' }}
+      className="fixed inset-0 z-[240] flex flex-col overflow-hidden text-white motion-safe:animate-[galeria-surge_200ms_ease-out]"
+      style={{ background: 'radial-gradient(120% 80% at 50% -10%, #173a32 0%, #0a1714 55%, #060d0b 100%)' }}
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-2 pt-3 sm:px-6">
-        <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-64px)]">
-          <p className="flex flex-wrap items-center gap-x-2 text-[16px] font-bold">
-            {procs.length ? procs.map((n) => (
-              <span key={n} className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: cores[n] }} aria-hidden />
-                {n}
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pb-3 pt-4 sm:px-8">
+        <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-60px)]">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[16px] font-semibold tracking-[-0.01em]">
+            {procs.length ? procs.map(([nome, cor]) => (
+              <span key={nome} className="inline-flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white/15" style={{ backgroundColor: cor }} aria-hidden />
+                {nome}
               </span>
             )) : 'Comparar fotos'}
           </p>
-          <p className="mt-0.5 text-[13px] text-white/70">
+          <p className="mt-1 text-[13px] text-white/55">
             {formatarDataCalendario(a?.dia)} → {formatarDataCalendario(b?.dia)}
-            {dias > 0 ? ` · ${dias} ${dias === 1 ? 'dia' : 'dias'} depois` : ''}
-            {plano ? ` · ${plano}` : ''}
+            <span className="mx-1.5 text-white/25">·</span>
+            <span className="whitespace-nowrap font-semibold text-[#5eead4]">{textoDias}</span>
+            {plano ? <><span className="mx-1.5 text-white/25">·</span>{plano}</> : null}
           </p>
         </div>
-        <div className="flex rounded-full bg-white/10 p-1 max-sm:order-3" role="radiogroup" aria-label="Como comparar">
-          {[['lado', 'Lado a lado', Columns2], ['cortina', 'Deslizar', SplitSquareHorizontal]].map(([id, rotulo, icone]) => {
+        <div className="relative flex rounded-full bg-white/[0.07] p-1 ring-1 ring-white/10 max-sm:order-3 max-sm:w-full" role="radiogroup" aria-label="Como comparar">
+          <span
+            aria-hidden
+            className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-white shadow-lg transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+            style={{ transform: modo === 'cortina' ? 'translateX(100%)' : 'none' }}
+          />
+          {[['lado', 'Lado a lado', Columns2], ['cortina', 'Deslizar', ChevronsLeftRight]].map(([id, rotulo, icone]) => {
             const Icone = icone;
             return (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={modo === id}
-              onClick={() => setModo(id)}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold ${modo === id ? 'bg-white text-[#0a2e23]' : 'text-white/80 hover:text-white'}`}
-            >
-              <Icone className="h-4 w-4" aria-hidden />
-              {rotulo}
-            </button>
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={modo === id}
+                onClick={() => setModo(id)}
+                className={`relative z-[1] inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-colors duration-200 ${modo === id ? 'text-[#0a2e23]' : 'text-white/70 hover:text-white'}`}
+              >
+                <Icone className="h-4 w-4" aria-hidden />
+                {rotulo}
+              </button>
             );
           })}
         </div>
-        <button type="button" onClick={onFechar} aria-label="Fechar" className={BTN_ICONE}>
+        <button type="button" onClick={onFechar} aria-label="Fechar" className={BTN_REDONDO}>
           <X className="h-6 w-6" aria-hidden />
         </button>
-      </div>
+      </header>
 
-      <div className="relative flex min-h-0 flex-1 px-3 sm:px-6">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 sm:px-8">
         {modo === 'lado' ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
+          <div key="lado" className="flex h-full w-full items-center justify-center gap-4 max-sm:flex-col max-sm:gap-2 sm:gap-6 motion-safe:animate-[galeria-entra_240ms_ease-out]">
             {[a, b].map((f, i) => f && (
-              <div key={`${i}-${f.id}`} data-testid={`quadro-${ladoNome(i)}`} className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl bg-black shadow-2xl ring-1 ring-white/10">
-                <Imagem foto={f} pacienteId={pacienteId} marcacoes={marcacoes} ajuste={ajustes[i]} onAjuste={ajustar(i)} />
-                {datas && <Legenda titulo={i === 0 ? 'Antes' : 'Depois'} foto={f} direita={i === 1} />}
-                <div className={`absolute top-3 ${i === 1 ? 'right-3' : 'left-3'}`}>
-                  <Controles lado={ladoNome(i)} ajuste={ajustes[i]} onAjuste={ajustar(i)} onTrocar={() => setTrocando(i)} />
+              <figure key={`${i}-${f.id}`} className="flex h-full min-h-0 min-w-0 justify-center max-sm:h-1/2 max-sm:w-full sm:max-w-[calc(50%-12px)] sm:flex-1 sm:pb-[68px]">
+                <div className="relative aspect-[4/5] h-full max-w-full">
+                  <div
+                    ref={(el) => {
+                      quadros.current[i] = el;
+                    }}
+                    data-testid={`quadro-${NOME_LADO[i]}`}
+                    className="absolute inset-0 overflow-hidden rounded-[22px] bg-black shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)] ring-1 ring-white/10"
+                  >
+                    <FotoComZoom foto={f} pacienteId={pacienteId} apiRef={i === 0 ? apiA : apiB} onMudou={sincronizar(i)} />
+                    <span className="sm:hidden">{selo(i === 0 ? 'Antes' : 'Depois', i === 1)}</span>
+                    <button
+                      type="button"
+                      onClick={() => setTrocando(i)}
+                      aria-label={`Trocar a foto do ${NOME_LADO[i]}`}
+                      className={`absolute bottom-3 z-[1] inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white ring-1 ring-white/20 backdrop-blur-md sm:hidden ${i === 1 ? 'right-3' : 'left-3'}`}
+                    >
+                      <Repeat className="h-4 w-4" aria-hidden />
+                    </button>
+                  </div>
+                  <div className="absolute inset-x-1 top-full hidden sm:block">{legendaAbaixo(f, i)}</div>
                 </div>
-              </div>
+              </figure>
             ))}
           </div>
         ) : (
-          <div
-            ref={palco}
-            data-testid="cortina"
-            className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-black shadow-2xl ring-1 ring-white/10"
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-              moverCortina(e);
-            }}
-            onPointerMove={(e) => {
-              if (e.buttons) moverCortina(e);
-            }}
-          >
-            <Imagem foto={a} pacienteId={pacienteId} marcacoes={marcacoes} ajuste={ajustes[0]} onAjuste={ajustar(0)} arrastavel={false} />
-            <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${cortina}%)` }}>
-              <Imagem foto={b} pacienteId={pacienteId} marcacoes={marcacoes} ajuste={ajustes[1]} onAjuste={ajustar(1)} arrastavel={false} />
+          <div key="cortina" className="flex h-full w-full flex-col items-center justify-center motion-safe:animate-[galeria-entra_240ms_ease-out]">
+            <div
+              ref={(el) => {
+                quadros.current[0] = el;
+                quadros.current[1] = el;
+              }}
+              data-testid="cortina"
+              className="galeria-cortina relative aspect-[4/5] h-full min-h-0 max-w-full overflow-hidden rounded-[22px] bg-black shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)] ring-1 ring-white/10"
+            >
+              <ReactCompareSlider
+                style={{ width: '100%', height: '100%' }}
+                onlyHandleDraggable
+                keyboardIncrement="2%"
+                itemOne={
+                  <div className="relative h-full w-full">
+                    <FotoComZoom foto={a} pacienteId={pacienteId} apiRef={apiA} onMudou={sincronizar(0)} />
+                    {selo(`Antes · ${formatarDataCalendario(a.dia, 'diaMes')}`, false)}
+                  </div>
+                }
+                itemTwo={
+                  <div className="relative h-full w-full">
+                    <FotoComZoom foto={b} pacienteId={pacienteId} apiRef={apiB} onMudou={sincronizar(1)} />
+                    {selo(`Depois · ${formatarDataCalendario(b.dia, 'diaMes')}`, true)}
+                  </div>
+                }
+                handle={
+                  <div className="galeria-sem-arrasto pointer-events-auto relative flex h-full w-11 cursor-ew-resize touch-none items-center justify-center" aria-hidden>
+                    <span className="absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-white/95 shadow-[0_0_12px_rgba(0,0,0,.45)]" />
+                    <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0a2e23] shadow-[0_8px_24px_rgba(0,0,0,.4)] ring-4 ring-white/25 transition-transform duration-150 hover:scale-105">
+                      <ChevronsLeftRight className="h-5 w-5" strokeWidth={2.25} />
+                    </span>
+                  </div>
+                }
+              />
             </div>
-            {datas && (
-              <>
-                <Legenda titulo="Antes" foto={a} />
-                <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${cortina}%)` }}>
-                  <Legenda titulo="Depois" foto={b} direita />
-                </div>
-              </>
-            )}
-            <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/90" style={{ left: `${cortina}%` }}>
-              <span className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#0a2e23] shadow-lg">
-                <SplitSquareHorizontal className="h-5 w-5" aria-hidden />
-              </span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={Math.round(cortina)}
-              onChange={(e) => setCortina(Number(e.target.value))}
-              aria-label="Posição da cortina"
-              className="sr-only"
-            />
-            <div className="absolute left-3 top-3">
-              <Controles lado="as duas" ajuste={ajustes[0]} onAjuste={ajustar(0)} onTrocar={() => setTrocando(1)} />
-            </div>
+            <p className="pt-3 text-center text-[12.5px] text-white/45">Arraste a alça para revelar o depois · aproxime com dois dedos ou a roda do mouse</p>
           </div>
         )}
         {trocando != null && (
           <Escolher
             fotos={opcoes}
             atual={fotos[trocando]?.id}
-            lado={ladoNome(trocando)}
+            outra={fotos[1 - trocando]?.id}
+            lado={NOME_LADO[trocando]}
             pacienteId={pacienteId}
             onFechar={() => setTrocando(null)}
             onEscolher={(f) => {
@@ -269,20 +329,35 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-3 sm:px-6">
-        <Chave ligado={junto} onClick={() => setJunto((v) => !v)}>Zoom junto</Chave>
-        <Chave ligado={datas} onClick={() => setDatas((v) => !v)}>Datas</Chave>
-        <Chave ligado={marcacoes} onClick={() => setMarcacoes((v) => !v)}>Marcações</Chave>
-        <span className="hidden flex-1 sm:block" />
+      <footer className="flex flex-wrap items-center justify-center gap-2 px-4 pb-4 pt-3 sm:justify-between sm:px-8">
+        <div className="flex items-center gap-1">
+          <div className="flex items-center rounded-full bg-white/[0.07] ring-1 ring-white/10">
+            <button type="button" aria-label="Afastar" disabled={zoom <= ZOOM_MIN + 0.01} onClick={() => aproximar(-1)} className={BTN_REDONDO}>
+              <Minus className="h-5 w-5" aria-hidden />
+            </button>
+            <span className="w-12 text-center text-[13px] font-semibold tabular-nums text-white/85" aria-live="polite">{Math.round(zoom * 100)}%</span>
+            <button type="button" aria-label="Aproximar" disabled={zoom >= ZOOM_MAX - 0.01} onClick={() => aproximar(1)} className={BTN_REDONDO}>
+              <Plus className="h-5 w-5" aria-hidden />
+            </button>
+            <button type="button" aria-label="Voltar ao enquadramento" disabled={zoom <= ZOOM_MIN + 0.01} onClick={voltar} className={BTN_REDONDO}>
+              <RotateCcw className="h-[18px] w-[18px]" aria-hidden />
+            </button>
+          </div>
+          {modo === 'lado' && (
+            <Chave ligado={junto} onClick={() => setJunto((v) => !v)} iconeLigado={Link2} iconeDesligado={Unlink2}>
+              Zoom junto
+            </Chave>
+          )}
+        </div>
         <button
           type="button"
-          onClick={() => onExportar(modo === 'cortina' ? [ajustes[0], ajustes[0]] : ajustes)}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#00a88e] px-5 text-[14px] font-bold text-white shadow-lg hover:bg-[#00957e]"
+          onClick={baixar}
+          className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#00a88e] px-6 text-[14px] font-bold text-white shadow-[0_10px_30px_-10px_rgba(0,168,142,.8)] transition-colors hover:bg-[#00b89c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4] max-sm:w-full max-sm:justify-center"
         >
           <Download className="h-5 w-5" aria-hidden />
           Baixar com marca d&apos;água
         </button>
-      </div>
+      </footer>
     </div>
   );
 }
