@@ -160,10 +160,10 @@ describe("Step5Finalization — rede: textos dos três blocos e cabeçalho", () 
         .getAttribute("type"),
     ).toBe("button");
     const t = resumoTexto(container);
-    expect(t).toContain("Procedi — Sistema de Gestão Clínica");
+    expect(t).toContain("Esteli — Sistema de Gestão Clínica");
     expect(t).toMatch(/Gerado em \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}/);
     expect(t).toContain(
-      "Documento gerado pelo sistema Procedi — válido como registro clínico interno",
+      "Documento gerado pelo sistema Esteli — válido como registro clínico interno",
     );
   });
 
@@ -1045,15 +1045,15 @@ describe("Step5Finalization — rede: exportar PDF", () => {
   it("só nome: cabeçalho, seções e nome do arquivo com data", async () => {
     await exportar({ nomeProcedimento: "Toxina" });
     expect(pdf.calls.filter((c) => typeof c === "string")).toEqual([
-      "P",
-      "Procedi",
+      "E",
+      "ESTELI",
       "Sistema de Gestão Clínica",
       "Resumo de Atendimento",
       expect.stringMatching(/^Gerado em \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}$/),
       "PACIENTE",
       "DATA E PROFISSIONAL",
       "PROCEDIMENTO REALIZADO",
-      "Documento gerado automaticamente pelo sistema Procedi — Registro Clínico Interno",
+      "Documento gerado automaticamente pelo sistema Esteli — Registro Clínico Interno",
       "Página 1 de 1",
     ]);
     expect(pdf.calls).toContainEqual(["—"]);

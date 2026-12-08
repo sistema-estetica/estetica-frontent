@@ -82,7 +82,7 @@ async function vincularEquipe(conta, { roleId }, perfilAcessoId) {
 }
 
 const MENSAGEM_EMAIL_RESERVADO =
-  "Não foi possível concluir o convite, e este e-mail ficou reservado. Peça ao suporte do Procedi para liberá-lo antes de tentar de novo.";
+  "Não foi possível concluir o convite, e este e-mail ficou reservado. Peça ao suporte do Esteli para liberá-lo antes de tentar de novo.";
 
 /**
  * Toda falha depois do passo 1 passa por aqui, uma vez (409 do CPF, erro do passo 2, erro do passo 3).

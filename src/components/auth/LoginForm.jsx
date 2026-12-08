@@ -53,7 +53,7 @@ function PainelMarca() {
     <section className="flex flex-col gap-4 bg-gradient-to-br from-[#004130] via-[#005740] to-[#008360] px-6 py-6 text-white sm:px-10 sm:py-8 lg:justify-center lg:gap-8 lg:px-14 lg:py-12">
       <div className="flex items-center gap-2.5">
         <Marca />
-        <span className="text-[24px] font-extrabold tracking-tight">Procedi</span>
+        <span className="font-brand text-[24px] uppercase tracking-[0.16em]">Esteli</span>
       </div>
       <div>
         <h2 className="hidden text-[30px] font-bold leading-tight tracking-tight lg:block">
@@ -257,7 +257,7 @@ export function LoginForm({
           entre com o seu e-mail e a senha que acabou de criar.
         </p>
         <Aviso tipo="info" titulo="Não chegou?">
-          Olhe a caixa de spam ou lixo eletrônico. O remetente é o Procedi.
+          Olhe a caixa de spam ou lixo eletrônico. O remetente é o Esteli.
         </Aviso>
         <button type="button" onClick={() => irPara('login')} className={`flex items-center gap-1.5 text-[15px] ${CLASSE_LINK}`}>
           <ArrowLeft className="h-4 w-4" strokeWidth={2.5} aria-hidden />
@@ -279,7 +279,7 @@ export function LoginForm({
         </button>
         <h1 className="mb-1.5 text-[28px] font-bold leading-tight tracking-tight text-[#0f172a]">Crie sua conta</h1>
         <p className="mb-6 text-[15px] text-[#475569]">
-          Depois de confirmar o e-mail, você configura a sua clínica. Se ela já usa o Procedi, peça o convite ao
+          Depois de confirmar o e-mail, você configura a sua clínica. Se ela já usa o Esteli, peça o convite ao
           responsável.
         </p>
         {signUpError ? <Aviso>{signUpError}</Aviso> : null}
@@ -343,12 +343,12 @@ export function LoginForm({
     corpo = (
       <>
         <h1 className="mb-1.5 text-[28px] font-bold leading-tight tracking-tight text-[#0f172a]">Entrar</h1>
-        <p className="mb-6 text-[15px] text-[#475569]">Use o e-mail e a senha da sua conta no Procedi.</p>
+        <p className="mb-6 text-[15px] text-[#475569]">Use o e-mail e a senha da sua conta no Esteli.</p>
         {loginError ? (
           <Aviso tipo={bloqueado ? 'espera' : 'erro'}>
             {loginError}
             {sugerirRedefinir ? (
-              <span className="mt-1.5 block">Se esqueceu a senha, peça ajuda ao responsável pela clínica ou ao suporte do Procedi.</span>
+              <span className="mt-1.5 block">Se esqueceu a senha, peça ajuda ao responsável pela clínica ou ao suporte do Esteli.</span>
             ) : null}
           </Aviso>
         ) : null}

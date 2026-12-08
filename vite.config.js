@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
         injectRegister: false,
         includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
         manifest: {
-          name: 'Procedi', short_name: 'Procedi', lang: 'pt-BR',
+          name: 'Esteli', short_name: 'Esteli', lang: 'pt-BR',
           display: 'standalone', start_url: '/', scope: '/',
           theme_color: '#14B8A6', background_color: '#ffffff',
           icons: [

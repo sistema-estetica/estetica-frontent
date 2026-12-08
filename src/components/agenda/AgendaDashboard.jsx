@@ -182,7 +182,7 @@ export function AgendaDashboard({
   onVoltarConsulta,
   onSlotCancelar,
   onSlotReagendar,
-  clinicaNome = 'Procedi',
+  clinicaNome = 'Esteli',
   clinicaSlug = '',
   profissionalNome = '',
   shortcutsBlocked: shortcutsBlockedExternal = false,

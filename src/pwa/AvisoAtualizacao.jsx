@@ -13,8 +13,8 @@ function Faixa({ chave }) {
   if (!faixa) return null
   const texto = {
     normal: 'Atualização disponível',
-    consulta: 'Nova versão do Procedi · Atualiza quando você sair da consulta',
-    salvar: 'Nova versão do Procedi · Atualiza quando você salvar e sair desta tela',
+    consulta: 'Nova versão do Esteli · Atualiza quando você sair da consulta',
+    salvar: 'Nova versão do Esteli · Atualiza quando você salvar e sair desta tela',
     outraAba: 'Outra aba está em consulta · atualiza quando ela terminar',
   }[faixa]
   return createPortal(

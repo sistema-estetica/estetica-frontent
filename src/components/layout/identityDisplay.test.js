@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { displayInitials, displayRole, resolveIdentity } from './identityDisplay';
 
 describe('resolveIdentity', () => {
-  it('usa "Procedi" quando o nome da clínica está vazio', () => {
-    expect(resolveIdentity({ clinicaNome: '' }).tituloClinica).toBe('Procedi');
-    expect(resolveIdentity({ clinicaNome: '   ' }).tituloClinica).toBe('Procedi');
-    expect(resolveIdentity({}).tituloClinica).toBe('Procedi');
+  it('usa "Esteli" quando o nome da clínica está vazio', () => {
+    expect(resolveIdentity({ clinicaNome: '' }).tituloClinica).toBe('Esteli');
+    expect(resolveIdentity({ clinicaNome: '   ' }).tituloClinica).toBe('Esteli');
+    expect(resolveIdentity({}).tituloClinica).toBe('Esteli');
   });
 
   it('usa o nome da clínica quando informado', () => {

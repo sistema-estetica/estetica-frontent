@@ -45,7 +45,7 @@ describe("tailwind.config.js", () => {
         "extensoes": {
           "boxShadow": "d6048264bec5a496",
           "colors": "d67619a5baac4d23",
-          "fontFamily": "05db5ddae1f3245b",
+          "fontFamily": "edb3376162eb0819",
           "screens": "ed271ea08ec9ce16",
         },
         "plugins": [
@@ -75,10 +75,10 @@ describe("tailwind.config.js", () => {
         "secoes": {
           "content": "7d46ddd78ba25bed",
           "plugins": "9c3ff04f9b5c3233",
-          "theme": "59437e7bf8c6a6f2",
+          "theme": "5408a1aa440cb1a1",
         },
         "tema": {
-          "extend": "4ff786156e8a850e",
+          "extend": "b1efa6236eab7e32",
         },
       }
     `);

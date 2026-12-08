@@ -77,7 +77,7 @@ const montarFicha = (alteracoes = {}) =>
 const heroPronto = () =>
   screen.getByRole("button", { name: "Abrir cadastro do usuário" });
 const tituloDaPrevia = () =>
-  screen.queryByRole("heading", { name: "O Procedi de Bruno" });
+  screen.queryByRole("heading", { name: "O Esteli de Bruno" });
 const botaoVerComo = () =>
   screen.getByRole("button", { name: "Ver como Bruno" });
 

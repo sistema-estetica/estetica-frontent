@@ -186,7 +186,7 @@ export function Sidebar({
   const marca = (testid) => (
     <div className="flex min-w-0 flex-1 items-center gap-2" data-testid={testid}>
       <span className="procedi-marca-simbolo"><ProcediSymbol viewBox="8.5 1.5 15 29" className="h-[42px] w-[21.7px] shrink-0" /></span>
-      <span className="procedi-marca-nome font-brand">Procedi</span>
+      <span className="procedi-marca-nome font-brand">Esteli</span>
     </div>
   );
   const propsNav = { grupos, activeView, irParaTela, pendenciasEquipe };

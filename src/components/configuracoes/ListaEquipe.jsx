@@ -707,7 +707,7 @@ export function ListaEquipe(props) {
           className={`text-[12px] leading-[1.45] text-slate-500 ${entrada("agenda-delay-100")}`}
         >
           Só você por enquanto. Convide a equipe para trabalhar junto no
-          Procedi.
+          Esteli.
         </p>
       )}
       <div

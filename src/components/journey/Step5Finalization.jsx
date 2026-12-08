@@ -317,10 +317,10 @@ export function Step5Finalization({
       doc.setFontSize(10);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(...teal);
-      doc.text('P', margin + 4.5, 13.5);
+      doc.text('E', margin + 4.5, 13.5);
       doc.setFontSize(12);
       doc.setTextColor(255, 255, 255);
-      doc.text('Procedi', margin + 15, 11);
+      doc.text('ESTELI', margin + 15, 11, { charSpace: 0.6 });
       doc.setFontSize(8);
       doc.setFont('helvetica', 'normal');
       doc.text('Sistema de Gestão Clínica', margin + 15, 16);
@@ -551,7 +551,7 @@ export function Step5Finalization({
         doc.setFontSize(7);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(...gray);
-        doc.text('Documento gerado automaticamente pelo sistema Procedi — Registro Clínico Interno', margin, pageH - 5);
+        doc.text('Documento gerado automaticamente pelo sistema Esteli — Registro Clínico Interno', margin, pageH - 5);
         doc.text(`Página ${p} de ${totalPages}`, pageW - margin, pageH - 5, { align: 'right' });
       }
 
@@ -589,7 +589,7 @@ export function Step5Finalization({
           <div className="flex items-center justify-between border-b border-[#f1f5f9] pb-3">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">
-                Procedi — Sistema de Gestão Clínica
+                Esteli — Sistema de Gestão Clínica
               </div>
               <div className="mt-0.5 text-[11px] text-[#94a3b8]">Gerado em {formatTs(Date.now(), fuso)}</div>
             </div>
@@ -842,7 +842,7 @@ export function Step5Finalization({
 
           <div className="pt-1 text-center">
             <div className="text-[10px] text-[#94a3b8]">
-              Documento gerado pelo sistema Procedi — válido como registro clínico interno
+              Documento gerado pelo sistema Esteli — válido como registro clínico interno
             </div>
           </div>
         </div>

@@ -225,10 +225,10 @@ describe("AgendaDashboard rede: estrutura da tela", () => {
     });
   });
 
-  it("padrões: clínica Procedi e profissional vazio", () => {
+  it("padrões: clínica Esteli e profissional vazio", () => {
     montar();
     expect(h.cap.topbar).toMatchObject({
-      clinicaNome: "Procedi",
+      clinicaNome: "Esteli",
       profissionalNome: "",
     });
   });
