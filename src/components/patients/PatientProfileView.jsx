@@ -34,6 +34,7 @@ import {
   latestProcedureOccurredInstantIso,
   patientUltimaVisitaDayFromDto,
 } from '../../utils/patientProfileDerivedDates.js';
+import { nomeDoProcedimentoDaVisita, ROTULO_CONSULTA } from '../../utils/patientLastProcedure.js';
 import { formatarInstante, instanteMs, parseDataCalendario } from '../../utils/datasClinica.js';
 import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
 import { validatePacienteFormBasics } from '../../utils/patientFormValidation';
@@ -567,11 +568,6 @@ export function PatientProfileView({
     return proximoAgendaIso ? formatCartaoDiaPtBr(proximoAgendaIso, fuso) : '-';
   }, [selectedPatient, proximoAgendaIso, fuso, agoraMs]);
 
-  const sortedApiProceduresEarly = useMemo(
-    () => sortProcedimentosPorCriadoEmDesc(apiProcedures || []),
-    [apiProcedures],
-  );
-
   const ultimaVisitaIso = useMemo(() => {
     if (selectedPatient?.ultimaVinda != null && String(selectedPatient.ultimaVinda).trim() !== '') {
       return selectedPatient.ultimaVinda;
@@ -581,11 +577,13 @@ export function PatientProfileView({
 
   const ultimaVisitaMeta = useMemo(() => {
     const dias = formatDiasAtrasPtBr(ultimaVisitaIso, fuso, hojeIso);
-    const procName =
-      sortedApiProceduresEarly[0]?.procedimentoNome || sortedApiProceduresEarly[0]?.nome;
+    // Nome só de procedimento do MESMO dia da última visita (consulta sem procedimento vira "Consulta", não herda o de outra).
+    const procName = ultimaVisitaIso
+      ? nomeDoProcedimentoDaVisita(apiProcedures, ultimaVisitaIso, fuso) || ROTULO_CONSULTA
+      : null;
     const parts = [dias, procName].filter(Boolean);
     return parts.length ? parts.join(' · ') : null;
-  }, [ultimaVisitaIso, sortedApiProceduresEarly, fuso, hojeIso]);
+  }, [ultimaVisitaIso, apiProcedures, fuso, hojeIso]);
 
   const proximoRetornoKpiDisplay = useMemo(() => {
     if (proximoRetornoCardDisplay === '-' || proximoRetornoCardDisplay === '—') {

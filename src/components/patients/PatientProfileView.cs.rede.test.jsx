@@ -2937,12 +2937,8 @@ describe("prontuario: aba", () => {
       termos: [],
       fotos: [],
     });
-    fireEvent.click(
-      screen
-        .getAllByText("Sem id A")[0]
-        .closest("[role=button], button, div[tabindex], .cursor-pointer") ||
-        screen.getAllByText("Sem id A")[0],
-    );
+    // O clique antigo caía no "Sem id A" do cartão Última visita (nome de procedimento sem data posto ao lado
+    // da última visita — o defeito consertado). O prontuário não mostra esse texto; o clique nunca mexia nele.
     await espera(40);
     confere("pront|sem id", { html: dom("pront_sem_id", aba()) });
   });
