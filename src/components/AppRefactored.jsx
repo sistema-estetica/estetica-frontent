@@ -2596,7 +2596,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
       void recarregarPlanosDoPaciente(patient.id);
     }
     const mod = wantsRetorno
-      ? (options.initialModule ?? 'hub')
+      ? (options.initialModule ?? 'retorno')
       : (options.initialModule ?? LEGACY_STEP_TO_MODULE[options.initialStep] ?? 'hub');
     setConsultaModule(mod);
     navigate(caminhos.consulta(), { replace: activeView === 'consulta', flushSync: true });
@@ -2632,7 +2632,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
       ? String(options.catalogoProcedimentoSaudeId).trim()
       : null;
     const modulo = wantsRetorno
-      ? (options.initialModule ?? 'hub')
+      ? (options.initialModule ?? 'retorno')
       : (options.initialModule ?? LEGACY_STEP_TO_MODULE[options.initialStep] ?? 'hub');
     let dto;
     try {

@@ -140,6 +140,8 @@ const RETORNO_MODULE_CARD = {
   exige: "canRealizarAtendimento",
 };
 
+// No retorno a consulta abre direto na execução; o hub é o comum (mesmas ferramentas e avisos), só que o
+// cartão de execução leva de volta ao retorno em andamento no lugar de Procedimento / novo retorno.
 function buildModuleCards(isRetorno, papel) {
   const cards = isRetorno
     ? MODULE_CARDS.filter(
@@ -192,7 +194,7 @@ export function ConsultaHub({
     chaveRebusca: chavePlanos,
   });
   const anamneseStatus = useAnamneseStatusPaciente(paciente, {
-    enabled: Boolean(paciente?.id) && !isRetorno,
+    enabled: Boolean(paciente?.id),
     chaveRebusca: chaveAnamnese,
   });
   const progressoPlano = (() => {
@@ -328,7 +330,7 @@ export function ConsultaHub({
           Termos.
         </p>
       ) : null}
-      {!isRetorno && semVinculo.length > 0 ? (
+      {semVinculo.length > 0 ? (
         <p className="text-[12px] text-[#94a3b8]">
           Este procedimento não exige termo vinculado.
         </p>

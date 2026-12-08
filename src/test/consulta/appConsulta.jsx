@@ -121,7 +121,12 @@ export async function montarApp({
 }
 
 export function emConsulta() {
-  return screen.queryAllByText(/(Consulta|Retorno) em andamento/).length > 0;
+  return screen.queryAllByText(/(Consulta|Retorno) em andamento/).length > 0 || naExecucaoDoRetorno();
+}
+
+/** O retorno abre direto na execução (sem o hub): a tela tem o "Concluir Retorno". */
+export function naExecucaoDoRetorno() {
+  return screen.queryAllByRole('button', { name: /^Concluir Retorno$/ }).length > 0;
 }
 
 /** Lista de pacientes → resumo do paciente → "Iniciar atendimento". */

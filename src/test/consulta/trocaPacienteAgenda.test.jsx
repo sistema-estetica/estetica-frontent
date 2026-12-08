@@ -15,6 +15,7 @@ import {
   clicarBotao,
   consultaDto,
   emConsulta,
+  naExecucaoDoRetorno,
   escritasDe,
   montarApp,
   resumoDto,
@@ -111,10 +112,10 @@ async function selecionarPacienteAEIrParaAgenda() {
   await assentarMuito(6);
 }
 
-async function concluirRetornoDoHub() {
-  expect(emConsulta()).toBe(true);
-  clicarBotao(/Retorno \/ Retoque/);
-  await assentarMuito(4);
+async function concluirRetornoDireto() {
+  // O retorno abre direto na execução, sem passar pelo hub.
+  expect(naExecucaoDoRetorno()).toBe(true);
+  expect(screen.queryAllByText(/Retorno em andamento/)).toHaveLength(0);
   clicarBotao(/^Concluir Retorno$/);
   await assentarMuito(6);
 }
@@ -153,7 +154,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     await selecionarPacienteAEIrParaAgenda();
     clicarBotao('Iniciar atendimento');
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
@@ -170,7 +171,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     await assentarMuito(4);
     clicarBotao('Iniciar atendimento');
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
@@ -188,7 +189,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     await assentarMuito();
     clicarBotao(/^Manter e iniciar$/);
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
@@ -206,7 +207,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     await assentarMuito();
     clicarBotao(/^Adiantar para agora$/);
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
@@ -225,7 +226,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Iniciar atendimento' }));
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
@@ -241,7 +242,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     await selecionarPacienteAEIrParaAgenda();
     clicarBotao('Iniciar atendimento');
     await assentarMuito(6);
-    await concluirRetornoDoHub();
+    await concluirRetornoDireto();
 
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);

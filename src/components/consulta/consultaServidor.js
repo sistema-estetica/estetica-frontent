@@ -611,7 +611,8 @@ export function opcoesParaEntrar(dto) {
     isAgendaRetorno: retorno,
     tipoProcedimentoCodigo: dto?.tipoProcedimentoCodigo ?? null,
     procedimentoFeitoOrigemId: dto?.procedimentoFeitoOrigemId ?? null,
-    initialModule: dto?.modulo || 'hub',
+    // Retorno sem módulo escolhido abre direto na tela do retorno; o hub fica atrás do voltar.
+    initialModule: dto?.modulo || (retorno ? 'retorno' : 'hub'),
     consultaDoServidor: dto,
   };
 }
