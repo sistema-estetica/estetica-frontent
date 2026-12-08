@@ -82,17 +82,6 @@ function TextoObservacaoExpansivel({ texto }) {
   );
 }
 
-function formatarTempoCadeira(minutos) {
-  const m = Number(minutos) || 0;
-  if (m <= 0) return '0 min';
-  if (m >= 60) {
-    const h = Math.floor(m / 60);
-    const rest = m % 60;
-    return `${h}h${rest ? String(rest).padStart(2, '0') : ''}`;
-  }
-  return `${m}min`;
-}
-
 /** @param {string} dataIso data de calendário  @param {string} hojeIso hoje no fuso da clínica */
 function formatDataHumana(dataIso, hojeIso) {
   if (!dataIso) return '';
@@ -499,7 +488,7 @@ export function PlanoVisitasTimeline({
   onEdit,
   onRemover,
   onAdicionarProcedimento,
-  catalogoOptions = [],
+  catalogoOptions: _catalogoOptions = [],
   selecionados = new Set(),
   onToggleSelecao,
   termosFaltantes = [],
@@ -509,17 +498,6 @@ export function PlanoVisitasTimeline({
   const [lightboxData, setLightboxData] = useState(null); // { foto, fotos }
 
   const itens = useMemo(() => Array.isArray(plano?.itens) ? plano.itens : [], [plano]);
-
-  const catalogoMap = useMemo(() => {
-    const map = new Map();
-    catalogoOptions.forEach((c) => {
-      map.set(String(c.id), c);
-      if (c.catalogoProcedimentoSaudeId) {
-        map.set(String(c.catalogoProcedimentoSaudeId), c);
-      }
-    });
-    return map;
-  }, [catalogoOptions]);
 
   // Contagem de vezes que o paciente já fez determinado procedimento no histórico
   const contagemProcedimentosFeitos = useMemo(() => {
@@ -946,14 +924,6 @@ export function PlanoVisitasTimeline({
     [visitasAgrupadas],
   );
 
-  // Tempo total e valor do pool sem data
-  const duracaoSemData = useMemo(() => {
-    return poolSemData.reduce((acc, i) => {
-      const c = catalogoMap.get(String(i.catalogoProcedimentoSaudeId || i.catalogoId));
-      return acc + (Number(c?.duracaoMin) || 30);
-    }, 0);
-  }, [poolSemData, catalogoMap]);
-
   const valorSemData = useMemo(() => {
     return poolSemData.reduce((acc, i) => acc + (Number(i.valorOrcado) || 0), 0);
   }, [poolSemData]);
@@ -991,7 +961,7 @@ export function PlanoVisitasTimeline({
             <span>Escolhidos, sem data</span>
             <span className="font-semibold normal-case text-slate-400">
               {poolSemData.length} procedimento{poolSemData.length !== 1 ? 's' : ''} ·{' '}
-              {formatarTempoCadeira(duracaoSemData)} de cadeira · {formatValorBrl(valorSemData)}
+              {formatValorBrl(valorSemData)}
             </span>
           </div>
 
@@ -999,7 +969,6 @@ export function PlanoVisitasTimeline({
             {poolSemData.map((item) => {
               const key = String(item.id || item.planejamentoItemId || item.tempId);
               const isSel = selecionados.has(key);
-              const cat = catalogoMap.get(String(item.catalogoProcedimentoSaudeId || item.catalogoId));
               const vezes = getVezesFeitas(item);
               const temTermo = termosFaltantes.some(
                 (tf) => String(tf.catalogoId) === String(item.catalogoProcedimentoSaudeId || item.catalogoId)
@@ -1029,7 +998,6 @@ export function PlanoVisitasTimeline({
                   onToggleSelecao={() => onToggleSelecao?.(key)}
                   vezesFeitas={vezes}
                   temTermoPendente={temTermo}
-                  duracaoMin={cat?.duracaoMin}
                 />
               );
             })}
@@ -1046,11 +1014,6 @@ export function PlanoVisitasTimeline({
 
           <div className="relative pl-4 border-l-2 border-[#00a88e] space-y-4">
             {visitasAgrupadas.map((visita, idx) => {
-              const duracaoVisita = visita.itens.reduce((acc, it) => {
-                const c = catalogoMap.get(String(it.catalogoProcedimentoSaudeId || it.catalogoId));
-                return acc + (Number(c?.duracaoMin) || 30);
-              }, 0);
-
               const todosFinalizados =
                 Boolean(visita.isAvaliacaoVisita) ||
                 (visita.itens.length > 0 &&
@@ -1087,11 +1050,6 @@ export function PlanoVisitasTimeline({
                         {visita.dataHoraInicio && (
                           <span className="text-[11px] text-slate-500 font-mono bg-slate-100 px-1.5 py-0.5 rounded">
                             {String(visita.dataHoraInicio).slice(0, 5)}
-                          </span>
-                        )}
-                        {duracaoVisita > 0 && !visita.isAvaliacaoVisita && (
-                          <span className="text-[11px] text-slate-400">
-                            ({formatarTempoCadeira(duracaoVisita)})
                           </span>
                         )}
                       </div>
@@ -1159,7 +1117,6 @@ export function PlanoVisitasTimeline({
                         {visita.itens.map((item) => {
                           const key = String(item.id || item.planejamentoItemId || item.tempId);
                           const isSel = selecionados.has(key);
-                          const cat = catalogoMap.get(String(item.catalogoProcedimentoSaudeId || item.catalogoId));
                           const vezes = getVezesFeitas(item);
                           const temTermo = termosFaltantes.some(
                             (tf) => String(tf.catalogoId) === String(item.catalogoProcedimentoSaudeId || item.catalogoId)
@@ -1191,7 +1148,6 @@ export function PlanoVisitasTimeline({
                               onToggleSelecao={() => onToggleSelecao?.(key)}
                               vezesFeitas={vezes}
                               temTermoPendente={temTermo}
-                              duracaoMin={cat?.duracaoMin}
                             />
                           );
                         })}

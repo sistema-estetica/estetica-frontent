@@ -53,7 +53,6 @@ export function PlanoItemCard({
   onToggleSelecao,
   vezesFeitas = 0,
   temTermoPendente = false,
-  duracaoMin = null,
   planoTitulo,
   visitaLabel,
   visitaData: _visitaData,
@@ -301,12 +300,6 @@ export function PlanoItemCard({
                 );
               })()}
               <span>·</span>
-              {duracaoMin ? (
-                <>
-                  <span>{duracaoMin} min</span>
-                  <span>·</span>
-                </>
-              ) : null}
               {vezesFeitas > 0 ? (
                 <span className="font-semibold text-teal-700">
                   {vezesFeitas + 1}ª vez
