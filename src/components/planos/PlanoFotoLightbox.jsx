@@ -264,6 +264,7 @@ export function PlanoFotoLightbox({
   fotos = [],
   pacienteId,
   onClose,
+  acoes = null,
 }) {
   const listaFotos = useMemo(() => {
     if (Array.isArray(fotos) && fotos.length > 0) return fotos;
@@ -837,6 +838,8 @@ export function PlanoFotoLightbox({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {/* Ações extras de quem abriu (ex.: Comparar e Baixar na aba Galeria) */}
+            {typeof acoes === 'function' ? acoes(fotoAtual) : null}
             {/* Botão Foto Limpa (Alternar Marcações) */}
             {isMapa && (
               <button

@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Download, Loader2, X } from 'lucide-react';
 import { pacientesGaleriaApi } from '../../../services/api.js';
 import { buildGaleriaArquivoFallbackPath } from '../../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
-import { rotuloDaFoto } from './galeriaAba.js';
+import { ROTULO_MOMENTO } from './galeriaAba.js';
+import { formatarDataCalendario } from '../../../utils/datasClinica.js';
 import {
   FORMATOS_EXPORTACAO,
   canvasParaBlob,
   carregarImagemDeBlob,
+  carregarFontesDaMarca,
   carregarLogo,
   montarCanvas,
   nomeDoArquivo,
@@ -27,7 +29,7 @@ async function blobDaFoto(foto, pacienteId) {
 }
 
 /**
- * Baixar 1 foto ou o antes × depois com a marca d'água fixa (clínica + Procedi).
+ * Baixar 1 foto ou o antes × depois com a marca d'água fixa (clínica + Esteli).
  * A pessoa escolhe só o formato e se as datas aparecem.
  */
 export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clinica, onFechar }) {
@@ -53,6 +55,7 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
         }),
       ),
       carregarLogo(clinica?.logoUrl),
+      carregarFontesDaMarca(),
     ])
       .then(([imgs, logo]) => {
         if (vivo) setImagens({ imgs, logo });
@@ -70,7 +73,12 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
     if (!imagens) return;
     try {
       const canvas = montarCanvas({
-        fotos: fotos.map((f, i) => ({ img: imagens.imgs[i], rotulo: rotuloDaFoto(f), ajuste: ajustes?.[i] })),
+        fotos: fotos.map((f, i) => ({
+          img: imagens.imgs[i],
+          titulo: fotos.length > 1 ? (i === 0 ? 'Antes' : 'Depois') : ROTULO_MOMENTO[f.momento] || 'Foto',
+          data: formatarDataCalendario(f.dia),
+          ajuste: ajustes?.[i],
+        })),
         formato,
         rotulos,
         clinica: { nome: clinica?.nome || '', logo: imagens.logo },
@@ -149,13 +157,13 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
 
         <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px] text-[#334155]">
           <input type="checkbox" checked={rotulos} onChange={(e) => setRotulos(e.target.checked)} className="h-5 w-5 accent-[#00a88e]" />
-          Mostrar momento e data na foto
+          {fotos.length > 1 ? 'Escrever “Antes” e “Depois” com a data' : 'Escrever o momento e a data na foto'}
         </label>
-        <p className="text-[12px] text-[#64748b]">A marca d&apos;água da clínica e do Procedi vai sempre na imagem. A foto original não muda.</p>
+        <p className="text-[13px] text-[#475569]">Marca d&apos;água fixa: sua clínica no alto à esquerda, Esteli assinando embaixo. A foto guardada no prontuário não muda.</p>
 
         <button type="button" onClick={baixar} disabled={!previa || !!erro} className={`${BTN} bg-[#00a88e] text-white hover:bg-[#00957e] disabled:opacity-50`}>
           <Download className="h-5 w-5" aria-hidden />
-          Baixar PNG
+          Baixar imagem
         </button>
       </div>
     </div>

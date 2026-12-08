@@ -4,7 +4,9 @@ import {
   agruparPorDia,
   limitarAjuste,
   momentoDaFoto,
-  opcoesDosFiltros,
+  origemDaFoto,
+  planosDasFotos,
+  procedimentosDasFotos,
   paresSugeridos,
   passaNosFiltros,
   prepararFotos,
@@ -14,11 +16,21 @@ import {
 const foto = (id, categoria, dia, extra = {}) => ({ id, categoria, dataReferencia: dia, nomeProcedimento: 'Toxina', ...extra });
 
 describe('galeriaAba', () => {
-  it('lê o momento da foto; marcação de mapa vence a categoria', () => {
+  it('lê o momento: a categoria gravada vence o mapa (Antes com pontos continua Antes)', () => {
     expect(momentoDaFoto({ categoria: 'antes' })).toBe('antes');
     expect(momentoDaFoto({ categoria: 'pos_imediato' })).toBe('pos_imediato');
-    expect(momentoDaFoto({ categoria: 'antes', mapaOverlay: { marcacoes: [{}] } })).toBe('mapa');
+    expect(momentoDaFoto({ categoria: 'antes', mapaOverlay: { marcacoes: [{}] } })).toBe('antes');
+    expect(momentoDaFoto({ categoria: 'outro', mapaOverlay: { marcacoes: [{}] } })).toBe('mapa');
+    expect(momentoDaFoto({ categoria: 'mapa' })).toBe('mapa');
     expect(momentoDaFoto({ categoria: 'modelo' })).toBe('outro');
+  });
+
+  it('origem: tipo do mapa, depois avaliação, depois procedimento', () => {
+    expect(origemDaFoto({ categoria: 'mapa', mapaOverlay: { tipoMapaCodigo: 'avaliacao' } })).toBe('avaliacao');
+    expect(origemDaFoto({ categoria: 'mapa', mapaOverlay: { tipoMapaCodigo: 'retorno' } })).toBe('retorno');
+    expect(origemDaFoto({ categoria: 'avaliacao' })).toBe('avaliacao');
+    expect(origemDaFoto({ categoria: 'antes', procedimentoFeitoId: 'x' })).toBe('procedimento');
+    expect(origemDaFoto({ categoria: 'outro' })).toBe('outro');
   });
 
   it('prepara: mais recente primeiro e descarta foto sem data', () => {
@@ -27,28 +39,52 @@ describe('galeriaAba', () => {
     expect(r[0].momento).toBe('depois');
   });
 
-  it('filtra por momento, plano, sem plano e período', () => {
+  it('filtra por tipo, origem, plano, sem plano, período e vários procedimentos', () => {
     const fotos = prepararFotos(
-      [foto('a', 'antes', '2026-11-20', { planejamentoId: 'p1' }), foto('b', 'depois', '2025-01-01')],
+      [
+        foto('a', 'antes', '2026-11-20', { planejamentoId: 'p1' }),
+        foto('b', 'depois', '2025-01-01', { nomeProcedimento: 'Bioestimulador' }),
+        foto('m', 'mapa', '2026-11-20', {
+          nomeProcedimento: null,
+          mapaOverlay: { tipoMapaCodigo: 'avaliacao', procedimentos: [{ catalogoNome: 'Preenchedor', corHex: '#f00' }], marcacoes: [{}] },
+        }),
+      ],
       'America/Sao_Paulo',
     );
     const f = (o) => fotos.filter((x) => passaNosFiltros(x, { ...FILTROS_GALERIA_INICIAIS, ...o }, '2026-12-08')).map((x) => x.id);
-    expect(f({ momento: 'antes' })).toEqual(['a']);
+    expect(f({ tipo: 'antes' })).toEqual(['a']);
+    expect(f({ tipo: 'mapa' })).toEqual(['m']);
+    expect(f({ origem: 'avaliacao' })).toEqual(['m']);
     expect(f({ plano: 'p1' })).toEqual(['a']);
-    expect(f({ plano: 'sem' })).toEqual(['b']);
-    expect(f({ periodo: '3m' })).toEqual(['a']);
-    expect(f({ procedimento: 'Outro' })).toEqual([]);
+    expect(f({ plano: 'sem' }).sort()).toEqual(['b', 'm']);
+    expect(f({ periodo: '3m' }).sort()).toEqual(['a', 'm']);
+    expect(f({ procedimentos: ['Outro'] })).toEqual([]);
+    expect(f({ procedimentos: ['Preenchedor'] })).toEqual(['m']);
+    expect(f({ procedimentos: ['Preenchedor', 'Bioestimulador'] }).sort()).toEqual(['b', 'm']);
   });
 
-  it('opções: procedimentos e planos vêm das próprias fotos', () => {
+  it('procedimentos com cor (do mapa) e planos com o nome da aba Planos', () => {
     const fotos = prepararFotos(
-      [foto('a', 'antes', '2026-03-01', { planejamentoId: 'p1' }), foto('b', 'depois', '2026-04-01', { nomeProcedimento: 'Bioestimulador' })],
+      [
+        foto('a', 'antes', '2026-03-01', { planejamentoId: 'p1' }),
+        foto('b', 'depois', '2026-04-01', { nomeProcedimento: 'Bioestimulador', planejamentoId: 'p2' }),
+        foto('m', 'mapa', '2026-04-01', { mapaOverlay: { procedimentos: [{ nome: 'Toxina', corHex: '#123456' }] } }),
+      ],
       'America/Sao_Paulo',
     );
-    const o = opcoesDosFiltros(fotos);
-    expect(o.procedimentos).toEqual(['Bioestimulador', 'Toxina']);
-    expect(o.planos).toEqual([{ id: 'p1', rotulo: 'Plano · fotos desde 01/03/2026' }]);
-    expect(o.temSemPlano).toBe(true);
+    expect(procedimentosDasFotos(fotos)).toEqual([
+      { nome: 'Bioestimulador', cor: '#00a88e' },
+      { nome: 'Toxina', cor: '#123456' },
+    ]);
+    const planos = planosDasFotos(
+      fotos,
+      [{ planejamentoId: 'p1', observacao: 'Rejuvenescimento', statusCodigo: 'ativo' }, { planejamentoId: 'x' }],
+      'America/Sao_Paulo',
+    );
+    expect(planos).toEqual([
+      { id: 'p2', rotulo: 'Plano · fotos desde 01/04/2026', situacao: '' },
+      { id: 'p1', rotulo: 'Rejuvenescimento', situacao: 'em andamento' },
+    ]);
   });
 
   it('agrupa um dia por grupo', () => {
@@ -68,8 +104,8 @@ describe('galeriaAba', () => {
       ],
       'UTC',
     );
-    const pares = paresSugeridos(fotos).map((p) => [p.antes.id, p.depois.id]);
-    expect(pares).toEqual([['a1', 'd2']]);
+    const pares = paresSugeridos(fotos).map((p) => [p.antes.id, p.depois.id, p.procedimento]);
+    expect(pares).toEqual([['a1', 'd2', 'Toxina']]);
   });
 
   it('rótulo e limite do enquadramento', () => {

@@ -1,7 +1,8 @@
 /**
- * Imagem para baixar da galeria: 1 ou 2 fotos, com a marca d'água fixa da clínica e do Procedi.
+ * Imagem para baixar da galeria: 1 ou 2 fotos, com a marca d'água fixa da clínica e da Esteli.
  * A foto original (R2) nunca muda: tudo é desenhado num canvas no navegador.
- * Decisão do Johnn (08/12): marca d'água sempre com logo + nome da clínica e símbolo + nome do Procedi, sem opção.
+ * Decisões do Johnn (08/12): marca sempre com logo + nome da clínica e símbolo + nome do sistema, sem opção;
+ * o sistema agora é ESTELI (Marcellus, caixa alta, símbolo de 3 nós); clínica no canto superior esquerdo.
  */
 
 export const FORMATOS_EXPORTACAO = [
@@ -42,13 +43,16 @@ export function retanguloCover(imgW, imgH, cel, ajuste = {}) {
   };
 }
 
-/** Caixa da marca d'água: canto inferior direito, tamanho proporcional à largura. */
-export function caixaMarca(W, H) {
-  const u = Math.round(W * 0.045);
-  const margem = Math.round(W * 0.035);
-  const largura = Math.round(W * 0.42);
-  const altura = Math.round(u * 2.9);
-  return { u, x: W - largura - margem, y: H - altura - margem, largura, altura };
+/** Unidade de desenho: tudo é medido numa imagem de 1080 de largura e escala junto. */
+export const unidade = (W) => W / 1080;
+
+/** Pílula da Esteli: canto inferior direito, dentro da imagem. `larguraTexto` = largura medida de "ESTELI". */
+export function caixaEsteli(W, H, larguraTexto) {
+  const u = unidade(W);
+  const eh = 60 * u;
+  const largura = eh * 0.82 + larguraTexto + 52 * u;
+  const altura = eh + 30 * u;
+  return { u, eh, x: W - largura - 40 * u, y: H - altura - 40 * u, largura, altura };
 }
 
 export function iniciaisDaClinica(nome) {
@@ -99,14 +103,14 @@ function retanguloArredondado(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-/** Símbolo do Procedi (3 nós, mesmo desenho de ProcediSymbol.jsx), na altura `h`. */
-function desenharSimboloProcedi(ctx, x, y, h) {
-  const k = h / 24;
-  const X = (v) => x + (v - 10) * k;
-  const Y = (v) => y + (v - 3) * k;
+/** Símbolo da Esteli (3 nós, o mesmo desenho do símbolo atual), na altura `h`. */
+function desenharSimbolo(ctx, x, y, h) {
+  const k = h / 29;
+  const X = (v) => x + (v - 8.5) * k;
+  const Y = (v) => y + (v - 1.5) * k;
   ctx.save();
   ctx.lineWidth = 2.6 * k;
-  ctx.strokeStyle = '#ffffff';
+  ctx.strokeStyle = '#0f5132';
   ctx.beginPath();
   ctx.moveTo(X(16), Y(8));
   ctx.lineTo(X(16), Y(24));
@@ -114,85 +118,154 @@ function desenharSimboloProcedi(ctx, x, y, h) {
   ctx.beginPath();
   ctx.arc(X(16), Y(8), 5 * k, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = '#5eead4';
+  ctx.fillStyle = '#0d7a5f';
   ctx.beginPath();
   ctx.arc(X(16), Y(16), 6 * k, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#0a2e23';
   ctx.beginPath();
   ctx.arc(X(16), Y(24), 5 * k, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
-function desenharMarca(ctx, W, H, clinica) {
-  const { u, x, y, largura, altura } = caixaMarca(W, H);
+/** Letra da marca: Marcellus, caixa alta, com espaçamento. */
+function fonteEsteli(ctx, h) {
+  ctx.font = `${Math.round(h * 0.5)}px Marcellus, Georgia, serif`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(h * 0.09)}px`;
+}
+
+function larguraEsteli(ctx, h) {
   ctx.save();
-  ctx.globalAlpha = 0.82;
-  ctx.fillStyle = 'rgba(15,23,42,0.55)';
-  retanguloArredondado(ctx, x, y, largura, altura, u * 0.45);
+  fonteEsteli(ctx, h);
+  const w = ctx.measureText('ESTELI').width;
+  ctx.restore();
+  return w;
+}
+
+/** Esteli assinando embaixo à direita, numa pílula clara e discreta. */
+function desenharEsteli(ctx, W, H) {
+  const u = unidade(W);
+  const { eh, x, y, largura, altura } = caixaEsteli(W, H, larguraEsteli(ctx, 60 * u));
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.shadowColor = 'rgba(0,0,0,0.18)';
+  ctx.shadowBlur = 18 * u;
+  retanguloArredondado(ctx, x, y, largura, altura, altura / 2);
   ctx.fill();
-  ctx.globalAlpha = 0.95;
-  const pad = u * 0.35;
-  const lado = u * 1.15;
-  const lx = x + pad;
-  const ly = y + pad;
-  if (clinica?.logo) {
-    ctx.save();
-    retanguloArredondado(ctx, lx, ly, lado, lado, lado * 0.22);
-    ctx.clip();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(lx, ly, lado, lado);
-    // logo inteiro (contain), não recortado
-    const esc = Math.min(lado / (clinica.logo.naturalWidth || lado), lado / (clinica.logo.naturalHeight || lado));
-    const w = (clinica.logo.naturalWidth || lado) * esc;
-    const h = (clinica.logo.naturalHeight || lado) * esc;
-    ctx.drawImage(clinica.logo, lx + (lado - w) / 2, ly + (lado - h) / 2, w, h);
-    ctx.restore();
-  } else {
-    ctx.fillStyle = '#00a88e';
-    retanguloArredondado(ctx, lx, ly, lado, lado, lado * 0.22);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `700 ${Math.round(lado * 0.42)}px Inter, Arial, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(iniciaisDaClinica(clinica?.nome), lx + lado / 2, ly + lado / 2 + 1);
-  }
-  ctx.textAlign = 'left';
+  ctx.restore();
+  const sx = x + 26 * u;
+  const sy = y + 15 * u;
+  desenharSimbolo(ctx, sx, sy, eh);
+  ctx.save();
+  fonteEsteli(ctx, eh);
+  ctx.fillStyle = '#0a2e23';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffffff';
-  const tx = lx + lado + pad * 0.9;
-  const maxTxt = x + largura - pad - tx;
-  ctx.font = `700 ${Math.round(u * 0.62)}px Inter, Arial, sans-serif`;
-  ctx.fillText(String(clinica?.nome || 'Clínica'), tx, ly + lado / 2, maxTxt);
-  const py = ly + lado + pad * 0.55;
-  const ph = u * 0.72;
-  desenharSimboloProcedi(ctx, lx + lado / 2 - ph * 0.25, py, ph);
-  ctx.font = `600 ${Math.round(u * 0.5)}px "Cormorant Garamond", Georgia, serif`;
-  ctx.fillText('Procedi', tx, py + ph / 2, maxTxt);
+  ctx.fillText('ESTELI', sx + eh * 0.82, sy + eh * 0.53);
   ctx.restore();
 }
 
-function desenharRotulo(ctx, texto, cel, W) {
-  const fs = Math.round(W * 0.028);
+/** Clínica em destaque no alto à esquerda: logo (ou iniciais) + nome, sobre um degradê escuro suave. */
+function desenharClinica(ctx, W, clinica) {
+  const u = unidade(W);
+  const g = ctx.createLinearGradient(0, 0, 0, 300 * u);
+  g.addColorStop(0, 'rgba(6,22,19,0.62)');
+  g.addColorStop(1, 'rgba(6,22,19,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, 300 * u);
+  const h = 104 * u;
+  const x = 48 * u;
+  const y = 44 * u;
+  const r = h / 2;
   ctx.save();
-  ctx.font = `700 ${fs}px Inter, Arial, sans-serif`;
-  const tw = ctx.measureText(texto).width;
-  const px = fs * 0.7;
-  const x = cel.x + W * 0.03;
-  const y = cel.y + W * 0.03;
-  ctx.fillStyle = 'rgba(15,23,42,0.62)';
-  retanguloArredondado(ctx, x, y, tw + px * 2, fs * 1.9, fs * 0.95);
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 16 * u;
+  ctx.beginPath();
+  ctx.arc(x + r, y + r, r, 0, Math.PI * 2);
+  ctx.fillStyle = clinica?.logo ? '#ffffff' : '#0f766e';
   ctx.fill();
+  ctx.restore();
+  if (clinica?.logo) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x + r, y + r, r * 0.86, 0, Math.PI * 2);
+    ctx.clip();
+    const lado = r * 1.6;
+    const nw = clinica.logo.naturalWidth || lado;
+    const nh = clinica.logo.naturalHeight || lado;
+    const esc = Math.min(lado / nw, lado / nh);
+    ctx.drawImage(clinica.logo, x + r - (nw * esc) / 2, y + r - (nh * esc) / 2, nw * esc, nh * esc);
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = h * 0.045;
+    ctx.beginPath();
+    ctx.arc(x + r, y + r, r * 0.84, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `600 ${Math.round(h * 0.42)}px "Cormorant Garamond", Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(iniciaisDaClinica(clinica?.nome), x + r, y + r * 1.04);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 16 * u;
   ctx.fillStyle = '#ffffff';
+  ctx.font = `600 ${Math.round(h * 0.5)}px "Cormorant Garamond", Georgia, serif`;
   ctx.textBaseline = 'middle';
-  ctx.fillText(texto, x + px, y + fs * 0.95);
+  ctx.fillText(String(clinica?.nome || 'Clínica'), x + h * 1.26, y + r * 1.02, W - (x + h * 1.26) - 48 * u);
   ctx.restore();
 }
 
 /**
- * @param {{ fotos: { img: HTMLImageElement, rotulo: string, ajuste?: {z:number,x:number,y:number} }[],
+ * "ANTES" / "DEPOIS" em Marcellus com a data, no pé de cada foto, sobre um degradê.
+ * À direita na 2ª foto lado a lado, e aí sobe para não ficar sob a pílula da Esteli.
+ */
+function desenharLegenda(ctx, foto, cel, W, { direita, sobe }) {
+  const u = unidade(W);
+  const fundo = cel.y + cel.h;
+  const gh = 230 * u;
+  ctx.save();
+  const g = ctx.createLinearGradient(0, fundo - gh, 0, fundo);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.6)');
+  ctx.fillStyle = g;
+  ctx.fillRect(cel.x, fundo - gh, cel.w, gh);
+  const bx = direita ? cel.x + cel.w - 40 * u : cel.x + 40 * u;
+  const dy = sobe ? 118 * u : 0;
+  ctx.textAlign = direita ? 'right' : 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `${Math.round(46 * u)}px Marcellus, Georgia, serif`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(8 * u)}px`;
+  ctx.fillText(String(foto.titulo || '').toUpperCase(), bx, fundo - 80 * u - dy);
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  ctx.font = `500 ${Math.round(28 * u)}px Inter, Arial, sans-serif`;
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.fillText(String(foto.data || ''), bx, fundo - 38 * u - dy);
+  ctx.restore();
+}
+
+/** Espera as letras da marca antes de desenhar (sem elas o canvas cai na letra de reserva). */
+export async function carregarFontesDaMarca() {
+  try {
+    if (typeof document === 'undefined' || !document.fonts?.load) return;
+    await Promise.all([
+      document.fonts.load('40px Marcellus'),
+      document.fonts.load('600 40px "Cormorant Garamond"'),
+      document.fonts.load('500 28px Inter'),
+    ]);
+  } catch {
+    /* segue com a letra de reserva */
+  }
+}
+
+/**
+ * Marca d'água fixa (decisão do Johnn, 08/12): clínica no alto à esquerda e Esteli embaixo à direita.
+ * @param {{ fotos: { img: HTMLImageElement, titulo: string, data: string, ajuste?: {z:number,x:number,y:number} }[],
  *   formato: string, rotulos: boolean, clinica: { nome: string, logo: HTMLImageElement|null } }} p
  * @returns {HTMLCanvasElement}
  */
@@ -216,9 +289,16 @@ export function montarCanvas({ fotos, formato, rotulos, clinica }) {
     const r = retanguloCover(f.img.naturalWidth, f.img.naturalHeight, cel, f.ajuste);
     ctx.drawImage(f.img, r.dx, r.dy, r.dw, r.dh);
     ctx.restore();
-    if (rotulos && f.rotulo) desenharRotulo(ctx, f.rotulo, cel, W);
   });
-  desenharMarca(ctx, W, H, clinica);
+  if (rotulos) {
+    celulas(formato, fotos.length).forEach((cel, i) => {
+      if (!fotos[i]?.img) return;
+      const direita = i === 1 && formato !== '9:16';
+      desenharLegenda(ctx, fotos[i], cel, W, { direita, sobe: direita });
+    });
+  }
+  desenharClinica(ctx, W, clinica);
+  desenharEsteli(ctx, W, H);
   return canvas;
 }
 

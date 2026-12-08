@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caixaMarca, celulas, formatoPorId, iniciaisDaClinica, nomeDoArquivo, retanguloCover } from './marcaDagua.js';
+import { caixaEsteli, celulas, formatoPorId, iniciaisDaClinica, nomeDoArquivo, retanguloCover } from './marcaDagua.js';
 
 describe('marcaDagua', () => {
   it('formatos e células', () => {
@@ -21,11 +21,14 @@ describe('marcaDagua', () => {
     expect(z).toEqual({ dx: -25, dy: -50, dw: 200, dh: 200 });
   });
 
-  it('marca no canto inferior direito, dentro da imagem', () => {
-    const m = caixaMarca(1080, 1350);
-    expect(m.x + m.largura).toBeLessThan(1080);
-    expect(m.y + m.altura).toBeLessThan(1350);
-    expect(m.x).toBeGreaterThan(540);
+  it('Esteli no canto inferior direito, dentro da imagem, em qualquer formato', () => {
+    [[1080, 1080], [1080, 1350], [1080, 1920]].forEach(([W, H]) => {
+      const m = caixaEsteli(W, H, 200);
+      expect(m.x + m.largura).toBeLessThan(W);
+      expect(m.y + m.altura).toBeLessThan(H);
+      expect(m.x).toBeGreaterThan(W / 2);
+      expect(m.y).toBeGreaterThan(H / 2);
+    });
   });
 
   it('iniciais e nome do arquivo', () => {
