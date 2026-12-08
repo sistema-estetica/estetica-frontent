@@ -5093,8 +5093,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
   // @deprecated — substituído por activeView:'consulta'. Remover na v2 após confirmar que nenhum call site usa 'jornada'.
   const isJornadaView = activeView === 'jornada';
   const isConsultaView = activeView === 'consulta';
-  /** Jornada e Consulta não montam o GlobalHeader: a identidade continua na Sidebar. */
-  const identidadeNoHeader = !isJornadaView && !isConsultaView;
   const alertasClinicosConsulta = useAlertasClinicos(pacienteAtual?.id, {
     refreshKey: alertasClinicosRefreshKey,
     sexoPaciente: pacienteAtual?.sexo,
@@ -5283,16 +5281,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
         activeView={activeView}
         irParaTela={(v) => irParaTela(v, { guarda: true })}
         handleLogout={sairManual}
-        authUser={authUser}
         onRailWidthPxChange={setSidebarRailWidthPx}
-        clinicaNome={clinicaInfo.nome}
-        clinicaLogoUrl={clinicaInfo.logoUrl}
-        perfilNomeCompleto={perfilInfo.nomeCompleto}
-        perfilApelido={perfilInfo.apelido}
-        perfilFotoUrl={perfilInfo.fotoUrl}
-        onOpenClinicaSettings={onOpenClinicaSettings}
-        onOpenPerfilSettings={onOpenPerfilSettings}
-        identidadeNoHeader={identidadeNoHeader}
         pendenciasEquipe={pendenciasEquipe}
       />
 
