@@ -76,7 +76,8 @@ function ConfigFields({
     );
   }
 
-  const showDose = modo === 'ponto' && configMarcacao && setConfigMarcacao;
+  const showDose =
+    modo === 'ponto' && configMarcacao && setConfigMarcacao && configMarcacao.registrarDose !== false;
   const showTamanho = (modo === 'ponto' || modo === 'traco') && typeof setTamanho === 'function';
 
   return (
@@ -238,6 +239,7 @@ export function MapeamentoFullscreenToolbar({
   onIrParaTermosGate,
 }) {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const registrarDose = configMarcacao?.registrarDose !== false;
   const [isCollapsed, setIsCollapsed] = useState(() => readStoredSidebarCollapsed());
   const [colorPickerProcId, setColorPickerProcId] = useState(null);
   const [collapsedPaletteOpen, setCollapsedPaletteOpen] = useState(false);
@@ -831,8 +833,8 @@ export function MapeamentoFullscreenToolbar({
                         ) : null}
                       </div>
 
-                      {/* Ajuste de Dose Direto no Card (Modelo B) */}
-                      {isSelected && !collapsed && (
+                      {/* Ajuste de Dose Direto no Card (Modelo B) — some com "Registrar dose" desligado */}
+                      {isSelected && !collapsed && registrarDose && (
                         <div
                           className="mt-1 pt-1.5 border-t border-slate-200/80 flex flex-col gap-1"
                           onClick={(e) => e.stopPropagation()}
@@ -1116,6 +1118,38 @@ export function MapeamentoFullscreenToolbar({
               </div>
 
               <div className="flex flex-col gap-2.5">
+                {setConfigMarcacao ? (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={registrarDose}
+                    aria-label="Registrar dose"
+                    data-testid="switch-registrar-dose"
+                    onClick={() =>
+                      setConfigMarcacao((prev) => ({ ...prev, registrarDose: prev?.registrarDose === false }))
+                    }
+                    className="flex w-full items-center justify-between gap-2 text-left cursor-pointer"
+                  >
+                    <span className="flex flex-col">
+                      <span className="text-[12px] font-semibold text-slate-700">Registrar dose</span>
+                      {!registrarDose ? (
+                        <span className="text-[10px] leading-tight text-slate-500">Os pontos são marcados sem dose.</span>
+                      ) : null}
+                    </span>
+                    <span
+                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                        registrarDose ? 'bg-app-accent' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className="pointer-events-none inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition"
+                        style={{ transform: `translateX(${registrarDose ? '18px' : '3px'})` }}
+                      />
+                    </span>
+                  </button>
+                ) : null}
+
+                {registrarDose ? (
                 <button
                   type="button"
                   role="switch"
@@ -1136,6 +1170,7 @@ export function MapeamentoFullscreenToolbar({
                     />
                   </span>
                 </button>
+                ) : null}
 
                 <div className="pt-2 border-t border-slate-100">
                   <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 mb-1">
@@ -1158,6 +1193,7 @@ export function MapeamentoFullscreenToolbar({
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2 py-1">
+              {registrarDose ? (
               <button
                 type="button"
                 onClick={() => onToggleMostrarValores?.()}
@@ -1166,6 +1202,7 @@ export function MapeamentoFullscreenToolbar({
               >
                 {mostrarValores ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
               </button>
+              ) : null}
             </div>
           )}
         </div>
