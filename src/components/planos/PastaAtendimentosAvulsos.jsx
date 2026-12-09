@@ -67,6 +67,16 @@ function AtendimentoAvulsoItemCard({
   const hasFotos = fotos.length > 0;
   const hasRetornos = retornos.length > 0;
   const hasObservacao = Boolean(atendimento.observacao && String(atendimento.observacao).trim());
+  const queixaTexto = atendimento.queixa && String(atendimento.queixa).trim() ? String(atendimento.queixa).trim() : null;
+  const expectativasTexto =
+    atendimento.expectativas && String(atendimento.expectativas).trim()
+      ? String(atendimento.expectativas).trim()
+      : null;
+  const observacoesAvaliacaoTexto =
+    atendimento.observacoesAvaliacao && String(atendimento.observacoesAvaliacao).trim()
+      ? String(atendimento.observacoesAvaliacao).trim()
+      : null;
+  const hasAvaliacaoTexto = Boolean(queixaTexto || expectativasTexto || observacoesAvaliacaoTexto);
 
   const procedimentosLista = useMemo(() => {
     if (Array.isArray(atendimento?.procedimentosItens) && atendimento.procedimentosItens.length > 0) {
@@ -298,6 +308,40 @@ function AtendimentoAvulsoItemCard({
                     <span className="font-semibold text-slate-800">{proc.nome}</span>
                   </span>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* DESCRIÇÃO DA AVALIAÇÃO (QUEIXA, EXPECTATIVAS, OBSERVAÇÕES) */}
+          {hasAvaliacaoTexto && (
+            <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-slate-600 space-y-2 shadow-2xs">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#00a88e]">
+                <FileText className="w-3.5 h-3.5 shrink-0" />
+                <span>Avaliação Clínica</span>
+              </div>
+              <div className="space-y-1.5">
+                {queixaTexto && (
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Queixa</div>
+                    <TextoObservacaoExpansivel texto={queixaTexto} />
+                  </div>
+                )}
+                {expectativasTexto && (
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      Expectativas
+                    </div>
+                    <TextoObservacaoExpansivel texto={expectativasTexto} />
+                  </div>
+                )}
+                {observacoesAvaliacaoTexto && (
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      Observações da avaliação
+                    </div>
+                    <TextoObservacaoExpansivel texto={observacoesAvaliacaoTexto} />
+                  </div>
+                )}
               </div>
             </div>
           )}

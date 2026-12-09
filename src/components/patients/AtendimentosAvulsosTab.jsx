@@ -10,13 +10,14 @@ export function AtendimentosAvulsosTab({
   roleUserId,
   procedimentosFeitos = [],
   galeriaFotosInicial = [],
+  avaliacoes = [],
 }) {
   const { planos, loading, error, refresh } = usePlanosPaciente({ pacienteId, roleUserId });
   const { fuso } = useFusoClinica();
 
   const { atendimentosAvulsos, fotosAvulsas } = useMemo(() => {
-    return resolverFotosEPlanos(planos, galeriaFotosInicial, procedimentosFeitos, fuso);
-  }, [planos, galeriaFotosInicial, procedimentosFeitos, fuso]);
+    return resolverFotosEPlanos(planos, galeriaFotosInicial, procedimentosFeitos, fuso, avaliacoes);
+  }, [planos, galeriaFotosInicial, procedimentosFeitos, fuso, avaliacoes]);
 
   if (loading) {
     return (

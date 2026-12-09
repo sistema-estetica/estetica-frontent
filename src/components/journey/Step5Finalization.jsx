@@ -118,6 +118,8 @@ export function Step5Finalization({
   nomeProcedimento = '',
   observacoesProcedimento = '',
   queixa = '',
+  expectativas = '',
+  observacoesAvaliacao = '',
   alertasAnamnese = [],
   alertasAlergia = [],
   profissionalAssinaturaDataUrl = '',
@@ -358,9 +360,22 @@ export function Step5Finalization({
         drawLine();
       }
 
-      if (queixa) {
-        drawLabel('Queixa do Paciente');
-        drawSubtext(queixa);
+      const queixaLimpa = typeof queixa === 'string' ? queixa.trim() : '';
+      const expectativasLimpa = typeof expectativas === 'string' ? expectativas.trim() : '';
+      const obsAvaliacaoLimpa = typeof observacoesAvaliacao === 'string' ? observacoesAvaliacao.trim() : '';
+      if (queixaLimpa || expectativasLimpa || obsAvaliacaoLimpa) {
+        if (queixaLimpa) {
+          drawLabel('Queixa do Paciente');
+          drawSubtext(queixaLimpa);
+        }
+        if (expectativasLimpa) {
+          drawLabel('Expectativas do Paciente');
+          drawSubtext(expectativasLimpa);
+        }
+        if (obsAvaliacaoLimpa) {
+          drawLabel('Observações da Avaliação');
+          drawSubtext(obsAvaliacaoLimpa);
+        }
         drawLine();
       }
 
@@ -659,15 +674,43 @@ export function Step5Finalization({
             </>
           ) : null}
 
-          {queixa ? (
+          {(queixa && String(queixa).trim()) ||
+          (expectativas && String(expectativas).trim()) ||
+          (observacoesAvaliacao && String(observacoesAvaliacao).trim()) ? (
             <>
               <div className="flex items-start gap-4 py-1">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f0fdfa]">
                   <BookOpen className="h-4 w-4 text-[#00a88e]" strokeWidth={2} />
                 </div>
-                <div>
-                  <div className="text-[12px] font-bold uppercase tracking-widest text-[#94a3b8]">Queixa</div>
-                  <div className="text-[13px] leading-relaxed text-[#475569]">{queixa}</div>
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  {queixa && String(queixa).trim() ? (
+                    <div>
+                      <div className="text-[12px] font-bold uppercase tracking-widest text-[#94a3b8]">Queixa</div>
+                      <div className="text-[13px] leading-relaxed text-[#475569] whitespace-pre-line">
+                        {String(queixa).trim()}
+                      </div>
+                    </div>
+                  ) : null}
+                  {expectativas && String(expectativas).trim() ? (
+                    <div>
+                      <div className="text-[12px] font-bold uppercase tracking-widest text-[#94a3b8]">
+                        Expectativas
+                      </div>
+                      <div className="text-[13px] leading-relaxed text-[#475569] whitespace-pre-line">
+                        {String(expectativas).trim()}
+                      </div>
+                    </div>
+                  ) : null}
+                  {observacoesAvaliacao && String(observacoesAvaliacao).trim() ? (
+                    <div>
+                      <div className="text-[12px] font-bold uppercase tracking-widest text-[#94a3b8]">
+                        Observações da Avaliação
+                      </div>
+                      <div className="text-[13px] leading-relaxed text-[#475569] whitespace-pre-line">
+                        {String(observacoesAvaliacao).trim()}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               </div>
               <div className="border-b border-[#f1f5f9]" />

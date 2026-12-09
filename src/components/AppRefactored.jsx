@@ -5627,6 +5627,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
                           nomeProcedimento={journeyState.nomeProcedimento ?? ''}
                           observacoesProcedimento={journeyState.observacoesExecucao ?? ''}
                           queixa={journeyState.queixa ?? ''}
+                          expectativas={journeyState.expectativas ?? ''}
+                          observacoesAvaliacao={journeyState.observacoesAvaliacao ?? ''}
                           alertasAnamnese={[]}
                           alertasAlergia={[]}
                           profissionalAssinaturaDataUrl={journeyState.profissionalAssinaturaDataUrl ?? ''}
@@ -6159,6 +6161,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
                       ''
                     }
                     queixa={journeyState.queixa ?? ''}
+                    expectativas={journeyState.expectativas ?? ''}
+                    observacoesAvaliacao={journeyState.observacoesAvaliacao ?? ''}
                     profissionalAssinaturaDataUrl={journeyState.profissionalAssinaturaDataUrl ?? ''}
                     termoAssinaturaDataUrl={journeyState.termoAssinaturaDataUrl ?? ''}
                     termoTitulo={journeyTermoTitulo ?? ''}
