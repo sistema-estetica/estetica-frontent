@@ -1,4 +1,5 @@
 import { FUSO_PADRAO, formatarInstante, hojeDaClinica } from './datasClinica';
+import { formatarCpf, formatarTelefone } from './formatters';
 import jsPDF from 'jspdf';
 import { replaceTermVariables } from './replaceTermVariables';
 import { desenharFicha } from './pdf/fichaPacientePdf';
@@ -12,29 +13,33 @@ import { normalizarPedidoTermo } from './pdf/pedidoDoTermo';
 
 function linhaDaClinica(clinica) {
   const pedacos = [clinica?.nome, clinica?.endereco].filter((parte) => String(parte || '').trim());
-  if (clinica?.telefone) pedacos.push(`Contato: ${clinica.telefone}`);
+  const telefone = formatarTelefone(clinica?.telefone);
+  if (telefone) pedacos.push(`Contato: ${telefone}`);
   return pedacos.join(' — ');
 }
 
 function subtituloDaClinicaTermo(clinica) {
+  const telefone = formatarTelefone(clinica?.telefone);
   return [
     clinica?.endereco,
-    clinica?.telefone ? `Contato: ${clinica.telefone}` : '',
+    telefone ? `Contato: ${telefone}` : '',
   ]
     .filter((parte) => String(parte || '').trim())
     .join(' · ');
 }
 
 function linhaDoProfissional(profissional) {
-  const registro = profissional?.cpf || profissional?.crm || '';
+  const registro = formatarCpf(profissional?.cpf || profissional?.crm || '');
   if (!profissional?.nome) return registro ? `Registro/CPF: ${registro}` : '';
   return registro ? `${profissional.nome} — Registro/CPF: ${registro}` : profissional.nome;
 }
 
 function linhaDoPaciente(paciente) {
   const pedacos = [paciente?.nome].filter((parte) => String(parte || '').trim());
-  if (paciente?.cpf) pedacos.push(`CPF: ${paciente.cpf}`);
-  if (paciente?.telefone) pedacos.push(`Contato: ${paciente.telefone}`);
+  const cpf = formatarCpf(paciente?.cpf);
+  const telefone = formatarTelefone(paciente?.telefone);
+  if (cpf) pedacos.push(`CPF: ${cpf}`);
+  if (telefone) pedacos.push(`Contato: ${telefone}`);
   return pedacos.join(' — ');
 }
 
@@ -55,14 +60,18 @@ export async function generateTermoPdf(entrada = {}, contextoExtra = {}) {
   const pedido = normalizarPedidoTermo(combinado);
   const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
   const atoOuNome = pedido.procedimentoCtx || pedido.nomeProcedimento;
-  const html = replaceTermVariables(String(pedido.conteudo || ''), {
-    pac: pedido.pacienteCtx,
-    clinica: pedido.clinicaCtx,
-    prof: pedido.profissionalCtx,
-    procedimento: atoOuNome,
-    nomeProcedimento: pedido.nomeProcedimento,
-    procedimentos: pedido.procedimentos,
-  });
+  const html = replaceTermVariables(
+    String(pedido.conteudo || ''),
+    {
+      pac: pedido.pacienteCtx,
+      clinica: pedido.clinicaCtx,
+      prof: pedido.profissionalCtx,
+      procedimento: atoOuNome,
+      nomeProcedimento: pedido.nomeProcedimento,
+      procedimentos: pedido.procedimentos,
+    },
+    { omitirVazios: true }
+  );
 
   const paragrafos = htmlParaParagrafos(html);
   const [assinaturaPacienteImagem, assinaturaProfissionalImagem, selfieImagem] = await Promise.all([
@@ -91,8 +100,12 @@ export async function generateTermoPdf(entrada = {}, contextoExtra = {}) {
     paragrafos,
     nomePaciente: pedido.pacienteCtx?.nome || '',
     nomeProfissional: pedido.profissionalCtx?.nome || '',
-    linhaCpfPaciente: `Paciente · CPF: ${pedido.pacienteCtx?.cpf || ''}`,
-    linhaRegistroProfissional: `Profissional · Registro/CPF: ${pedido.profissionalCtx?.cpf || pedido.profissionalCtx?.crm || ''}`,
+    linhaCpfPaciente: formatarCpf(pedido.pacienteCtx?.cpf)
+      ? `Paciente · CPF: ${formatarCpf(pedido.pacienteCtx?.cpf)}`
+      : 'Paciente',
+    linhaRegistroProfissional: formatarCpf(pedido.profissionalCtx?.cpf || pedido.profissionalCtx?.crm)
+      ? `Profissional · Registro/CPF: ${formatarCpf(pedido.profissionalCtx?.cpf || pedido.profissionalCtx?.crm)}`
+      : 'Profissional',
     carimbo: faixaRecusa,
     origem: pedido.origem,
     somentePaciente: pedido.somentePaciente,

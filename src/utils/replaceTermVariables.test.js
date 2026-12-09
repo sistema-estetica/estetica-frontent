@@ -64,6 +64,47 @@ describe("preenchimento das variáveis do termo", () => {
     expect(preencher(modelo, { pac: {} })).toBe(modelo);
   });
 
+  it("com omitirVazios remove variáveis vazias sem deixar colchetes", () => {
+    const modelo = "Paciente [NOME DO PACIENTE] CPF [CPF DO PACIENTE] Clínica [ENDEREÇO DA CLÍNICA]";
+    expect(
+      termo.replaceTermVariables(
+        modelo,
+        { pac: { nome: "Bia Rocha" }, clinica: {} },
+        { omitirVazios: true },
+      ),
+    ).toBe("Paciente Bia Rocha CPF  Clínica ");
+  });
+
+  it("aplica máscaras de CPF e telefone apenas quando o total de dígitos é válido", () => {
+    const modelo = [
+      "[CPF DO PACIENTE]",
+      "[TELEFONE DO PACIENTE]",
+      "[TELEFONE DA CLÍNICA]",
+      "[ENDEREÇO DA CLÍNICA]",
+      "[CPF DO PROFISSIONAL]",
+      "[CPF/CRM DO PROFISSIONAL]",
+    ].join(" | ");
+    const saida = preencher(modelo, {
+      pac: { cpf: "12345678901", telefone: "11987654321" },
+      clinica: { telefone: "1133334444", endereco: "Av. Paulista, 1000" },
+      prof: { cpf: "98765432100" },
+    });
+    expect(saida).toBe(
+      "123.456.789-01 | (11) 98765-4321 | (11) 3333-4444 | Av. Paulista, 1000 | 987.654.321-00 | 987.654.321-00",
+    );
+  });
+
+  it("mantém strings curtas de CPF e telefone inalteradas", () => {
+    const saida = preencher(
+      "Dados: [CPF DO PACIENTE] / [TELEFONE DO PACIENTE] / [CPF/CRM DO PROFISSIONAL]",
+      {
+        pac: { cpf: "123", telefone: "888" },
+        prof: { crm: "CRM 1" },
+      },
+    );
+    expect(saida).toBe("Dados: 123 / 888 / CRM 1");
+  });
+
   it("a menção ao RG é retirada quando o paciente não tem um", () => {
     const frase = "João, portador do RG [RG DO PACIENTE] e maior de idade";
     expect(preencher(frase, { pac: {} })).toBe(

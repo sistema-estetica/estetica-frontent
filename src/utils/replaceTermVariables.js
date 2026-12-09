@@ -1,3 +1,5 @@
+import { formatarCpf, formatarTelefone } from "./formatters";
+
 const CHAVES_PROCEDIMENTO = [
   "NOME DO PROCEDIMENTO",
   "PROCEDIMENTO",
@@ -75,13 +77,17 @@ function montarValores(ctx) {
   const procedimento = resolverProcedimento(ctx || {});
   const valores = {
     "NOME DO PACIENTE": primeiroPreenchido([doPac.nome, doPac.nomeCompleto]),
-    "CPF DO PACIENTE": primeiroPreenchido([doPac.cpf]),
+    "CPF DO PACIENTE": formatarCpf(primeiroPreenchido([doPac.cpf])),
     "RG DO PACIENTE": primeiroPreenchido([doPac.rg]),
     "DATA DE NASCIMENTO DO PACIENTE": formatDateBR(doPac.dataNascimento),
-    "TELEFONE DO PACIENTE": primeiroPreenchido([doPac.telefone]),
+    "TELEFONE DO PACIENTE": formatarTelefone(primeiroPreenchido([doPac.telefone])),
     "NOME DA CLÍNICA": primeiroPreenchido([daClinica.nome]),
     "CNPJ DA CLÍNICA": primeiroPreenchido([daClinica.cnpj]),
+    "ENDEREÇO DA CLÍNICA": primeiroPreenchido([daClinica.endereco]),
+    "TELEFONE DA CLÍNICA": formatarTelefone(primeiroPreenchido([daClinica.telefone])),
     "NOME DO PROFISSIONAL": primeiroPreenchido([doProf.nome]),
+    "CPF DO PROFISSIONAL": formatarCpf(primeiroPreenchido([doProf.cpf])),
+    "CPF/CRM DO PROFISSIONAL": formatarCpf(primeiroPreenchido([doProf.cpf, doProf.crm])),
   };
   CHAVES_PROCEDIMENTO.forEach((chave) => {
     valores[chave] = procedimento;
@@ -151,7 +157,7 @@ const MARCA_PREENCHIDO =
 
 function inserirValor(valor, original, emBranco, opcoes) {
   if (emBranco) return LINHA_VAZIA_PROCEDIMENTO;
-  if (!valor) return original;
+  if (!valor) return opcoes?.omitirVazios ? "" : original;
   if (!opcoes?.marcar && !opcoes?.escapar) return valor;
   const seguro = escaparHtml(valor);
   if (!opcoes.marcar) return seguro;

@@ -534,7 +534,11 @@ export function PublicSignatureFlow() {
     );
   }
 
-  const html = replaceTermVariables(String(sessaoData?.conteudoSnapshot || ''), variaveisDoTermo(sessaoData));
+  const html = replaceTermVariables(
+    String(sessaoData?.conteudoSnapshot || ''),
+    variaveisDoTermo(sessaoData),
+    { omitirVazios: true },
+  );
 
   const irParaSelfie = () => {
     setErroAcao('');
