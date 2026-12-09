@@ -3075,8 +3075,21 @@ function AppRefactoredInner({ onCanalAvisos }) {
       return;
     }
 
-    if (toDateKey(dataRaw) !== toDateKey(agendaSchedule.todayIso)) {
-      proceedDirect();
+    const dataKey = toDateKey(dataRaw);
+    const hojeKey = toDateKey(agendaSchedule.todayIso) || hojeDaClinica(fusoClinica);
+    if (dataKey && hojeKey && dataKey !== hojeKey) {
+      const [yyyy, mm, dd] = dataKey.split('-');
+      const scheduledDateLabel = yyyy && mm && dd ? `${dd}/${mm}/${yyyy}` : dataKey;
+      const [hh, min] = String(horaRaw).trim().split(':');
+      const scheduledTimeLabel = hh && min ? `${hh.padStart(2, '0')}:${min}` : String(horaRaw).trim();
+      setIniciarTolModal({
+        variant: 'otherDay',
+        patient,
+        options: opt,
+        scheduledDateLabel,
+        scheduledTimeLabel,
+        isPastDay: dataKey < hojeKey,
+      });
       return;
     }
 
@@ -6703,7 +6716,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
           {iniciarTolModal ? (
             <IniciarAtendimentoToleranciaModal
               variant={iniciarTolModal.variant}
+              scheduledDateLabel={iniciarTolModal.scheduledDateLabel}
               scheduledTimeLabel={iniciarTolModal.scheduledTimeLabel}
+              isPastDay={iniciarTolModal.isPastDay}
               nowTimeLabel={iniciarTolModal.nowTimeLabel}
               antecedenciaTexto={iniciarTolModal.antecedenciaTexto}
               atrasoTexto={iniciarTolModal.atrasoTexto}
@@ -6719,7 +6734,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
               onAdvanceNow={handleIniciarTolAdvanceNow}
               onStartAnyway={() => {
                 const snap = iniciarTolModal;
-                if (!snap || snap.variant !== 'late') return;
+                if (!snap || (snap.variant !== 'late' && snap.variant !== 'otherDay')) return;
                 closeIniciarTolModal();
                 handleStartAttendance(snap.patient, snap.options);
               }}
