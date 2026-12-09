@@ -105,6 +105,7 @@ const api = vi.hoisted(() => {
     notasApi: { list: f([]), create: f({}), remove: f({}) },
     procedimentosApi: { byPaciente: f([]) },
     termoAssinaturaApi: { listarPorPaciente: f([]) },
+    atendimentosApi: { avaliacoesPorPaciente: f([]) },
     getApiErrorDetail: (e) => e?.message,
     getFreshToken: f("tok"),
   };
