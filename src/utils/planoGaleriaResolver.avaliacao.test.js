@@ -101,4 +101,56 @@ describe('planoGaleriaResolver — descrição da avaliação (queixa, expectati
     expect(avulso2.expectativas).toBe('Firmeza gradual');
     expect(avulso2.observacoesAvaliacao).toBeNull();
   });
+
+  it('cria card avulso para avaliação só-texto sem foto/procedimento e não duplica avaliação já vinculada a plano', () => {
+    const planos = [
+      {
+        id: 'plano-1',
+        itens: [
+          {
+            id: 'item-1',
+            sessaoRealizada: { atendimentoId: 'at-plano', agendaId: 'ag-plano' },
+          },
+        ],
+      },
+    ];
+
+    const avaliacoes = [
+      {
+        id: 'at-so-texto',
+        agendaId: 'ag-so-texto',
+        dataAtendimento: '2026-06-15T14:30:00Z',
+        profissionalNome: 'Dra. Carla',
+        queixa: 'Manchas solares',
+        expectativas: 'Uniformizar tom',
+        observacoesAvaliacao: 'Indicado peeling leve',
+      },
+      {
+        id: 'at-plano',
+        agendaId: 'ag-plano',
+        dataAtendimento: '2026-06-10T10:00:00Z',
+        profissionalNome: 'Dra. Carla',
+        queixa: 'Queixa do plano',
+        expectativas: null,
+        observacoesAvaliacao: null,
+      },
+    ];
+
+    const { atendimentosAvulsos } = resolverFotosEPlanos(planos, [], [], 'America/Sao_Paulo', avaliacoes);
+
+    expect(atendimentosAvulsos).toHaveLength(1);
+    expect(atendimentosAvulsos[0]).toMatchObject({
+      atendimentoId: 'at-so-texto',
+      agendaId: 'ag-so-texto',
+      nomeProcedimento: 'Avaliação Clínica',
+      profissionalNome: 'Dra. Carla',
+      isAvaliacao: true,
+      fotos: [],
+      queixa: 'Manchas solares',
+      expectativas: 'Uniformizar tom',
+      observacoesAvaliacao: 'Indicado peeling leve',
+      dataISO: '2026-06-15',
+      horaInicio: '11:30',
+    });
+  });
 });

@@ -1060,7 +1060,7 @@ export function PatientProfileView({
           notasApi.list(id),
           procedimentosApi.byPaciente(id),
           termoAssinaturaApi.listarPorPaciente(id),
-          atendimentosApi.avaliacoesPorPaciente(id),
+          canSeeProntuario ? atendimentosApi.avaliacoesPorPaciente(id) : Promise.resolve([]),
         ]);
         if (cancelled) return;
         const detalheAtual = geracaoDetalhe === geracaoDetalheRef.current;
@@ -1096,8 +1096,8 @@ export function PatientProfileView({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarregar só ao trocar paciente
-  }, [selectedPatient?.id, patientListBump]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarregar só ao trocar paciente ou permissão de prontuário
+  }, [selectedPatient?.id, patientListBump, canSeeProntuario]);
 
   useEffect(() => {
     const id = selectedPatient?.id;
@@ -1131,7 +1131,7 @@ export function PatientProfileView({
     const [dtoResult, procResult, avalResult] = await Promise.allSettled([
       pacientesApi.get(id),
       procedimentosApi.byPaciente(id),
-      atendimentosApi.avaliacoesPorPaciente(id),
+      canSeeProntuario ? atendimentosApi.avaliacoesPorPaciente(id) : Promise.resolve([]),
     ]);
     if (geracao !== geracaoDetalheRef.current || pacienteAbertoIdRef.current !== id) return;
     const dto = dtoResult.status === 'fulfilled' ? dtoResult.value : null;
@@ -1144,7 +1144,7 @@ export function PatientProfileView({
     if (avalResult.status === 'fulfilled' && Array.isArray(avalResult.value)) {
       setApiAvaliacoes(avalResult.value);
     }
-  }, [selectedPatient?.id, mergePatientById, fuso, hojeIso]);
+  }, [selectedPatient?.id, mergePatientById, fuso, hojeIso, canSeeProntuario]);
 
   /** Próximo retorno (aviso AGENDA). */
   const recarregarProximoPorAviso = useCallback(async () => {

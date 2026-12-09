@@ -18,26 +18,26 @@ function faixa(rotulo) {
 }
 
 describe("TermoVisualizacao", () => {
-  it("sem título mostra o reserva e, sem dados, os colchetes da faixa", async () => {
+  it("sem título mostra o reserva e, sem dados, omite as linhas vazias sem colchetes", async () => {
     montar({});
     await waitFor(() => {
       expect(
         screen.getByText("Termo de Consentimento LGPD"),
       ).toBeInTheDocument();
     });
-    expect(faixa("CLÍNICA:")).toBeInTheDocument();
-    expect(faixa("PROFISSIONAL:")).toBeInTheDocument();
-    expect(faixa("PACIENTE:")).toBeInTheDocument();
-    expect(screen.getByText(/\[Nome da Clínica\]/)).toBeInTheDocument();
-    expect(screen.getByText(/\[Endereço da Clínica\]/)).toBeInTheDocument();
-    expect(screen.getByText(/\[Telefone da Clínica\]/)).toBeInTheDocument();
-    expect(screen.getByText(/\[Nome do Profissional\]/)).toBeInTheDocument();
+    expect(screen.queryByText(/CLÍNICA:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PROFISSIONAL:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PACIENTE:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[Nome da Clínica\]/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[Endereço da Clínica\]/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[Telefone da Clínica\]/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[Nome do Profissional\]/)).not.toBeInTheDocument();
     expect(
-      screen.getByText(/\[CPF\/CRM do Profissional\]/),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/\[Nome do Paciente\]/)).toBeInTheDocument();
-    expect(screen.getByText(/\[CPF do Paciente\]/)).toBeInTheDocument();
-    expect(screen.getByText(/\[Telefone do Paciente\]/)).toBeInTheDocument();
+      screen.queryByText(/\[CPF\/CRM do Profissional\]/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[Nome do Paciente\]/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[CPF do Paciente\]/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[Telefone do Paciente\]/)).not.toBeInTheDocument();
   });
 
   it("na faixa, o nome curto vence o nome completo e o CPF vence o CRM", async () => {

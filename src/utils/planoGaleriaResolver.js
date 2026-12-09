@@ -699,7 +699,20 @@ export function resolverFotosEPlanos(
   });
 
   const indiceAvaliacoes = indexarAvaliacoesPorChave(avaliacoes);
+  const atendimentosCobertos = new Set(atendimentoIdToPlanoMap.keys());
+  const agendasCobertas = new Set(agendaIdToPlanoItemMap.keys());
+
+  Object.values(fotosPorPlanoId).forEach((listaFotos) => {
+    if (!Array.isArray(listaFotos)) return;
+    listaFotos.forEach((f) => {
+      if (f?.atendimentoId) atendimentosCobertos.add(String(f.atendimentoId).trim());
+      if (f?.agendaId) agendasCobertas.add(String(f.agendaId).trim());
+    });
+  });
+
   for (const entry of atendimentosAvulsosMap.values()) {
+    if (entry.atendimentoId) atendimentosCobertos.add(String(entry.atendimentoId).trim());
+    if (entry.agendaId) agendasCobertas.add(String(entry.agendaId).trim());
     const av = resolverAvaliacaoPorChave(indiceAvaliacoes, {
       atendimentoId: entry.atendimentoId,
       agendaId: entry.agendaId,
@@ -709,6 +722,56 @@ export function resolverFotosEPlanos(
       entry.expectativas = av.expectativas || null;
       entry.observacoesAvaliacao = av.observacoesAvaliacao || null;
     }
+  }
+
+  // Avaliações "só texto" (sem foto, sem procedimento e fora de plano) também aparecem em Avulsos
+  if (Array.isArray(avaliacoes)) {
+    avaliacoes.forEach((av, idx) => {
+      if (!av) return;
+      const queixa = normalizarObsAvulso(av.queixa);
+      const expectativas = normalizarObsAvulso(av.expectativas);
+      const observacoesAvaliacao = normalizarObsAvulso(av.observacoesAvaliacao);
+      if (!queixa && !expectativas && !observacoesAvaliacao) return;
+
+      const atId = av.id != null ? String(av.id).trim() : '';
+      const agId = av.agendaId != null ? String(av.agendaId).trim() : '';
+      if ((atId && atendimentosCobertos.has(atId)) || (agId && agendasCobertas.has(agId))) {
+        return;
+      }
+
+      const chave = atId ? `at_${atId}` : agId ? `ag_${agId}` : `aval_${idx}`;
+      if (atendimentosAvulsosMap.has(chave)) return;
+
+      const dataAt = av.dataAtendimento || null;
+      const dataISO = dataAt ? diaDoInstante(dataAt, fuso) : null;
+      const horaInicio = dataAt ? horaNoFuso(dataAt, fuso) : null;
+
+      atendimentosAvulsosMap.set(chave, {
+        chave,
+        id: atId || agId || chave,
+        agendaId: agId || null,
+        atendimentoId: atId || null,
+        procedimentoFeitoId: null,
+        procedimentosFeitosIds: [],
+        nomesProcedimentos: [],
+        nomeProcedimento: 'Avaliação Clínica',
+        profissionalNome: av.profissionalNome || '—',
+        statusNome: 'REALIZADO',
+        observacao: null,
+        queixa,
+        expectativas,
+        observacoesAvaliacao,
+        dataISO,
+        horaInicio,
+        isAvaliacao: true,
+        retornos: [],
+        retornosCount: 0,
+        fotos: [],
+      });
+
+      if (atId) atendimentosCobertos.add(atId);
+      if (agId) agendasCobertas.add(agId);
+    });
   }
 
   const atendimentosAvulsos = Array.from(atendimentosAvulsosMap.values()).sort((a, b) => {

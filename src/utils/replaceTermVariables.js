@@ -155,9 +155,9 @@ function escaparHtml(texto) {
 const MARCA_PREENCHIDO =
   '<span class="rounded-[3px] border-b-[1.5px] border-dashed border-[#5eead4] bg-[#f0fdfa] px-[3px] font-semibold text-[#0f172a]" title="Preenchido com o cadastro">';
 
-function inserirValor(valor, original, emBranco, opcoes) {
+function inserirValor(valor, original, emBranco, conhecida, opcoes) {
   if (emBranco) return LINHA_VAZIA_PROCEDIMENTO;
-  if (!valor) return opcoes?.omitirVazios ? "" : original;
+  if (!valor) return opcoes?.omitirVazios && conhecida ? "" : original;
   if (!opcoes?.marcar && !opcoes?.escapar) return valor;
   const seguro = escaparHtml(valor);
   if (!opcoes.marcar) return seguro;
@@ -181,12 +181,13 @@ function trocarColchetes(html, valores, opcoes) {
       cursor = abre + 1;
     } else {
       const chave = chaveCanonico(lido.miolo);
-      const valor = indice.has(chave) ? indice.get(chave) : "";
+      const conhecida = indice.has(chave);
+      const valor = conhecida ? indice.get(chave) : "";
       const emBranco =
-        !valor && indice.has(chave) && PROCEDIMENTO_SEM_ESPACO.has(chave);
+        !valor && conhecida && PROCEDIMENTO_SEM_ESPACO.has(chave);
       // Sem valor (ou variável desconhecida), o trecho original fica como estava.
       const original = html.slice(abre, lido.fim);
-      saida += inserirValor(valor, original, emBranco, opcoes);
+      saida += inserirValor(valor, original, emBranco, conhecida, opcoes);
       cursor = lido.fim;
     }
   }

@@ -230,12 +230,18 @@ function AtendimentoAvulsoItemCard({
           </div>
 
           <div className="flex items-center gap-2 text-[11px] text-slate-500 flex-wrap">
-            <span>
-              {procedimentosLista.length} {procedimentosLista.length === 1 ? 'Procedimento' : 'Procedimentos'}
-            </span>
+            {atendimento.isAvaliacao && !atendimento.procedimentoFeitoId && (!atendimento.nomesProcedimentos || atendimento.nomesProcedimentos.length === 0) ? (
+              <span>Avaliação</span>
+            ) : (
+              <span>
+                {procedimentosLista.length} {procedimentosLista.length === 1 ? 'Procedimento' : 'Procedimentos'}
+              </span>
+            )}
             <span className="text-slate-300">·</span>
             <span className={fotos.length > 0 ? 'text-teal-700 font-medium' : 'text-slate-400'}>
-              {fotos.length} {fotos.length === 1 ? 'foto' : 'fotos'}
+              {fotos.length === 0 && atendimento.isAvaliacao
+                ? 'Sem fotos'
+                : `${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'}`}
             </span>
             {hasRetornos && (
               <>
@@ -426,7 +432,9 @@ function AtendimentoAvulsoItemCard({
             </div>
           ) : (
             <p className="text-[11px] text-slate-400 italic">
-              Nenhuma foto anexada a este procedimento.
+              {atendimento.isAvaliacao
+                ? 'Nenhuma foto anexada a esta avaliação.'
+                : 'Nenhuma foto anexada a este procedimento.'}
             </p>
           )}
 

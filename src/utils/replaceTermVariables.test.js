@@ -64,15 +64,16 @@ describe("preenchimento das variáveis do termo", () => {
     expect(preencher(modelo, { pac: {} })).toBe(modelo);
   });
 
-  it("com omitirVazios remove variáveis vazias sem deixar colchetes", () => {
-    const modelo = "Paciente [NOME DO PACIENTE] CPF [CPF DO PACIENTE] Clínica [ENDEREÇO DA CLÍNICA]";
+  it("com omitirVazios remove variáveis vazias sem deixar colchetes e preserva colchetes desconhecidos", () => {
+    const modelo =
+      "Paciente [NOME DO PACIENTE] CPF [CPF DO PACIENTE] Clínica [ENDEREÇO DA CLÍNICA] [opcional]";
     expect(
       termo.replaceTermVariables(
         modelo,
         { pac: { nome: "Bia Rocha" }, clinica: {} },
         { omitirVazios: true },
       ),
-    ).toBe("Paciente Bia Rocha CPF  Clínica ");
+    ).toBe("Paciente Bia Rocha CPF  Clínica  [opcional]");
   });
 
   it("aplica máscaras de CPF e telefone apenas quando o total de dígitos é válido", () => {
