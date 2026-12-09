@@ -1456,15 +1456,22 @@ export const termosApi = {
     // Dentro de consulta: só vale assinatura ASSINADA nesta consulta. Fora dela, não envia.
     const atend = atendimentoId != null ? String(atendimentoId).trim() : '';
     if (atend) params.set('atendimentoId', atend);
-    (Array.isArray(catalogoIds) ? catalogoIds : [])
-      .map((id) => String(id || '').trim())
-      .filter((id) => id && id !== 'undefined' && id !== 'null')
-      .forEach((id) => params.append('catalogoProcedimentoSaudeIds', id));
-    if (Array.isArray(planejamentoItemIds) && planejamentoItemIds.length > 0) {
-      params.set(
-        'planejamentoItemIds',
-        planejamentoItemIds.map((id) => (id ? String(id).trim() : 'null')).join(','),
-      );
+    const catsRaw = Array.isArray(catalogoIds) ? catalogoIds : [];
+    const itemsRaw = Array.isArray(planejamentoItemIds) ? planejamentoItemIds : [];
+    const temPlanejamentoItens = itemsRaw.length > 0;
+    const filteredItems = [];
+    catsRaw.forEach((rawId, idx) => {
+      const id = String(rawId || '').trim();
+      if (!id || id === 'undefined' || id === 'null') return;
+      params.append('catalogoProcedimentoSaudeIds', id);
+      if (temPlanejamentoItens) {
+        const rawItem = itemsRaw[idx];
+        const itemStr = rawItem != null ? String(rawItem).trim() : '';
+        filteredItems.push(itemStr && itemStr !== 'undefined' && itemStr !== 'null' ? itemStr : 'null');
+      }
+    });
+    if (temPlanejamentoItens && filteredItems.length > 0) {
+      params.set('planejamentoItemIds', filteredItems.join(','));
     }
     const qs = params.toString();
     return request(`/api/v1/termos/resolucao${qs ? `?${qs}` : ''}`);

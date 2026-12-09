@@ -119,7 +119,7 @@ import { DisponibilidadeRevisionProvider } from '../contexts/DisponibilidadeRevi
 import { AvisosProvider } from '../contexts/AvisosProvider.jsx';
 import { ConfirmacaoPublicaPage } from './agenda/ConfirmacaoPublicaPage';
 import { TermoBloqueioModal } from './termos/TermoBloqueioModal.jsx';
-import { abortarEncerrarPorTermos, bloqueioExecucaoTermos, catalogoIdsDoAtendimento, consentimentosAguardandoExecucao, faltantesDoItem, idsFilaExigida, parseTermosBloqueioError, pfIdNestaSessaoParaCatalogo, planejamentoItemIdsDaSessao, sessaoComPfDoCatalogo, titulosFaltantes } from '../utils/termoResolucao.js';
+import { abortarEncerrarPorTermos, bloqueioExecucaoTermos, catalogoIdsDoAtendimento, catalogosAvulsosEmConflitoComPlano, consentimentosAguardandoExecucao, faltantesDoItem, idsFilaExigida, mesclarResolucoesTermos, parseTermosBloqueioError, pfIdNestaSessaoParaCatalogo, planejamentoItemIdsDaSessao, sessaoComPfDoCatalogo, titulosFaltantes } from '../utils/termoResolucao.js';
 import { criarItemProcedimentoSessao, criarLoteProcedimentosSessao } from '../utils/procedimentoSessaoFactory.js';
 // Componentes da Jornada (paciente na aba Pacientes; etapas 1–5)
 import {
@@ -991,6 +991,11 @@ function AppRefactoredInner({ onCanalAvisos }) {
     ]
   );
 
+  const catalogosAvulsosMistosConsulta = React.useMemo(
+    () => catalogosAvulsosEmConflitoComPlano(catalogoIdsConsulta, journeyState.procedimentosSessao),
+    [catalogoIdsConsulta, journeyState.procedimentosSessao]
+  );
+
   const exigirFilaTermos = !journeyState.isAgendaRetorno;
 
   const pfIdCatalogoAtivo = pfIdNestaSessaoParaCatalogo(
@@ -1035,18 +1040,37 @@ function AppRefactoredInner({ onCanalAvisos }) {
       try {
         const resolucoes = await Promise.all(
           validIds.map(async (cId) => {
-            const matched = sessaoAtual.find(
-              (p) => String(p.catalogoProcedimentoId || p.catalogoProcedimentoSaudeId || p.catalogoId || p.id || '') === String(cId)
+            const doCatalogo = sessaoAtual.filter(
+              (p) => p && String(p.catalogoProcedimentoId || p.catalogoProcedimentoSaudeId || p.catalogoId || p.id || '') === String(cId)
             );
-            const pItemId = (matched && !matched.isAvulso && matched.planejamentoItemId)
-              ? String(matched.planejamentoItemId)
-              : null;
-            const res = await termosApi.resolver({
-              pacienteId: pacienteAtual.id,
-              catalogoIds: [cId],
-              planejamentoItemIds: pItemId ? [pItemId] : [],
-              atendimentoId: atendimentoIdConsultaRef.current || undefined,
-            });
+            const itemPlano = doCatalogo.find((p) => !p.isAvulso && p.planejamentoItemId);
+            const temAvulso = doCatalogo.some((p) => p.isAvulso || !p.planejamentoItemId);
+            const pItemId = itemPlano ? String(itemPlano.planejamentoItemId) : null;
+            let res;
+            if (pItemId && temAvulso) {
+              const [resPlano, resAvulso] = await Promise.all([
+                termosApi.resolver({
+                  pacienteId: pacienteAtual.id,
+                  catalogoIds: [cId],
+                  planejamentoItemIds: [pItemId],
+                  atendimentoId: atendimentoIdConsultaRef.current || undefined,
+                }),
+                termosApi.resolver({
+                  pacienteId: pacienteAtual.id,
+                  catalogoIds: [cId],
+                  planejamentoItemIds: [],
+                  atendimentoId: atendimentoIdConsultaRef.current || undefined,
+                }),
+              ]);
+              res = mesclarResolucoesTermos(resPlano, resAvulso);
+            } else {
+              res = await termosApi.resolver({
+                pacienteId: pacienteAtual.id,
+                catalogoIds: [cId],
+                planejamentoItemIds: pItemId ? [pItemId] : [],
+                atendimentoId: atendimentoIdConsultaRef.current || undefined,
+              });
+            }
             registrarResolucaoTermos(cId, res);
             return res;
           })
@@ -3481,12 +3505,26 @@ function AppRefactoredInner({ onCanalAvisos }) {
       );
       if (pacienteAtual?.id && aindaSemPf.length > 0) {
         try {
-          const resolucao = await termosApi.resolver({
-            pacienteId: pacienteAtual.id,
-            catalogoIds: aindaSemPf,
-            planejamentoItemIds: planejamentoItemIdsDaSessao(aindaSemPf, journeyState.procedimentosSessao),
-            atendimentoId: atendimentoIdConsultaRef.current || undefined,
-          });
+          const extrasMistos = catalogosAvulsosEmConflitoComPlano(
+            aindaSemPf,
+            journeyState.procedimentosSessao,
+          );
+          const [resPrincipal, resAvulso] = await Promise.all([
+            termosApi.resolver({
+              pacienteId: pacienteAtual.id,
+              catalogoIds: aindaSemPf,
+              planejamentoItemIds: planejamentoItemIdsDaSessao(aindaSemPf, journeyState.procedimentosSessao),
+              atendimentoId: atendimentoIdConsultaRef.current || undefined,
+            }),
+            extrasMistos.length > 0
+              ? termosApi.resolver({
+                  pacienteId: pacienteAtual.id,
+                  catalogoIds: extrasMistos,
+                  atendimentoId: atendimentoIdConsultaRef.current || undefined,
+                })
+              : Promise.resolve(null),
+          ]);
+          const resolucao = mesclarResolucoesTermos(resPrincipal, resAvulso);
           const faltantesAindaSemPf = faltantesDoItem(resolucao, termosDaConsultaRef.current);
           if (faltantesAindaSemPf.length > 0) {
             setTermoBloqueio({
@@ -4065,10 +4103,22 @@ function AppRefactoredInner({ onCanalAvisos }) {
           : null;
       if (!agendaIdValido) return null;
 
+      const slot0 = journeyState.procedimentosSessao?.[0];
+      const slot0Cat = slot0
+        ? String(
+            slot0.catalogoProcedimentoSaudeId ||
+              slot0.nomeProcedimentoCatalogoId ||
+              slot0.catalogoProcedimentoId ||
+              slot0.catalogoId ||
+              ''
+          ).trim()
+        : '';
+      const podeUsarFallbackSlot0 =
+        !opts.isAvulso && (!catalogoId || (slot0Cat && slot0Cat === String(catalogoId).trim()));
       const rawItemId =
         opts.planejamentoItemId ||
         (!opts.isAvulso && catalogoId ? resolvePlanejamentoItemId(catalogoId) : null) ||
-        (!opts.isAvulso ? journeyState.procedimentosSessao?.[0]?.planejamentoItemId : null);
+        (podeUsarFallbackSlot0 ? slot0?.planejamentoItemId : null);
       const planejamentoItemId = rawItemId
         ? String(rawItemId).replace(/_retorno$/, '').trim()
         : null;
@@ -5465,6 +5515,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
                           roleUserId={roleUserId ?? null}
                           onAssinaturaSalva={handleTermoAssinaturaSalva}
                           catalogoIds={catalogoIdsConsulta}
+                          planejamentoItemIds={planejamentoItemIdsDaSessao(catalogoIdsConsulta, journeyState.procedimentosSessao)}
+                          catalogosAvulsosMistos={catalogosAvulsosMistosConsulta}
                           exigirFilaVinculo
                           termoFocoId={termoFocoId}
                           onAbrirMetodosAssinatura={handleNavigateToMetodosAssinatura}
@@ -5817,6 +5869,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     getPatientInitials={getPatientInitials}
                     catalogoIds={catalogoIdsConsulta}
                     planejamentoItemIds={planejamentoItemIdsDaSessao(catalogoIdsConsulta, journeyState.procedimentosSessao)}
+                    catalogosAvulsosMistos={catalogosAvulsosMistosConsulta}
                     exigirFilaVinculo={exigirFilaTermos}
                     nomeProcedimento={journeyState.nomeProcedimento}
                     atoJaIniciado={Boolean(pfIdCatalogoAtivo)}
@@ -5998,6 +6051,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     roleUserId={roleUserId ?? null}
                     onAssinaturaSalva={handleTermoAssinaturaSalva}
                     catalogoIds={catalogoIdsConsulta}
+                    planejamentoItemIds={planejamentoItemIdsDaSessao(catalogoIdsConsulta, journeyState.procedimentosSessao)}
+                    catalogosAvulsosMistos={catalogosAvulsosMistosConsulta}
                     exigirFilaVinculo={exigirFilaTermos}
                     termoFocoId={termoFocoId}
                     onAbrirMetodosAssinatura={handleNavigateToMetodosAssinatura}
