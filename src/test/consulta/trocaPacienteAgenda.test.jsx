@@ -170,6 +170,9 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     fireEvent.click(screen.getByRole('gridcell', { name: /^7 de outubro/i }));
     await assentarMuito(4);
     clicarBotao('Iniciar atendimento');
+    await assentarMuito(2);
+    const modalOutroDia = screen.getByRole('dialog', { name: /Agendamento de outro dia/i });
+    fireEvent.click(within(modalOutroDia).getByRole('button', { name: /^Iniciar atendimento$/ }));
     await assentarMuito(6);
     await concluirRetornoDireto();
 

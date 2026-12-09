@@ -49,6 +49,7 @@ const api = vi.hoisted(() => {
     notasApi: { list: f([]), create: f({}), remove: f({}) },
     procedimentosApi: { byPaciente: f([]) },
     termoAssinaturaApi: { listarPorPaciente: f([]) },
+    atendimentosApi: { avaliacoesPorPaciente: f([]) },
     getApiErrorDetail: (e) => e?.message,
     getFreshToken: f("tok"),
   };
@@ -243,6 +244,7 @@ describe("ficha · abas e rotas", () => {
   it("PlanosTab recebe o conjunto de props que a ficha passa (nomes ordenados)", async () => {
     await abrir();
     expect(filhos.planos.at(-1)).toEqual([
+      "avaliacoes",
       "avisoGravacaoBloqueada",
       "galeriaFotosInicial",
       "gravacaoBloqueada",
@@ -285,6 +287,7 @@ describe("ficha · abas e rotas", () => {
     expect(screen.getByTestId("avulsos-tab-mock")).toBeInTheDocument();
     expect(screen.queryByTestId("planos-tab-mock")).toBeNull();
     expect(filhos.avulsos.at(-1)).toEqual([
+      "avaliacoes",
       "galeriaFotosInicial",
       "paciente",
       "pacienteId",
