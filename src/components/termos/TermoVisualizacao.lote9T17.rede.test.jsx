@@ -18,7 +18,13 @@ function retrato(el) {
 
 describe("TermoVisualizacao · lote 9T-17 · moldura do cabeçalho", () => {
   it("duas caixas (ícone e três linhas), por impressão digital", () => {
-    const { container } = render(<TermoVisualizacao />);
+    const { container } = render(
+      <TermoVisualizacao
+        clinicaCtx={{ nome: "Clínica Sol" }}
+        profissionalCtx={{ nome: "Dra Lua" }}
+        pacienteCtx={{ nome: "Ana" }}
+      />,
+    );
     const header = container.querySelector("header");
     expect([...header.querySelectorAll("div")].map(retrato)).toEqual([
       "DIV HEADER 1 class 4 ff72d792ba1e8fb0",

@@ -33,7 +33,7 @@ const EXPECTED = /*__SAIDAS__*/ {
   "replace|pac-nome-vence": "Nome",
   "replace|pac-nome-vazio-usa-completo": "Completo",
   "replace|pac-nome-nulo": "<strong>[NOME DO PACIENTE]</strong>",
-  "replace|pac-cpf-numero": "12345678900",
+  "replace|pac-cpf-numero": "123.456.789-00",
   "replace|pac-cpf-espacos": "111",
   "replace|pac-ausente":
     "<strong>[NOME DO PACIENTE]|[CPF DO PACIENTE]</strong>",

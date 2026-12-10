@@ -115,11 +115,11 @@ describe("rede2 - TermoFolha modos", () => {
     ).toBe("false");
   });
 
-  it("visualizacao: titulo informado e cabecalho com marcadores de contexto ausente", () => {
+  it("visualizacao: titulo informado e cabecalho omite marcadores de contexto ausente (mantidos na edicao)", () => {
     const { container } = vista({ titulo: "Meu termo" });
     expect(container.querySelector("h3").textContent).toBe("Meu termo");
     const cab = container.textContent;
-    for (const m of [
+    const marcadores = [
       "[Nome da Clínica]",
       "[Endereço da Clínica]",
       "[Telefone da Clínica]",
@@ -128,8 +128,15 @@ describe("rede2 - TermoFolha modos", () => {
       "[Nome do Paciente]",
       "[CPF do Paciente]",
       "[Telefone do Paciente]",
-    ]) {
-      expect(cab).toContain(m);
+    ];
+    for (const m of marcadores) {
+      expect(cab).not.toContain(m);
+    }
+
+    const { container: editContainer } = render(<TermoFolha editavel conteudo="" />);
+    const cabEdit = editContainer.textContent;
+    for (const m of marcadores) {
+      expect(cabEdit).toContain(m);
     }
   });
 

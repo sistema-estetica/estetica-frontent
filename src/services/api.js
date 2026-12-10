@@ -1182,6 +1182,8 @@ export const atendimentosApi = {
    */
   alterarAvaliacaoTexto: (id, campos) =>
     request(atendimentoPath(id, '/avaliacao-texto'), { method: 'PATCH', body: JSON.stringify(campos) }),
+  avaliacoesPorPaciente: (pacienteId) =>
+    request(`${ATENDIMENTOS}/paciente/${encodeURIComponent(String(pacienteId))}/avaliacoes`),
   /**
    * Descrição detalhada da execução clínica da consulta (`tb_atendimento.observacao_execucao`).
    * @param {string} id

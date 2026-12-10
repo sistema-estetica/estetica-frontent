@@ -1,47 +1,42 @@
 import DOMPurify from 'dompurify';
 import { Shield } from 'lucide-react';
+import { formatarCpf, formatarTelefone } from '../../utils/formatters';
 import { replaceTermVariables } from '../../utils/replaceTermVariables';
-
-const RESERVA_CLINICA = '[Nome da Clínica]';
-const RESERVA_ENDERECO = '[Endereço da Clínica]';
-const RESERVA_FONE_CLINICA = '[Telefone da Clínica]';
-const RESERVA_PROFISSIONAL = '[Nome do Profissional]';
-const RESERVA_REGISTRO = '[CPF/CRM do Profissional]';
-const RESERVA_PACIENTE = '[Nome do Paciente]';
-const RESERVA_CPF = '[CPF do Paciente]';
-const RESERVA_FONE_PACIENTE = '[Telefone do Paciente]';
 
 const TEXTO_AUTORIZACAO =
   'Autorizo o uso dos meus dados para o procedimento estético descrito neste termo.';
 const TEXTO_HISTORICO = 'Declaro que o histórico que informei é verdadeiro.';
 
-function comReserva(valor, reserva) {
-  if (valor == null) return reserva;
-  const limpo = String(valor).trim();
-  return limpo || reserva;
+function textoLimpo(valor) {
+  return valor == null ? '' : String(valor).trim();
 }
 
 function nomeNaFaixa(pac) {
-  if (pac?.nome != null && String(pac.nome).trim()) return String(pac.nome).trim();
-  if (pac?.nomeCompleto != null && String(pac.nomeCompleto).trim()) return String(pac.nomeCompleto).trim();
-  return RESERVA_PACIENTE;
+  return textoLimpo(pac?.nome) || textoLimpo(pac?.nomeCompleto);
 }
 
 function registroNaFaixa(prof) {
-  if (prof?.cpf != null && String(prof.cpf).trim()) return String(prof.cpf).trim();
-  if (prof?.crm != null && String(prof.crm).trim()) return String(prof.crm).trim();
-  return RESERVA_REGISTRO;
+  const bruto = textoLimpo(prof?.cpf) || textoLimpo(prof?.crm);
+  return formatarCpf(bruto);
+}
+
+function juntarSegmentos(segmentos) {
+  return segmentos.map(textoLimpo).filter(Boolean).join(' — ');
 }
 
 function corpoSubstituido(entrada) {
-  return replaceTermVariables(entrada.conteudo, {
-    pac: entrada.pacienteCtx || {},
-    clinica: entrada.clinicaCtx || {},
-    prof: entrada.profissionalCtx || {},
-    procedimento: entrada.procedimentoCtx || entrada.nomeProcedimento,
-    nomeProcedimento: entrada.nomeProcedimento,
-    procedimentos: entrada.procedimentos,
-  });
+  return replaceTermVariables(
+    entrada.conteudo,
+    {
+      pac: entrada.pacienteCtx || {},
+      clinica: entrada.clinicaCtx || {},
+      prof: entrada.profissionalCtx || {},
+      procedimento: entrada.procedimentoCtx || entrada.nomeProcedimento,
+      nomeProcedimento: entrada.nomeProcedimento,
+      procedimentos: entrada.procedimentos,
+    },
+    { omitirVazios: true }
+  );
 }
 
 function LinhaFaixa({ rotulo, texto }) {
@@ -101,17 +96,24 @@ export function TermoVisualizacao({
     { ADD_ATTR: ['class'] }
   );
 
-  const textoClinica = [
-    comReserva(clinica.nome, RESERVA_CLINICA),
-    comReserva(clinica.endereco, RESERVA_ENDERECO),
-    `Contato: ${comReserva(clinica.telefone, RESERVA_FONE_CLINICA)}`,
-  ].join(' — ');
-  const textoProfissional = `${comReserva(prof.nome, RESERVA_PROFISSIONAL)} — Registro/CPF: ${registroNaFaixa(prof)}`;
-  const textoPaciente = [
+  const telefoneClinica = formatarTelefone(clinica.telefone);
+  const textoClinica = juntarSegmentos([
+    clinica.nome,
+    clinica.endereco,
+    telefoneClinica ? `Contato: ${telefoneClinica}` : '',
+  ]);
+  const registroProf = registroNaFaixa(prof);
+  const textoProfissional = juntarSegmentos([
+    prof.nome,
+    registroProf ? `Registro/CPF: ${registroProf}` : '',
+  ]);
+  const cpfPac = formatarCpf(pac.cpf);
+  const fonePac = formatarTelefone(pac.telefone);
+  const textoPaciente = juntarSegmentos([
     nomeNaFaixa(pac),
-    `CPF: ${comReserva(pac.cpf, RESERVA_CPF)}`,
-    `Contato: ${comReserva(pac.telefone, RESERVA_FONE_PACIENTE)}`,
-  ].join(' — ');
+    cpfPac ? `CPF: ${cpfPac}` : '',
+    fonePac ? `Contato: ${fonePac}` : '',
+  ]);
 
   return (
     <article className="termo-folha termo-folha--view mx-auto overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xl ring-1 ring-slate-900/5">
@@ -122,9 +124,9 @@ export function TermoVisualizacao({
           </div>
         </div>
         <div className="flex flex-col gap-1 text-white">
-          <LinhaFaixa rotulo="CLÍNICA:" texto={textoClinica} />
-          <LinhaFaixa rotulo="PROFISSIONAL:" texto={textoProfissional} />
-          <LinhaFaixa rotulo="PACIENTE:" texto={textoPaciente} />
+          {textoClinica ? <LinhaFaixa rotulo="CLÍNICA:" texto={textoClinica} /> : null}
+          {textoProfissional ? <LinhaFaixa rotulo="PROFISSIONAL:" texto={textoProfissional} /> : null}
+          {textoPaciente ? <LinhaFaixa rotulo="PACIENTE:" texto={textoPaciente} /> : null}
         </div>
       </header>
       <h1 className="border-b border-[#e2e8f0] bg-[#f0fdfa] px-6 py-4 text-center">

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import ReactQuill from 'react-quill-new';
 import DOMPurify from 'dompurify';
 import { Shield } from 'lucide-react';
+import { formatarCpf, formatarTelefone } from '../../utils/formatters';
 import { replaceTermVariables } from '../../utils/replaceTermVariables';
 import 'react-quill-new/dist/quill.snow.css';
 
@@ -43,28 +44,48 @@ export function TermoFolha({
   const prof = profissionalCtx || {};
   const pac = pacienteCtx || {};
 
-  const nomeClinica = clinica.nome || '[Nome da Clínica]';
-  const enderecoClinica = clinica.endereco || '[Endereço da Clínica]';
-  const contatoClinica = clinica.telefone || '[Telefone da Clínica]';
+  const clinicaNome = String(clinica.nome || '').trim();
+  const clinicaEndereco = String(clinica.endereco || '').trim();
+  const clinicaTelefone = formatarTelefone(clinica.telefone);
+  const profNome = String(prof.nome || '').trim();
+  const profRegistro = formatarCpf(prof.cpf || prof.crm);
+  const pacNome = String(pac.nome || pac.nomeCompleto || '').trim();
+  const pacCpf = formatarCpf(pac.cpf);
+  const pacTelefone = formatarTelefone(pac.telefone);
 
-  const nomeProfissional = prof.nome || '[Nome do Profissional]';
-  const cpfCrmProfissional = prof.cpf || prof.crm || '[CPF/CRM do Profissional]';
+  const textoClinica = editavel
+    ? `${clinicaNome || '[Nome da Clínica]'} — ${clinicaEndereco || '[Endereço da Clínica]'} — Contato: ${clinicaTelefone || '[Telefone da Clínica]'}`
+    : [clinicaNome, clinicaEndereco, clinicaTelefone ? `Contato: ${clinicaTelefone}` : '']
+        .filter(Boolean)
+        .join(' — ');
 
-  const nomePaciente = pac.nome || '[Nome do Paciente]';
-  const cpfPaciente = pac.cpf || '[CPF do Paciente]';
-  const contatoPaciente = pac.telefone || '[Telefone do Paciente]';
+  const textoProfissional = editavel
+    ? `${profNome || '[Nome do Profissional]'} — Registro/CPF: ${profRegistro || '[CPF/CRM do Profissional]'}`
+    : [profNome, profRegistro ? `Registro/CPF: ${profRegistro}` : '']
+        .filter(Boolean)
+        .join(' — ');
+
+  const textoPaciente = editavel
+    ? `${pacNome || '[Nome do Paciente]'} — CPF: ${pacCpf || '[CPF do Paciente]'} — Contato: ${pacTelefone || '[Telefone do Paciente]'}`
+    : [pacNome, pacCpf ? `CPF: ${pacCpf}` : '', pacTelefone ? `Contato: ${pacTelefone}` : '']
+        .filter(Boolean)
+        .join(' — ');
 
   // View: placeholders substituídos + sanitização. Edit: conteúdo cru (placeholders visíveis).
   const conteudoView = useMemo(() => {
     if (editavel) return '';
-    const substituido = replaceTermVariables(String(conteudo || '').trim(), {
-      pac: pacienteCtx || {},
-      clinica: clinicaCtx || {},
-      prof: profissionalCtx || {},
-      procedimento: procedimentoCtx,
-      procedimentos,
-      nomeProcedimento,
-    });
+    const substituido = replaceTermVariables(
+      String(conteudo || '').trim(),
+      {
+        pac: pacienteCtx || {},
+        clinica: clinicaCtx || {},
+        prof: profissionalCtx || {},
+        procedimento: procedimentoCtx,
+        procedimentos,
+        nomeProcedimento,
+      },
+      { omitirVazios: true }
+    );
     return DOMPurify.sanitize(substituido, { ADD_ATTR: ['class'] });
   }, [
     editavel,
@@ -90,18 +111,24 @@ export function TermoFolha({
           </div>
 
           <div className="flex flex-col gap-1.5 text-white">
-            <div className="text-[11px] leading-snug">
-              <span className="mr-1 font-bold text-emerald-100">CLÍNICA:</span>
-              {nomeClinica} — {enderecoClinica} — Contato: {contatoClinica}
-            </div>
-            <div className="text-[11px] leading-snug">
-              <span className="mr-1 font-bold text-emerald-100">PROFISSIONAL:</span>
-              {nomeProfissional} — Registro/CPF: {cpfCrmProfissional}
-            </div>
-            <div className="text-[11px] leading-snug">
-              <span className="mr-1 font-bold text-emerald-100">PACIENTE:</span>
-              {nomePaciente} — CPF: {cpfPaciente} — Contato: {contatoPaciente}
-            </div>
+            {textoClinica ? (
+              <div className="text-[11px] leading-snug">
+                <span className="mr-1 font-bold text-emerald-100">CLÍNICA:</span>
+                {textoClinica}
+              </div>
+            ) : null}
+            {textoProfissional ? (
+              <div className="text-[11px] leading-snug">
+                <span className="mr-1 font-bold text-emerald-100">PROFISSIONAL:</span>
+                {textoProfissional}
+              </div>
+            ) : null}
+            {textoPaciente ? (
+              <div className="text-[11px] leading-snug">
+                <span className="mr-1 font-bold text-emerald-100">PACIENTE:</span>
+                {textoPaciente}
+              </div>
+            ) : null}
           </div>
         </div>
 

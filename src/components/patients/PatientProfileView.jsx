@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   anamneseApi,
+  atendimentosApi,
   pacientesApi,
   pacienteAlertasManuaisApi,
   pacientesGaleriaApi,
@@ -523,6 +524,7 @@ export function PatientProfileView({
   const [birthdayModalOpen, setBirthdayModalOpen] = useState(false);
   const [apiNotes, setApiNotes] = useState([]);
   const [apiProcedures, setApiProcedures] = useState([]);
+  const [apiAvaliacoes, setApiAvaliacoes] = useState([]);
   /** Fallback ao DTO: próximo compromisso futuro (pipeline da agenda). */
   const [proximoAgendaIso, setProximoAgendaIso] = useState(null);
   const [assinaturas, setAssinaturas] = useState([]);
@@ -618,6 +620,7 @@ export function PatientProfileView({
     setAssinaturas([]);
     setProntuarioVisibleCount(PRONTUARIO_PAGE_SIZE);
     setApiProcedures([]);
+    setApiAvaliacoes([]);
     setProximoAgendaIso(null);
     setApiNotes([]);
     setManualAlerts([]);
@@ -1052,11 +1055,12 @@ export function PatientProfileView({
     setDetailLoading(true);
     (async () => {
       try {
-        const [dtoResult, notasResult, procResult, assinResult] = await Promise.allSettled([
+        const [dtoResult, notasResult, procResult, assinResult, avalResult] = await Promise.allSettled([
           pacientesApi.get(id),
           notasApi.list(id),
           procedimentosApi.byPaciente(id),
           termoAssinaturaApi.listarPorPaciente(id),
+          canSeeProntuario ? atendimentosApi.avaliacoesPorPaciente(id) : Promise.resolve([]),
         ]);
         if (cancelled) return;
         const detalheAtual = geracaoDetalhe === geracaoDetalheRef.current;
@@ -1069,13 +1073,18 @@ export function PatientProfileView({
         const procList = procResult.status === 'fulfilled' ? procResult.value : [];
         const assinRaw = assinResult.status === 'fulfilled' ? assinResult.value : [];
         const assinList = Array.isArray(assinRaw) ? assinRaw : assinRaw?.content ?? [];
+        const avalList = avalResult.status === 'fulfilled' ? avalResult.value : [];
         setApiNotes(Array.isArray(notasList) ? notasList : []);
-        if (detalheAtual) setApiProcedures(Array.isArray(procList) ? procList : []);
+        if (detalheAtual) {
+          setApiProcedures(Array.isArray(procList) ? procList : []);
+          setApiAvaliacoes(Array.isArray(avalList) ? avalList : []);
+        }
         if (documentosAtual) setAssinaturas(Array.isArray(assinList) ? assinList : []);
       } catch {
         if (!cancelled) {
           setApiNotes([]);
           setApiProcedures([]);
+          setApiAvaliacoes([]);
           setAssinaturas([]);
         }
       } finally {
@@ -1087,8 +1096,8 @@ export function PatientProfileView({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarregar só ao trocar paciente
-  }, [selectedPatient?.id, patientListBump]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarregar só ao trocar paciente ou permissão de prontuário
+  }, [selectedPatient?.id, patientListBump, canSeeProntuario]);
 
   useEffect(() => {
     const id = selectedPatient?.id;
@@ -1119,9 +1128,10 @@ export function PatientProfileView({
     const id = selectedPatient?.id;
     if (!id) return;
     const geracao = ++geracaoDetalheRef.current;
-    const [dtoResult, procResult] = await Promise.allSettled([
+    const [dtoResult, procResult, avalResult] = await Promise.allSettled([
       pacientesApi.get(id),
       procedimentosApi.byPaciente(id),
+      canSeeProntuario ? atendimentosApi.avaliacoesPorPaciente(id) : Promise.resolve([]),
     ]);
     if (geracao !== geracaoDetalheRef.current || pacienteAbertoIdRef.current !== id) return;
     const dto = dtoResult.status === 'fulfilled' ? dtoResult.value : null;
@@ -1131,7 +1141,10 @@ export function PatientProfileView({
     if (procResult.status === 'fulfilled' && Array.isArray(procResult.value)) {
       setApiProcedures(procResult.value);
     }
-  }, [selectedPatient?.id, mergePatientById, fuso, hojeIso]);
+    if (avalResult.status === 'fulfilled' && Array.isArray(avalResult.value)) {
+      setApiAvaliacoes(avalResult.value);
+    }
+  }, [selectedPatient?.id, mergePatientById, fuso, hojeIso, canSeeProntuario]);
 
   /** Próximo retorno (aviso AGENDA). */
   const recarregarProximoPorAviso = useCallback(async () => {
@@ -1869,6 +1882,68 @@ export function PatientProfileView({
                     ) : null}
                   </div>
 
+                  {canSeeProntuario && apiAvaliacoes.length > 0 && (
+                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 space-y-2.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#00a88e]">
+                        <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                        <span>Avaliações Clínicas</span>
+                      </div>
+                      <div className="space-y-2.5 divide-y divide-slate-200/70">
+                        {apiAvaliacoes.map((av, avIdx) => {
+                          const queixaTxt = typeof av?.queixa === 'string' ? av.queixa.trim() : '';
+                          const expectativasTxt = typeof av?.expectativas === 'string' ? av.expectativas.trim() : '';
+                          const obsTxt =
+                            typeof av?.observacoesAvaliacao === 'string' ? av.observacoesAvaliacao.trim() : '';
+                          if (!queixaTxt && !expectativasTxt && !obsTxt) return null;
+                          const dataFmt = av?.dataAtendimento
+                            ? formatarInstante(av.dataAtendimento, fuso, 'data')
+                            : null;
+                          return (
+                            <div
+                              key={av?.id || `aval_${avIdx}`}
+                              className={avIdx > 0 ? 'pt-2.5 space-y-1.5' : 'space-y-1.5'}
+                            >
+                              {(dataFmt || av?.profissionalNome) && (
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                                  {dataFmt ? <span className="font-semibold text-slate-700">{dataFmt}</span> : null}
+                                  {av?.profissionalNome ? <span>· {av.profissionalNome}</span> : null}
+                                </div>
+                              )}
+                              {queixaTxt && (
+                                <div>
+                                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                    Queixa
+                                  </div>
+                                  <p className="text-xs leading-relaxed text-slate-700 whitespace-pre-line">
+                                    {queixaTxt}
+                                  </p>
+                                </div>
+                              )}
+                              {expectativasTxt && (
+                                <div>
+                                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                    Expectativas
+                                  </div>
+                                  <p className="text-xs leading-relaxed text-slate-700 whitespace-pre-line">
+                                    {expectativasTxt}
+                                  </p>
+                                </div>
+                              )}
+                              {obsTxt && (
+                                <div>
+                                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                    Observações da avaliação
+                                  </div>
+                                  <p className="text-xs leading-relaxed text-slate-700 whitespace-pre-line">{obsTxt}</p>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {canSeeProntuario && nestedApiProcedures.length >= 3 && (() => {
                     const filtros = [
                         { id: 'todos', label: 'Todos', count: nestedApiProcedures.length },
@@ -2235,6 +2310,7 @@ export function PatientProfileView({
                   roleUserId={roleUserId ?? null}
                   procedimentosFeitos={sortedApiProcedures}
                   galeriaFotosInicial={apiGaleriaItems}
+                  avaliacoes={apiAvaliacoes}
                   onAgendarItem={(item, onSaved) =>
                     onAgendarPlanoItem?.(selectedPatient, item, onSaved)
                   }
@@ -2259,6 +2335,7 @@ export function PatientProfileView({
                   roleUserId={roleUserId ?? null}
                   procedimentosFeitos={sortedApiProcedures}
                   galeriaFotosInicial={apiGaleriaItems}
+                  avaliacoes={apiAvaliacoes}
                 />
               )}
               {manterDocumentos ? (

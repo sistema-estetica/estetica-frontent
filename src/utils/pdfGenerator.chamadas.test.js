@@ -140,6 +140,38 @@ describe("generateTermoPdf", () => {
     expect(textos()).toContain("RECUSADO PELO PACIENTE — 25/11/2026");
     expect(chamadas.at(-1).nome).toBe("recusa.pdf");
   });
+
+  it("aplica máscaras de CPF e telefone válidos e omite sufixos vazios nas assinaturas", async () => {
+    await generateTermoPdf({
+      titulo: "Termo mascarado",
+      conteudo: "Paciente [NOME DO PACIENTE] [CPF DO PACIENTE] [ENDEREÇO DA CLÍNICA]",
+      pacienteCtx: { nome: "Ana", cpf: "12345678901", telefone: "11987654321" },
+      clinicaCtx: { nome: "Clinica Sol", telefone: "1133334444" },
+      profissionalCtx: { nome: "Dra Lua" },
+    });
+
+    const linhas = textos();
+    expect(linhas).toContain("Contato: (11) 3333-4444");
+    expect(linhas).toContain("Ana — CPF: 123.456.789-01 — Contato: (11) 98765-4321");
+    expect(linhas).toContain("Paciente · CPF: 123.456.789-01");
+    expect(linhas).toContain("Profissional");
+    expect(linhas).not.toContain("Profissional · Registro/CPF: ");
+    expect(linhas.some((l) => l.includes("[ENDEREÇO DA CLÍNICA]"))).toBe(false);
+  });
+
+  it("omite sufixo de CPF do paciente quando ausente", async () => {
+    await generateTermoPdf({
+      titulo: "Termo sem cpf",
+      conteudo: "Texto simples.",
+      pacienteCtx: { nome: "Ana" },
+      clinicaCtx: { nome: "Clinica Sol" },
+      profissionalCtx: { nome: "Dra Lua" },
+    });
+
+    const linhas = textos();
+    expect(linhas).toContain("Paciente");
+    expect(linhas).not.toContain("Paciente · CPF: ");
+  });
 });
 
 describe("generateFichaPacientePdf", () => {
