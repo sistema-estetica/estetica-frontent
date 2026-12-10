@@ -298,7 +298,7 @@ describe("Step5Finalization — rede: queixa, alertas, fotos, assinaturas", () =
     );
     expect(porTexto(container, "Queixa")).toBeTruthy();
     expect(porTexto(container, "Rugas").className).toBe(
-      "text-[13px] leading-relaxed text-[#475569]",
+      "text-[13px] leading-relaxed text-[#475569] whitespace-pre-line",
     );
   });
 
