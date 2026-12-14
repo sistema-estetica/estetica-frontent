@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarRange, Check, ChevronDown, Columns2, Download, FolderKanban, Images, MapPin, X } from 'lucide-react';
+import { CalendarRange, Check, ChevronDown, Columns2, Download, FolderKanban, Images, MapPin, Search, Syringe, X } from 'lucide-react';
 import { formatarDataCalendario } from '../../../utils/datasClinica.js';
 import { planejamentosApi } from '../../../services/api.js';
 import { PlanoFotoLightbox } from '../../planos/PlanoFotoLightbox.jsx';
@@ -27,18 +27,19 @@ const PILULA =
 const PILULA_OFF = 'border-[#e2e8f0] bg-white text-[#334155] hover:bg-[#f8fafc]';
 const PILULA_ON = 'border-[#00a88e] bg-[#e6f7f5] text-[#0f766e]';
 
-/** Menu curto em pílula (Plano, Período): mostra a escolha atual; fecha ao tocar fora ou com Esc. */
-function MenuPilula({ id, icone, rotulo, ativo, opcoes, valor, onEscolher }) {
-  const Icone = icone;
-  const [aberto, setAberto] = useState(false);
-  const ref = useRef(null);
+/** Fecha um menu ao tocar fora dele ou com Esc. */
+function useFecharFora(aberto, ref, fechar) {
+  const fecharRef = useRef(fechar);
+  useEffect(() => {
+    fecharRef.current = fechar;
+  });
   useEffect(() => {
     if (!aberto) return undefined;
     const fora = (e) => {
-      if (!ref.current?.contains(e.target)) setAberto(false);
+      if (!ref.current?.contains(e.target)) fecharRef.current();
     };
     const esc = (e) => {
-      if (e.key === 'Escape') setAberto(false);
+      if (e.key === 'Escape') fecharRef.current();
     };
     document.addEventListener('pointerdown', fora);
     document.addEventListener('keydown', esc);
@@ -46,19 +47,28 @@ function MenuPilula({ id, icone, rotulo, ativo, opcoes, valor, onEscolher }) {
       document.removeEventListener('pointerdown', fora);
       document.removeEventListener('keydown', esc);
     };
-  }, [aberto]);
+  }, [aberto, ref]);
+}
+
+/** Menu curto em pílula (Plano, Período): mostra a escolha atual; fecha ao tocar fora ou com Esc. */
+function MenuPilula({ id, icone, rotulo, rotuloCurto, ativo, opcoes, valor, onEscolher }) {
+  const Icone = icone;
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef(null);
+  useFecharFora(aberto, ref, () => setAberto(false));
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative min-w-0" ref={ref}>
       <button
         type="button"
         id={id}
         aria-haspopup="listbox"
         aria-expanded={aberto}
         onClick={() => setAberto((v) => !v)}
-        className={`${PILULA} max-w-[260px] ${ativo ? PILULA_ON : PILULA_OFF}`}
+        className={`${PILULA} max-w-[260px] max-sm:w-full max-sm:max-w-full max-sm:justify-center ${ativo ? PILULA_ON : PILULA_OFF}`}
       >
         <Icone className="h-4 w-4 shrink-0" strokeWidth={2.25} aria-hidden />
-        <span className="truncate">{rotulo}</span>
+        <span className={`truncate ${rotuloCurto ? 'max-sm:hidden' : ''}`}>{rotulo}</span>
+        {rotuloCurto && <span className="truncate sm:hidden">{rotuloCurto}</span>}
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {aberto && (
@@ -84,6 +94,100 @@ function MenuPilula({ id, icone, rotulo, ativo, opcoes, valor, onEscolher }) {
             </button>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Procedimentos num menu só, com marcação de vários: a barra fica do mesmo tamanho com 2 ou com 20 procedimentos.
+ * Lista com cor e contagem (mais fotos primeiro); busca a partir de 7; no celular abre como folha de baixo.
+ */
+function MenuProcedimentos({ procs, escolhidos, onAlternar, onLimpar }) {
+  const [aberto, setAberto] = useState(false);
+  const [busca, setBusca] = useState('');
+  const ref = useRef(null);
+  const fechar = () => {
+    setAberto(false);
+    setBusca('');
+  };
+  useFecharFora(aberto, ref, fechar);
+  const n = escolhidos.length;
+  const rotulo = n === 0 ? 'Procedimentos' : n === 1 ? escolhidos[0] : `${n} procedimentos`;
+  const termo = busca.trim().toLocaleLowerCase('pt-BR');
+  const visiveis = termo ? procs.filter((p) => p.nome.toLocaleLowerCase('pt-BR').includes(termo)) : procs;
+  return (
+    <div className="relative min-w-0 max-sm:col-span-2" ref={ref}>
+      <button
+        type="button"
+        id="galeria-procedimentos"
+        aria-haspopup="listbox"
+        aria-expanded={aberto}
+        onClick={() => (aberto ? fechar() : setAberto(true))}
+        className={`${PILULA} max-w-[280px] max-sm:w-full max-sm:max-w-full max-sm:justify-center ${n ? PILULA_ON : PILULA_OFF}`}
+      >
+        <Syringe className="h-4 w-4 shrink-0" strokeWidth={2.25} aria-hidden />
+        <span className="truncate">{rotulo}</span>
+        {n > 1 && <span className="rounded-full bg-[#00a88e] px-1.5 text-[11px] font-bold leading-[18px] text-white">{n}</span>}
+        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {aberto && (
+        <>
+          <div className="fixed inset-0 z-30 bg-[#0f172a]/40 motion-safe:animate-[galeria-surge_160ms_ease-out] sm:hidden" aria-hidden onClick={fechar} />
+          <div className="z-40 bg-white p-2 shadow-xl max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-[20px] max-sm:px-3 max-sm:pb-[max(20px,env(safe-area-inset-bottom))] max-sm:pt-3 max-sm:motion-safe:animate-[galeria-sobe_220ms_ease-out] sm:absolute sm:left-0 sm:mt-1.5 sm:w-[320px] sm:rounded-2xl sm:border sm:border-[#e2e8f0]">
+            <p className="mb-2 px-1 text-[16px] font-bold text-[#0f172a] sm:hidden">Procedimentos</p>
+            {procs.length > 6 && (
+              <label className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#e2e8f0] px-3 focus-within:border-[#00a88e]">
+                <Search className="h-4 w-4 shrink-0 text-[#94a3b8]" aria-hidden />
+                <input
+                  type="search"
+                  autoFocus
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                  placeholder="Buscar procedimento"
+                  aria-label="Buscar procedimento"
+                  className="min-w-0 flex-1 bg-transparent text-[14px] text-[#0f172a] outline-none placeholder:text-[#94a3b8]"
+                />
+              </label>
+            )}
+            <div role="listbox" aria-multiselectable="true" aria-labelledby="galeria-procedimentos" className="mt-1 max-h-[min(300px,55vh)] overflow-y-auto">
+              {visiveis.map((p) => {
+                const marcado = escolhidos.includes(p.nome);
+                return (
+                  <button
+                    key={p.nome}
+                    type="button"
+                    role="option"
+                    aria-selected={marcado}
+                    onClick={() => onAlternar(p.nome)}
+                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-[14px] text-[#0f172a] hover:bg-[#f8fafc]"
+                  >
+                    <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] ${marcado ? 'border-[#00a88e] bg-[#00a88e] text-white' : 'border-[#cbd5e1]'}`} aria-hidden>
+                      {marcado && <Check className="h-3 w-3" strokeWidth={3} />}
+                    </span>
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: p.cor }} aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">{p.nome}</span>
+                    <span className="text-[12px] text-[#94a3b8]">{p.n}</span>
+                  </button>
+                );
+              })}
+              {!visiveis.length && <p className="px-2.5 py-3 text-[13px] text-[#64748b]">Nenhum procedimento com esse nome.</p>}
+            </div>
+            <div className="mt-1 flex min-h-[40px] items-center justify-between border-t border-[#f1f5f9] px-1 pt-1.5 text-[12px] text-[#64748b]">
+              <span>{n ? `${n} ${n === 1 ? 'escolhido' : 'escolhidos'}` : 'Escolha um ou mais'}</span>
+              <span className="flex items-center gap-1">
+                {n > 0 && (
+                  <button type="button" onClick={onLimpar} className="min-h-[36px] px-2 font-semibold text-[#0f766e] hover:underline toque:min-h-[44px]">
+                    Limpar
+                  </button>
+                )}
+                <button type="button" onClick={fechar} className="min-h-[44px] rounded-full bg-[#00a88e] px-5 text-[14px] font-bold text-white sm:hidden">
+                  Pronto
+                </button>
+              </span>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
@@ -197,6 +301,11 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
   filtros.procedimentos.forEach((n) => {
     if (!procs.some((p) => p.nome === n)) procs.push({ nome: n, cor: '#94a3b8' });
   });
+  procs.forEach((p) => {
+    p.n = contar('procedimentos', (f) => f.nomesProcs.includes(p.nome));
+  });
+  procs.sort((a, b) => b.n - a.n);
+  const procsEscolhidos = filtros.procedimentos.map((n) => procs.find((p) => p.nome === n)).filter(Boolean);
   const tipos = TIPOS_GALERIA.map((t) => ({ ...t, n: contar('tipo', (f) => f.momento === t.id) })).filter((t) => t.n > 0 || filtros.tipo === t.id);
   const temSemPlano = fotos.some((f) => !f.planejamentoId);
   const opcoesPlano = [
@@ -226,7 +335,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
         onClick={() => {
           const atual = fotos.find((x) => x.id === String(f.id)) || f;
           setVisor(null);
-          setExportar({ fotos: [atual], ajustes: [{ z: 1, x: 0, y: 0 }], voltar: () => setVisor(atual) });
+          setExportar({ fotos: [atual], ajustes: [{ z: 1, x: 0, y: 0 }], comPontos: true, voltar: () => setVisor(atual) });
         }}
         className="flex items-center gap-1.5 rounded-lg border border-[#00a88e] bg-[#00a88e] px-2.5 py-1 text-[11px] font-semibold text-white shadow-xs hover:bg-[#00957e]"
         title="Baixar com marca d'água"
@@ -240,8 +349,8 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
   return (
     <div className="space-y-4" data-testid="galeria-aba">
       <div className="space-y-2.5 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex max-w-full overflow-x-auto rounded-full bg-white p-1 shadow-2xs ring-1 ring-[#e2e8f0]" role="group" aria-label="Origem da foto">
+        <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2">
+          <div className="flex max-w-full rounded-full bg-white p-1 shadow-2xs ring-1 ring-[#e2e8f0] max-sm:col-span-2" role="group" aria-label="Origem da foto">
             {origens.map((o) => {
               const ativo = filtros.origem === o.id;
               return (
@@ -250,18 +359,27 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
                   type="button"
                   aria-pressed={ativo}
                   onClick={() => mudar('origem', o.id)}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors toque:min-h-[44px] ${ativo ? 'bg-[#00a88e] text-white' : 'text-[#475569] hover:text-[#0f172a]'}`}
+                  className={`inline-flex min-h-[36px] min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors max-sm:flex-1 max-sm:px-1.5 toque:min-h-[44px] ${ativo ? 'bg-[#00a88e] text-white' : 'text-[#475569] hover:text-[#0f172a]'}`}
                 >
-                  {o.rotulo}
+                  <span className="truncate">{o.rotulo}</span>
                   <span className={`text-[11px] ${ativo ? 'text-white/80' : 'text-[#94a3b8]'}`}>{o.n}</span>
                 </button>
               );
             })}
           </div>
+          {procs.length > 0 && (
+            <MenuProcedimentos
+              procs={procs}
+              escolhidos={filtros.procedimentos}
+              onAlternar={alternarProcedimento}
+              onLimpar={() => mudar('procedimentos', [])}
+            />
+          )}
           <MenuPilula
             id="galeria-plano"
             icone={FolderKanban}
             rotulo={filtros.plano === 'todos' ? 'Todos os planos' : rotuloPlano(filtros.plano)}
+            rotuloCurto={filtros.plano === 'todos' ? 'Planos' : null}
             ativo={filtros.plano !== 'todos'}
             opcoes={opcoesPlano}
             valor={filtros.plano}
@@ -271,50 +389,13 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
             id="galeria-periodo"
             icone={CalendarRange}
             rotulo={PERIODOS_GALERIA.find((p) => p.id === filtros.periodo)?.rotulo}
+            rotuloCurto={filtros.periodo === 'tudo' ? 'Período' : null}
             ativo={filtros.periodo !== 'tudo'}
             opcoes={PERIODOS_GALERIA}
             valor={filtros.periodo}
             onEscolher={(v) => mudar('periodo', v)}
           />
-          <span className="hidden flex-1 sm:block" />
-          <button
-            type="button"
-            onClick={() => {
-              setSelecionando((v) => !v);
-              setSelecao([]);
-            }}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-[13px] font-bold toque:min-h-[44px] ${selecionando
-              ? 'border border-[#e2e8f0] bg-white text-[#334155]'
-              : 'bg-[#00a88e] text-white shadow-sm hover:bg-[#00957e]'}`}
-          >
-            {selecionando ? <X className="h-4 w-4" strokeWidth={2.5} aria-hidden /> : <Columns2 className="h-4 w-4" strokeWidth={2.25} aria-hidden />}
-            {selecionando ? 'Cancelar' : 'Comparar'}
-          </button>
         </div>
-
-        {procs.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Procedimentos">
-            {procs.map((p) => {
-              const ativo = filtros.procedimentos.includes(p.nome);
-              return (
-                <button
-                  key={p.nome}
-                  type="button"
-                  aria-pressed={ativo}
-                  onClick={() => alternarProcedimento(p.nome)}
-                  className={`${PILULA} ${ativo ? 'border-transparent text-white' : PILULA_OFF}`}
-                  style={ativo ? { backgroundColor: p.cor } : undefined}
-                >
-                  <span className={`h-2.5 w-2.5 rounded-full ${ativo ? 'ring-2 ring-white/70' : ''}`} style={{ backgroundColor: ativo ? '#fff' : p.cor }} aria-hidden />
-                  {p.nome}
-                  <span className={`text-[11px] ${ativo ? 'text-white/85' : 'text-[#94a3b8]'}`}>
-                    {contar('procedimentos', (f) => f.nomesProcs.includes(p.nome))}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
 
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Tipo da foto">
@@ -334,16 +415,49 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
               );
             })}
           </div>
-          <span className="flex-1" />
-          <span className="text-[12px] font-medium text-[#64748b]" aria-live="polite">
-            {lista.length} {lista.length === 1 ? 'foto' : 'fotos'}
-          </span>
-          {nFiltros > 0 && (
-            <button type="button" onClick={limpar} className="min-h-[34px] px-2 text-[12px] font-semibold text-[#0f766e] hover:underline toque:min-h-[44px]">
-              Limpar filtros
+          <div className="ml-auto flex items-center gap-1.5 max-sm:w-full">
+            <span className="text-[12px] font-medium text-[#64748b]" aria-live="polite">
+              {lista.length} {lista.length === 1 ? 'foto' : 'fotos'}
+            </span>
+            {nFiltros > 0 && (
+              <button type="button" onClick={limpar} className="min-h-[34px] px-2 text-[12px] font-semibold text-[#0f766e] hover:underline toque:min-h-[44px]">
+                Limpar filtros
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSelecionando((v) => !v);
+                setSelecao([]);
+              }}
+              className={`ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-[13px] font-bold toque:min-h-[44px] ${selecionando
+                ? 'border border-[#e2e8f0] bg-white text-[#334155]'
+                : 'bg-[#00a88e] text-white shadow-sm hover:bg-[#00957e]'}`}
+            >
+              {selecionando ? <X className="h-4 w-4" strokeWidth={2.5} aria-hidden /> : <Columns2 className="h-4 w-4" strokeWidth={2.25} aria-hidden />}
+              {selecionando ? 'Cancelar' : 'Comparar'}
             </button>
-          )}
+          </div>
         </div>
+
+        {procsEscolhidos.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Procedimentos escolhidos">
+            {procsEscolhidos.map((p) => (
+              <span key={p.nome} className="inline-flex min-h-[30px] max-w-full items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white pl-2.5 pr-1 text-[12px] font-semibold text-[#334155]">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: p.cor }} aria-hidden />
+                <span className="truncate">{p.nome}</span>
+                <button
+                  type="button"
+                  onClick={() => alternarProcedimento(p.nome)}
+                  aria-label={`Tirar ${p.nome}`}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#64748b] hover:bg-[#f1f5f9] toque:h-9 toque:w-9"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {selecionando && (
@@ -355,21 +469,24 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
 
       {pares.length > 0 && (
         <div>
-          <div className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Antes e depois prontos</div>
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Comparações sugeridas</span>
+            <span className="text-[12px] text-[#94a3b8]">antes e depois do mesmo procedimento, em até 60 dias</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             {pares.map(({ antes, depois, procedimento }) => (
               <button
                 key={`${antes.id}-${depois.id}`}
                 type="button"
                 onClick={() => abrirComparacao(antes, depois)}
-                className="flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-xl border border-[#e2e8f0] bg-white p-1.5 pr-3 text-left transition-colors hover:border-[#00a88e]/50 hover:bg-[#f8fafc]"
+                className="flex min-h-[44px] min-w-0 items-center gap-2.5 rounded-xl border border-[#e2e8f0] bg-white p-1.5 pr-3 text-left transition-colors hover:border-[#00a88e]/50 hover:bg-[#f8fafc] max-sm:flex-col max-sm:items-stretch max-sm:gap-1.5 max-sm:pr-1.5"
               >
-                <span className="flex overflow-hidden rounded-lg">
+                <span className="flex shrink-0 overflow-hidden rounded-lg max-sm:[&>span]:h-24 max-sm:[&>span]:flex-1">
                   <span className="block h-12 w-10"><FotoGaleria foto={antes} pacienteId={pacienteId} marcacoes={false} /></span>
                   <span className="block h-12 w-10 border-l-2 border-white"><FotoGaleria foto={depois} pacienteId={pacienteId} marcacoes={false} /></span>
                 </span>
-                <span className="min-w-0">
-                  <span className="block text-[13px] font-semibold text-[#0f172a]">{procedimento}</span>
+                <span className="min-w-0 max-sm:px-1 max-sm:pb-0.5">
+                  <span className="block truncate text-[13px] font-semibold text-[#0f172a]">{procedimento}</span>
                   <span className="block text-[12px] text-[#64748b]">
                     {formatarDataCalendario(antes.dia, 'diaMes')} → {formatarDataCalendario(depois.dia, 'diaMes')}
                   </span>
@@ -486,6 +603,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
           pacienteId={pacienteId}
           nomePaciente={nomePaciente}
           clinica={clinica}
+          comPontos={!!exportar.comPontos}
           onFechar={() => {
             const v = exportar.voltar;
             setExportar(null);

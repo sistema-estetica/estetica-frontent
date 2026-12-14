@@ -58,15 +58,31 @@ describe('GaleriaTab', () => {
     expect(screen.queryByRole('button', { name: /^Depois ·/ })).not.toBeInTheDocument();
   });
 
-  it('procedimento aceita vários juntos', () => {
+  it('procedimento aceita vários juntos, num menu só, com etiquetas para tirar um de cada vez', () => {
     montar();
-    const grupo = () => screen.getByRole('group', { name: 'Procedimentos' });
-    fireEvent.click(within(grupo()).getByRole('button', { name: /^Toxina/ }));
+    const abrir = () => fireEvent.click(document.getElementById('galeria-procedimentos'));
+    const menu = () => screen.getByRole('listbox', { name: /Procedimentos|Toxina|procedimentos/ });
+    abrir();
+    fireEvent.click(within(menu()).getByRole('option', { name: /Toxina/ }));
     expect(screen.queryByRole('button', { name: /^Mapa de avaliação ·/ })).not.toBeInTheDocument();
-    fireEvent.click(within(grupo()).getByRole('button', { name: /^Preenchedor/ }));
-    expect(within(grupo()).getAllByRole('button', { pressed: true })).toHaveLength(2);
+    fireEvent.click(within(menu()).getByRole('option', { name: /Preenchedor/ }));
+    expect(within(menu()).getAllByRole('option', { selected: true })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /2 procedimentos/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Mapa de avaliação ·/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Depois ·/ })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    const etiquetas = screen.getByRole('group', { name: 'Procedimentos escolhidos' });
+    fireEvent.click(within(etiquetas).getByRole('button', { name: 'Tirar Preenchedor' }));
+    expect(screen.queryByRole('button', { name: /^Mapa de avaliação ·/ })).not.toBeInTheDocument();
+    expect(document.getElementById('galeria-procedimentos')).toHaveTextContent(/^Toxina/);
+  });
+
+  it('busca aparece no menu só quando há mais de 6 procedimentos', () => {
+    montar();
+    fireEvent.click(document.getElementById('galeria-procedimentos'));
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox', { name: 'Buscar procedimento' })).not.toBeInTheDocument();
   });
 
   it('origem Avaliações mostra só o mapa de avaliação, com os pontos no selo', () => {

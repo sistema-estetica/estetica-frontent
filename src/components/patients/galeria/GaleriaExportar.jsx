@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Loader2, X } from 'lucide-react';
 import { pacientesGaleriaApi } from '../../../services/api.js';
 import { buildGaleriaArquivoFallbackPath } from '../../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
-import { ROTULO_MOMENTO } from './galeriaAba.js';
+import { ROTULO_MOMENTO, pontosDaFoto } from './galeriaAba.js';
 import { formatarDataCalendario } from '../../../utils/datasClinica.js';
 import {
   FORMATOS_EXPORTACAO,
@@ -30,11 +30,17 @@ async function blobDaFoto(foto, pacienteId) {
 
 /**
  * Baixar 1 foto ou o antes × depois com a marca d'água fixa (clínica + Esteli).
- * A pessoa escolhe só o formato e se as datas aparecem.
+ * A pessoa escolhe o formato, se as datas aparecem e, em foto de mapa, se os pontos de aplicação (e as doses) vão junto.
+ * @param {{ comPontos?: boolean }} props comPontos = começa com os pontos ligados (vindo do visualizador do mapa).
  */
-export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clinica, onFechar }) {
+export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clinica, comPontos = false, onFechar }) {
   const [formato, setFormato] = useState('4:5');
   const [rotulos, setRotulos] = useState(fotos.length > 1);
+  const pontos = useMemo(() => fotos.map(pontosDaFoto), [fotos]);
+  const temPontos = pontos.some((l) => l.length > 0);
+  const temDoses = pontos.some((l) => l.some((p) => Number(p.quantidade) > 0));
+  const [marcacoes, setMarcacoes] = useState(comPontos);
+  const [doses, setDoses] = useState(false);
   const [imagens, setImagens] = useState(null);
   const [erro, setErro] = useState(null);
   const [tentativa, setTentativa] = useState(0);
@@ -78,9 +84,12 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
           titulo: fotos.length > 1 ? (i === 0 ? 'Antes' : 'Depois') : ROTULO_MOMENTO[f.momento] || 'Foto',
           data: formatarDataCalendario(f.dia),
           ajuste: ajustes?.[i],
+          pontos: pontos[i],
         })),
         formato,
         rotulos,
+        marcacoes: temPontos && marcacoes,
+        doses: temPontos && marcacoes && doses,
         clinica: { nome: clinica?.nome || '', logo: imagens.logo },
       });
       canvasRef.current = canvas;
@@ -88,7 +97,7 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
     } catch {
       setErro('Não foi possível montar a imagem.');
     }
-  }, [imagens, formato, rotulos, fotos, ajustes, clinica?.nome]);
+  }, [imagens, formato, rotulos, fotos, ajustes, clinica?.nome, pontos, temPontos, marcacoes, doses]);
 
   const baixar = async () => {
     if (!canvasRef.current) return;
@@ -125,7 +134,7 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
           </button>
         </div>
 
-        <div className="flex items-center justify-center rounded-xl bg-[#f1f5f9] p-3" style={{ minHeight: 240 }}>
+        <div className="flex shrink-0 items-center justify-center rounded-xl bg-[#f1f5f9] p-3" style={{ minHeight: 240 }}>
           {erro ? (
             <div className="flex flex-col items-center gap-3 text-center">
               <p className="text-[14px] text-[#b91c1c]">{erro}</p>
@@ -134,7 +143,7 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
               </button>
             </div>
           ) : previa && imagens ? (
-            <img src={previa} alt="Prévia da imagem com marca d'água" className="max-h-[50vh] w-auto rounded-lg shadow" />
+            <img src={previa} alt="Prévia da imagem com marca d'água" className="max-h-[min(50vh,460px)] w-auto max-w-full rounded-lg shadow" />
           ) : (
             <Loader2 className="h-7 w-7 animate-spin text-[#00a88e]" aria-label="Montando a imagem" />
           )}
@@ -159,6 +168,20 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
           <input type="checkbox" checked={rotulos} onChange={(e) => setRotulos(e.target.checked)} className="h-5 w-5 accent-[#00a88e]" />
           {fotos.length > 1 ? 'Escrever “Antes” e “Depois” com a data' : 'Escrever o momento e a data na foto'}
         </label>
+        {temPontos && (
+          <div className="-mt-2 flex flex-col">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px] text-[#334155]">
+              <input type="checkbox" checked={marcacoes} onChange={(e) => setMarcacoes(e.target.checked)} className="h-5 w-5 accent-[#00a88e]" />
+              Mostrar os pontos de aplicação
+            </label>
+            {marcacoes && temDoses && (
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-3 pl-8 text-[14px] text-[#334155]">
+                <input type="checkbox" checked={doses} onChange={(e) => setDoses(e.target.checked)} className="h-5 w-5 accent-[#00a88e]" />
+                Com a dose de cada ponto
+              </label>
+            )}
+          </div>
+        )}
         <p className="text-[13px] text-[#475569]">Marca d&apos;água fixa: sua clínica no alto à esquerda, Esteli assinando embaixo. A foto guardada no prontuário não muda.</p>
 
         <button type="button" onClick={baixar} disabled={!previa || !!erro} className={`${BTN} bg-[#00a88e] text-white hover:bg-[#00957e] disabled:opacity-50`}>

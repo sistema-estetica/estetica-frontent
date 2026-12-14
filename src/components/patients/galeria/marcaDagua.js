@@ -46,13 +46,17 @@ export function retanguloCover(imgW, imgH, cel, ajuste = {}) {
 /** Unidade de desenho: tudo é medido numa imagem de 1080 de largura e escala junto. */
 export const unidade = (W) => W / 1080;
 
-/** Pílula da Esteli: canto inferior direito, dentro da imagem. `larguraTexto` = largura medida de "ESTELI". */
-export function caixaEsteli(W, H, larguraTexto) {
+/**
+ * Pílula da Esteli, embaixo, dentro da imagem. `larguraTexto` = largura medida de "ESTELI".
+ * No canto direito; com duas fotos lado a lado vai para o centro, sobre a divisória, para o ANTES e o DEPOIS
+ * ficarem na mesma altura, um em cada ponta.
+ */
+export function caixaEsteli(W, H, larguraTexto, { centro = false } = {}) {
   const u = unidade(W);
   const eh = 60 * u;
   const largura = eh * 0.82 + larguraTexto + 52 * u;
   const altura = eh + 30 * u;
-  return { u, eh, x: W - largura - 40 * u, y: H - altura - 40 * u, largura, altura };
+  return { u, eh, x: centro ? (W - largura) / 2 : W - largura - 40 * u, y: H - altura - 40 * u, largura, altura };
 }
 
 export function iniciaisDaClinica(nome) {
@@ -144,9 +148,9 @@ function larguraEsteli(ctx, h) {
 }
 
 /** Esteli assinando embaixo à direita, numa pílula clara e discreta. */
-function desenharEsteli(ctx, W, H) {
+function desenharEsteli(ctx, W, H, centro) {
   const u = unidade(W);
-  const { eh, x, y, largura, altura } = caixaEsteli(W, H, larguraEsteli(ctx, 60 * u));
+  const { eh, x, y, largura, altura } = caixaEsteli(W, H, larguraEsteli(ctx, 60 * u), { centro });
   ctx.save();
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.shadowColor = 'rgba(0,0,0,0.18)';
@@ -221,10 +225,10 @@ function desenharClinica(ctx, W, clinica) {
 }
 
 /**
- * "ANTES" / "DEPOIS" em Marcellus com a data, no pé de cada foto, sobre um degradê.
- * À direita na 2ª foto lado a lado, e aí sobe para não ficar sob a pílula da Esteli.
+ * "ANTES" / "DEPOIS" em Marcellus com a data, no pé de cada foto, sobre um degradê, sempre na mesma altura.
+ * Na 2ª foto lado a lado fica à direita (espelho do ANTES); a Esteli fica no centro, entre as duas.
  */
-function desenharLegenda(ctx, foto, cel, W, { direita, sobe }) {
+function desenharLegenda(ctx, foto, cel, W, { direita }) {
   const u = unidade(W);
   const fundo = cel.y + cel.h;
   const gh = 230 * u;
@@ -235,17 +239,124 @@ function desenharLegenda(ctx, foto, cel, W, { direita, sobe }) {
   ctx.fillStyle = g;
   ctx.fillRect(cel.x, fundo - gh, cel.w, gh);
   const bx = direita ? cel.x + cel.w - 40 * u : cel.x + 40 * u;
-  const dy = sobe ? 118 * u : 0;
   ctx.textAlign = direita ? 'right' : 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffffff';
   ctx.font = `${Math.round(46 * u)}px Marcellus, Georgia, serif`;
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(8 * u)}px`;
-  ctx.fillText(String(foto.titulo || '').toUpperCase(), bx, fundo - 80 * u - dy);
+  ctx.fillText(String(foto.titulo || '').toUpperCase(), bx, fundo - 80 * u);
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   ctx.font = `500 ${Math.round(28 * u)}px Inter, Arial, sans-serif`;
   ctx.fillStyle = 'rgba(255,255,255,0.88)';
-  ctx.fillText(String(foto.data || ''), bx, fundo - 38 * u - dy);
+  ctx.fillText(String(foto.data || ''), bx, fundo - 38 * u);
+  ctx.restore();
+}
+
+/**
+ * Pontos de aplicação do mapa sobre a foto exportada: mesma posição (% da foto) e cor da tela, com borda branca.
+ * `r` = onde a foto foi desenhada (retanguloCover), para os pontos acompanharem o zoom e o enquadramento.
+ * Com `doses`, a etiqueta da dose (ex.: "4 u") vai acima de cada ponto, na cor do procedimento.
+ */
+export function desenharMarcacoes(ctx, pontos, r, W, { doses = false } = {}) {
+  if (!Array.isArray(pontos) || !pontos.length) return;
+  const u = unidade(W);
+  const xy = (px, py) => ({ x: r.dx + (Number(px) / 100) * r.dw, y: r.dy + (Number(py) / 100) * r.dh });
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  pontos.forEach((p) => {
+    if (p.tipoGeometria !== 'traco' || !(p.vertices?.length > 1)) return;
+    const pts = p.vertices.map((v) => xy(v.posX ?? v.x, v.posY ?? v.y));
+    ctx.beginPath();
+    pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 9 * u;
+    ctx.stroke();
+    ctx.strokeStyle = p.cor || '#3b82f6';
+    ctx.lineWidth = 5 * u;
+    ctx.stroke();
+  });
+  pontos.forEach((p) => {
+    const v = p.tipoGeometria === 'traco' && p.vertices?.length ? p.vertices[p.vertices.length - 1] : null;
+    const px = v ? v.posX ?? v.x : p.posX ?? p.vertices?.[0]?.posX;
+    const py = v ? v.posY ?? v.y : p.posY ?? p.vertices?.[0]?.posY;
+    if (px == null || py == null || !Number.isFinite(Number(px)) || !Number.isFinite(Number(py))) return;
+    const { x, y } = xy(px, py);
+    const t = Math.min(2, Math.max(0.5, Number(p.tamanho) || 1));
+    const raio = 12 * t * u;
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur = 8 * u;
+    ctx.beginPath();
+    ctx.arc(x, y, raio, 0, Math.PI * 2);
+    ctx.fillStyle = p.cor || '#3b82f6';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3.5 * u;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    if (doses && p.quantidade != null && p.quantidade !== '' && Number(p.quantidade) > 0) {
+      const texto = `${p.quantidade} ${p.unidadeMedida || 'u'}`;
+      ctx.font = `600 ${Math.round(24 * u)}px Inter, Arial, sans-serif`;
+      const tw = ctx.measureText(texto).width;
+      const bw = tw + 18 * u;
+      const bh = 36 * u;
+      const bx = x - bw / 2;
+      const by = y - raio - 10 * u - bh;
+      ctx.fillStyle = p.cor || '#3b82f6';
+      retanguloArredondado(ctx, bx, by, bw, bh, 8 * u);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(texto, x, by + bh / 2 + 1 * u);
+    }
+  });
+  ctx.restore();
+}
+
+/** Procedimentos dos pontos (nome + cor), na ordem em que aparecem, sem repetir. */
+export function legendaDosPontos(pontos) {
+  const m = new Map();
+  (pontos || []).forEach((p) => {
+    const nome = String(p.nomeProcedimento || '').trim();
+    if (nome && !m.has(nome)) m.set(nome, p.cor || '#3b82f6');
+  });
+  return [...m.entries()].map(([nome, cor]) => ({ nome, cor }));
+}
+
+/** Legenda das cores dos pontos, embaixo à esquerda (acima do momento e da data, se houver). Até 4 + "mais N". */
+function desenharLegendaDosPontos(ctx, itens, W, H, { acimaDe = 0 } = {}) {
+  if (!itens.length) return;
+  const u = unidade(W);
+  const mostrar = itens.length > 4 ? [...itens.slice(0, 3), { nome: `mais ${itens.length - 3}`, cor: null }] : itens;
+  const alt = 46 * u;
+  const gap = 10 * u;
+  const x = 40 * u;
+  let y = H - 40 * u - acimaDe - alt;
+  ctx.save();
+  ctx.font = `600 ${Math.round(24 * u)}px Inter, Arial, sans-serif`;
+  ctx.textBaseline = 'middle';
+  [...mostrar].reverse().forEach((it) => {
+    const maxTexto = W * 0.5;
+    const tw = Math.min(ctx.measureText(it.nome).width, maxTexto);
+    const largura = (it.cor ? 44 * u : 20 * u) + tw + 20 * u;
+    ctx.shadowColor = 'rgba(0,0,0,0.18)';
+    ctx.shadowBlur = 12 * u;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    retanguloArredondado(ctx, x, y, largura, alt, alt / 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    if (it.cor) {
+      ctx.beginPath();
+      ctx.arc(x + 24 * u, y + alt / 2, 9 * u, 0, Math.PI * 2);
+      ctx.fillStyle = it.cor;
+      ctx.fill();
+    }
+    ctx.fillStyle = '#0f172a';
+    ctx.textAlign = 'left';
+    ctx.fillText(it.nome, x + (it.cor ? 44 * u : 20 * u), y + alt / 2 + 1 * u, maxTexto);
+    y -= alt + gap;
+  });
   ctx.restore();
 }
 
@@ -265,11 +376,12 @@ export async function carregarFontesDaMarca() {
 
 /**
  * Marca d'água fixa (decisão do Johnn, 08/12): clínica no alto à esquerda e Esteli embaixo à direita.
- * @param {{ fotos: { img: HTMLImageElement, titulo: string, data: string, ajuste?: {z:number,x:number,y:number} }[],
- *   formato: string, rotulos: boolean, clinica: { nome: string, logo: HTMLImageElement|null } }} p
+ * @param {{ fotos: { img: HTMLImageElement, titulo: string, data: string, ajuste?: {z:number,x:number,y:number},
+ *   pontos?: object[] }[], formato: string, rotulos: boolean, clinica: { nome: string, logo: HTMLImageElement|null },
+ *   marcacoes?: boolean, doses?: boolean }} p
  * @returns {HTMLCanvasElement}
  */
-export function montarCanvas({ fotos, formato, rotulos, clinica }) {
+export function montarCanvas({ fotos, formato, rotulos, clinica, marcacoes = false, doses = false }) {
   const { w: W, h: H } = formatoPorId(formato);
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -288,17 +400,21 @@ export function montarCanvas({ fotos, formato, rotulos, clinica }) {
     ctx.fillRect(cel.x, cel.y, cel.w, cel.h);
     const r = retanguloCover(f.img.naturalWidth, f.img.naturalHeight, cel, f.ajuste);
     ctx.drawImage(f.img, r.dx, r.dy, r.dw, r.dh);
+    if (marcacoes) desenharMarcacoes(ctx, f.pontos, r, W, { doses });
     ctx.restore();
   });
+  const ladoALado = fotos.length > 1 && formato !== '9:16';
   if (rotulos) {
     celulas(formato, fotos.length).forEach((cel, i) => {
       if (!fotos[i]?.img) return;
-      const direita = i === 1 && formato !== '9:16';
-      desenharLegenda(ctx, fotos[i], cel, W, { direita, sobe: direita });
+      desenharLegenda(ctx, fotos[i], cel, W, { direita: ladoALado && i === 1 });
     });
   }
+  if (marcacoes && fotos.length === 1 && fotos[0]?.img) {
+    desenharLegendaDosPontos(ctx, legendaDosPontos(fotos[0].pontos), W, H, { acimaDe: rotulos ? 140 * unidade(W) : 0 });
+  }
   desenharClinica(ctx, W, clinica);
-  desenharEsteli(ctx, W, H);
+  desenharEsteli(ctx, W, H, ladoALado);
   return canvas;
 }
 

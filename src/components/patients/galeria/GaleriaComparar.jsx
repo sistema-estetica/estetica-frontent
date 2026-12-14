@@ -164,7 +164,7 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
   const textoDias = dias > 0 ? `${dias} ${dias === 1 ? 'dia' : 'dias'} depois` : 'no mesmo dia';
 
   const legendaAbaixo = (f, i) => (
-    <figcaption className={`flex items-end gap-3 pt-3 ${i === 1 ? 'flex-row-reverse text-right' : ''}`}>
+    <figcaption className="flex items-end gap-3 pt-3">
       <div className="min-w-0 flex-1">
         <p className="text-[17px] uppercase leading-none text-white sm:text-[19px]" style={MARCELLUS}>{i === 0 ? 'Antes' : 'Depois'}</p>
         <p className="mt-1.5 truncate text-[12.5px] text-white/55">
@@ -211,10 +211,11 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
             )) : 'Comparar fotos'}
           </p>
           <p className="mt-1 text-[13px] text-white/55">
-            {formatarDataCalendario(a?.dia)} → {formatarDataCalendario(b?.dia)}
+            <span className="whitespace-nowrap max-sm:hidden">{formatarDataCalendario(a?.dia)} → {formatarDataCalendario(b?.dia)}</span>
+            <span className="whitespace-nowrap sm:hidden">{formatarDataCalendario(a?.dia, 'diaMes')} → {formatarDataCalendario(b?.dia, 'diaMes')}</span>
             <span className="mx-1.5 text-white/25">·</span>
             <span className="whitespace-nowrap font-semibold text-[#5eead4]">{textoDias}</span>
-            {plano ? <><span className="mx-1.5 text-white/25">·</span>{plano}</> : null}
+            {plano ? <><span className="mx-1.5 text-white/25 max-sm:hidden">·</span><span className="max-sm:block max-sm:truncate">{plano}</span></> : null}
           </p>
         </div>
         <div className="relative flex rounded-full bg-white/[0.07] p-1 ring-1 ring-white/10 max-sm:order-3 max-sm:w-full" role="radiogroup" aria-label="Como comparar">
@@ -259,12 +260,12 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
                     className="absolute inset-0 overflow-hidden rounded-[22px] bg-black shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)] ring-1 ring-white/10"
                   >
                     <FotoComZoom foto={f} pacienteId={pacienteId} apiRef={i === 0 ? apiA : apiB} onMudou={sincronizar(i)} />
-                    <span className="sm:hidden">{selo(i === 0 ? 'Antes' : 'Depois', i === 1)}</span>
+                    <span className="sm:hidden">{selo(`${i === 0 ? 'Antes' : 'Depois'} · ${formatarDataCalendario(f.dia, 'diaMes')}`, false)}</span>
                     <button
                       type="button"
                       onClick={() => setTrocando(i)}
                       aria-label={`Trocar a foto do ${NOME_LADO[i]}`}
-                      className={`absolute bottom-3 z-[1] inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white ring-1 ring-white/20 backdrop-blur-md sm:hidden ${i === 1 ? 'right-3' : 'left-3'}`}
+                      className={`absolute bottom-3 z-[1] inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white ring-1 ring-white/20 backdrop-blur-md sm:hidden right-3`}
                     >
                       <Repeat className="h-4 w-4" aria-hidden />
                     </button>

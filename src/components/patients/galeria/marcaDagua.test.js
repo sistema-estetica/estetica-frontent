@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caixaEsteli, celulas, formatoPorId, iniciaisDaClinica, nomeDoArquivo, retanguloCover } from './marcaDagua.js';
+import { caixaEsteli, celulas, legendaDosPontos, formatoPorId, iniciaisDaClinica, nomeDoArquivo, retanguloCover } from './marcaDagua.js';
 
 describe('marcaDagua', () => {
   it('formatos e células', () => {
@@ -29,6 +29,22 @@ describe('marcaDagua', () => {
       expect(m.x).toBeGreaterThan(W / 2);
       expect(m.y).toBeGreaterThan(H / 2);
     });
+  });
+
+  it('lado a lado: Esteli no centro, embaixo, para o ANTES e o DEPOIS ficarem na mesma altura', () => {
+    const m = caixaEsteli(1080, 1350, 200, { centro: true });
+    expect(m.x + m.largura / 2).toBeCloseTo(540);
+    expect(m.y + m.altura).toBeLessThan(1350);
+    expect(m.y).toBeGreaterThan(1350 / 2);
+  });
+
+  it('legenda dos pontos: um item por procedimento, na ordem, com a cor do ponto', () => {
+    expect(legendaDosPontos([
+      { nomeProcedimento: 'Toxina', cor: '#111' },
+      { nomeProcedimento: 'Preenchedor', cor: '#222' },
+      { nomeProcedimento: 'Toxina', cor: '#111' },
+      { nomeProcedimento: '' },
+    ])).toEqual([{ nome: 'Toxina', cor: '#111' }, { nome: 'Preenchedor', cor: '#222' }]);
   });
 
   it('iniciais e nome do arquivo', () => {

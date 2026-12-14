@@ -1,3 +1,5 @@
+import { marcacoesApiToOverlayPontos } from '../../journey/mapeamento/mapaMarcacoesOverlayUtils.js';
+
 /**
  * Regras puras da aba Galeria do perfil do paciente (card 322).
  * Entrada: itens de `normalizePacienteGaleriaResponse` (GET /api/v1/pacientes/{id}/galeria).
@@ -249,3 +251,12 @@ export function estadoParaAjuste({ scale, positionX, positionY }, largura, altur
     y: (positionY + ((scale - 1) * altura) / 2) / altura,
   });
 }
+
+/** Pontos do mapa da foto, no mesmo formato que a tela usa (MapaMarcacoesOverlay). */
+export function pontosDaFoto(foto) {
+  const o = foto?.mapaOverlay;
+  if (!o) return [];
+  const lista = o.marcacoes || o.pontos || (Array.isArray(o) ? o : []);
+  return marcacoesApiToOverlayPontos(lista, o.procedimentos || o.procedimentosMapeados || []);
+}
+
