@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, EyeOff, Loader2, RotateCw, Type, X } from 'lucide-react';
+import { Download, EyeOff, Loader2, Move, RotateCw, Type, X } from 'lucide-react';
 import { pacientesGaleriaApi } from '../../../services/api.js';
 import { buildGaleriaArquivoFallbackPath } from '../../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
 import { ROTULO_MOMENTO, pontosDaFoto } from './galeriaAba.js';
 import { formatarDataCalendario } from '../../../utils/datasClinica.js';
 import {
   FORMATOS_EXPORTACAO,
+  POSICAO_TEXTO_INICIAL,
   canvasParaBlob,
   carregarImagemDeBlob,
   carregarFontesDaMarca,
@@ -45,6 +46,9 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
   const [giro, setGiro] = useState(0);
   const [inclina, setInclina] = useState(0);
   const [texto, setTexto] = useState('');
+  const [posTexto, setPosTexto] = useState(POSICAO_TEXTO_INICIAL); // centro do texto, em fração da imagem
+  const [caixaTexto, setCaixaTexto] = useState(null); // onde o texto ficou desenhado (para pegar e arrastar)
+  const pegada = useRef(null);
   const [areas, setAreas] = useState([]);
   const [tipoArea, setTipoArea] = useState('desfoque');
   const [marcando, setMarcando] = useState(false);
@@ -86,6 +90,32 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
       setAreas((lista) => [...lista, { ...r, tipo: tipoArea, id: `${Date.now()}-${lista.length}` }]);
       setMarcando(false);
     }
+  };
+  // Texto: pega pela caixa e arrasta; o centro acompanha o dedo e a imagem é redesenhada no lugar novo.
+  const pegarTexto = (e) => {
+    const p = pontoNaPrevia(e);
+    if (!p || !caixaTexto) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    pegada.current = { p, centro: { x: caixaTexto.x + caixaTexto.w / 2, y: caixaTexto.y + caixaTexto.h / 2 } };
+  };
+  const arrastarTexto = (e) => {
+    if (!pegada.current) return;
+    const p = pontoNaPrevia(e);
+    if (!p) return;
+    const { p: de, centro } = pegada.current;
+    const limite = (v) => Math.min(1, Math.max(0, v));
+    setPosTexto({ x: limite(centro.x + p.x - de.x), y: limite(centro.y + p.y - de.y) });
+  };
+  const soltarTexto = () => {
+    pegada.current = null;
+  };
+  const moverTextoPeloTeclado = (e) => {
+    const passo = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key];
+    if (!passo || !caixaTexto) return;
+    e.preventDefault();
+    const limite = (v) => Math.min(1, Math.max(0, v));
+    setPosTexto({ x: limite(caixaTexto.x + caixaTexto.w / 2 + passo[0]), y: limite(caixaTexto.y + caixaTexto.h / 2 + passo[1]) });
   };
   const [imagens, setImagens] = useState(null);
   const [erro, setErro] = useState(null);
@@ -138,14 +168,16 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
         doses: temPontos && marcacoes && doses,
         areas,
         texto,
+        posTexto,
         clinica: { nome: clinica?.nome || '', logo: imagens.logo },
       });
       canvasRef.current = canvas;
+      setCaixaTexto(canvas.caixaTexto || null);
       setPrevia(canvas.toDataURL('image/jpeg', 0.8));
     } catch {
       setErro('Não foi possível montar a imagem.');
     }
-  }, [imagens, formato, rotulos, fotos, ajustesFinais, clinica?.nome, pontos, temPontos, marcacoes, doses, areas, texto]);
+  }, [imagens, formato, rotulos, fotos, ajustesFinais, clinica?.nome, pontos, temPontos, marcacoes, doses, areas, texto, posTexto]);
 
   const baixar = async () => {
     if (!canvasRef.current) return;
@@ -217,6 +249,24 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
                   </button>
                 </span>
               ))}
+              {caixaTexto && !marcando && (
+                <button
+                  type="button"
+                  aria-label="Texto da imagem: arraste para escolher o lugar"
+                  title="Arraste para escolher o lugar"
+                  onPointerDown={pegarTexto}
+                  onPointerMove={arrastarTexto}
+                  onPointerUp={soltarTexto}
+                  onPointerCancel={soltarTexto}
+                  onKeyDown={moverTextoPeloTeclado}
+                  className="absolute cursor-move touch-none rounded-lg border-2 border-dashed border-white/90 shadow-[0_0_0_1px_rgba(0,0,0,.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a88e]"
+                  style={{ left: `${caixaTexto.x * 100}%`, top: `${caixaTexto.y * 100}%`, width: `${caixaTexto.w * 100}%`, height: `${caixaTexto.h * 100}%` }}
+                >
+                  <span className="absolute -right-3 -top-3 flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#0f172a] shadow ring-1 ring-black/10" aria-hidden>
+                    <Move className="h-4 w-4" strokeWidth={2.25} />
+                  </span>
+                </button>
+              )}
               {rascunho && (
                 <span
                   className="pointer-events-none absolute rounded-md border-2 border-white bg-white/20"
@@ -336,6 +386,12 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
             className="min-h-[44px] rounded-xl border border-[#e2e8f0] px-3 text-[14px] text-[#0f172a] outline-none placeholder:text-[#94a3b8] focus:border-[#00a88e]"
           />
         </label>
+        {texto.trim() && (
+          <p className="-mt-2 flex items-center gap-1.5 text-[12.5px] text-[#64748b]">
+            <Move className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            Arraste o texto na prévia para escolher onde ele fica.
+          </p>
+        )}
         {!/resultados variam/i.test(texto) && (
           <button
             type="button"

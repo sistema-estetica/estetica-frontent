@@ -265,6 +265,8 @@ export function PlanoFotoLightbox({
   pacienteId,
   onClose,
   acoes = null,
+  /** Fita de miniaturas no rodapé. A Galeria abre sem ela (lá as fotos são do paciente inteiro, não de um plano). */
+  comMiniaturas = true,
 }) {
   const listaFotos = useMemo(() => {
     if (Array.isArray(fotos) && fotos.length > 0) return fotos;
@@ -961,7 +963,7 @@ export function PlanoFotoLightbox({
         </div>
 
         {/* Faixa de Miniaturas para Navegação Rápida */}
-        {totalFotos > 1 && (
+        {comMiniaturas && totalFotos > 1 && (
           <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-center gap-1.5 overflow-x-auto max-w-full shrink-0">
             {listaFotos.map((f, idx) => {
               const ativo = idx === indiceAtual;

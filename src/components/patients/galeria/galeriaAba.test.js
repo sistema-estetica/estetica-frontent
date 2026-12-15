@@ -23,7 +23,9 @@ describe('galeriaAba', () => {
     expect(momentoDaFoto({ categoria: 'antes', mapaOverlay: { marcacoes: [{}] } })).toBe('antes');
     expect(momentoDaFoto({ categoria: 'outro', mapaOverlay: { marcacoes: [{}] } })).toBe('mapa');
     expect(momentoDaFoto({ categoria: 'mapa' })).toBe('mapa');
-    expect(momentoDaFoto({ categoria: 'modelo' })).toBe('outro');
+    expect(momentoDaFoto({ categoria: 'modelo' })).toBe('modelo');
+    expect(momentoDaFoto({ categoria: 'produto_etiqueta' })).toBe('produto_etiqueta');
+    expect(momentoDaFoto({ categoria: 'outro' })).toBe('outro');
   });
 
   it('origem: tipo do mapa, depois avaliação, depois procedimento', () => {
@@ -32,6 +34,16 @@ describe('galeriaAba', () => {
     expect(origemDaFoto({ categoria: 'avaliacao' })).toBe('avaliacao');
     expect(origemDaFoto({ categoria: 'antes', procedimentoFeitoId: 'x' })).toBe('procedimento');
     expect(origemDaFoto({ categoria: 'outro' })).toBe('outro');
+  });
+
+  it('origem: foto comum de retorno (procedimento com origem) é retorno, não procedimento', () => {
+    expect(origemDaFoto({ categoria: 'depois', procedimentoFeitoId: 'r', procedimentoFeitoOrigemId: 'x' })).toBe('retorno');
+    expect(origemDaFoto({ categoria: 'mapa', procedimentoFeitoOrigemId: 'x', mapaOverlay: { tipoMapaCodigo: 'procedimento' } })).toBe('retorno');
+    const fotos = prepararFotos(
+      [foto('r', 'depois', '2026-11-20', { procedimentoFeitoId: 'r', procedimentoFeitoOrigemId: 'x' }), foto('p', 'antes', '2026-11-01', { procedimentoFeitoId: 'x' })],
+      'UTC',
+    );
+    expect(fotos.filter((x) => passaNosFiltros(x, { ...FILTROS_GALERIA_INICIAIS, origem: 'retorno' }, '2026-12-08')).map((x) => x.id)).toEqual(['r']);
   });
 
   it('prepara: mais recente primeiro e descarta foto sem data', () => {
@@ -107,6 +119,27 @@ describe('galeriaAba', () => {
     );
     const pares = paresSugeridos(fotos).map((p) => [p.antes.id, p.depois.id, p.procedimento]);
     expect(pares).toEqual([['a1', 'd2', 'Toxina']]);
+  });
+
+  it('pares: um por procedimento (o mais recente) e o mesmo par de fotos junta os nomes', () => {
+    const fotos = prepararFotos(
+      [
+        // atendimento com dois procedimentos nas mesmas fotos (mapa com os dois)
+        foto('a', 'antes', '2026-11-10', { mapaOverlay: { procedimentos: [{ nome: 'Carboxiterapia' }] } }),
+        foto('d', 'depois', '2026-11-10', { mapaOverlay: { procedimentos: [{ nome: 'Carboxiterapia' }] } }),
+        // Toxina feita de novo antes: só a mais recente vira sugestão
+        foto('a0', 'antes', '2026-08-01'),
+        foto('d0', 'depois', '2026-08-15'),
+        // outro procedimento, em outras fotos
+        foto('ab', 'antes', '2026-10-01', { nomeProcedimento: 'Bioestimulador' }),
+        foto('db', 'depois', '2026-10-20', { nomeProcedimento: 'Bioestimulador' }),
+      ],
+      'UTC',
+    );
+    expect(paresSugeridos(fotos).map((p) => [p.antes.id, p.depois.id, p.procedimento])).toEqual([
+      ['a', 'd', 'Carboxiterapia + Toxina'],
+      ['ab', 'db', 'Bioestimulador'],
+    ]);
   });
 
   it('rótulo e limite do enquadramento', () => {

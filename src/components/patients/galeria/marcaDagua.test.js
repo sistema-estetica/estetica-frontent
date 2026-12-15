@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caixaEsteli, celulas, legendaDosPontos, quebrarTexto, transformacaoDaFoto, formatoPorId, iniciaisDaClinica, nomeDoArquivo, retanguloCover } from './marcaDagua.js';
+import { caixaDoTexto, caixaEsteli, celulas, legendaDosPontos, quebrarTexto, transformacaoDaFoto, formatoPorId, iniciaisDaClinica, nomeDoArquivo, retanguloCover } from './marcaDagua.js';
 
 describe('marcaDagua', () => {
   it('formatos e células', () => {
@@ -84,5 +84,17 @@ describe('marcaDagua', () => {
     expect(iniciaisDaClinica('')).toBe('C');
     expect(nomeDoArquivo('Ána Souza', 2, '4:5')).toBe('ana-antes-depois-4x5.png');
     expect(nomeDoArquivo('', 1, '1:1')).toBe('paciente-foto-1x1.png');
+  });
+
+  it('texto fica onde a pessoa pôs (centro em fração) e nunca sai da imagem', () => {
+    const c = caixaDoTexto(400, 1, 1080, 1350, { x: 0.5, y: 0.5 });
+    expect(c.x + c.w / 2).toBeCloseTo(540);
+    expect(c.y + c.h / 2).toBeCloseTo(675);
+    const canto = caixaDoTexto(400, 2, 1080, 1350, { x: 1, y: 1 });
+    expect(canto.x + canto.w).toBeLessThanOrEqual(1080 - 24);
+    expect(canto.y + canto.h).toBeLessThanOrEqual(1350 - 24);
+    const outro = caixaDoTexto(400, 1, 1080, 1350, { x: 0, y: 0 });
+    expect(outro.x).toBeGreaterThanOrEqual(24);
+    expect(outro.y).toBeGreaterThanOrEqual(24);
   });
 });

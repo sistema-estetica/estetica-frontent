@@ -19,7 +19,7 @@ const montar = (props = {}) => {
 };
 
 describe('GaleriaComparar', () => {
-  it('cabeçalho diz o procedimento, os dias e o plano; lado a lado com legenda fora da foto', () => {
+  it('cabeçalho diz o procedimento, os dias e o plano; lado a lado com o selo e os controles dentro da foto', () => {
     montar();
     expect(screen.getByText('15 dias depois')).toBeInTheDocument();
     expect(screen.getByText(/Rejuvenescimento/)).toBeInTheDocument();
@@ -39,7 +39,7 @@ describe('GaleriaComparar', () => {
 
   it('Trocar abre a folha sem a foto do outro lado e devolve a escolhida', () => {
     const p = montar();
-    fireEvent.click(screen.getAllByRole('button', { name: /^Trocar$/ })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Trocar a foto do antes' }));
     const folha = screen.getByRole('dialog', { name: 'Trocar a foto do antes' });
     expect(within(folha).queryByRole('button', { name: /20\/12\/2026/ })).not.toBeInTheDocument();
     fireEvent.click(within(folha).getByRole('button', { name: /10\/12\/2026/ }));
@@ -48,11 +48,11 @@ describe('GaleriaComparar', () => {
 
   it('Esc fecha a folha primeiro e depois a comparação; baixar manda os 2 enquadramentos', () => {
     const p = montar();
-    fireEvent.click(screen.getAllByRole('button', { name: /^Trocar$/ })[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Trocar a foto do depois' }));
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: /Trocar a foto/ })).not.toBeInTheDocument();
     expect(p.onFechar).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Baixar com marca/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Baixar/ }));
     expect(p.onExportar).toHaveBeenCalledWith([{ z: 1, x: 0, y: 0, giro: 0, inclina: 0 }, { z: 1, x: 0, y: 0, giro: 0, inclina: 0 }]);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(p.onFechar).toHaveBeenCalled();
@@ -68,7 +68,7 @@ describe('GaleriaComparar', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: /Ajustar/ })).not.toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Comparar fotos' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Baixar com marca/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Baixar/ }));
     expect(p.onExportar).toHaveBeenCalledWith([
       { z: 1, x: 0, y: 0, giro: 0, inclina: 0 },
       { z: 1, x: 0, y: 0, giro: 90, inclina: 3.5 },

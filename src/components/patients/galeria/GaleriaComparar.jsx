@@ -81,7 +81,7 @@ function Escolher({ fotos, atual, outra, pacienteId, lado, onEscolher, onFechar 
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
-        <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
+        <div className="-mx-1 grid max-h-[min(52vh,420px)] grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-3 overflow-y-auto px-1 pb-1">
           {fotos.filter((f) => f.id !== outra).map((f) => (
             <button
               key={f.id}
@@ -89,7 +89,7 @@ function Escolher({ fotos, atual, outra, pacienteId, lado, onEscolher, onFechar 
               onClick={() => onEscolher(f)}
               aria-label={`${rotuloCurtoDaFoto(f)} · ${formatarDataCalendario(f.dia)}`}
               aria-current={f.id === atual}
-              className="group w-24 shrink-0 text-left focus-visible:outline-none"
+              className="group min-w-0 text-left focus-visible:outline-none"
             >
               <span className={`block aspect-[4/5] overflow-hidden rounded-2xl ring-2 transition ${f.id === atual ? 'ring-[#5eead4]' : 'ring-transparent group-hover:ring-white/40 group-focus-visible:ring-white/60'}`}>
                 <FotoGaleria foto={f} pacienteId={pacienteId} marcacoes={false} />
@@ -236,32 +236,25 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
   const plano = a?.planejamentoId && a.planejamentoId === b?.planejamentoId ? rotuloPlano?.(a.planejamentoId) : null;
   const textoDias = dias > 0 ? `${dias} ${dias === 1 ? 'dia' : 'dias'} depois` : 'no mesmo dia';
 
-  const legendaAbaixo = (f, i) => (
-    <figcaption className="flex items-end gap-2 pt-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-[17px] uppercase leading-none text-white sm:text-[19px]" style={MARCELLUS}>{i === 0 ? 'Antes' : 'Depois'}</p>
-        <p className="mt-1.5 truncate text-[12.5px] text-white/55">
-          {formatarDataCalendario(f.dia)}
-          {f.momento !== (i === 0 ? 'antes' : 'depois') ? ` · ${rotuloCurtoDaFoto(f)}` : ''}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={() => setAjustando(i)}
-        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-white/70 ring-1 ring-white/15 transition-colors hover:bg-white/10 hover:text-white toque:min-h-[44px]"
-      >
-        <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
-        Ajustar
-      </button>
-      <button
-        type="button"
-        onClick={() => setTrocando(i)}
-        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-white/70 ring-1 ring-white/15 transition-colors hover:bg-white/10 hover:text-white toque:min-h-[44px]"
-      >
-        <Repeat className="h-3.5 w-3.5" aria-hidden />
-        Trocar
-      </button>
-    </figcaption>
+  /** Trocar e Ajustar ficam dentro da foto (canto de baixo), para a foto ocupar toda a altura. */
+  const controlesDaFoto = (i) => (
+    <span className="absolute bottom-3 right-3 z-[1] flex gap-2">
+      {[['Ajustar', SlidersHorizontal, setAjustando], ['Trocar', Repeat, setTrocando]].map(([rotulo, icone, abrir]) => {
+        const IconeDoBotao = icone;
+        return (
+          <button
+            key={rotulo}
+            type="button"
+            onClick={() => abrir(i)}
+            aria-label={`${rotulo} a foto do ${NOME_LADO[i]}`}
+            className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-black/45 text-[12.5px] font-semibold text-white ring-1 ring-white/20 backdrop-blur-md transition-colors hover:bg-black/65 sm:px-3.5"
+          >
+            <IconeDoBotao className="h-4 w-4" aria-hidden />
+            <span className="max-sm:hidden">{rotulo}</span>
+          </button>
+        );
+      })}
+    </span>
   );
 
   const selo = (texto, direita) => (
@@ -281,25 +274,24 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
       className="fixed inset-0 z-[240] flex flex-col overflow-hidden text-white motion-safe:animate-[galeria-surge_200ms_ease-out]"
       style={{ background: 'radial-gradient(120% 80% at 50% -10%, #173a32 0%, #0a1714 55%, #060d0b 100%)' }}
     >
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pb-3 pt-4 sm:px-8">
-        <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-60px)]">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[16px] font-semibold tracking-[-0.01em]">
+      <header className="flex items-center gap-2 px-3 pb-2 pt-[max(8px,env(safe-area-inset-top))] sm:gap-4 sm:px-8 sm:pb-3 sm:pt-4">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-x-3 text-[14px] font-semibold tracking-[-0.01em] max-sm:truncate sm:flex-wrap sm:gap-y-1 sm:text-[16px]">
             {procs.length ? procs.map(([nome, cor]) => (
-              <span key={nome} className="inline-flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white/15" style={{ backgroundColor: cor }} aria-hidden />
-                {nome}
+              <span key={nome} className="inline-flex min-w-0 items-center gap-2 max-sm:shrink">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-white/15" style={{ backgroundColor: cor }} aria-hidden />
+                <span className="truncate">{nome}</span>
               </span>
             )) : 'Comparar fotos'}
           </p>
-          <p className="mt-1 text-[13px] text-white/55">
+          <p className="truncate text-[12px] text-white/55 sm:mt-1 sm:text-[13px]">
             <span className="whitespace-nowrap max-sm:hidden">{formatarDataCalendario(a?.dia)} → {formatarDataCalendario(b?.dia)}</span>
-            <span className="whitespace-nowrap sm:hidden">{formatarDataCalendario(a?.dia, 'diaMes')} → {formatarDataCalendario(b?.dia, 'diaMes')}</span>
-            <span className="mx-1.5 text-white/25">·</span>
+            <span className="mx-1.5 text-white/25 max-sm:hidden">·</span>
             <span className="whitespace-nowrap font-semibold text-[#5eead4]">{textoDias}</span>
-            {plano ? <><span className="mx-1.5 text-white/25 max-sm:hidden">·</span><span className="max-sm:block max-sm:truncate">{plano}</span></> : null}
+            {plano ? <><span className="mx-1.5 text-white/25">·</span><span>{plano}</span></> : null}
           </p>
         </div>
-        <div className="relative flex rounded-full bg-white/[0.07] p-1 ring-1 ring-white/10 max-sm:order-3 max-sm:w-full" role="radiogroup" aria-label="Como comparar">
+        <div className="relative flex shrink-0 rounded-full bg-white/[0.07] p-1 ring-1 ring-white/10" role="radiogroup" aria-label="Como comparar">
           <span
             aria-hidden
             className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-white shadow-lg transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
@@ -313,55 +305,38 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
                 type="button"
                 role="radio"
                 aria-checked={modo === id}
+                aria-label={rotulo}
                 onClick={() => setModo(id)}
-                className={`relative z-[1] inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-colors duration-200 ${modo === id ? 'text-[#0a2e23]' : 'text-white/70 hover:text-white'}`}
+                className={`relative z-[1] inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-200 sm:px-4 ${modo === id ? 'text-[#0a2e23]' : 'text-white/70 hover:text-white'}`}
               >
                 <Icone className="h-4 w-4" aria-hidden />
-                {rotulo}
+                <span className="max-sm:hidden">{rotulo}</span>
               </button>
             );
           })}
         </div>
-        <button type="button" onClick={onFechar} aria-label="Fechar" className={BTN_REDONDO}>
+        <button type="button" onClick={onFechar} aria-label="Fechar" className={`${BTN_REDONDO} shrink-0`}>
           <X className="h-6 w-6" aria-hidden />
         </button>
       </header>
 
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 sm:px-8">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center px-2 sm:px-8">
         {modo === 'lado' ? (
-          <div key="lado" className="flex h-full w-full items-center justify-center gap-4 max-sm:flex-col max-sm:gap-2 sm:gap-6 motion-safe:animate-[galeria-entra_240ms_ease-out]">
+          <div key="lado" className="flex h-full w-full items-center justify-center gap-4 max-sm:flex-col max-sm:gap-1.5 sm:gap-6 motion-safe:animate-[galeria-entra_240ms_ease-out]">
             {[a, b].map((f, i) => f && (
-              <figure key={`${i}-${f.id}`} className="flex h-full min-h-0 min-w-0 justify-center max-sm:h-1/2 max-sm:w-full sm:max-w-[calc(50%-12px)] sm:flex-1 sm:pb-[68px]">
+              <figure key={`${i}-${f.id}`} className={`flex h-full min-h-0 min-w-0 max-sm:h-1/2 max-sm:w-full max-sm:justify-center sm:max-w-[calc(50%-12px)] sm:flex-1 ${i === 0 ? 'sm:justify-end' : 'sm:justify-start'}`}>
                 <div className="relative aspect-[4/5] h-full max-w-full">
                   <div
                     ref={(el) => {
                       quadros.current[i] = el;
                     }}
                     data-testid={`quadro-${NOME_LADO[i]}`}
-                    className="absolute inset-0 overflow-hidden rounded-[22px] bg-black shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)] ring-1 ring-white/10"
+                    className="absolute inset-0 overflow-hidden rounded-[18px] bg-black sm:rounded-[22px] shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)] ring-1 ring-white/10"
                   >
                     <FotoComZoom foto={f} pacienteId={pacienteId} apiRef={i === 0 ? apiA : apiB} onMudou={sincronizar(i)} giro={giros[i]} />
-                    <span className="sm:hidden">{selo(`${i === 0 ? 'Antes' : 'Depois'} · ${formatarDataCalendario(f.dia, 'diaMes')}`, false)}</span>
-                    <span className="absolute bottom-3 right-3 z-[1] flex gap-2 sm:hidden">
-                      <button
-                        type="button"
-                        onClick={() => setAjustando(i)}
-                        aria-label={`Ajustar a foto do ${NOME_LADO[i]}`}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white ring-1 ring-white/20 backdrop-blur-md"
-                      >
-                        <SlidersHorizontal className="h-4 w-4" aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTrocando(i)}
-                        aria-label={`Trocar a foto do ${NOME_LADO[i]}`}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white ring-1 ring-white/20 backdrop-blur-md"
-                      >
-                        <Repeat className="h-4 w-4" aria-hidden />
-                      </button>
-                    </span>
+                    {selo(`${i === 0 ? 'Antes' : 'Depois'} · ${formatarDataCalendario(f.dia, 'diaMes')}`, false)}
+                    {controlesDaFoto(i)}
                   </div>
-                  <div className="absolute inset-x-1 top-full hidden sm:block">{legendaAbaixo(f, i)}</div>
                 </div>
               </figure>
             ))}
@@ -402,7 +377,7 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
                 }
               />
             </div>
-            <p className="pt-3 text-center text-[12.5px] text-white/45">Arraste a alça para revelar o depois · aproxime com dois dedos ou a roda do mouse</p>
+            <p className="pt-3 text-center text-[12.5px] text-white/45 max-sm:hidden">Arraste a alça para revelar o depois · aproxime com dois dedos ou a roda do mouse</p>
           </div>
         )}
         {ajustando != null && (
@@ -429,9 +404,10 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
         )}
       </div>
 
-      <footer className="flex flex-wrap items-center justify-center gap-2 px-4 pb-4 pt-3 sm:justify-between sm:px-8">
+      <footer className="flex items-center justify-between gap-2 px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 sm:px-8 sm:pb-4 sm:pt-3">
         <div className="flex items-center gap-1">
-          <div className="flex items-center rounded-full bg-white/[0.07] ring-1 ring-white/10">
+          {/* no celular o zoom é pela pinça e pelo duplo toque: os botões saem para a foto ganhar a tela */}
+          <div className="flex items-center rounded-full bg-white/[0.07] ring-1 ring-white/10 max-sm:hidden">
             <button type="button" aria-label="Afastar" disabled={zoom <= ZOOM_MIN + 0.01} onClick={() => aproximar(-1)} className={BTN_REDONDO}>
               <Minus className="h-5 w-5" aria-hidden />
             </button>
@@ -452,10 +428,10 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
         <button
           type="button"
           onClick={baixar}
-          className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#00a88e] px-6 text-[14px] font-bold text-white shadow-[0_10px_30px_-10px_rgba(0,168,142,.8)] transition-colors hover:bg-[#00b89c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4] max-sm:w-full max-sm:justify-center"
+          className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#00a88e] px-6 text-[14px] font-bold text-white shadow-[0_10px_30px_-10px_rgba(0,168,142,.8)] transition-colors hover:bg-[#00b89c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4] max-sm:ml-auto max-sm:min-h-[44px] max-sm:px-5"
         >
           <Download className="h-5 w-5" aria-hidden />
-          Baixar com marca d&apos;água
+          Baixar<span className="max-sm:hidden"> com marca d&apos;água</span>
         </button>
       </footer>
     </div>

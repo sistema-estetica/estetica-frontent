@@ -9,18 +9,27 @@ import { diferencaDias, formatarDataCalendario, somarDias } from '../../../utils
 
 /** De onde a foto veio: a consulta de avaliação, o procedimento ou o retorno. */
 export const ORIGENS_GALERIA = [
-  { id: 'tudo', rotulo: 'Tudo' },
-  { id: 'avaliacao', rotulo: 'Avaliações' },
-  { id: 'procedimento', rotulo: 'Procedimentos' },
-  { id: 'retorno', rotulo: 'Retornos' },
+  { id: 'tudo', rotulo: 'Todas as origens' },
+  { id: 'avaliacao', rotulo: 'Avaliação' },
+  { id: 'procedimento', rotulo: 'Procedimento' },
+  { id: 'retorno', rotulo: 'Retorno', sub: 'retorno de um procedimento' },
+  { id: 'outro', rotulo: 'Outras', sub: 'foto sem atendimento ligado' },
 ];
 
-/** Tipo da foto (chips do filtro), na ordem. */
+/**
+ * Tipos de foto do filtro, na ordem. São os tipos que o banco tem (tb_tipo_foto: ANTES, POS_IMEDIATO, DEPOIS, MAPA,
+ * AVALIACAO/PLANEJAMENTO, PRODUTO_ETIQUETA, MODELO) mais "Outras". Toda foto cai em exatamente um: a soma dá o total.
+ * O menu mostra só os que têm foto.
+ */
 export const TIPOS_GALERIA = [
   { id: 'antes', rotulo: 'Antes' },
-  { id: 'pos_imediato', rotulo: 'Pós' },
+  { id: 'pos_imediato', rotulo: 'Pós-imediato' },
   { id: 'depois', rotulo: 'Depois' },
-  { id: 'mapa', rotulo: 'Mapas' },
+  { id: 'mapa', rotulo: 'Mapa' },
+  { id: 'avaliacao', rotulo: 'Avaliação' },
+  { id: 'produto_etiqueta', rotulo: 'Produto / etiqueta' },
+  { id: 'modelo', rotulo: 'Modelo' },
+  { id: 'outro', rotulo: 'Outras' },
 ];
 
 /** Rótulo do momento na foto (selo da grade, legenda da comparação e da imagem baixada). */
@@ -30,6 +39,8 @@ export const ROTULO_MOMENTO = {
   depois: 'Depois',
   avaliacao: 'Avaliação',
   mapa: 'Mapa',
+  produto_etiqueta: 'Produto',
+  modelo: 'Modelo',
   outro: 'Foto',
 };
 
@@ -64,14 +75,19 @@ export function momentoDaFoto(f) {
   if (c === GALERIA_CATEGORIA.DEPOIS) return 'depois';
   if (c === GALERIA_CATEGORIA.MAPA || temMarcacoes(f) || tipoMapa(f)) return 'mapa';
   if (c === GALERIA_CATEGORIA.AVALIACAO || c === GALERIA_CATEGORIA.PLANEJAMENTO) return 'avaliacao';
+  if (c === GALERIA_CATEGORIA.PRODUTO_ETIQUETA) return 'produto_etiqueta';
+  if (c === GALERIA_CATEGORIA.MODELO) return 'modelo';
   return 'outro';
 }
 
-/** Origem da foto: tipo do mapa, depois categoria de avaliação, depois o procedimento ligado. */
+/**
+ * Origem da foto: avaliação, procedimento ou retorno de um procedimento.
+ * Retorno = o procedimento da foto tem procedimento de origem (vale para foto comum, não só mapa) ou o mapa é de retorno.
+ */
 export function origemDaFoto(f) {
   const t = tipoMapa(f);
   if (t === 'avaliacao') return 'avaliacao';
-  if (t === 'retorno') return 'retorno';
+  if (f?.procedimentoFeitoOrigemId || t === 'retorno') return 'retorno';
   if (t === 'procedimento') return 'procedimento';
   const c = f?.categoria;
   if (c === GALERIA_CATEGORIA.AVALIACAO || c === GALERIA_CATEGORIA.PLANEJAMENTO) return 'avaliacao';
@@ -176,7 +192,7 @@ export function procedimentosDasFotos(fotos) {
 
 const ROTULO_ORIGEM_DIA = { avaliacao: 'Avaliação', procedimento: 'Procedimento', retorno: 'Retorno' };
 
-/** Um dia de atendimento = um grupo; o cabeçalho diz o que foi feito e cada plano do dia (e "Sem plano"). */
+/** Um dia de atendimento = um grupo; o cabeçalho diz o que foi feito e cada plano do dia (ou "Sem plano" se nenhuma foto é de plano). */
 export function agruparPorDia(fotos) {
   const grupos = new Map();
   fotos.forEach((f) => {
@@ -189,37 +205,44 @@ export function agruparPorDia(fotos) {
     origens: [...new Set(lista.map((f) => ROTULO_ORIGEM_DIA[f.origem]).filter(Boolean))],
     procedimentos: [...new Set(lista.flatMap((f) => f.nomesProcs))],
     planos: [...new Set(lista.map((f) => f.planejamentoId).filter(Boolean))],
-    temSemPlano: lista.some((f) => !f.planejamentoId),
+    // "Sem plano" no cabeçalho só quando NENHUMA foto do dia é de plano; no dia misto, a marca vai em cada foto
+    temSemPlano: lista.every((f) => !f.planejamentoId),
+    misto: lista.some((f) => f.planejamentoId) && lista.some((f) => !f.planejamentoId),
   }));
 }
 
 /**
- * Comparações prontas: para cada Depois/Pós-imediato, o Antes mais recente com um procedimento em comum
- * e do mesmo plano (ou ambos sem plano), até 60 dias antes. Um Antes entra em um par só.
+ * Comparações sugeridas: UMA por procedimento, a mais recente. Para cada procedimento, o Depois/Pós-imediato mais
+ * recente que tem um Antes do mesmo procedimento e do mesmo plano (ou ambos sem plano), até 60 dias antes.
+ * Quando o mesmo par de fotos serve a vários procedimentos do atendimento, vira uma sugestão só, com os nomes juntos.
+ * As vezes anteriores do procedimento ficam para o botão Comparar.
  */
-export function paresSugeridos(fotos, limite = 4) {
-  const pares = [];
-  const usados = new Set();
+export function paresSugeridos(fotos, limite = 6) {
+  const pares = new Map();
+  const resolvidos = new Set();
   fotos
     .filter((f) => f.momento === 'depois' || f.momento === 'pos_imediato')
     .forEach((d) => {
-      if (!d.nomesProcs.length) return;
-      const antes = fotos
-        .filter(
-          (a) =>
-            a.momento === 'antes' &&
-            !usados.has(a.id) &&
-            a.nomesProcs.some((n) => d.nomesProcs.includes(n)) &&
-            (a.planejamentoId || null) === (d.planejamentoId || null) &&
-            a.dia <= d.dia &&
-            diferencaDias(a.dia, d.dia) <= 60,
-        )
-        .sort((x, y) => y.dia.localeCompare(x.dia))[0];
-      if (!antes) return;
-      usados.add(antes.id);
-      pares.push({ antes, depois: d, procedimento: d.nomesProcs.find((n) => antes.nomesProcs.includes(n)) });
+      d.nomesProcs.forEach((nome) => {
+        if (resolvidos.has(nome)) return;
+        const antes = fotos
+          .filter(
+            (a) =>
+              a.momento === 'antes' &&
+              a.nomesProcs.includes(nome) &&
+              (a.planejamentoId || null) === (d.planejamentoId || null) &&
+              a.dia <= d.dia &&
+              diferencaDias(a.dia, d.dia) <= 60,
+          )
+          .sort((x, y) => y.dia.localeCompare(x.dia))[0];
+        if (!antes) return;
+        resolvidos.add(nome);
+        const chave = `${antes.id}|${d.id}`;
+        if (!pares.has(chave)) pares.set(chave, { antes, depois: d, procedimentos: [] });
+        pares.get(chave).procedimentos.push(nome);
+      });
     });
-  return pares.slice(0, limite);
+  return [...pares.values()].slice(0, limite).map((p) => ({ ...p, procedimento: p.procedimentos.join(' + ') }));
 }
 
 /** Ordem de comparação: a mais antiga primeiro. */

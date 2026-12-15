@@ -447,21 +447,46 @@ export function quebrarTexto(medir, texto, largura, max = 2) {
   return corte;
 }
 
-/** Texto opcional (ex.: "Toxina · 15 dias · resultados variam"), logo abaixo da clínica, no degradê do alto. */
-function desenharTexto(ctx, texto, W) {
+/** Onde o texto nasce (centro da caixa, em fração da imagem): no alto, ao centro. A pessoa arrasta para onde quiser. */
+export const POSICAO_TEXTO_INICIAL = { x: 0.5, y: 0.17 };
+
+/**
+ * Caixa do texto na imagem, em pixels, a partir do centro escolhido (fração 0–1). Nunca sai da imagem:
+ * o centro é puxado para dentro quando a caixa encostaria na borda.
+ */
+export function caixaDoTexto(larguraDoTexto, linhas, W, H, pos = POSICAO_TEXTO_INICIAL) {
+  const u = unidade(W);
+  const w = Math.min(W - 48 * u, larguraDoTexto + 44 * u);
+  const h = linhas * 40 * u + 20 * u;
+  const margem = 24 * u;
+  const dentro = (v, meio, total) => Math.min(Math.max(v, meio + margem), Math.max(meio + margem, total - meio - margem));
+  const cx = dentro((Number(pos?.x) || 0) * W, w / 2, W);
+  const cy = dentro((Number(pos?.y) || 0) * H, h / 2, H);
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
+/**
+ * Texto opcional (ex.: "Toxina · 15 dias · resultados variam") numa faixa escura arredondada, no lugar que a pessoa
+ * escolheu arrastando. Devolve a caixa em fração da imagem (para a prévia saber onde pegar), ou null sem texto.
+ */
+function desenharTexto(ctx, texto, W, H, pos) {
   const t = String(texto || '').trim();
-  if (!t) return;
+  if (!t) return null;
   const u = unidade(W);
   ctx.save();
   ctx.font = `500 ${Math.round(30 * u)}px Inter, Arial, sans-serif`;
+  const linhas = quebrarTexto((x) => ctx.measureText(x).width, t, W - 140 * u, 2);
+  const largura = Math.max(...linhas.map((l) => ctx.measureText(l).width));
+  const c = caixaDoTexto(largura, linhas.length, W, H, pos);
+  ctx.fillStyle = 'rgba(8,20,17,0.55)';
+  retanguloArredondado(ctx, c.x, c.y, c.w, c.h, 18 * u);
+  ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.shadowColor = 'rgba(0,0,0,0.55)';
-  ctx.shadowBlur = 12 * u;
-  ctx.textBaseline = 'top';
-  ctx.textAlign = 'left';
-  const linhas = quebrarTexto((x) => ctx.measureText(x).width, t, W - 96 * u, 2);
-  linhas.forEach((l, i) => ctx.fillText(l, 48 * u, 182 * u + i * 40 * u));
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  linhas.forEach((l, i) => ctx.fillText(l, c.x + c.w / 2, c.y + 10 * u + 20 * u + i * 40 * u + 1 * u, c.w - 30 * u));
   ctx.restore();
+  return { x: c.x / W, y: c.y / H, w: c.w / W, h: c.h / H };
 }
 
 /** Espera as letras da marca antes de desenhar (sem elas o canvas cai na letra de reserva). */
@@ -482,10 +507,10 @@ export async function carregarFontesDaMarca() {
  * Marca d'água fixa (decisão do Johnn, 08/12): clínica no alto à esquerda e Esteli embaixo à direita.
  * @param {{ fotos: { img: HTMLImageElement, titulo: string, data: string, ajuste?: {z:number,x:number,y:number},
  *   pontos?: object[] }[], formato: string, rotulos: boolean, clinica: { nome: string, logo: HTMLImageElement|null },
- *   marcacoes?: boolean, doses?: boolean, areas?: object[], texto?: string }} p
- * @returns {HTMLCanvasElement}
+ *   marcacoes?: boolean, doses?: boolean, areas?: object[], texto?: string, posTexto?: {x:number,y:number} }} p
+ * @returns {HTMLCanvasElement} com `caixaTexto` (fração da imagem) quando há texto
  */
-export function montarCanvas({ fotos, formato, rotulos, clinica, marcacoes = false, doses = false, areas = [], texto = '' }) {
+export function montarCanvas({ fotos, formato, rotulos, clinica, marcacoes = false, doses = false, areas = [], texto = '', posTexto = POSICAO_TEXTO_INICIAL }) {
   const { w: W, h: H } = formatoPorId(formato);
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -523,8 +548,8 @@ export function montarCanvas({ fotos, formato, rotulos, clinica, marcacoes = fal
     desenharLegendaDosPontos(ctx, legendaDosPontos(fotos[0].pontos), W, H, { acimaDe: rotulos ? 140 * unidade(W) : 0 });
   }
   desenharClinica(ctx, W, clinica);
-  desenharTexto(ctx, texto, W);
   desenharEsteli(ctx, W, H, ladoALado);
+  canvas.caixaTexto = desenharTexto(ctx, texto, W, H, posTexto);
   return canvas;
 }
 
