@@ -10,3 +10,5 @@ export { ConsultaAvaliacaoFlow } from './ConsultaAvaliacaoFlow.jsx';
 export { ConsultaRetornoFlow } from './ConsultaRetornoFlow.jsx';
 export { ConsultaRetornoOrigemModal } from './ConsultaRetornoOrigemModal.jsx';
 export { formatRetornoAvaliacaoTexto } from './consultaRetornoUtils.js';
+export { OrientacoesPosDrawer } from './OrientacoesPosDrawer.jsx';
+export { OrientacoesEnvioPosModal } from './OrientacoesEnvioPosModal.jsx';
