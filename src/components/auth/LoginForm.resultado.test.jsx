@@ -35,9 +35,9 @@ describe("LoginForm estados", () => {
     expect(screen.getByRole("button", { name: "Entrando…" })).toBeDisabled();
   });
 
-  it("da 3ª tentativa errada em diante sugere pedir ajuda com a senha", () => {
+  it("da 3ª tentativa errada em diante sugere criar uma nova senha", () => {
     desenhar({ loginError: "E-mail ou senha incorretos.", loginTentativas: 3 });
-    expect(screen.getByRole("alert")).toHaveTextContent(/se esqueceu a senha/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/esqueceu a senha\?\s*Criar uma nova/i);
   });
 
   it("bloqueado mostra a contagem e trava o botão", () => {

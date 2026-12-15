@@ -158,14 +158,14 @@ const ESPERADO = {
     caminho: "/entrar",
     sessao: ["procedi_saida_manual"],
     local: {},
-    texto: "1:2b3d8401",
+    texto: "1:a9a82a8e", // refeito em 15/12/2026: link "Esqueci minha senha"
     curto:
       "EsteliA rotina da clínica estética, do agendamento ao retorno.Agenda, ficha, fotos e procedimentos dos seus pacientes em um só lugar.Agenda com confirmação pelo",
     cauda:
-      "senha da sua conta no Esteli.E-mailSenhaMostrarEntrarNão tem conta? Cadastre-seSua conta está desativada. Entre em contato com o administrador.Sessão encerrada.",
+      "no Esteli.E-mailSenhaMostrarEsqueci minha senhaEntrarNão tem conta? Cadastre-seSua conta está desativada. Entre em contato com o administrador.Sessão encerrada.",
     escritas: [],
     cab: ["A rotina da clínica estética, do agendamento ao retorno.", "Entrar"],
-    botoes: ["Mostrar", "Entrar", "Cadastre-se"],
+    botoes: ["Mostrar", "Esqueci minha senha", "Entrar", "Cadastre-se"],
   },
   "me 404": {
     caminho: "/pacientes",
