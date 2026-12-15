@@ -296,3 +296,38 @@ export function escalaParaCobrir(graus, l = 4, a = 5) {
 }
 
 export const GIRO_INICIAL = { giro: 0, inclina: 0 };
+
+/** Proporção (largura ÷ altura) do quadro da comparação quando a foto ainda não carregou. */
+export const PROPORCAO_PADRAO = 4 / 5;
+const PROPORCAO_MIN = 9 / 16;
+const PROPORCAO_MAX = 16 / 9;
+
+/** Proporção da foto, presa entre 9:16 (em pé) e 16:9 (deitada); sem medida, usa a padrão. */
+export function proporcaoDoQuadro(largura, altura) {
+  const r = Number(largura) / Number(altura);
+  if (!Number.isFinite(r) || r <= 0) return PROPORCAO_PADRAO;
+  return Math.min(PROPORCAO_MAX, Math.max(PROPORCAO_MIN, r));
+}
+
+/**
+ * Tamanho dos quadros da comparação para o espaço que sobra na tela (largura × altura do palco).
+ * Os dois quadros saem SEMPRE com o mesmo tamanho e na proporção pedida: a foto nunca estica.
+ * Em "lado", escolhe entre lado a lado e empilhado o arranjo que deixa a foto maior.
+ * @returns {{ w: number, h: number, empilhar: boolean, vao: number } | null}
+ */
+export function calcularQuadros(largura, altura, proporcao = PROPORCAO_PADRAO, modo = 'lado') {
+  const W = Math.floor(Number(largura) || 0);
+  const H = Math.floor(Number(altura) || 0);
+  if (W < 40 || H < 40) return null;
+  const r = proporcao > 0 ? proporcao : PROPORCAO_PADRAO;
+  const vao = W < 640 ? 6 : W < 1024 ? 14 : 24;
+  const fecha = (w, empilhar) => {
+    const l = Math.max(1, Math.floor(w));
+    return { w: l, h: Math.max(1, Math.round(l / r)), empilhar, vao };
+  };
+  if (modo !== 'lado') return fecha(Math.min(W, H * r), false);
+  const lado = Math.min((W - vao) / 2, H * r);
+  const pilha = Math.min(W, ((H - vao) / 2) * r);
+  // só empilha quando a foto ganha tamanho de verdade; no empate, lado a lado compara melhor
+  return pilha > lado * 1.05 ? fecha(pilha, true) : fecha(lado, false);
+}

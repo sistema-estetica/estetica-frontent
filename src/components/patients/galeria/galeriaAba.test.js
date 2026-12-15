@@ -12,6 +12,8 @@ import {
   passaNosFiltros,
   prepararFotos,
   rotuloDaFoto,
+  calcularQuadros,
+  proporcaoDoQuadro,
 } from './galeriaAba.js';
 
 const foto = (id, categoria, dia, extra = {}) => ({ id, categoria, dataReferencia: dia, nomeProcedimento: 'Toxina', ...extra });
@@ -166,5 +168,47 @@ describe('escalaParaCobrir', () => {
     expect(escalaParaCobrir(90)).toBeCloseTo(1.25);
     expect(escalaParaCobrir(5)).toBeGreaterThan(1);
     expect(escalaParaCobrir(5)).toBeLessThan(1.2);
+  });
+});
+
+describe('calcularQuadros', () => {
+  const casos = [
+    [304, 460, 4 / 5], [374, 700, 9 / 16], [828, 330, 4 / 5], [552, 256, 9 / 16], [704, 900, 3 / 4], [1216, 600, 4 / 5], [1856, 900, 16 / 9], [988, 640, 9 / 16],
+  ];
+  it('os dois quadros cabem no palco, na proporção pedida, em qualquer tela', () => {
+    casos.forEach(([W, H, r]) => {
+      const q = calcularQuadros(W, H, r, 'lado');
+      expect(Math.abs(q.w / q.h - r)).toBeLessThan(0.02);
+      const larguraTotal = q.empilhar ? q.w : q.w * 2 + q.vao;
+      const alturaTotal = q.empilhar ? q.h * 2 + q.vao : q.h;
+      expect(larguraTotal).toBeLessThanOrEqual(W);
+      expect(alturaTotal).toBeLessThanOrEqual(H + 1);
+    });
+  });
+  it('celular em pé empilha; celular deitado e computador ficam lado a lado', () => {
+    expect(calcularQuadros(374, 700, 4 / 5, 'lado').empilhar).toBe(true);
+    expect(calcularQuadros(828, 330, 4 / 5, 'lado').empilhar).toBe(false);
+    expect(calcularQuadros(1216, 600, 4 / 5, 'lado').empilhar).toBe(false);
+  });
+  it('tablet em pé: empate entre os arranjos fica lado a lado, sem perder tamanho', () => {
+    const q = calcularQuadros(704, 900, 4 / 5, 'lado');
+    expect(q.empilhar).toBe(false);
+    expect(q.w).toBeGreaterThan(340);
+  });
+  it('deslizar usa o maior quadro que cabe', () => {
+    expect(calcularQuadros(374, 700, 4 / 5, 'cortina')).toMatchObject({ w: 374, h: 468, empilhar: false });
+    expect(calcularQuadros(1216, 600, 4 / 5, 'cortina')).toMatchObject({ w: 480, h: 600 });
+  });
+  it('sem medida não inventa tamanho', () => {
+    expect(calcularQuadros(0, 0)).toBeNull();
+  });
+});
+
+describe('proporcaoDoQuadro', () => {
+  it('segue a foto e prende os extremos', () => {
+    expect(proporcaoDoQuadro(900, 1200)).toBeCloseTo(0.75);
+    expect(proporcaoDoQuadro(900, 3000)).toBeCloseTo(9 / 16);
+    expect(proporcaoDoQuadro(3000, 900)).toBeCloseTo(16 / 9);
+    expect(proporcaoDoQuadro(0, 0)).toBeCloseTo(4 / 5);
   });
 });

@@ -563,7 +563,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
                 {g.temSemPlano && <span className="text-[12px] font-semibold text-[#94a3b8]">Sem plano</span>}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {g.fotos.map((f) => {
                 const ordem = selecionando ? selecao.indexOf(f.id) : -1;
                 const nPontos = f.mapaOverlay?.marcacoes?.length || 0;
