@@ -1,4 +1,4 @@
-import { Tablet, QrCode, MessageCircle, X, Settings } from 'lucide-react';
+import { Tablet, QrCode, MessageCircle, Mail, X, Settings } from 'lucide-react';
 
 const METODOS = [
   {
@@ -27,6 +27,15 @@ const METODOS = [
     caixa: 'bg-[#25D366]/20 text-[#1ebd5b]',
     titulo: 'Link via WhatsApp / SMS',
     descricao: 'Envie um link para o celular do paciente para segurança máxima.',
+  },
+  {
+    chave: 'email',
+    handler: 'escolherEmail',
+    Icone: Mail,
+    botao: 'hover:border-sky-600 hover:bg-sky-50',
+    caixa: 'bg-sky-100 text-sky-700',
+    titulo: 'Por e-mail',
+    descricao: 'O sistema envia o link e o código para o e-mail do paciente.',
   },
 ];
 
@@ -59,13 +68,14 @@ export function ModalEscolhaAssinatura({
   onSelectTablet: escolherTablet,
   onSelectQrCode: escolherQr,
   onSelectLink: escolherLink,
+  onSelectEmail: escolherEmail,
   opcoes = { tablet: true, qrCode: true, link: true },
   onAbrirConfiguracoes,
 }) {
   if (!aberto) return null;
 
-  const nenhumAtivo = !opcoes.tablet && !opcoes.qrCode && !opcoes.link;
-  const handlers = { escolherTablet, escolherQr, escolherLink };
+  const nenhumAtivo = !opcoes.tablet && !opcoes.qrCode && !opcoes.link && !(opcoes.email && escolherEmail);
+  const handlers = { escolherTablet, escolherQr, escolherLink, escolherEmail };
 
   return (
     <div className="fixed inset-0 z-[400] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
@@ -85,7 +95,7 @@ export function ModalEscolhaAssinatura({
         </header>
         <div className="p-5 flex flex-col gap-3">
           {nenhumAtivo ? <AvisoSemMetodo onAbrirConfiguracoes={onAbrirConfiguracoes} /> : null}
-          {METODOS.filter((m) => opcoes[m.chave]).map((m) => (
+          {METODOS.filter((m) => opcoes[m.chave] && handlers[m.handler]).map((m) => (
             <button
               key={m.chave}
               type="button"

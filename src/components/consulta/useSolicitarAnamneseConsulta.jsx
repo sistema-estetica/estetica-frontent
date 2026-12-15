@@ -67,9 +67,13 @@ export function useSolicitarAnamneseConsulta({
           setEscolhaOpen(false);
           setSolicitacao(null);
         }}
-        opcoes={{ tablet: false, qrCode: true, link: true }}
+        opcoes={{ tablet: false, qrCode: true, link: true, email: true }}
         onSelectQrCode={escolherQr}
         onSelectLink={escolherWhatsApp}
+        onSelectEmail={() => {
+          setEscolhaOpen(false);
+          setSolicitacao((curr) => (curr ? { ...curr, escolha: { metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'EMAIL' } } : curr));
+        }}
       />
       <SolicitarAnamneseModal
         open={Boolean(solicitacao?.escolha)}

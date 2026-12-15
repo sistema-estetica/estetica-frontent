@@ -850,6 +850,7 @@ describe("AgendaDashboard rede: pedido de anamnese", () => {
       tablet: false,
       qrCode: true,
       link: true,
+      email: true,
     });
   });
 

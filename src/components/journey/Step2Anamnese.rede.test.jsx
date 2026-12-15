@@ -1290,6 +1290,7 @@ describe("Step2Anamnese rede — solicitar assinatura", () => {
       tablet: false,
       qrCode: true,
       link: true,
+      email: true,
     });
     expect(ultimo(cap.modal).open).toBe(false);
     expect(ultimo(cap.modal).payload).toEqual({

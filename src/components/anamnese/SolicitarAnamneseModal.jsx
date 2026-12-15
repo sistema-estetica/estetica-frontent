@@ -68,6 +68,7 @@ export function SolicitarAnamneseModal({
   const canalCodigo = escolha?.canalCodigo ?? null;
   const isQr = !canalCodigo;
   const isWhatsApp = canalCodigo === 'WHATSAPP';
+  const isEmail = canalCodigo === 'EMAIL';
   const pacienteId = payload?.pacienteId;
   const telefonePaciente = payload?.telefonePaciente;
   const preenchimentoAnamneseId = payload?.preenchimentoAnamneseId ?? null;
@@ -117,7 +118,7 @@ export function SolicitarAnamneseModal({
   const montarPayloadGerar = useCallback((forcarNovo = false) => ({
     pacienteId,
     canalCodigo: canalCodigo || null,
-    telefonePaciente: canalCodigo ? (telefonePaciente || null) : null,
+    telefonePaciente: canalCodigo && canalCodigo !== 'EMAIL' ? (telefonePaciente || null) : null,
     ...(preenchimentoAnamneseId ? { preenchimentoAnamneseId } : {}),
     ...(anamneseId ? { anamneseId } : {}),
     ...(forcarNovo ? { forcarNovo: true } : {}),
@@ -327,6 +328,12 @@ export function SolicitarAnamneseModal({
                 </div>
               )}
 
+              {isEmail && sessaoData?.envioId && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 w-full">
+                  <p className="text-sm font-semibold text-sky-800">E-mail enviado ao paciente</p>
+                  <p className="mt-1 text-xs text-sky-700">Com o link e o código. Pode levar alguns minutos para chegar.</p>
+                </div>
+              )}
               {isWhatsApp && sessaoData?.urlPublica && (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 w-full">
                   <p className="text-sm font-semibold text-emerald-800 mb-3">Link gerado com sucesso!</p>

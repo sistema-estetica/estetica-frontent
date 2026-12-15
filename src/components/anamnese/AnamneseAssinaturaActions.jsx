@@ -348,11 +348,15 @@ export function AnamneseAssinaturaActions({
 
         }}
 
-        opcoes={{ tablet: false, qrCode: true, link: true }}
+        opcoes={{ tablet: false, qrCode: true, link: true, email: true }}
 
         onSelectQrCode={handleEscolherQr}
 
         onSelectLink={handleEscolherWhatsApp}
+        onSelectEmail={() => {
+          setEscolhaOpen(false);
+          setSolicitacao((curr) => (curr ? { ...curr, escolha: { metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'EMAIL' } } : curr));
+        }}
 
       />
 

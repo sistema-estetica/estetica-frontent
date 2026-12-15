@@ -939,9 +939,13 @@ export function AgendaDashboard({
           setAnamneseEscolhaOpen(false);
           setAnamneseSolicitacao(null);
         }}
-        opcoes={{ tablet: false, qrCode: true, link: true }}
+        opcoes={{ tablet: false, qrCode: true, link: true, email: true }}
         onSelectQrCode={handleEscolherAnamneseQr}
         onSelectLink={handleEscolherAnamneseWhatsApp}
+        onSelectEmail={() => {
+          setAnamneseEscolhaOpen(false);
+          setAnamneseSolicitacao((curr) => (curr ? { ...curr, escolha: { metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'EMAIL' } } : curr));
+        }}
       />
 
       <SolicitarAnamneseModal

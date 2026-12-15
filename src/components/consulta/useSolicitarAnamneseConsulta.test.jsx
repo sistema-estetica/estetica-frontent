@@ -73,7 +73,7 @@ describe('useSolicitarAnamneseConsulta', () => {
     await user.click(screen.getByRole('button', { name: 'Abrir' }));
 
     expect(screen.getByTestId('escolha')).toBeInTheDocument();
-    expect(captured.escolha.opcoes).toEqual({ tablet: false, qrCode: true, link: true });
+    expect(captured.escolha.opcoes).toEqual({ tablet: false, qrCode: true, link: true, email: true });
 
     await user.click(screen.getByRole('button', { name: 'QR' }));
     expect(captured.solicitar.payload).toEqual({
