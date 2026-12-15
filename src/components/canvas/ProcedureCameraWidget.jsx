@@ -1,5 +1,7 @@
 import React from 'react';
 import { Camera, X, SwitchCamera } from 'lucide-react';
+import { BarraDeGuias, GradeDaCamera } from './GuiasDaCamera.jsx';
+import { useFotosDeReferencia, usePreferenciasDaCamera } from './useGuiasDaCamera.js';
 const FLUTUANTE =
   'fixed right-4 top-1/2 z-[55] flex -translate-y-1/2 flex-col items-end gap-3 md:right-6';
 const MOLDURA_MINIATURA =
@@ -150,10 +152,21 @@ function AcoesDaFoto({ comPrevia, ...cb }) {
 const CORPO_MODAL = 'flex-1 min-h-0 overflow-y-auto p-4';
 const RODAPE_SEGURO = { paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' };
 
-function PalcoDoVideo({ videoRef, previaUrl }) {
+function PalcoDoVideo({ videoRef, previaUrl, grade, fantasma, opacidade }) {
   return (
     <div className={PALCO}>
       <video ref={videoRef} playsInline className={VIDEO} />
+      {!previaUrl && fantasma ? (
+        <img
+          alt=""
+          aria-hidden
+          src={fantasma.url}
+          className="pointer-events-none absolute inset-0 z-[1] h-full w-full object-contain"
+          style={{ opacity: opacidade / 100 }}
+          data-testid="foto-fantasma"
+        />
+      ) : null}
+      {!previaUrl && grade ? <GradeDaCamera /> : null}
       {previaUrl ? (
         <img
           alt="Previa da foto"
@@ -189,7 +202,13 @@ function JanelaDaCamera({
   repetir,
   confirmar,
   blob,
+  pacienteId,
+  fotosDaSessao,
 }) {
+  const [pref, mudarPref] = usePreferenciasDaCamera();
+  const referencias = useFotosDeReferencia({ pacienteId, fotosDaSessao, ativo: pref.fantasma });
+  const [escolhidaId, setEscolhidaId] = React.useState(null);
+  const escolhida = referencias.find((r) => r.id === escolhidaId) || referencias[0] || null;
   return (
     <div className={FUNDO_MODAL}>
       <div className="absolute inset-0 bg-black/60" onMouseDown={fechar} />
@@ -202,7 +221,22 @@ function JanelaDaCamera({
           comPrevia={Boolean(previaUrl)}
         />
         <div className={CORPO_MODAL} style={RODAPE_SEGURO}>
-          <PalcoDoVideo videoRef={videoRef} previaUrl={previaUrl} />
+          {!previaUrl ? (
+            <BarraDeGuias
+              pref={pref}
+              mudar={mudarPref}
+              referencias={referencias}
+              escolhida={escolhida}
+              onEscolher={(r) => setEscolhidaId(r.id)}
+            />
+          ) : null}
+          <PalcoDoVideo
+            videoRef={videoRef}
+            previaUrl={previaUrl}
+            grade={pref.grade}
+            fantasma={pref.fantasma ? escolhida : null}
+            opacidade={pref.opacidade}
+          />
           <AvisosDaCamera
             legenda={legendaDaCamera({
               temPrevia: previaUrl,
@@ -248,6 +282,9 @@ export function ProcedureCameraWidget(props) {
     confirmPhoto,
     retakePhoto,
     capturePhoto,
+    // guias (15/12): foto fantasma usa as fotos desta consulta e as anteriores do paciente
+    pacienteId = null,
+    fotosDaSessao = null,
   } = props;
 
   if (!visible) return null;
@@ -269,6 +306,8 @@ export function ProcedureCameraWidget(props) {
           capturar={capturePhoto}
           repetir={retakePhoto}
           confirmar={confirmPhoto}
+          pacienteId={pacienteId}
+          fotosDaSessao={fotosDaSessao}
         />
       ) : null}
     </>

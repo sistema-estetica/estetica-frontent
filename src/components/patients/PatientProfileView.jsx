@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity, AlertTriangle, ArrowLeftRight, Bell, BookOpen,
   Cake, Calendar, ChevronDown, ChevronRight, ClipboardList,
-  Clock, FileText, Image as ImageIcon, Layers, Loader2,
+  Clock, FileText, Image as ImageIcon, Images, Layers, Loader2,
   Pencil, Play, Plus, Shield, Sparkles,
   Stethoscope, StickyNote, Trash2, User,
   X,
@@ -116,6 +116,7 @@ import { calcSessoesPlano } from '../../utils/planejamentoProfileMetrics.js';
 import { AlertasClinicosPanel, AlertasGroupCards } from './AlertasClinicosPanel.jsx';
 import { DocumentosAssinadosTab } from './documentos/DocumentosAssinadosTab.jsx';
 import { AbasDoPerfil } from './AbasDoPerfil.jsx';
+import { GaleriaTab } from './galeria/GaleriaTab.jsx';
 import { DynamicQuestion } from '../anamnese/DynamicQuestion.jsx';
 import { mapGetToState as mapPerfilClinicoResponseToState } from '../../hooks/usePerfilClinico';
 
@@ -158,7 +159,7 @@ function sexoForPatientFormSelect(patientSexoRaw) {
 
 const SEXO_DISPLAY_LABELS = { F: 'Feminino', M: 'Masculino', N: 'Prefiro não dizer' };
 /** Abas do perfil que buscam a galeria (a listagem grava a auditoria de visualização no back). */
-const ABAS_COM_GALERIA = new Set(['planos', 'geral', 'avulsos', 'prontuario']);
+const ABAS_COM_GALERIA = new Set(['planos', 'geral', 'avulsos', 'prontuario', 'galeria']);
 
 /**
  * DTO de `GET /pacientes/{id}` → paciente da tela, preservando o que só o front guarda.
@@ -492,6 +493,7 @@ export function PatientProfileView({
     documentos: canSeeDocumentos,
     avulsos: true,
     planos: canSeeOrcamentos,
+    galeria: canSeeGaleria,
   }[abaPedida];
   const patientDetailTab = embutido && !abaEmbutidaPermitida ? abaPadraoEmbutida : abaPedida;
   const trocarAbaEmbutida = onAbaEmbutidaChange ?? setAbaLocal;
@@ -1610,6 +1612,7 @@ export function PatientProfileView({
     documentos: canSeeDocumentos,
     avulsos: true,
     planos: canSeeOrcamentos,
+    galeria: canSeeGaleria,
   }[patientDetailTab];
   if (!embutido && !abaPermitida) {
     const padrao = canSeeOrcamentos ? undefined
@@ -1857,6 +1860,7 @@ export function PatientProfileView({
               abas={[
                 { key: 'planos', label: 'Planos & Evolução', curto: 'Planos', title: 'Planos de Tratamento & Evolução Fotográfica', icon: BookOpen, visivel: canSeeOrcamentos },
                 { key: 'avulsos', label: 'Atendimentos Sem Plano', curto: 'Sem plano', title: 'Procedimentos e Atendimentos Sem Plano', icon: Sparkles, visivel: true },
+                { key: 'galeria', label: 'Galeria', title: 'Galeria de fotos do paciente', icon: Images, visivel: canSeeGaleria },
                 { key: 'prontuario', label: 'Prontuário', title: 'Prontuário Eletrônico', icon: ClipboardList, visivel: canSeeProntuario },
                 { key: 'anamnese', label: 'Anamnese', title: 'Anamnese', icon: Activity, visivel: canStartAnamnese || canSeeRespostasAnamnese },
                 { key: 'documentos', label: 'Documentos', title: 'Documentos Assinados', icon: FileText, visivel: canSeeDocumentos },
@@ -2336,6 +2340,17 @@ export function PatientProfileView({
                   procedimentosFeitos={sortedApiProcedures}
                   galeriaFotosInicial={apiGaleriaItems}
                   avaliacoes={apiAvaliacoes}
+                />
+              )}
+              {patientDetailTab === 'galeria' && canSeeGaleria && (
+                <GaleriaTab
+                  pacienteId={selectedPatient?.id ?? null}
+                  nomePaciente={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
+                  itens={apiGaleriaItems}
+                  fuso={fuso}
+                  hojeIso={hojeIso}
+                  carregando={_galeriaBackend === 'loading'}
+                  clinica={clinicaInfo}
                 />
               )}
               {manterDocumentos ? (

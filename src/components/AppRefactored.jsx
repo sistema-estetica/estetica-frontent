@@ -1697,6 +1697,11 @@ function AppRefactoredInner({ onCanalAvisos }) {
     return fallbackAtivo ?? itens.find((it) => it?.catalogoProcedimentoSaudeId || it?.planejamentoItemId)?.id ?? mapaItens[idxAtivo] ?? itens[0]?.id ?? null;
   }, [journeyState.procedimentosSessao, consultaAtualServidor?.itens, journeyState.activeProcedureIndex]);
   const avisarErroFoto = React.useCallback((mensagem) => toast.error(mensagem), [toast]);
+  // Foto fantasma da câmera: as fotos já tiradas nesta consulta servem de referência para a próxima.
+  const fotosDaSessaoParaCamera = React.useMemo(
+    () => [...(cameraState.evaluationCapturedPhotos || []), ...(cameraState.procedureCapturedPhotos || [])],
+    [cameraState.evaluationCapturedPhotos, cameraState.procedureCapturedPhotos],
+  );
   const envioFotos = useEnvioFotosConsulta({
     consulta: consultaDasFotos,
     roleUserId: roleUserId || null,
@@ -6696,6 +6701,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
         uploadPhotoFiles={cameraState.uploadPhotoFiles}
         cameraFacing={cameraState.preferredFacing}
         onToggleCameraFacing={cameraState.toggleCameraFacing}
+        pacienteId={pacienteAtual?.id || null}
+        fotosDaSessao={fotosDaSessaoParaCamera}
       />
 
       {authSessionReady ? (
