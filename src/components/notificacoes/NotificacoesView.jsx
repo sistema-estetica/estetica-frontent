@@ -53,6 +53,10 @@ const TIPO_META = {
     iconClass: 'text-blue-600 bg-blue-50',
   },
   agenda_profissional_transferido: { Icon: ArrowLeftRight, iconClass: 'text-amber-700 bg-amber-50' },
+  orientacao_confirmada: {
+    Icon: CheckCircle2,
+    iconClass: 'text-[#00a88e] bg-teal-50',
+  },
 };
 
 function getTipoMeta(tipo) {
@@ -135,6 +139,7 @@ export default function NotificacoesView({
   onVoltar,
   onNavigateToCatalogo,
   onNavigateToAgenda,
+  onNavigateToPaciente,
   onNotificacoesChanged,
 }) {
   const { error: toastError } = useToast();
@@ -208,6 +213,11 @@ export default function NotificacoesView({
 
     if (n.tipo === 'SUGESTAO_PROCEDIMENTO') {
       onNavigateToCatalogo?.();
+    } else if (n.tipo === 'orientacao_confirmada') {
+      const dados = lerPayload(n.payload);
+      if (dados?.pacienteId && typeof onNavigateToPaciente === 'function') {
+        onNavigateToPaciente(dados.pacienteId);
+      }
     } else {
       onNavigateToAgenda?.();
     }

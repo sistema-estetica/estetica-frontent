@@ -981,6 +981,34 @@ export const orientacoesApi = {
     request(`/api/v1/procedimentos/${encodeURIComponent(String(procedimentoFeitoId))}/orientacoes`),
 };
 
+/** Protocolos oficiais de orientações pós-procedimento da clínica (por item do catálogo). */
+export const protocolosOrientacaoApi = {
+  listar: () => request('/api/v1/clinica/orientacoes-templates'),
+  buscar: (catalogoId) =>
+    request(`/api/v1/clinica/orientacoes-templates/${encodeURIComponent(String(catalogoId))}`),
+  salvar: (catalogoId, itens) =>
+    request(
+      `/api/v1/clinica/orientacoes-templates/${encodeURIComponent(String(catalogoId))}`,
+      enviar('PUT', { itens: Array.isArray(itens) ? itens : [] }),
+    ),
+  remover: (catalogoId) =>
+    request(`/api/v1/clinica/orientacoes-templates/${encodeURIComponent(String(catalogoId))}`, {
+      method: 'DELETE',
+    }),
+};
+
+/** Envios de orientações pós-procedimento com link público e prova jurídica imutável. */
+export const orientacoesEnvioApi = {
+  porPaciente: (pacienteId) =>
+    request(`/api/v1/orientacoes-envios/paciente/${encodeURIComponent(String(pacienteId))}`),
+  criar: (dados) => request('/api/v1/orientacoes-envios', enviar('POST', dados)),
+  reenviar: (envioId) =>
+    request(
+      `/api/v1/orientacoes-envios/${encodeURIComponent(String(envioId))}/reenviar`,
+      enviar('POST', {}),
+    ),
+};
+
 /** Perfil pessoal de quem está logado: cadastro, foto, assinatura padrão e templates de orientação. */
 export const perfilApi = {
   // opcoes repassa opções de fetch (ex.: signal).
@@ -1121,6 +1149,31 @@ export const confirmacaoPublicaApi = {
       {
         method: 'POST',
       }
+    ),
+};
+
+// ── Orientações Pós-Procedimento Públicas (rotas /orientacoes/{token}) ──
+export const orientacoesPublicasApi = {
+  buscar: (token) =>
+    requestPublic(`/api/public/orientacoes/${encodeURIComponent(String(token))}`),
+  validarCpf: (token, cpf) =>
+    requestPublic(
+      `/api/public/orientacoes/${encodeURIComponent(String(token))}/validar-cpf`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ cpf }),
+      },
+    ),
+  confirmar: (token, { confirmToken, declaracaoAceita } = {}) =>
+    requestPublic(
+      `/api/public/orientacoes/${encodeURIComponent(String(token))}/confirmar`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          confirmToken,
+          declaracaoAceita: Boolean(declaracaoAceita),
+        }),
+      },
     ),
 };
 

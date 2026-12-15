@@ -1,7 +1,7 @@
 import { it, expect, describe } from 'vitest';
 import { formatarMensagemNotificacao as formatar } from './notificacaoFormat.js';
 import { matchesChip, filterByChip, countByChip } from './notificacaoFormat.js';
-import { TIPOS_AGENDA, TIPO_VERBO } from './notificacaoFormat.js';
+import { TIPOS_AGENDA, TIPOS_CONFIRMACAO, TIPO_VERBO } from './notificacaoFormat.js';
 
 const TIPO = 'agenda_profissional_transferido';
 const msg = (payload) => formatar({ tipo: TIPO, payload });
@@ -69,5 +69,35 @@ describe('notificacaoFormat: transferência de profissional', () => {
     expect(msg(undefined)).toBe(padrao);
     expect(msg({})).toBe(padrao);
     expect(msg('{"pacienteNome":"Ana"}')).toBe(padrao);
+  });
+});
+
+describe('notificacaoFormat: orientacao_confirmada', () => {
+  const TIPO_ORI = 'orientacao_confirmada';
+
+  it('está registrado no verbo e na lista de confirmações', () => {
+    expect(TIPO_VERBO[TIPO_ORI]).toBeTruthy();
+    expect(TIPOS_CONFIRMACAO).toContain(TIPO_ORI);
+    expect(matchesChip({ tipo: TIPO_ORI }, 'confirmacoes')).toBe(true);
+    expect(matchesChip({ tipo: TIPO_ORI }, 'todas')).toBe(true);
+    expect(matchesChip({ tipo: TIPO_ORI }, 'agenda')).toBe(false);
+  });
+
+  it('formata mensagem com nome do paciente e procedimentos', () => {
+    expect(
+      formatar({
+        tipo: TIPO_ORI,
+        payload: { pacienteNome: 'Maria Silva', procedimentos: ['Toxina Botulínica', 'Preenchimento'] },
+      }),
+    ).toBe('Maria Silva confirmou recebimento das orientações pós-procedimento (Toxina Botulínica, Preenchimento)');
+  });
+
+  it('formata mensagem apenas com nome ou sem payload', () => {
+    expect(formatar({ tipo: TIPO_ORI, payload: { pacienteNome: 'Maria Silva' } })).toBe(
+      'Maria Silva confirmou recebimento das orientações pós-procedimento',
+    );
+    expect(formatar({ tipo: TIPO_ORI, payload: {} })).toBe(
+      'Paciente confirmou recebimento das orientações pós-procedimento',
+    );
   });
 });

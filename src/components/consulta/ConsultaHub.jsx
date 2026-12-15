@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import {
   BookOpen,
   ClipboardList,
@@ -18,8 +18,9 @@ import {
 import { usePlanosPaciente } from "../planos/usePlanosPaciente.js";
 import { calcSessoesPlano } from "../../utils/planejamentoProfileMetrics.js";
 import { usePapel } from "../../hooks/usePapel.js";
+import { useAviso } from "../../contexts/useAviso.js";
 import { useChaveDeAviso } from "../../hooks/useChaveDeAviso.js";
-import { PREFIXO_AVISO } from "../../services/avisos/tiposAviso.js";
+import { AVISO, PREFIXO_AVISO } from "../../services/avisos/tiposAviso.js";
 
 // `exige` = capacidade do usePapel que a rota do cartão cobra no servidor. Sem `exige`, nada foi provado
 // (ler a resolução de termos só pede login) e o cartão fica sempre visível.
@@ -182,7 +183,12 @@ export function ConsultaHub({
   const cards = buildModuleCards(isRetorno, papel);
   const chaveTermos = useChaveDeAviso(PREFIXO_AVISO.TERMOS);
   const chavePlanosAtendimento = useChaveDeAviso(PREFIXO_AVISO.ATENDIMENTO);
-  const chavePlanosPaciente = useChaveDeAviso(PREFIXO_AVISO.PACIENTE);
+  const [chavePlanosPaciente, setChavePlanosPaciente] = useState(0);
+  const subirPlanosPaciente = useCallback((msg) => {
+    if (msg?.tipo === "aviso" && msg?.aviso?.tipo === AVISO.PACIENTE.ORIENTACAO_ALTERADA) return;
+    setChavePlanosPaciente((c) => c + 1);
+  }, []);
+  useAviso(PREFIXO_AVISO.PACIENTE, subirPlanosPaciente);
   const chavePlanos = chavePlanosAtendimento + chavePlanosPaciente;
   const chaveAnamnese = useChaveDeAviso(PREFIXO_AVISO.ANAMNESE);
   const termosPendentes = useTermosPendentes(paciente?.id, {

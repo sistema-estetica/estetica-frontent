@@ -28,7 +28,7 @@ import { useProcedimentosOptions } from '../../hooks/useProcedimentosOptions.js'
 import { useToast } from '../../contexts/useToast.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import NaoEncontrado from '../../rotas/NaoEncontrado.jsx';
-import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
+import { AVISO, PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 import { MENSAGEM_ALTERADO_OUTRO_APARELHO } from '../hooks/useAtendimentoServidor.js';
 import { AVISO_CONSULTA_DE_OUTRO_PACIENTE } from '../consulta/consultaDeOutroPaciente.js';
 import { getApiErrorDetail, planejamentosApi, pacientesGaleriaApi, termosApi, pacientesApi, procedimentosApi } from '../../services/api.js';
@@ -1574,7 +1574,8 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   }, [isConsulta, displayPlanos, catalogoOptions, hydrateFromPlano]);
 
   // Sincronização reativa via SSE quando dados do paciente/plano são alterados
-  const handleAvisoPaciente = useCallback(async () => {
+  const handleAvisoPaciente = useCallback(async (msg) => {
+    if (msg?.tipo === 'aviso' && msg?.aviso?.tipo === AVISO.PACIENTE.ORIENTACAO_ALTERADA) return;
     const pid = String(pacienteId ?? '').trim();
     if (!pid) return;
 
