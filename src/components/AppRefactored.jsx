@@ -48,6 +48,7 @@ import { AlertasClinicosPanel } from './patients/AlertasClinicosPanel.jsx';
 import { RoleGuard } from './auth/RoleGuard.jsx';
 import { AnamnesePage } from '../pages/AnamnesePublica/AnamnesePage.jsx';
 import { PublicSignatureFlow } from '../pages/PublicSignature/PublicSignatureFlow.jsx';
+import { OrientacoesPublicasPage } from '../pages/OrientacoesPublicas/OrientacoesPublicasPage.jsx';
 import { usePapel } from '../hooks/usePapel';
 import { PERMISSOES } from '../constants/permissoes';
 import { useAlertasClinicos } from '../hooks/useAlertasClinicos';
@@ -5231,6 +5232,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
     typeof window !== 'undefined' && window.location.pathname.startsWith('/anamnese');
   const isAssinaturaPublica =
     typeof window !== 'undefined' && window.location.pathname.startsWith('/assinar');
+  const isOrientacoesPublicas =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/orientacoes/');
 
   // Link aberto pelo paciente não tem sessão: precisa sair antes dos portões de acesso.
   if (isPaginaPublica) {
@@ -5241,6 +5244,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
   }
   if (isAssinaturaPublica) {
     return <PublicSignatureFlow />;
+  }
+  if (isOrientacoesPublicas) {
+    return <OrientacoesPublicasPage />;
   }
 
   if (!authReady) {
