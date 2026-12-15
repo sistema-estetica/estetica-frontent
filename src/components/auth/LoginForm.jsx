@@ -16,20 +16,15 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient.js';
 import {
+  CAMINHO_REDEFINIR,
   emailValido,
   erroDeCadastro,
+  erroDePedidoDeLink,
+  MENSAGEM_LINK_ENVIADO,
   regrasDaSenha,
   TENTATIVAS_PARA_SUGERIR,
 } from './loginRegras.js';
-
-// Campo em 16px: abaixo disso o iPhone dá zoom ao tocar.
-const CLASSE_CAMPO =
-  'w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-[16px] text-[#0f172a] outline-none transition-all placeholder:text-slate-400 focus:border-[#00a88e] focus:ring-4 focus:ring-[#00a88e]/15 disabled:bg-slate-50';
-// Rótulo escuro: o verde #00a88e no branco não passa no contraste AA para texto pequeno.
-const CLASSE_ROTULO = 'mb-2 block text-[14px] font-semibold text-[#0f172a]';
-const CLASSE_ENVIAR =
-  'mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-transparent bg-[#00a88e] px-4 py-3 text-[16px] font-bold text-white shadow-md transition-all hover:bg-[#00967f] disabled:cursor-not-allowed disabled:opacity-60';
-const CLASSE_LINK = 'font-semibold text-[#0f766e] underline-offset-2 hover:underline disabled:opacity-60';
+import { CLASSE_CAMPO, CLASSE_ENVIAR, CLASSE_LINK, CLASSE_ROTULO } from './loginClasses.js';
 
 function Marca({ className = 'h-9 w-9' }) {
   return (
@@ -48,7 +43,7 @@ const DESTAQUES = [
   { Icone: ShieldCheck, texto: 'Dados dos pacientes protegidos, como pede a LGPD' },
 ];
 
-function PainelMarca() {
+export function PainelMarca() {
   return (
     <section className="flex flex-col gap-4 bg-gradient-to-br from-[#004130] via-[#005740] to-[#008360] px-6 py-6 text-white sm:px-10 sm:py-8 lg:justify-center lg:gap-8 lg:px-14 lg:py-12">
       <div className="flex items-center gap-2.5">
@@ -78,7 +73,7 @@ function PainelMarca() {
   );
 }
 
-function Aviso({ tipo = 'erro', titulo, children }) {
+export function Aviso({ tipo = 'erro', titulo, children }) {
   const erro = tipo === 'erro';
   const Icone = erro ? AlertCircle : tipo === 'espera' ? Clock : Mail;
   const cor = erro
@@ -97,7 +92,7 @@ function Aviso({ tipo = 'erro', titulo, children }) {
   );
 }
 
-function CampoSenha({ id, rotulo, visivel, aoAlternar, desabilitado, ...entrada }) {
+export function CampoSenha({ id, rotulo, visivel, aoAlternar, desabilitado, ...entrada }) {
   return (
     <div>
       <label htmlFor={id} className={CLASSE_ROTULO}>
@@ -130,7 +125,7 @@ function CampoSenha({ id, rotulo, visivel, aoAlternar, desabilitado, ...entrada 
   );
 }
 
-function RegrasSenha({ senha, email }) {
+export function RegrasSenha({ senha, email }) {
   const vazia = !senha;
   return (
     <ul className="mt-2 space-y-1 text-[13px]" aria-live="polite">
@@ -186,6 +181,11 @@ export function LoginForm({
   const [signUpSubmitting, setSignUpSubmitting] = useState(false);
   const [signUpError, setSignUpError] = useState('');
   const [contaCriadaPara, setContaCriadaPara] = useState('');
+  // Com o "Confirmar e-mail" do Supabase desligado, o signUp já devolve a sessão: não há link a confirmar.
+  const [contaJaAtiva, setContaJaAtiva] = useState(false);
+  const [linkEnviando, setLinkEnviando] = useState(false);
+  const [linkErro, setLinkErro] = useState('');
+  const [linkEnviadoPara, setLinkEnviadoPara] = useState('');
   const agora = useAgoraEnquanto(loginBloqueadoAte);
   const bloqueado = loginBloqueadoAte > agora;
 
@@ -193,7 +193,35 @@ export function LoginForm({
     setMode(proximo);
     setSignUpError('');
     setContaCriadaPara('');
+    setContaJaAtiva(false);
+    setLinkErro('');
+    setLinkEnviadoPara('');
     setPassword('');
+  };
+
+  const onSubmitEsqueci = async (e) => {
+    e.preventDefault();
+    setLinkErro('');
+    const email = String(username).trim();
+    if (!emailValido(email)) {
+      setLinkErro('Confira o e-mail. Ele precisa ter @ e o domínio, como nome@clinica.com.br.');
+      return;
+    }
+    setLinkEnviando(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}${CAMINHO_REDEFINIR}`,
+      });
+      if (error) {
+        setLinkErro(erroDePedidoDeLink(error));
+        return;
+      }
+      setLinkEnviadoPara(email);
+    } catch (err) {
+      setLinkErro(erroDePedidoDeLink(err));
+    } finally {
+      setLinkEnviando(false);
+    }
   };
 
   const onSubmitLogin = (e) => {
@@ -222,7 +250,7 @@ export function LoginForm({
     setSignUpSubmitting(true);
     try {
       // O nome vai junto (como no convite), para o perfil já nascer com ele.
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: { data: { nome_completo: nomeLimpo } },
@@ -232,6 +260,7 @@ export function LoginForm({
         return;
       }
       setPassword('');
+      setContaJaAtiva(Boolean(data?.session));
       setContaCriadaPara(email);
     } catch (err) {
       setSignUpError(erroDeCadastro(err));
@@ -241,11 +270,26 @@ export function LoginForm({
   };
 
   const isRegister = mode === 'register';
-  const submitting = isRegister ? signUpSubmitting : loginSubmitting;
+  const isEsqueci = mode === 'esqueci';
+  const submitting = isRegister ? signUpSubmitting : isEsqueci ? linkEnviando : loginSubmitting;
   const desabilitado = Boolean(submitting);
 
   let corpo;
-  if (isRegister && contaCriadaPara) {
+  if (isRegister && contaCriadaPara && contaJaAtiva) {
+    corpo = (
+      <>
+        <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e6f7f5] text-[#0f766e]">
+          <Check className="h-7 w-7" strokeWidth={2.5} aria-hidden />
+        </div>
+        <h1 className="mb-1.5 text-[28px] font-bold leading-tight tracking-tight text-[#0f172a]">Conta criada</h1>
+        <p className="mb-6 text-[15px] text-[#475569]">
+          A conta de <b className="break-all text-[#0f172a]">{contaCriadaPara}</b> está pronta. Agora é só configurar
+          a sua clínica.
+        </p>
+        <Loader2 className="h-6 w-6 animate-spin text-[#0f766e]" aria-label="Abrindo" />
+      </>
+    );
+  } else if (isRegister && contaCriadaPara) {
     corpo = (
       <>
         <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e6f7f5] text-[#0f766e]">
@@ -279,7 +323,7 @@ export function LoginForm({
         </button>
         <h1 className="mb-1.5 text-[28px] font-bold leading-tight tracking-tight text-[#0f172a]">Crie sua conta</h1>
         <p className="mb-6 text-[15px] text-[#475569]">
-          Depois de confirmar o e-mail, você configura a sua clínica. Se ela já usa o Esteli, peça o convite ao
+          Depois de criar a conta, você configura a sua clínica. Se ela já usa o Esteli, peça o convite ao
           responsável.
         </p>
         {signUpError ? <Aviso>{signUpError}</Aviso> : null}
@@ -338,6 +382,68 @@ export function LoginForm({
         </form>
       </>
     );
+  } else if (isEsqueci && linkEnviadoPara) {
+    corpo = (
+      <>
+        <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e6f7f5] text-[#0f766e]">
+          <Mail className="h-7 w-7" strokeWidth={2} aria-hidden />
+        </div>
+        <h1 className="mb-1.5 text-[28px] font-bold leading-tight tracking-tight text-[#0f172a]">Confira seu e-mail</h1>
+        <p className="mb-6 text-[15px] text-[#475569]">{MENSAGEM_LINK_ENVIADO}</p>
+        <Aviso tipo="info" titulo="Não chegou?">
+          Olhe a caixa de spam ou lixo eletrônico. O remetente é o Esteli.
+        </Aviso>
+        <button type="button" onClick={() => irPara('login')} className={`flex items-center gap-1.5 text-[15px] ${CLASSE_LINK}`}>
+          <ArrowLeft className="h-4 w-4" strokeWidth={2.5} aria-hidden />
+          Voltar para entrar
+        </button>
+      </>
+    );
+  } else if (isEsqueci) {
+    corpo = (
+      <>
+        <button
+          type="button"
+          onClick={() => irPara('login')}
+          disabled={desabilitado}
+          className={`mb-5 flex items-center gap-1.5 text-[14px] ${CLASSE_LINK}`}
+        >
+          <ArrowLeft className="h-4 w-4" strokeWidth={2.5} aria-hidden />
+          Voltar para entrar
+        </button>
+        <h1 className="mb-1.5 text-[28px] font-bold leading-tight tracking-tight text-[#0f172a]">Esqueceu a senha?</h1>
+        <p className="mb-6 text-[15px] text-[#475569]">
+          Digite o e-mail da sua conta. Mandamos um link para você criar uma nova senha.
+        </p>
+        {linkErro ? <Aviso>{linkErro}</Aviso> : null}
+        <form onSubmit={onSubmitEsqueci} className="space-y-4" noValidate>
+          <div>
+            <label htmlFor="esqueci-email" className={CLASSE_ROTULO}>
+              E-mail
+            </label>
+            <input
+              id="esqueci-email"
+              type="email"
+              inputMode="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={String(username)}
+              onChange={(evento) => setUsername(evento.target.value)}
+              placeholder="nome@clinica.com.br"
+              className={CLASSE_CAMPO}
+              disabled={desabilitado}
+              required
+            />
+          </div>
+          <button type="submit" disabled={desabilitado} className={CLASSE_ENVIAR}>
+            {linkEnviando ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : null}
+            {linkEnviando ? 'Enviando…' : 'Enviar link'}
+          </button>
+        </form>
+      </>
+    );
   } else {
     const sugerirRedefinir = !bloqueado && loginError && loginTentativas >= TENTATIVAS_PARA_SUGERIR;
     corpo = (
@@ -348,7 +454,12 @@ export function LoginForm({
           <Aviso tipo={bloqueado ? 'espera' : 'erro'}>
             {loginError}
             {sugerirRedefinir ? (
-              <span className="mt-1.5 block">Se esqueceu a senha, peça ajuda ao responsável pela clínica ou ao suporte do Esteli.</span>
+              <span className="mt-1.5 block">
+                Esqueceu a senha?{' '}
+                <button type="button" onClick={() => irPara('esqueci')} className={CLASSE_LINK}>
+                  Criar uma nova
+                </button>
+              </span>
             ) : null}
           </Aviso>
         ) : null}
@@ -383,6 +494,11 @@ export function LoginForm({
             value={String(password)}
             onChange={(evento) => setPassword(evento.target.value)}
           />
+          <div className="-mt-1 text-right">
+            <button type="button" onClick={() => irPara('esqueci')} disabled={desabilitado} className={`text-[14px] ${CLASSE_LINK}`}>
+              Esqueci minha senha
+            </button>
+          </div>
           <button type="submit" disabled={desabilitado || bloqueado} className={CLASSE_ENVIAR}>
             {loginSubmitting === true ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : null}
             {bloqueado ? <Clock className="h-5 w-5" aria-hidden /> : null}

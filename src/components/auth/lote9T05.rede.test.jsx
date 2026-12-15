@@ -38,8 +38,9 @@ const login = (extra) =>
   ).container.querySelector("form");
 
 describe("rede 9T-05 - impressao digital do DOM", () => {
+  // Digitais refeitas em 15/12/2026: o formulário ganhou o link "Esqueci minha senha" (redefinição de senha).
   it("formulario de entrar, parado", () => {
-    expect(digital(login())).toBe("7270eed6746d");
+    expect(digital(login())).toBe("4539df5e0c15");
   });
 
   it("formulario de entrar, preenchido e enviando", () => {
@@ -48,7 +49,7 @@ describe("rede 9T-05 - impressao digital do DOM", () => {
       disabled: true,
       loginSubmitting: true,
     });
-    expect(digital(form)).toBe("4c4ba8468956");
+    expect(digital(form)).toBe("b3a6bcd9d5db");
   });
 
   it("cartao de cargo do cadastro da clinica", async () => {
