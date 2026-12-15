@@ -260,3 +260,16 @@ export function pontosDaFoto(foto) {
   return marcacoesApiToOverlayPontos(lista, o.procedimentos || o.procedimentosMapeados || []);
 }
 
+
+/**
+ * Escala para a foto girada continuar cobrindo o quadro inteiro (sem canto vazio), em quadro de proporção l × a.
+ * Mesma conta da imagem baixada (marcaDagua.transformacaoDaFoto), aplicada ao quadro da tela.
+ */
+export function escalaParaCobrir(graus, l = 4, a = 5) {
+  const r = ((Number(graus) || 0) * Math.PI) / 180;
+  const c = Math.abs(Math.cos(r));
+  const s = Math.abs(Math.sin(r));
+  return Math.max((l * c + a * s) / l, (l * s + a * c) / a);
+}
+
+export const GIRO_INICIAL = { giro: 0, inclina: 0 };

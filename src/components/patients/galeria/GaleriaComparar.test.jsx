@@ -53,8 +53,25 @@ describe('GaleriaComparar', () => {
     expect(screen.queryByRole('dialog', { name: /Trocar a foto/ })).not.toBeInTheDocument();
     expect(p.onFechar).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Baixar com marca/ }));
-    expect(p.onExportar).toHaveBeenCalledWith([{ z: 1, x: 0, y: 0 }, { z: 1, x: 0, y: 0 }]);
+    expect(p.onExportar).toHaveBeenCalledWith([{ z: 1, x: 0, y: 0, giro: 0, inclina: 0 }, { z: 1, x: 0, y: 0, giro: 0, inclina: 0 }]);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(p.onFechar).toHaveBeenCalled();
+  });
+
+  it('Ajustar gira 90° e endireita só aquele lado, e o giro vai junto para a imagem baixada', () => {
+    const p = montar();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ajustar a foto do depois' })[0]);
+    const folha = screen.getByRole('dialog', { name: 'Ajustar a foto do depois' });
+    fireEvent.click(within(folha).getByRole('button', { name: /Girar 90/ }));
+    fireEvent.change(within(folha).getByRole('slider', { name: 'Endireitar a foto do depois' }), { target: { value: '3.5' } });
+    expect(within(folha).getByText('+3.5°')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Ajustar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Comparar fotos' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Baixar com marca/ }));
+    expect(p.onExportar).toHaveBeenCalledWith([
+      { z: 1, x: 0, y: 0, giro: 0, inclina: 0 },
+      { z: 1, x: 0, y: 0, giro: 90, inclina: 3.5 },
+    ]);
   });
 });

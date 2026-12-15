@@ -43,6 +43,32 @@ export function retanguloCover(imgW, imgH, cel, ajuste = {}) {
   };
 }
 
+/** Ângulo total da foto em graus: giro de 90 em 90 + endireitar fino. */
+export const anguloDoAjuste = (ajuste = {}) => (Number(ajuste.giro) || 0) + (Number(ajuste.inclina) || 0);
+
+/**
+ * Como a foto entra na célula com giro e endireitar: a menor escala em que a foto girada ainda cobre a célula
+ * inteira (sem canto vazio), vezes o zoom; centro na célula + deslocamento. Sem giro, é igual a retanguloCover.
+ * `mapear(px, py)` leva um ponto da foto (em %) para o canvas, para os pontos do mapa acompanharem.
+ */
+export function transformacaoDaFoto(imgW, imgH, cel, ajuste = {}) {
+  const ang = (anguloDoAjuste(ajuste) * Math.PI) / 180;
+  const c = Math.abs(Math.cos(ang));
+  const sn = Math.abs(Math.sin(ang));
+  const base = Math.max((cel.w * c + cel.h * sn) / imgW, (cel.w * sn + cel.h * c) / imgH);
+  const escala = base * (ajuste.z || 1);
+  const cx = cel.x + cel.w / 2 + (ajuste.x || 0) * cel.w;
+  const cy = cel.y + cel.h / 2 + (ajuste.y || 0) * cel.h;
+  const cos = Math.cos(ang);
+  const sin = Math.sin(ang);
+  const mapear = (px, py) => {
+    const u = (Number(px) / 100 - 0.5) * imgW * escala;
+    const v = (Number(py) / 100 - 0.5) * imgH * escala;
+    return { x: cx + u * cos - v * sin, y: cy + u * sin + v * cos };
+  };
+  return { ang, escala, cx, cy, dw: imgW * escala, dh: imgH * escala, mapear };
+}
+
 /** Unidade de desenho: tudo é medido numa imagem de 1080 de largura e escala junto. */
 export const unidade = (W) => W / 1080;
 
@@ -254,13 +280,12 @@ function desenharLegenda(ctx, foto, cel, W, { direita }) {
 
 /**
  * Pontos de aplicação do mapa sobre a foto exportada: mesma posição (% da foto) e cor da tela, com borda branca.
- * `r` = onde a foto foi desenhada (retanguloCover), para os pontos acompanharem o zoom e o enquadramento.
+ * `xy(px, py)` = onde um ponto da foto (em %) cai no canvas (transformacaoDaFoto), com zoom, giro e enquadramento.
  * Com `doses`, a etiqueta da dose (ex.: "4 u") vai acima de cada ponto, na cor do procedimento.
  */
-export function desenharMarcacoes(ctx, pontos, r, W, { doses = false } = {}) {
+export function desenharMarcacoes(ctx, pontos, xy, W, { doses = false } = {}) {
   if (!Array.isArray(pontos) || !pontos.length) return;
   const u = unidade(W);
-  const xy = (px, py) => ({ x: r.dx + (Number(px) / 100) * r.dw, y: r.dy + (Number(py) / 100) * r.dh });
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -360,6 +385,85 @@ function desenharLegendaDosPontos(ctx, itens, W, H, { acimaDe = 0 } = {}) {
   ctx.restore();
 }
 
+/**
+ * Áreas escondidas (anonimato, Res. CFM 2.336/2023): `desfoque` vira mosaico grosso (some o detalhe, funciona em
+ * qualquer navegador) e `tarja` é uma faixa escura. Coordenadas em fração da imagem final (0 a 1).
+ */
+export function esconderAreas(ctx, areas, W, H) {
+  if (!Array.isArray(areas) || !areas.length) return;
+  const u = unidade(W);
+  areas.forEach((a) => {
+    const x = Math.max(0, a.x * W);
+    const y = Math.max(0, a.y * H);
+    const w = Math.min(W - x, a.w * W);
+    const h = Math.min(H - y, a.h * H);
+    if (w < 2 || h < 2) return;
+    if (a.tipo === 'tarja') {
+      ctx.save();
+      ctx.fillStyle = '#0b1210';
+      retanguloArredondado(ctx, x, y, w, h, Math.min(14 * u, h / 2, w / 2));
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+    const bloco = Math.max(28 * u, Math.min(w, h) / 3.5);
+    const pw = Math.max(1, Math.round(w / bloco));
+    const ph = Math.max(1, Math.round(h / bloco));
+    const tmp = document.createElement('canvas');
+    tmp.width = pw;
+    tmp.height = ph;
+    const t = tmp.getContext('2d');
+    t.imageSmoothingEnabled = true;
+    t.drawImage(ctx.canvas, x, y, w, h, 0, 0, pw, ph);
+    ctx.save();
+    ctx.beginPath();
+    retanguloArredondado(ctx, x, y, w, h, Math.min(14 * u, h / 2, w / 2));
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tmp, 0, 0, pw, ph, x, y, w, h);
+    ctx.restore();
+  });
+}
+
+/** Quebra o texto em até `max` linhas que cabem na largura (a última ganha reticências se sobrar). */
+export function quebrarTexto(medir, texto, largura, max = 2) {
+  const palavras = String(texto || '').trim().split(/\s+/).filter(Boolean);
+  const linhas = [];
+  let atual = '';
+  palavras.forEach((p) => {
+    const teste = atual ? `${atual} ${p}` : p;
+    if (medir(teste) <= largura || !atual) atual = teste;
+    else {
+      linhas.push(atual);
+      atual = p;
+    }
+  });
+  if (atual) linhas.push(atual);
+  if (linhas.length <= max) return linhas;
+  const corte = linhas.slice(0, max);
+  let ultima = `${corte[max - 1]} ${linhas.slice(max).join(' ')}`;
+  while (ultima.length > 1 && medir(`${ultima}…`) > largura) ultima = ultima.slice(0, -1).trimEnd();
+  corte[max - 1] = `${ultima}…`;
+  return corte;
+}
+
+/** Texto opcional (ex.: "Toxina · 15 dias · resultados variam"), logo abaixo da clínica, no degradê do alto. */
+function desenharTexto(ctx, texto, W) {
+  const t = String(texto || '').trim();
+  if (!t) return;
+  const u = unidade(W);
+  ctx.save();
+  ctx.font = `500 ${Math.round(30 * u)}px Inter, Arial, sans-serif`;
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 12 * u;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  const linhas = quebrarTexto((x) => ctx.measureText(x).width, t, W - 96 * u, 2);
+  linhas.forEach((l, i) => ctx.fillText(l, 48 * u, 182 * u + i * 40 * u));
+  ctx.restore();
+}
+
 /** Espera as letras da marca antes de desenhar (sem elas o canvas cai na letra de reserva). */
 export async function carregarFontesDaMarca() {
   try {
@@ -378,10 +482,10 @@ export async function carregarFontesDaMarca() {
  * Marca d'água fixa (decisão do Johnn, 08/12): clínica no alto à esquerda e Esteli embaixo à direita.
  * @param {{ fotos: { img: HTMLImageElement, titulo: string, data: string, ajuste?: {z:number,x:number,y:number},
  *   pontos?: object[] }[], formato: string, rotulos: boolean, clinica: { nome: string, logo: HTMLImageElement|null },
- *   marcacoes?: boolean, doses?: boolean }} p
+ *   marcacoes?: boolean, doses?: boolean, areas?: object[], texto?: string }} p
  * @returns {HTMLCanvasElement}
  */
-export function montarCanvas({ fotos, formato, rotulos, clinica, marcacoes = false, doses = false }) {
+export function montarCanvas({ fotos, formato, rotulos, clinica, marcacoes = false, doses = false, areas = [], texto = '' }) {
   const { w: W, h: H } = formatoPorId(formato);
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -398,11 +502,16 @@ export function montarCanvas({ fotos, formato, rotulos, clinica, marcacoes = fal
     ctx.clip();
     ctx.fillStyle = '#111827';
     ctx.fillRect(cel.x, cel.y, cel.w, cel.h);
-    const r = retanguloCover(f.img.naturalWidth, f.img.naturalHeight, cel, f.ajuste);
-    ctx.drawImage(f.img, r.dx, r.dy, r.dw, r.dh);
-    if (marcacoes) desenharMarcacoes(ctx, f.pontos, r, W, { doses });
+    const t = transformacaoDaFoto(f.img.naturalWidth, f.img.naturalHeight, cel, f.ajuste);
+    ctx.save();
+    ctx.translate(t.cx, t.cy);
+    ctx.rotate(t.ang);
+    ctx.drawImage(f.img, -t.dw / 2, -t.dh / 2, t.dw, t.dh);
+    ctx.restore();
+    if (marcacoes) desenharMarcacoes(ctx, f.pontos, t.mapear, W, { doses });
     ctx.restore();
   });
+  esconderAreas(ctx, areas, W, H);
   const ladoALado = fotos.length > 1 && formato !== '9:16';
   if (rotulos) {
     celulas(formato, fotos.length).forEach((cel, i) => {
@@ -414,6 +523,7 @@ export function montarCanvas({ fotos, formato, rotulos, clinica, marcacoes = fal
     desenharLegendaDosPontos(ctx, legendaDosPontos(fotos[0].pontos), W, H, { acimaDe: rotulos ? 140 * unidade(W) : 0 });
   }
   desenharClinica(ctx, W, clinica);
+  desenharTexto(ctx, texto, W);
   desenharEsteli(ctx, W, H, ladoALado);
   return canvas;
 }

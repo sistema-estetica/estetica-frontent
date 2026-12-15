@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caixaEsteli, celulas, legendaDosPontos, formatoPorId, iniciaisDaClinica, nomeDoArquivo, retanguloCover } from './marcaDagua.js';
+import { caixaEsteli, celulas, legendaDosPontos, quebrarTexto, transformacaoDaFoto, formatoPorId, iniciaisDaClinica, nomeDoArquivo, retanguloCover } from './marcaDagua.js';
 
 describe('marcaDagua', () => {
   it('formatos e células', () => {
@@ -45,6 +45,38 @@ describe('marcaDagua', () => {
       { nomeProcedimento: 'Toxina', cor: '#111' },
       { nomeProcedimento: '' },
     ])).toEqual([{ nome: 'Toxina', cor: '#111' }, { nome: 'Preenchedor', cor: '#222' }]);
+  });
+
+  it('sem giro, a foto entra igual ao enquadramento de sempre (cover)', () => {
+    const cel = { x: 0, y: 0, w: 100, h: 200 };
+    const t = transformacaoDaFoto(100, 100, cel, {});
+    const r = retanguloCover(100, 100, cel, {});
+    expect(t.dw).toBeCloseTo(r.dw);
+    expect(t.cx - t.dw / 2).toBeCloseTo(r.dx);
+    expect(t.mapear(0, 0).x).toBeCloseTo(r.dx);
+  });
+
+  it('girada 90°, a foto ainda cobre a célula e os pontos giram junto', () => {
+    const cel = { x: 0, y: 0, w: 100, h: 200 };
+    const t = transformacaoDaFoto(200, 100, cel, { giro: 90 });
+    expect(t.escala).toBeCloseTo(1); // 200×100 em pé vira 100×200: cobre sem sobra
+    const p = t.mapear(100, 50); // borda direita no meio da foto
+    expect(p.x).toBeCloseTo(50);
+    expect(p.y).toBeCloseTo(200);
+  });
+
+  it('endireitar aumenta um pouco a escala para não sobrar canto vazio', () => {
+    const cel = { x: 0, y: 0, w: 100, h: 100 };
+    expect(transformacaoDaFoto(100, 100, cel, { inclina: 10 }).escala).toBeGreaterThan(1.1);
+  });
+
+  it('texto quebra em até 2 linhas, a última com reticências', () => {
+    const medir = (t) => t.length * 10;
+    expect(quebrarTexto(medir, 'Toxina 15 dias', 200)).toEqual(['Toxina 15 dias']);
+    const l = quebrarTexto(medir, 'um dois tres quatro cinco seis sete oito nove dez', 100, 2);
+    expect(l).toHaveLength(2);
+    expect(l[1].endsWith('…')).toBe(true);
+    expect(medir(l[1])).toBeLessThanOrEqual(100);
   });
 
   it('iniciais e nome do arquivo', () => {

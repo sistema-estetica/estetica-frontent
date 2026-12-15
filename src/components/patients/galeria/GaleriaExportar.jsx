@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Loader2, X } from 'lucide-react';
+import { Download, EyeOff, Loader2, RotateCw, Type, X } from 'lucide-react';
 import { pacientesGaleriaApi } from '../../../services/api.js';
 import { buildGaleriaArquivoFallbackPath } from '../../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
 import { ROTULO_MOMENTO, pontosDaFoto } from './galeriaAba.js';
@@ -41,6 +41,52 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
   const temDoses = pontos.some((l) => l.some((p) => Number(p.quantidade) > 0));
   const [marcacoes, setMarcacoes] = useState(comPontos);
   const [doses, setDoses] = useState(false);
+  // Complementos (15/12): girar/endireitar (foto única; o par vem ajustado da comparação), texto e áreas escondidas.
+  const [giro, setGiro] = useState(0);
+  const [inclina, setInclina] = useState(0);
+  const [texto, setTexto] = useState('');
+  const [areas, setAreas] = useState([]);
+  const [tipoArea, setTipoArea] = useState('desfoque');
+  const [marcando, setMarcando] = useState(false);
+  const [rascunho, setRascunho] = useState(null);
+  const previaRef = useRef(null);
+  const inicio = useRef(null);
+  const unica = fotos.length === 1;
+  const ajustesFinais = useMemo(
+    () => (unica ? [{ ...(ajustes?.[0] || { z: 1, x: 0, y: 0 }), giro: ((ajustes?.[0]?.giro || 0) + giro) % 360, inclina: (ajustes?.[0]?.inclina || 0) + inclina }] : ajustes),
+    [unica, ajustes, giro, inclina],
+  );
+
+  const pontoNaPrevia = (e) => {
+    const r = previaRef.current?.getBoundingClientRect();
+    if (!r?.width) return null;
+    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
+  };
+  const aoApertar = (e) => {
+    if (!marcando) return;
+    const p = pontoNaPrevia(e);
+    if (!p) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    inicio.current = p;
+    setRascunho({ x: p.x, y: p.y, w: 0, h: 0 });
+  };
+  const aoArrastar = (e) => {
+    if (!marcando || !inicio.current) return;
+    const p = pontoNaPrevia(e);
+    if (!p) return;
+    const a = inicio.current;
+    setRascunho({ x: Math.min(a.x, p.x), y: Math.min(a.y, p.y), w: Math.abs(p.x - a.x), h: Math.abs(p.y - a.y) });
+  };
+  const aoSoltar = () => {
+    if (!inicio.current) return;
+    inicio.current = null;
+    const r = rascunho;
+    setRascunho(null);
+    if (r && r.w > 0.02 && r.h > 0.02) {
+      setAreas((lista) => [...lista, { ...r, tipo: tipoArea, id: `${Date.now()}-${lista.length}` }]);
+      setMarcando(false);
+    }
+  };
   const [imagens, setImagens] = useState(null);
   const [erro, setErro] = useState(null);
   const [tentativa, setTentativa] = useState(0);
@@ -83,13 +129,15 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
           img: imagens.imgs[i],
           titulo: fotos.length > 1 ? (i === 0 ? 'Antes' : 'Depois') : ROTULO_MOMENTO[f.momento] || 'Foto',
           data: formatarDataCalendario(f.dia),
-          ajuste: ajustes?.[i],
+          ajuste: ajustesFinais?.[i],
           pontos: pontos[i],
         })),
         formato,
         rotulos,
         marcacoes: temPontos && marcacoes,
         doses: temPontos && marcacoes && doses,
+        areas,
+        texto,
         clinica: { nome: clinica?.nome || '', logo: imagens.logo },
       });
       canvasRef.current = canvas;
@@ -97,7 +145,7 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
     } catch {
       setErro('Não foi possível montar a imagem.');
     }
-  }, [imagens, formato, rotulos, fotos, ajustes, clinica?.nome, pontos, temPontos, marcacoes, doses]);
+  }, [imagens, formato, rotulos, fotos, ajustesFinais, clinica?.nome, pontos, temPontos, marcacoes, doses, areas, texto]);
 
   const baixar = async () => {
     if (!canvasRef.current) return;
@@ -143,7 +191,44 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
               </button>
             </div>
           ) : previa && imagens ? (
-            <img src={previa} alt="Prévia da imagem com marca d'água" className="max-h-[min(50vh,460px)] w-auto max-w-full rounded-lg shadow" />
+            <div
+              ref={previaRef}
+              className={`relative inline-block select-none ${marcando ? 'cursor-crosshair touch-none' : ''}`}
+              onPointerDown={aoApertar}
+              onPointerMove={aoArrastar}
+              onPointerUp={aoSoltar}
+              onPointerCancel={aoSoltar}
+            >
+              <img src={previa} alt="Prévia da imagem com marca d'água" draggable={false} className="block max-h-[min(50vh,460px)] w-auto max-w-full rounded-lg shadow" />
+              {areas.map((a) => (
+                <span
+                  key={a.id}
+                  className="absolute rounded-md border-2 border-dashed border-white/90 shadow-[0_0_0_1px_rgba(0,0,0,.35)]"
+                  style={{ left: `${a.x * 100}%`, top: `${a.y * 100}%`, width: `${a.w * 100}%`, height: `${a.h * 100}%` }}
+                >
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => setAreas((l) => l.filter((x) => x.id !== a.id))}
+                    aria-label="Tirar esta área"
+                    className="absolute -right-3 -top-3 flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#0f172a] shadow ring-1 ring-black/10 toque:h-9 toque:w-9"
+                  >
+                    <X className="h-4 w-4" strokeWidth={2.5} aria-hidden />
+                  </button>
+                </span>
+              ))}
+              {rascunho && (
+                <span
+                  className="pointer-events-none absolute rounded-md border-2 border-white bg-white/20"
+                  style={{ left: `${rascunho.x * 100}%`, top: `${rascunho.y * 100}%`, width: `${rascunho.w * 100}%`, height: `${rascunho.h * 100}%` }}
+                />
+              )}
+              {marcando && !rascunho && (
+                <span className="pointer-events-none absolute inset-x-2 bottom-2 rounded-lg bg-black/65 px-3 py-2 text-center text-[13px] font-medium text-white">
+                  Arraste sobre a foto para marcar a área
+                </span>
+              )}
+            </div>
           ) : (
             <Loader2 className="h-7 w-7 animate-spin text-[#00a88e]" aria-label="Montando a imagem" />
           )}
@@ -156,13 +241,110 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
               type="button"
               role="radio"
               aria-checked={formato === f.id}
-              onClick={() => setFormato(f.id)}
+              onClick={() => {
+                if (f.id !== formato) setAreas([]);
+                setFormato(f.id);
+              }}
               className={`${BTN} flex-1 border ${formato === f.id ? 'border-[#00a88e] bg-[#e6f7f5] text-[#00775f]' : 'border-[#e2e8f0] text-[#475569] hover:bg-[#f8fafc]'}`}
             >
               {f.rotulo}
             </button>
           ))}
         </div>
+
+        {unica && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button
+              type="button"
+              onClick={() => setGiro((g) => (g + 90) % 360)}
+              className={`${BTN} border border-[#e2e8f0] text-[#334155] hover:bg-[#f8fafc]`}
+            >
+              <RotateCw className="h-4 w-4" aria-hidden />
+              Girar
+            </button>
+            <label className="flex min-h-[44px] min-w-[200px] flex-1 items-center gap-3 text-[13px] font-medium text-[#475569]">
+              Endireitar
+              <input
+                type="range"
+                min={-15}
+                max={15}
+                step={0.5}
+                value={inclina}
+                onChange={(e) => setInclina(Number(e.target.value))}
+                onDoubleClick={() => setInclina(0)}
+                aria-label="Endireitar a foto"
+                className="h-2 flex-1 accent-[#00a88e]"
+              />
+              <span className="w-10 text-right tabular-nums">{inclina > 0 ? '+' : ''}{inclina}°</span>
+            </label>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2 rounded-xl border border-[#e2e8f0] p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1.5 text-[14px] font-semibold text-[#0f172a]">
+              <EyeOff className="h-4 w-4 text-[#64748b]" aria-hidden />
+              Esconder uma área
+            </span>
+            <div className="ml-auto flex rounded-lg bg-[#f1f5f9] p-0.5" role="radiogroup" aria-label="Como esconder">
+              {[['desfoque', 'Desfocar'], ['tarja', 'Tarja']].map(([id, r]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={tipoArea === id}
+                  onClick={() => setTipoArea(id)}
+                  className={`min-h-[36px] rounded-md px-3 text-[13px] font-semibold toque:min-h-[44px] ${tipoArea === id ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#64748b]'}`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="text-[12.5px] leading-snug text-[#64748b]">
+            Para preservar o anonimato do paciente (olhos, tatuagem, sinal), como pede a regra de publicidade do CFM.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={marcando}
+              onClick={() => setMarcando((v) => !v)}
+              disabled={!previa}
+              className={`${BTN} border ${marcando ? 'border-[#00a88e] bg-[#e6f7f5] text-[#00775f]' : 'border-[#e2e8f0] text-[#334155] hover:bg-[#f8fafc]'} disabled:opacity-50`}
+            >
+              {marcando ? 'Cancelar marcação' : 'Marcar área na foto'}
+            </button>
+            {areas.length > 0 && (
+              <button type="button" onClick={() => setAreas([])} className="min-h-[44px] px-2 text-[13px] font-semibold text-[#0f766e] hover:underline">
+                Tirar todas ({areas.length})
+              </button>
+            )}
+          </div>
+        </div>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="flex items-center gap-1.5 text-[14px] font-semibold text-[#0f172a]">
+            <Type className="h-4 w-4 text-[#64748b]" aria-hidden />
+            Texto na imagem <span className="font-normal text-[#94a3b8]">(opcional)</span>
+          </span>
+          <input
+            type="text"
+            value={texto}
+            maxLength={90}
+            onChange={(e) => setTexto(e.target.value)}
+            placeholder="Ex.: Toxina · 15 dias depois"
+            className="min-h-[44px] rounded-xl border border-[#e2e8f0] px-3 text-[14px] text-[#0f172a] outline-none placeholder:text-[#94a3b8] focus:border-[#00a88e]"
+          />
+        </label>
+        {!/resultados variam/i.test(texto) && (
+          <button
+            type="button"
+            onClick={() => setTexto((t) => (t.trim() ? `${t.trim()} · Resultados variam de pessoa para pessoa` : 'Resultados variam de pessoa para pessoa'))}
+            className="-mt-2 self-start rounded-full border border-dashed border-[#cbd5e1] px-3 py-1.5 text-[12.5px] font-medium text-[#475569] hover:border-[#00a88e] hover:text-[#0f766e] toque:min-h-[44px]"
+          >
+            + Resultados variam de pessoa para pessoa
+          </button>
+        )}
 
         <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px] text-[#334155]">
           <input type="checkbox" checked={rotulos} onChange={(e) => setRotulos(e.target.checked)} className="h-5 w-5 accent-[#00a88e]" />

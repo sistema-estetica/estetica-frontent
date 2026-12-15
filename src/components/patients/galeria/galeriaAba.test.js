@@ -125,3 +125,13 @@ describe('galeriaAba', () => {
     expect(estadoParaAjuste({ scale: 2, positionX: 0, positionY: 0 }, 0, 0)).toEqual({ z: 1, x: 0, y: 0 });
   });
 });
+
+describe('escalaParaCobrir', () => {
+  it('0° = 1; 90° num quadro 4:5 = 1,25; inclinação pequena cresce pouco', async () => {
+    const { escalaParaCobrir } = await import('./galeriaAba.js');
+    expect(escalaParaCobrir(0)).toBe(1);
+    expect(escalaParaCobrir(90)).toBeCloseTo(1.25);
+    expect(escalaParaCobrir(5)).toBeGreaterThan(1);
+    expect(escalaParaCobrir(5)).toBeLessThan(1.2);
+  });
+});

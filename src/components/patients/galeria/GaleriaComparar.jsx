@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
 import { ReactCompareSlider } from 'react-compare-slider';
-import { ChevronsLeftRight, Columns2, Download, Link2, Minus, Plus, Repeat, RotateCcw, Unlink2, X } from 'lucide-react';
+import { ChevronsLeftRight, Columns2, Download, Link2, Minus, Plus, Repeat, RotateCcw, RotateCw, SlidersHorizontal, Unlink2, X } from 'lucide-react';
 import { diferencaDias, formatarDataCalendario } from '../../../utils/datasClinica.js';
-import { ZOOM_MAX, ZOOM_MIN, estadoParaAjuste, rotuloCurtoDaFoto } from './galeriaAba.js';
+import { GIRO_INICIAL, ZOOM_MAX, ZOOM_MIN, escalaParaCobrir, estadoParaAjuste, rotuloCurtoDaFoto } from './galeriaAba.js';
 import { FotoGaleria } from './FotoGaleria.jsx';
 import './galeriaComparar.css';
 
@@ -15,7 +15,8 @@ const BTN_REDONDO =
 const NOME_LADO = ['antes', 'depois'];
 
 /** Foto com zoom (pinça, roda, duplo toque) e arrasto; o estado sai por onMudou para sincronizar o outro lado. */
-function FotoComZoom({ foto, pacienteId, apiRef, onMudou }) {
+function FotoComZoom({ foto, pacienteId, apiRef, onMudou, giro = GIRO_INICIAL }) {
+  const graus = (giro.giro || 0) + (giro.inclina || 0);
   return (
     <TransformWrapper
       ref={apiRef}
@@ -30,8 +31,13 @@ function FotoComZoom({ foto, pacienteId, apiRef, onMudou }) {
       onTransform={(ref, estado) => onMudou?.(ref, estado)}
     >
       <TransformComponent wrapperClass="!h-full !w-full" contentClass="!h-full !w-full">
-        <div className="pointer-events-none h-full w-full select-none" draggable={false}>
-          <FotoGaleria foto={foto} pacienteId={pacienteId} marcacoes={false} density="preview" />
+        <div className="pointer-events-none h-full w-full select-none overflow-hidden" draggable={false}>
+          <div
+            className="h-full w-full transition-transform duration-200 ease-out motion-reduce:transition-none"
+            style={graus ? { transform: `rotate(${graus}deg) scale(${escalaParaCobrir(graus)})` } : undefined}
+          >
+            <FotoGaleria foto={foto} pacienteId={pacienteId} marcacoes={false} density="preview" />
+          </div>
         </div>
       </TransformComponent>
     </TransformWrapper>
@@ -98,6 +104,61 @@ function Escolher({ fotos, atual, outra, pacienteId, lado, onEscolher, onFechar 
   );
 }
 
+/** Girar 90° e endireitar (±15°) uma foto da comparação, sem mudar a original. A foto fica visível acima. */
+function Ajustar({ lado, valor, onMudar, onFechar }) {
+  const mudou = valor.giro || valor.inclina;
+  return (
+    <div className="absolute inset-0 z-20 flex flex-col justify-end" onClick={onFechar}>
+      <div
+        role="dialog"
+        aria-label={`Ajustar a foto do ${lado}`}
+        className="mx-auto w-full max-w-xl rounded-t-3xl bg-[#0d1a16]/95 px-4 pb-5 pt-3 shadow-2xl ring-1 ring-white/10 backdrop-blur-xl motion-safe:animate-[galeria-sobe_220ms_cubic-bezier(.2,.8,.2,1)] sm:px-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" aria-hidden />
+        <div className="mb-3 flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold text-white">Ajustar o {lado}</p>
+            <p className="text-[12.5px] text-white/55">Só nesta comparação e na imagem baixada. A foto original não muda.</p>
+          </div>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className={BTN_REDONDO}>
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <button
+            type="button"
+            onClick={() => onMudar({ ...valor, giro: ((valor.giro || 0) + 90) % 360 })}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white/[0.1] px-4 text-[13px] font-semibold text-white ring-1 ring-white/15 hover:bg-white/[0.16]"
+          >
+            <RotateCw className="h-4 w-4" aria-hidden />
+            Girar 90°
+          </button>
+          <label className="flex min-h-[44px] min-w-[220px] flex-1 items-center gap-3 text-[13px] font-medium text-white/75">
+            Endireitar
+            <input
+              type="range"
+              min={-15}
+              max={15}
+              step={0.5}
+              value={valor.inclina || 0}
+              onChange={(e) => onMudar({ ...valor, inclina: Number(e.target.value) })}
+              aria-label={`Endireitar a foto do ${lado}`}
+              className="h-2 flex-1 accent-[#5eead4]"
+            />
+            <span className="w-11 text-right tabular-nums text-white/85">{valor.inclina > 0 ? '+' : ''}{valor.inclina || 0}°</span>
+          </label>
+          {mudou ? (
+            <button type="button" onClick={() => onMudar(GIRO_INICIAL)} className="min-h-[44px] px-1 text-[13px] font-semibold text-[#5eead4] hover:underline">
+              Voltar ao original
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Antes × depois. Lado a lado (zoom e arrasto juntos, pinça, roda e duplo toque) ou Deslizar (cortina).
  * Cada legenda fica presa à sua foto: nada de degradê empilhado por cima da imagem.
@@ -108,6 +169,8 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
   const [junto, setJunto] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [trocando, setTrocando] = useState(null);
+  const [ajustando, setAjustando] = useState(null);
+  const [giros, setGiros] = useState([GIRO_INICIAL, GIRO_INICIAL]);
   const apiA = useRef(null);
   const apiB = useRef(null);
   const estados = useRef([ESTADO_INICIAL, ESTADO_INICIAL]);
@@ -137,12 +200,21 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
   useEffect(() => {
     const tecla = (e) => {
       if (e.key !== 'Escape') return;
-      if (trocando != null) setTrocando(null);
+      if (ajustando != null) setAjustando(null);
+      else if (trocando != null) setTrocando(null);
       else onFechar();
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [trocando, onFechar]);
+  }, [trocando, ajustando, onFechar]);
+
+  // foto trocada: o ajuste daquele lado volta ao original
+  useEffect(() => {
+    setGiros((g) => [GIRO_INICIAL, g[1]]);
+  }, [a?.id]);
+  useEffect(() => {
+    setGiros((g) => [g[0], GIRO_INICIAL]);
+  }, [b?.id]);
 
   // novo modo ou nova foto: os quadros mudam, começa enquadrado
   useEffect(() => {
@@ -155,7 +227,8 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
       const el = quadros.current[i];
       return estadoParaAjuste(estados.current[i], el?.offsetWidth, el?.offsetHeight);
     });
-    onExportar(modo === 'cortina' ? [ajustes[0], ajustes[0]] : ajustes);
+    const base = modo === 'cortina' ? [ajustes[0], ajustes[0]] : ajustes;
+    onExportar(base.map((aj, i) => ({ ...aj, ...giros[i] })));
   };
 
   const procs = [...new Map([...(a?.procs || []), ...(b?.procs || [])].map((p) => [p.nome, p.cor || '#5eead4'])).entries()];
@@ -164,7 +237,7 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
   const textoDias = dias > 0 ? `${dias} ${dias === 1 ? 'dia' : 'dias'} depois` : 'no mesmo dia';
 
   const legendaAbaixo = (f, i) => (
-    <figcaption className="flex items-end gap-3 pt-3">
+    <figcaption className="flex items-end gap-2 pt-3">
       <div className="min-w-0 flex-1">
         <p className="text-[17px] uppercase leading-none text-white sm:text-[19px]" style={MARCELLUS}>{i === 0 ? 'Antes' : 'Depois'}</p>
         <p className="mt-1.5 truncate text-[12.5px] text-white/55">
@@ -172,6 +245,14 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
           {f.momento !== (i === 0 ? 'antes' : 'depois') ? ` · ${rotuloCurtoDaFoto(f)}` : ''}
         </p>
       </div>
+      <button
+        type="button"
+        onClick={() => setAjustando(i)}
+        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-white/70 ring-1 ring-white/15 transition-colors hover:bg-white/10 hover:text-white toque:min-h-[44px]"
+      >
+        <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+        Ajustar
+      </button>
       <button
         type="button"
         onClick={() => setTrocando(i)}
@@ -259,16 +340,26 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
                     data-testid={`quadro-${NOME_LADO[i]}`}
                     className="absolute inset-0 overflow-hidden rounded-[22px] bg-black shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)] ring-1 ring-white/10"
                   >
-                    <FotoComZoom foto={f} pacienteId={pacienteId} apiRef={i === 0 ? apiA : apiB} onMudou={sincronizar(i)} />
+                    <FotoComZoom foto={f} pacienteId={pacienteId} apiRef={i === 0 ? apiA : apiB} onMudou={sincronizar(i)} giro={giros[i]} />
                     <span className="sm:hidden">{selo(`${i === 0 ? 'Antes' : 'Depois'} · ${formatarDataCalendario(f.dia, 'diaMes')}`, false)}</span>
-                    <button
-                      type="button"
-                      onClick={() => setTrocando(i)}
-                      aria-label={`Trocar a foto do ${NOME_LADO[i]}`}
-                      className={`absolute bottom-3 z-[1] inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white ring-1 ring-white/20 backdrop-blur-md sm:hidden right-3`}
-                    >
-                      <Repeat className="h-4 w-4" aria-hidden />
-                    </button>
+                    <span className="absolute bottom-3 right-3 z-[1] flex gap-2 sm:hidden">
+                      <button
+                        type="button"
+                        onClick={() => setAjustando(i)}
+                        aria-label={`Ajustar a foto do ${NOME_LADO[i]}`}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white ring-1 ring-white/20 backdrop-blur-md"
+                      >
+                        <SlidersHorizontal className="h-4 w-4" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTrocando(i)}
+                        aria-label={`Trocar a foto do ${NOME_LADO[i]}`}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white ring-1 ring-white/20 backdrop-blur-md"
+                      >
+                        <Repeat className="h-4 w-4" aria-hidden />
+                      </button>
+                    </span>
                   </div>
                   <div className="absolute inset-x-1 top-full hidden sm:block">{legendaAbaixo(f, i)}</div>
                 </div>
@@ -291,13 +382,13 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
                 keyboardIncrement="2%"
                 itemOne={
                   <div className="relative h-full w-full">
-                    <FotoComZoom foto={a} pacienteId={pacienteId} apiRef={apiA} onMudou={sincronizar(0)} />
+                    <FotoComZoom foto={a} pacienteId={pacienteId} apiRef={apiA} onMudou={sincronizar(0)} giro={giros[0]} />
                     {selo(`Antes · ${formatarDataCalendario(a.dia, 'diaMes')}`, false)}
                   </div>
                 }
                 itemTwo={
                   <div className="relative h-full w-full">
-                    <FotoComZoom foto={b} pacienteId={pacienteId} apiRef={apiB} onMudou={sincronizar(1)} />
+                    <FotoComZoom foto={b} pacienteId={pacienteId} apiRef={apiB} onMudou={sincronizar(1)} giro={giros[1]} />
                     {selo(`Depois · ${formatarDataCalendario(b.dia, 'diaMes')}`, true)}
                   </div>
                 }
@@ -313,6 +404,14 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
             </div>
             <p className="pt-3 text-center text-[12.5px] text-white/45">Arraste a alça para revelar o depois · aproxime com dois dedos ou a roda do mouse</p>
           </div>
+        )}
+        {ajustando != null && (
+          <Ajustar
+            lado={NOME_LADO[ajustando]}
+            valor={giros[ajustando]}
+            onMudar={(v) => setGiros((g) => g.map((x, i) => (i === ajustando ? v : x)))}
+            onFechar={() => setAjustando(null)}
+          />
         )}
         {trocando != null && (
           <Escolher
