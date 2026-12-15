@@ -45,7 +45,7 @@ export function PreviaAcessoProvider({ children }) {
             >
               <span>
                 Prévia. É assim que {previa.nome}
-                {previa.perfil ? ` (${previa.perfil})` : ''} vê o Procedi. Nada aqui muda o acesso dela.
+                {previa.perfil ? ` (${previa.perfil})` : ''} vê o Esteli. Nada aqui muda o acesso dela.
               </span>
               <button type="button" onClick={sair} className="rounded border border-amber-700 px-2 py-0.5 font-medium">
                 Sair da prévia

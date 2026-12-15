@@ -24,9 +24,9 @@ const CLASSES_BOTAO = [
 ].join(' ');
 
 export function ConsultaEncerrarFooter(props) {
-  const { onEncerrarConsulta, isFinishing } = props;
+  const { onEncerrarConsulta, isFinishing, rotulo: rotuloPronto = 'Encerrar consulta', rotuloOcupado = 'Encerrando...' } = props;
   if (typeof onEncerrarConsulta !== 'function') return null;
-  const rotulo = isFinishing ? 'Encerrando...' : 'Encerrar consulta';
+  const rotulo = isFinishing ? rotuloOcupado : rotuloPronto;
 
   return (
     <div className="mt-8 flex justify-end border-t border-app-border pt-6">

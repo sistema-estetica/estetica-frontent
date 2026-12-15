@@ -28,6 +28,55 @@ function normalizarObsAvulso(val) {
 }
 
 /**
+ * Indexa avaliações clínicas por `atendimentoId` (prioridade) e `agendaId` (fallback).
+ */
+export function indexarAvaliacoesPorChave(avaliacoes = []) {
+  const porAtendimentoId = new Map();
+  const porAgendaId = new Map();
+  if (!Array.isArray(avaliacoes)) {
+    return { porAtendimentoId, porAgendaId };
+  }
+  avaliacoes.forEach((av) => {
+    if (!av) return;
+    const queixa = normalizarObsAvulso(av.queixa);
+    const expectativas = normalizarObsAvulso(av.expectativas);
+    const observacoesAvaliacao = normalizarObsAvulso(av.observacoesAvaliacao);
+    if (!queixa && !expectativas && !observacoesAvaliacao) return;
+    const normalizada = {
+      ...av,
+      queixa,
+      expectativas,
+      observacoesAvaliacao,
+    };
+    const atId = av.id != null ? String(av.id).trim() : '';
+    const agId = av.agendaId != null ? String(av.agendaId).trim() : '';
+    if (atId && !porAtendimentoId.has(atId)) {
+      porAtendimentoId.set(atId, normalizada);
+    }
+    if (agId && !porAgendaId.has(agId)) {
+      porAgendaId.set(agId, normalizada);
+    }
+  });
+  return { porAtendimentoId, porAgendaId };
+}
+
+/**
+ * Resolve a avaliação clínica vinculada a um registro por `atendimentoId` com fallback para `agendaId`.
+ */
+export function resolverAvaliacaoPorChave(indice, { atendimentoId, agendaId } = {}) {
+  if (!indice) return null;
+  const atId = atendimentoId != null ? String(atendimentoId).trim() : '';
+  if (atId && indice.porAtendimentoId?.has(atId)) {
+    return indice.porAtendimentoId.get(atId);
+  }
+  const agId = agendaId != null ? String(agendaId).trim() : '';
+  if (agId && indice.porAgendaId?.has(agId)) {
+    return indice.porAgendaId.get(agId);
+  }
+  return null;
+}
+
+/**
  * Mapeia as fotos da galeria do paciente e os procedimentos executados para seus respectivos planos,
  * e isola TODOS os procedimentos e fotos avulsas (sem plano).
  *
@@ -37,7 +86,13 @@ function normalizarObsAvulso(val) {
  * @param {string} [fuso] - IANA da clínica; dia das fotos/atendimentos sem data de calendário (ausente → fuso padrão)
  * @returns {Object} { fotosPorPlanoId, fotosPorPlanejamentoItemId, fotosAvulsas, atendimentosAvulsos }
  */
-export function resolverFotosEPlanos(planos = [], fotosBrutas = [], procedimentosFeitos = [], fuso) {
+export function resolverFotosEPlanos(
+  planos = [],
+  fotosBrutas = [],
+  procedimentosFeitos = [],
+  fuso,
+  avaliacoes = [],
+) {
   // Normalizar lista de fotos com fallback inteligente de categoria (legenda e tipoFotoCodigo)
   const fotos = (Array.isArray(fotosBrutas) ? fotosBrutas : []).map((f) => {
     const legInfo = parseGaleriaLegenda(f.legenda || f.descricaoLegenda);
@@ -642,6 +697,82 @@ export function resolverFotosEPlanos(planos = [], fotosBrutas = [], procedimento
       entry.fotos.push(foto);
     }
   });
+
+  const indiceAvaliacoes = indexarAvaliacoesPorChave(avaliacoes);
+  const atendimentosCobertos = new Set(atendimentoIdToPlanoMap.keys());
+  const agendasCobertas = new Set(agendaIdToPlanoItemMap.keys());
+
+  Object.values(fotosPorPlanoId).forEach((listaFotos) => {
+    if (!Array.isArray(listaFotos)) return;
+    listaFotos.forEach((f) => {
+      if (f?.atendimentoId) atendimentosCobertos.add(String(f.atendimentoId).trim());
+      if (f?.agendaId) agendasCobertas.add(String(f.agendaId).trim());
+    });
+  });
+
+  for (const entry of atendimentosAvulsosMap.values()) {
+    if (entry.atendimentoId) atendimentosCobertos.add(String(entry.atendimentoId).trim());
+    if (entry.agendaId) agendasCobertas.add(String(entry.agendaId).trim());
+    const av = resolverAvaliacaoPorChave(indiceAvaliacoes, {
+      atendimentoId: entry.atendimentoId,
+      agendaId: entry.agendaId,
+    });
+    if (av) {
+      entry.queixa = av.queixa || null;
+      entry.expectativas = av.expectativas || null;
+      entry.observacoesAvaliacao = av.observacoesAvaliacao || null;
+    }
+  }
+
+  // Avaliações "só texto" (sem foto, sem procedimento e fora de plano) também aparecem em Avulsos
+  if (Array.isArray(avaliacoes)) {
+    avaliacoes.forEach((av, idx) => {
+      if (!av) return;
+      const queixa = normalizarObsAvulso(av.queixa);
+      const expectativas = normalizarObsAvulso(av.expectativas);
+      const observacoesAvaliacao = normalizarObsAvulso(av.observacoesAvaliacao);
+      if (!queixa && !expectativas && !observacoesAvaliacao) return;
+
+      const atId = av.id != null ? String(av.id).trim() : '';
+      const agId = av.agendaId != null ? String(av.agendaId).trim() : '';
+      if ((atId && atendimentosCobertos.has(atId)) || (agId && agendasCobertas.has(agId))) {
+        return;
+      }
+
+      const chave = atId ? `at_${atId}` : agId ? `ag_${agId}` : `aval_${idx}`;
+      if (atendimentosAvulsosMap.has(chave)) return;
+
+      const dataAt = av.dataAtendimento || null;
+      const dataISO = dataAt ? diaDoInstante(dataAt, fuso) : null;
+      const horaInicio = dataAt ? horaNoFuso(dataAt, fuso) : null;
+
+      atendimentosAvulsosMap.set(chave, {
+        chave,
+        id: atId || agId || chave,
+        agendaId: agId || null,
+        atendimentoId: atId || null,
+        procedimentoFeitoId: null,
+        procedimentosFeitosIds: [],
+        nomesProcedimentos: [],
+        nomeProcedimento: 'Avaliação Clínica',
+        profissionalNome: av.profissionalNome || '—',
+        statusNome: 'REALIZADO',
+        observacao: null,
+        queixa,
+        expectativas,
+        observacoesAvaliacao,
+        dataISO,
+        horaInicio,
+        isAvaliacao: true,
+        retornos: [],
+        retornosCount: 0,
+        fotos: [],
+      });
+
+      if (atId) atendimentosCobertos.add(atId);
+      if (agId) agendasCobertas.add(agId);
+    });
+  }
 
   const atendimentosAvulsos = Array.from(atendimentosAvulsosMap.values()).sort((a, b) => {
     const cmpData = (b.dataISO || '').localeCompare(a.dataISO || '');

@@ -75,6 +75,97 @@ export function planejamentoItemIdsDaSessao(catalogoIds, procedimentosSessao) {
 }
 
 /**
+ * Retorna os catalogoIds que possuem na sessão simultaneamente pelo menos 1 item de plano
+ * (!isAvulso && planejamentoItemId) E pelo menos 1 item avulso/extra (isAvulso || !planejamentoItemId)
+ * sem PF já persistido naquela linha.
+ */
+export function catalogosAvulsosEmConflitoComPlano(catalogoIds, procedimentosSessao) {
+  const itens = Array.isArray(procedimentosSessao) ? procedimentosSessao : [];
+  if (!Array.isArray(catalogoIds) || catalogoIds.length === 0 || itens.length === 0) return [];
+  const catalogoDe = (item) =>
+    catalogoIdDoItemSessao(item) || String(item.catalogoProcedimentoId || item.catalogoId || item.id || '').trim();
+  const temPfNaLinha = (item, cat) => {
+    const pfId = item?.procedimentoFeitoId != null ? String(item.procedimentoFeitoId).trim() : '';
+    if (pfId && pfId !== cat) return true;
+    const pid = item?.id != null ? String(item.id).trim() : '';
+    return Boolean(pid && pid !== cat);
+  };
+  const conflitos = [];
+  const vistos = new Set();
+  for (const catalogoId of catalogoIds) {
+    const cat = String(catalogoId ?? '').trim();
+    if (!cat || vistos.has(cat)) continue;
+    const doCatalogo = itens.filter((i) => i && catalogoDe(i) === cat);
+    const temPlano = doCatalogo.some((i) => !i.isAvulso && Boolean(i.planejamentoItemId));
+    const temAvulsoSemPf = doCatalogo.some(
+      (i) => (Boolean(i.isAvulso) || !i.planejamentoItemId) && !temPfNaLinha(i, cat),
+    );
+    if (temPlano && temAvulsoSemPf) {
+      vistos.add(cat);
+      conflitos.push(cat);
+    }
+  }
+  return conflitos;
+}
+
+/**
+ * Mescla a resolução de checagem avulsa/extra sobre a resolução principal.
+ * Se avulsaExtra não tiver faltantes (ou for nula), devolve principal inalterada.
+ */
+export function mesclarResolucoesTermos(principal, avulsaExtra) {
+  if (!avulsaExtra || !Array.isArray(avulsaExtra.faltantes) || avulsaExtra.faltantes.length === 0) {
+    return principal;
+  }
+  if (!principal || typeof principal !== 'object') {
+    return avulsaExtra;
+  }
+  const baseFaltantes = Array.isArray(principal.faltantes) ? principal.faltantes : [];
+  const faltantesIds = new Set(
+    baseFaltantes.filter((f) => f && f.termoId != null).map((f) => String(f.termoId)),
+  );
+  const faltantesMesclados = [...baseFaltantes];
+  const idsFaltantesExtra = new Set();
+  for (const f of avulsaExtra.faltantes) {
+    if (!f || f.termoId == null) continue;
+    const id = String(f.termoId);
+    idsFaltantesExtra.add(id);
+    if (!faltantesIds.has(id)) {
+      faltantesIds.add(id);
+      faltantesMesclados.push(f);
+    }
+  }
+
+  const baseExigidos = Array.isArray(principal.termosExigidos) ? principal.termosExigidos : [];
+  const exigidosIds = new Set();
+  const exigidosMesclados = baseExigidos.map((ex) => {
+    const id = ex && ex.termoId != null ? String(ex.termoId) : '';
+    if (id) exigidosIds.add(id);
+    if (id && idsFaltantesExtra.has(id)) {
+      return { ...ex, vigente: false, assinaturaId: null, status: 'AUSENTE' };
+    }
+    return ex;
+  });
+  const extraExigidos = Array.isArray(avulsaExtra.termosExigidos) ? avulsaExtra.termosExigidos : [];
+  for (const ex of extraExigidos) {
+    if (!ex || ex.termoId == null) continue;
+    const id = String(ex.termoId);
+    if (exigidosIds.has(id)) continue;
+    exigidosIds.add(id);
+    exigidosMesclados.push(
+      idsFaltantesExtra.has(id)
+        ? { ...ex, vigente: false, assinaturaId: null, status: 'AUSENTE' }
+        : ex,
+    );
+  }
+
+  return {
+    ...principal,
+    faltantes: faltantesMesclados,
+    termosExigidos: exigidosMesclados,
+  };
+}
+
+/**
  * F3: faltantes de UM item. Parte dos faltantes da resolução do catálogo do item (piso do servidor) e tira os
  * termos que já constam em `termosDaConsulta` com statusAssinatura ASSINADO (releitura da consulta). Sem a
  * resolução (rede falhou) -> [] (não bloqueia). Sem termos da consulta (`[]`, p.ex. sem HUB_TERMOS_VER) a resolução

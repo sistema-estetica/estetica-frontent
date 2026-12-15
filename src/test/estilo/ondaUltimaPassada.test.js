@@ -50,11 +50,12 @@ const efetivo = (rs) =>
     .reduce((acc, r) => ({ ...acc, ...r.d }), {});
 
 describe("Item 1: marca do menu (index.css)", () => {
-  it(".procedi-marca-nome: Cormorant, 35px, peso 600; .procedi-marca sem borda inferior propria", () => {
+  it(".procedi-marca-nome: Marcellus, 28px, peso 400, caixa alta; .procedi-marca sem borda inferior propria", () => {
     const nome = efetivo(regras(indexCss, ".procedi-marca-nome"));
-    expect(nome["font-size"]).toBe("35px");
-    expect(nome["font-family"]).toContain("Cormorant Garamond");
-    expect(nome["font-weight"]).toBe("600");
+    expect(nome["font-size"]).toBe("28px");
+    expect(nome["font-family"]).toContain("Marcellus");
+    expect(nome["font-weight"]).toBe("400");
+    expect(nome["text-transform"]).toBe("uppercase");
     const marca = regras(indexCss, ".procedi-marca");
     expect(marca).toHaveLength(1); // sinal positivo: a regra existe
     expect(marca[0].d.height).toBe("86px");

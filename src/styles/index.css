@@ -819,11 +819,12 @@
 
 .procedi-marca-nome {
   color: #0a2e23;
-  font-family: "Cormorant Garamond", Georgia, serif;
-  font-weight: 600;
-  font-size: 35px;
+  font-family: Marcellus, Georgia, serif;
+  font-weight: 400;
+  font-size: 28px;
   line-height: 1;
-  letter-spacing: 0.004em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   padding-bottom: 4px;
   white-space: nowrap;
 }

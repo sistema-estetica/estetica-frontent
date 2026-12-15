@@ -51,7 +51,7 @@ describe('Sidebar (desktop expandida)', () => {
     const marca = screen.getByTestId('sidebar-brand');
     expect(marca).toHaveClass('flex');
     expect(marca).not.toHaveClass('hidden', 'xl:flex');
-    expect(marca).toHaveTextContent('Procedi');
+    expect(marca).toHaveTextContent('Esteli');
   });
 
   it('não mostra o subtítulo fixo', () => {
@@ -64,7 +64,7 @@ describe('Sidebar (desktop expandida)', () => {
     const { container } = render(<Sidebar {...baseProps} activeView="consulta" />);
 
     expectSemIdentidade();
-    expect(screen.getByTestId('sidebar-brand')).toHaveTextContent('Procedi');
+    expect(screen.getByTestId('sidebar-brand')).toHaveTextContent('Esteli');
     expect(screen.getByRole('button', { name: 'Dia a dia' })).toHaveAttribute('aria-expanded', 'true');
     expect(container.querySelector('aside')).toHaveClass('procedi-menu-fundo');
     expect(container.querySelector('aside')).not.toHaveClass('bg-white');
@@ -107,7 +107,7 @@ describe('Sidebar do tablet (painel aberto)', () => {
 
     expectSemIdentidade();
     const marca = screen.getByTestId('sidebar-tablet-brand');
-    expect(marca).toHaveTextContent('Procedi');
+    expect(marca).toHaveTextContent('Esteli');
     // Menu novo: o Recolher saiu do topo do painel e virou o botao do fio, fora do <aside>.
     expect(marca.previousElementSibling).toBeNull();
     const botao = screen.getByRole('button', { name: 'Recolher menu' });
@@ -151,11 +151,11 @@ describe('Sidebar em grupos', () => {
     expect(await screen.findByRole('button', { name: 'Auditoria' })).toBeInTheDocument();
   });
 
-  it('o nome Procedi usa font-brand', () => {
+  it('o nome Esteli usa font-brand', () => {
     render(<Sidebar {...baseProps} />);
 
     // Marca nova: o peso 600 saiu de font-semibold e foi para .procedi-marca-nome (index.css, coberto em ondaUltimaPassada.test.js).
-    expect(screen.getByText('Procedi')).toHaveClass('font-brand', 'procedi-marca-nome');
+    expect(screen.getByText('Esteli')).toHaveClass('font-brand', 'procedi-marca-nome');
   });
 
   it('ponto de pendências: 1 muda o nome acessível; 0 não mostra nada', async () => {
@@ -206,7 +206,7 @@ describe('Onda 1 (item 1): topo do menu lateral com a marca nova', () => {
     media.mode = 'desktop';
     localStorage.setItem('procedi.sidebar.desktopCollapsed', '0');
     render(<Sidebar {...baseProps} />);
-    const nome = screen.getByText('Procedi');
+    const nome = screen.getByText('Esteli');
     expect(nome).toHaveClass('procedi-marca-nome', 'font-brand');
     const topo = screen.getByTestId('sidebar-brand').closest('.procedi-marca');
     expect(topo).not.toBeNull();
@@ -220,7 +220,7 @@ describe('Onda 1 (item 1): topo do menu lateral com a marca nova', () => {
     media.mode = 'tablet';
     render(<Sidebar {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Expandir menu' }));
-    const nome = screen.getByText('Procedi');
+    const nome = screen.getByText('Esteli');
     expect(nome).toHaveClass('procedi-marca-nome', 'font-brand');
     const topo = screen.getByTestId('sidebar-tablet-brand').closest('.procedi-marca');
     expect(topo).not.toBeNull();
@@ -245,7 +245,7 @@ describe('Onda 1 (item 1): topo do menu lateral com a marca nova', () => {
     expect(screen.queryByText('Sair do Sistema')).not.toBeInTheDocument(); // antes: so icones
     fireEvent.click(botao);
     expect(screen.getByText('Sair do Sistema')).toBeInTheDocument();
-    expect(screen.getByText('Procedi')).toHaveClass('procedi-marca-nome');
+    expect(screen.getByText('Esteli')).toHaveClass('procedi-marca-nome');
     localStorage.removeItem('procedi.sidebar.desktopCollapsed');
   });
 

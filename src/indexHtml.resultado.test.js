@@ -16,7 +16,7 @@ describe("index.html", () => {
     expect(documento).toContain(
       'content="width=device-width, initial-scale=1.0"',
     );
-    expect(documento).toContain("procedi-app");
+    expect(documento).toContain("Esteli");
     expect(documento).toContain('type="module"');
     expect(documento).toContain('src="/src/main.jsx"');
   });

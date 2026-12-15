@@ -158,11 +158,11 @@ const ESPERADO = {
     caminho: "/entrar",
     sessao: ["procedi_saida_manual"],
     local: {},
-    texto: "1:286afee1",
+    texto: "1:2b3d8401",
     curto:
-      "ProcediA rotina da clínica estética, do agendamento ao retorno.Agenda, ficha, fotos e procedimentos dos seus pacientes em um só lugar.Agenda com confirmação pel",
+      "EsteliA rotina da clínica estética, do agendamento ao retorno.Agenda, ficha, fotos e procedimentos dos seus pacientes em um só lugar.Agenda com confirmação pelo",
     cauda:
-      "enha da sua conta no Procedi.E-mailSenhaMostrarEntrarNão tem conta? Cadastre-seSua conta está desativada. Entre em contato com o administrador.Sessão encerrada.",
+      "senha da sua conta no Esteli.E-mailSenhaMostrarEntrarNão tem conta? Cadastre-seSua conta está desativada. Entre em contato com o administrador.Sessão encerrada.",
     escritas: [],
     cab: ["A rotina da clínica estética, do agendamento ao retorno.", "Entrar"],
     botoes: ["Mostrar", "Entrar", "Cadastre-se"],

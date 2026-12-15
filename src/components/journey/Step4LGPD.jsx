@@ -56,6 +56,7 @@ import {
   consentimentosAguardandoExecucao,
   detalharTermosFaltantes,
   idsFilaExigida,
+  mesclarResolucoesTermos,
   procedimentosSemTermoExigido,
 } from "../../utils/termoResolucao";
 import {
@@ -350,6 +351,8 @@ export function Step3Termos({
   profissionalCtx = null,
   onConcluir,
   catalogoIds = [],
+  planejamentoItemIds = [],
+  catalogosAvulsosMistos = [],
   exigirFilaVinculo = true,
   termoFocoId = null,
   onAbrirMetodosAssinatura,
@@ -411,6 +414,8 @@ export function Step3Termos({
     setSessaoExternaPayload(null);
     setEscolhaAberta(false);
     setShowConfirmRecusa(false);
+    setConsentimentosAguardando([]);
+    setIdsFilaExigidaAtual(new Set());
   }, [pacienteId]);
   const idsAssinadosJornada = useMemo(() => {
     const signed = idsAssinadosNestaJornada(termosAssinados);
@@ -901,6 +906,14 @@ export function Step3Termos({
   }, [gravarTick]);
 
   const catalogoKey = (catalogoIds || []).map(String).join(",");
+  const itemKey = (Array.isArray(planejamentoItemIds) ? planejamentoItemIds : [])
+    .map((v) => String(v ?? ""))
+    .join(",");
+  const avulsosMistosKey = (
+    Array.isArray(catalogosAvulsosMistos) ? catalogosAvulsosMistos : []
+  )
+    .map((v) => String(v ?? ""))
+    .join(",");
 
   useEffect(() => {
     let cancelled = false;
@@ -909,13 +922,34 @@ export function Step3Termos({
       try {
         const listPromise = termosApi.list();
         const resolucaoPromise = pacienteId
-          ? termosApi.resolver({ pacienteId, catalogoIds, atendimentoId })
+          ? termosApi.resolver({
+              pacienteId,
+              catalogoIds,
+              ...(planejamentoItemIds?.length ? { planejamentoItemIds } : {}),
+              atendimentoId,
+            })
           : Promise.resolve(null);
-        const [raw, resolucaoRaw] = await Promise.all([
+        const temAvulsosMistos =
+          Boolean(pacienteId) &&
+          Array.isArray(catalogosAvulsosMistos) &&
+          catalogosAvulsosMistos.length > 0;
+        const resolucaoAvulsaPromise = temAvulsosMistos
+          ? termosApi.resolver({
+              pacienteId,
+              catalogoIds: catalogosAvulsosMistos,
+              atendimentoId,
+            })
+          : Promise.resolve(null);
+        const [raw, resolucaoPrincipal, resolucaoAvulsa] = await Promise.all([
           listPromise,
           resolucaoPromise,
+          resolucaoAvulsaPromise,
         ]);
         if (cancelled) return;
+        const resolucaoRaw = mesclarResolucoesTermos(
+          resolucaoPrincipal,
+          resolucaoAvulsa,
+        );
 
         const list = Array.isArray(raw) ? raw : (raw?.content ?? []);
         setTermosDisponiveis(list.filter((item) => item?.ativo !== false));
@@ -958,9 +992,13 @@ export function Step3Termos({
     return () => {
       cancelled = true;
     };
+    // catalogoKey/itemKey/avulsosMistosKey representam o conteúdo das listas
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     pacienteId,
     catalogoKey,
+    itemKey,
+    avulsosMistosKey,
     atendimentoId,
     exigirFilaVinculo,
     setTermosPendentesIds,

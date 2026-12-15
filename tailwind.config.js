@@ -15,7 +15,7 @@ export default {
           sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'system-ui', 'sans-serif'],
           display: ['"Bricolage Grotesque"', 'system-ui', 'sans-serif'],
           mono: ['monospace'],
-          brand: ['"Cormorant Garamond"', 'serif'],
+          brand: ['Marcellus', 'Georgia', 'serif'],
         },
         colors: {
           /**

@@ -87,6 +87,7 @@ await vi.hoisted(async () => {
     "agendamentosApi",
     "catalogoApi",
     "relatosApi",
+    "atendimentosApi",
   ];
   for (const g of grupos) {
     const metodos = {};

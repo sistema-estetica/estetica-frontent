@@ -115,7 +115,7 @@ function blocoAssinatura(doc, {
 export function desenharTermo(doc, pedido) {
   let y = MARGEM_TOPO;
   let totalPaginas = 1;
-  const continuacao = `Procedi · ${tituloDaContinuacao(pedido.tituloOriginal)} (continuação)`;
+  const continuacao = `Esteli · ${tituloDaContinuacao(pedido.tituloOriginal)} (continuação)`;
 
   const garantirEspaco = (alturaNecessaria) => {
     if (y + alturaNecessaria <= LIMITE_Y) return;
@@ -134,7 +134,7 @@ export function desenharTermo(doc, pedido) {
   const nomeClinicaTopo =
     String(pedido.clinicaNome || "").trim() ||
     String(pedido.linhaClinica || "").trim() ||
-    "Procedi";
+    "Esteli";
   const subtituloClinicaTopo = String(
     pedido.clinicaNome ? pedido.clinicaSubtitulo || "" : "",
   ).trim();
@@ -386,7 +386,7 @@ export function desenharTermo(doc, pedido) {
     estilo(doc, { peso: "italic", tamanho: 7.8, cor: PALETA_PDF.inkMuted });
     escreverLinha(
       doc,
-      "Procedi · Termo de Consentimento Informado",
+      "Esteli · Termo de Consentimento Informado",
       MARGEM_X,
       A4_ALTURA - 8,
     );

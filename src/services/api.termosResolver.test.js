@@ -68,4 +68,16 @@ describe('termosApi.resolver e atendimentoId', () => {
       expect(consulta(u).get('pacienteId')).toBe(PAC);
     }
   });
+
+  it('filtra catalogoIds e planejamentoItemIds em par pelo mesmo índice sem desalinhar', async () => {
+    await termosApi.resolver({
+      pacienteId: PAC,
+      catalogoIds: [null, CAT_A, '', undefined, CAT_B],
+      planejamentoItemIds: ['item-descartado', 'item-a', 'item-vazio', 'item-undef', ''],
+    });
+    expect(urls).toHaveLength(1);
+    const q = consulta(urls[0]);
+    expect(q.getAll('catalogoProcedimentoSaudeIds')).toEqual([CAT_A, CAT_B]);
+    expect(q.get('planejamentoItemIds')).toBe('item-a,null');
+  });
 });

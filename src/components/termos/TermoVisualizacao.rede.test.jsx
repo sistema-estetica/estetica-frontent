@@ -10,7 +10,7 @@ function linhas(container) {
 }
 
 describe("TermoVisualizacao: rede de caracterizacao", () => {
-  it("estrutura: article, cabecalho com tres linhas, titulo em h1, sem rodape sem filho", () => {
+  it("estrutura: article, cabecalho sem linhas vazias quando sem dados, titulo em h1, sem rodape sem filho", () => {
     const { container } = render(<TermoVisualizacao />);
     expect(container.querySelectorAll("article")).toHaveLength(1);
     expect(container.querySelectorAll("header")).toHaveLength(1);
@@ -19,16 +19,12 @@ describe("TermoVisualizacao: rede de caracterizacao", () => {
       "Termo de Consentimento LGPD",
     );
     expect(container.querySelectorAll("header svg")).toHaveLength(1);
-    expect(linhas(container)).toEqual([
-      "CLÍNICA:[Nome da Clínica] — [Endereço da Clínica] — Contato: [Telefone da Clínica]",
-      "PROFISSIONAL:[Nome do Profissional] — Registro/CPF: [CPF/CRM do Profissional]",
-      "PACIENTE:[Nome do Paciente] — CPF: [CPF do Paciente] — Contato: [Telefone do Paciente]",
-    ]);
+    expect(linhas(container)).toEqual([]);
     expect(
       [...container.querySelectorAll("header p > span")].map(
         (s) => s.textContent,
       ),
-    ).toEqual(["CLÍNICA:", "PROFISSIONAL:", "PACIENTE:"]);
+    ).toEqual([]);
   });
 
   it("com todos os dados, monta as tres linhas com separador e aparar espacos", () => {
@@ -50,7 +46,7 @@ describe("TermoVisualizacao: rede de caracterizacao", () => {
     ]);
   });
 
-  it("campos em branco, nulos ou numericos: branco cai na reserva, numero vira texto", () => {
+  it("campos em branco ou nulos sao omitidos sem colchetes e numero vira texto", () => {
     const { container } = render(
       <TermoVisualizacao
         titulo=""
@@ -63,9 +59,9 @@ describe("TermoVisualizacao: rede de caracterizacao", () => {
       "Termo de Consentimento LGPD",
     );
     expect(linhas(container)).toEqual([
-      "CLÍNICA:[Nome da Clínica] — [Endereço da Clínica] — Contato: 1133",
+      "CLÍNICA:Contato: 1133",
       "PROFISSIONAL:42 — Registro/CPF: CRM-2",
-      "PACIENTE:Ana Completa — CPF: 7 — Contato: [Telefone do Paciente]",
+      "PACIENTE:Ana Completa — CPF: 7",
     ]);
   });
 

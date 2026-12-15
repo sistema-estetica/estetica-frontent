@@ -49,7 +49,7 @@ describe('PreviaAcessoContext', () => {
     act(() => capt.api.entrar(pessoa));
     const faixa = screen.getByRole('status');
     expect(document.body.contains(faixa)).toBe(true);
-    expect(faixa.textContent).toContain('Prévia. É assim que Ana Souza (Recepção) vê o Procedi. Nada aqui muda o acesso dela.');
+    expect(faixa.textContent).toContain('Prévia. É assim que Ana Souza (Recepção) vê o Esteli. Nada aqui muda o acesso dela.');
     expect(faixa.className).toContain('bottom-[var(--bottom-nav-h)]');
     expect(capt.api.ativa).toBe(true);
     expect(capt.api.nome).toBe('Ana Souza');

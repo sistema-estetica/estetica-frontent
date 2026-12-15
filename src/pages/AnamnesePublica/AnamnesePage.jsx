@@ -13,6 +13,7 @@ import { AnamneseDocumentoView } from '../../components/anamnese/AnamneseDocumen
 import { aplicarMudancaResposta, collectPerguntaIdsVisiveis, perguntaFilhaVisivel } from '../../components/anamnese/anamneseCondicional.js';
 import { searchCatalogoPublico } from '../../components/anamnese/anamneseCatalogoSearch.js';
 import { FUSO_PADRAO, formatarDataCalendario, formatarInstante } from '../../utils/datasClinica';
+import { replaceTermVariables } from '../../utils/replaceTermVariables';
 import { resolveApiUrl } from '../../config/apiEnv';
 import { QuadroDaAssinatura } from '../PublicSignature/assinaturaPublicaCaptura.jsx';
 import { possuiTracoValido } from '../PublicSignature/assinaturaPublicaHelpers.js';
@@ -602,7 +603,24 @@ export function AnamnesePage() {
     const agoraMs = Date.now();
     const dataPreenchimento = formatarInstante(agoraMs, fusoPublico, 'data');
     const horaPreenchimento = formatarInstante(agoraMs, fusoPublico, { hour: '2-digit', minute: '2-digit' });
-    const textoDeclaracao = declaracaoDaFicha(modelo);
+    const textoDeclaracao = replaceTermVariables(
+      declaracaoDaFicha(modelo),
+      {
+        pac: {
+          nome: lookupData?.pacienteNome,
+          cpf: somenteDigitos(cpf),
+        },
+        clinica: {
+          nome: lookupData?.clinicaNome,
+          endereco: lookupData?.clinicaEndereco,
+          telefone: lookupData?.clinicaTelefone,
+        },
+        prof: {
+          nome: lookupData?.profissionalNome,
+        },
+      },
+      { preservarHtml: true, omitirVazios: true },
+    );
     const rotuloConfirmar = modoConfirmacao ? 'Confirmar e assinar' : 'Confirmar e Enviar Anamnese';
     return (
       <Moldura>

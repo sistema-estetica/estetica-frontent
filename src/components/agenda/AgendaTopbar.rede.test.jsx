@@ -44,9 +44,9 @@ describe("AgendaTopbar: rede", () => {
     const { container } = render(
       <AgendaTopbar viewMode="grid" onChangeViewMode={() => {}} />,
     );
-    expect(container.innerHTML.length).toBe(2361);
-    expect(sha(container.innerHTML)).toBe("6eff0ee96ff5");
-    expect(screen.getByText("Procedi")).toBeTruthy();
+    expect(container.innerHTML.length).toBe(2360);
+    expect(sha(container.innerHTML)).toBe("1427bfe3b721");
+    expect(screen.getByText("Esteli")).toBeTruthy();
     expect(screen.getByText("09:00")).toBeTruthy();
   });
 

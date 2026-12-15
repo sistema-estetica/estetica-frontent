@@ -2751,6 +2751,7 @@ const METODOS = {
     "alterarItem",
     "alterarObservacaoExecucao",
     "anotarFoto",
+    "avaliacoesPorPaciente",
     "buscarMapa",
     "detalhe",
     "encerrar",

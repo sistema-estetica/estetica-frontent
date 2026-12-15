@@ -118,6 +118,8 @@ export function Step5Finalization({
   nomeProcedimento = '',
   observacoesProcedimento = '',
   queixa = '',
+  expectativas = '',
+  observacoesAvaliacao = '',
   alertasAnamnese = [],
   alertasAlergia = [],
   profissionalAssinaturaDataUrl = '',
@@ -317,10 +319,10 @@ export function Step5Finalization({
       doc.setFontSize(10);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(...teal);
-      doc.text('P', margin + 4.5, 13.5);
+      doc.text('E', margin + 4.5, 13.5);
       doc.setFontSize(12);
       doc.setTextColor(255, 255, 255);
-      doc.text('Procedi', margin + 15, 11);
+      doc.text('ESTELI', margin + 15, 11, { charSpace: 0.6 });
       doc.setFontSize(8);
       doc.setFont('helvetica', 'normal');
       doc.text('Sistema de Gestão Clínica', margin + 15, 16);
@@ -358,9 +360,22 @@ export function Step5Finalization({
         drawLine();
       }
 
-      if (queixa) {
-        drawLabel('Queixa do Paciente');
-        drawSubtext(queixa);
+      const queixaLimpa = typeof queixa === 'string' ? queixa.trim() : '';
+      const expectativasLimpa = typeof expectativas === 'string' ? expectativas.trim() : '';
+      const obsAvaliacaoLimpa = typeof observacoesAvaliacao === 'string' ? observacoesAvaliacao.trim() : '';
+      if (queixaLimpa || expectativasLimpa || obsAvaliacaoLimpa) {
+        if (queixaLimpa) {
+          drawLabel('Queixa do Paciente');
+          drawSubtext(queixaLimpa);
+        }
+        if (expectativasLimpa) {
+          drawLabel('Expectativas do Paciente');
+          drawSubtext(expectativasLimpa);
+        }
+        if (obsAvaliacaoLimpa) {
+          drawLabel('Observações da Avaliação');
+          drawSubtext(obsAvaliacaoLimpa);
+        }
         drawLine();
       }
 
@@ -551,7 +566,7 @@ export function Step5Finalization({
         doc.setFontSize(7);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(...gray);
-        doc.text('Documento gerado automaticamente pelo sistema Procedi — Registro Clínico Interno', margin, pageH - 5);
+        doc.text('Documento gerado automaticamente pelo sistema Esteli — Registro Clínico Interno', margin, pageH - 5);
         doc.text(`Página ${p} de ${totalPages}`, pageW - margin, pageH - 5, { align: 'right' });
       }
 
@@ -589,7 +604,7 @@ export function Step5Finalization({
           <div className="flex items-center justify-between border-b border-[#f1f5f9] pb-3">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">
-                Procedi — Sistema de Gestão Clínica
+                Esteli — Sistema de Gestão Clínica
               </div>
               <div className="mt-0.5 text-[11px] text-[#94a3b8]">Gerado em {formatTs(Date.now(), fuso)}</div>
             </div>
@@ -659,15 +674,43 @@ export function Step5Finalization({
             </>
           ) : null}
 
-          {queixa ? (
+          {(queixa && String(queixa).trim()) ||
+          (expectativas && String(expectativas).trim()) ||
+          (observacoesAvaliacao && String(observacoesAvaliacao).trim()) ? (
             <>
               <div className="flex items-start gap-4 py-1">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f0fdfa]">
                   <BookOpen className="h-4 w-4 text-[#00a88e]" strokeWidth={2} />
                 </div>
-                <div>
-                  <div className="text-[12px] font-bold uppercase tracking-widest text-[#94a3b8]">Queixa</div>
-                  <div className="text-[13px] leading-relaxed text-[#475569]">{queixa}</div>
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  {queixa && String(queixa).trim() ? (
+                    <div>
+                      <div className="text-[12px] font-bold uppercase tracking-widest text-[#94a3b8]">Queixa</div>
+                      <div className="text-[13px] leading-relaxed text-[#475569] whitespace-pre-line">
+                        {String(queixa).trim()}
+                      </div>
+                    </div>
+                  ) : null}
+                  {expectativas && String(expectativas).trim() ? (
+                    <div>
+                      <div className="text-[12px] font-bold uppercase tracking-widest text-[#94a3b8]">
+                        Expectativas
+                      </div>
+                      <div className="text-[13px] leading-relaxed text-[#475569] whitespace-pre-line">
+                        {String(expectativas).trim()}
+                      </div>
+                    </div>
+                  ) : null}
+                  {observacoesAvaliacao && String(observacoesAvaliacao).trim() ? (
+                    <div>
+                      <div className="text-[12px] font-bold uppercase tracking-widest text-[#94a3b8]">
+                        Observações da Avaliação
+                      </div>
+                      <div className="text-[13px] leading-relaxed text-[#475569] whitespace-pre-line">
+                        {String(observacoesAvaliacao).trim()}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               </div>
               <div className="border-b border-[#f1f5f9]" />
@@ -842,7 +885,7 @@ export function Step5Finalization({
 
           <div className="pt-1 text-center">
             <div className="text-[10px] text-[#94a3b8]">
-              Documento gerado pelo sistema Procedi — válido como registro clínico interno
+              Documento gerado pelo sistema Esteli — válido como registro clínico interno
             </div>
           </div>
         </div>

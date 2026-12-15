@@ -29,7 +29,7 @@ describe("index.html (rede, original)", () => {
       { name: "google", content: "notranslate" },
       { name: "theme-color", content: "#14B8A6" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "Procedi" },
+      { name: "apple-mobile-web-app-title", content: "Esteli" },
       { name: "viewport", content: "width=device-width, initial-scale=1.0" },
     ]);
   });
@@ -63,15 +63,16 @@ describe("index.html (rede, original)", () => {
     expect(links[4].href).toContain("Bricolage+Grotesque");
     expect(links[4].href).toContain("Inter");
     expect(links[4].href).toContain("Sora");
-    expect(links[4].href).toContain("Marcellus"); // marca Esteli na imagem baixada da galeria
     expect(links[4].href.length).toBe(213);
+    expect(links[4].href).toContain("Marcellus"); // marca Esteli na imagem baixada da galeria
+    expect(links[4].href).toContain("Cormorant+Garamond");
     expect(impressao(links[4].href)).toBe(
-      "54d0297b0a01f0b68aecb1def7c0b1ece8dc3ee3",
+      "843673d82fa3e192bca6a92f0486cdc1894cbc2c",
     );
   });
 
   it("title", () => {
-    expect(doc.title).toBe("procedi-app");
+    expect(doc.title).toBe("Esteli");
     expect(doc.head.querySelectorAll("title")).toHaveLength(1);
   });
 

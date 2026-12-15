@@ -34,7 +34,7 @@ export default function PreviaAcessoView({ nome, perfil, codigos = [], catalogo 
     <div className="box" data-testid="previa-acesso">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 style={{ margin: 0 }}>O Procedi de {nome}</h3>
+          <h3 style={{ margin: 0 }}>O Esteli de {nome}</h3>
           <p className="m-0 text-xs text-slate-500">
             {perfil} · {profileFunctionCount(modulos.ids, catalogo)} de {total} funções. Nada aqui muda o acesso da pessoa.
           </p>

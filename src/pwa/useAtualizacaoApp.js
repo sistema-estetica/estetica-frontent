@@ -96,7 +96,7 @@ export function useAtualizacaoApp(chave) {
       const marca = lerMarca()
       if (marca) apagarMarca()
       if (!reg.waiting) {
-        if (marca) toast.success('Procedi atualizado')
+        if (marca) toast.success('Esteli atualizado')
       } else if (!marca) {
         if (ehRotaConsulta(location.pathname)) setAguardaSaida(true)
         else tentarSozinho(true)

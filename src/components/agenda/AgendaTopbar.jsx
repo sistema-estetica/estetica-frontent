@@ -73,13 +73,13 @@ function NowPill() {
 }
 
 export function AgendaTopbar({
-  clinicaNome = 'Procedi',
+  clinicaNome = 'Esteli',
   profissionalNome = '',
   viewMode,
   onChangeViewMode,
   onSyncWeekFromSelection,
 }) {
-  const crumbClinica = String(clinicaNome || 'Procedi').trim() || 'Procedi';
+  const crumbClinica = String(clinicaNome || 'Esteli').trim() || 'Esteli';
   const crumbProf = String(profissionalNome || '').trim();
   const crumbText = [crumbClinica, crumbProf].filter(Boolean).join(' · ');
 

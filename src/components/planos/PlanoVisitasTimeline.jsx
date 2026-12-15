@@ -24,6 +24,7 @@ import { PlanoItemCard } from './PlanoItemCard.jsx';
 import { calcularFaixaFotos } from './faixaFotosVisita.js';
 import { isItemFinalizado } from '../../utils/planejamentoStatusUi.js';
 import { isSessaoRetorno } from '../../utils/planejamentoSessoes.js';
+import { indexarAvaliacoesPorChave, resolverAvaliacaoPorChave } from '../../utils/planoGaleriaResolver.js';
 
 const STATUS_SESSAO_IGNORADO_TIMELINE = new Set(['cancelado', 'reagendado', 'nao_compareceu', 'faltou']);
 const STATUS_PF_CANCELADO = new Set(['cancelado', 'reagendado', 'nao_compareceu', 'faltou']);
@@ -474,6 +475,7 @@ export function PlanoVisitasTimeline({
   pacienteId,
   fotosDoPlano = [],
   fotosPorPlanejamentoItemId = {},
+  avaliacoes = [],
   canCrud = true,
   canBaixa = true,
   canReagendar = true,
@@ -901,10 +903,38 @@ export function PlanoVisitasTimeline({
       evalGroup.avaliacaoFotoKeys.add(fKey);
     });
 
+    const indiceAvaliacoes = indexarAvaliacoesPorChave(avaliacoes);
+    const resolverAvaliacaoDaVisita = (v) => {
+      let av = resolverAvaliacaoPorChave(indiceAvaliacoes, {
+        atendimentoId: v.atendimentoId,
+        agendaId: v.agendaId,
+      });
+      if (!av && v.atendimentoIds instanceof Set) {
+        for (const atId of v.atendimentoIds) {
+          av = resolverAvaliacaoPorChave(indiceAvaliacoes, { atendimentoId: atId });
+          if (av) break;
+        }
+      }
+      if (!av && v.agendaIds instanceof Set) {
+        for (const agId of v.agendaIds) {
+          av = resolverAvaliacaoPorChave(indiceAvaliacoes, { agendaId: agId });
+          if (av) break;
+        }
+      }
+      if (!av && v.isAvaliacaoVisita && (plano?.atendimentoId || plano?.agendaId)) {
+        av = resolverAvaliacaoPorChave(indiceAvaliacoes, {
+          atendimentoId: plano?.atendimentoId,
+          agendaId: plano?.agendaId,
+        });
+      }
+      return av;
+    };
+
     const visitas = Array.from(gruposPorData.values())
       .map((v) => ({
         ...v,
         observacoes: Array.from(v.observacoesSet),
+        avaliacao: resolverAvaliacaoDaVisita(v),
         isRetornoVisita: !v.isAvaliacaoVisita && v.temRetorno && !v.temProcedimento,
       }))
       .sort((a, b) => {
@@ -917,7 +947,7 @@ export function PlanoVisitasTimeline({
         return String(a.key || '').localeCompare(String(b.key || ''));
       });
     return { poolSemData: semData, visitasAgrupadas: visitas };
-  }, [itens, fotosDoPlano, fotosPorPlanejamentoItemId, plano, fuso, hojeIso, procedimentosFeitos]);
+  }, [itens, fotosDoPlano, fotosPorPlanejamentoItemId, plano, fuso, hojeIso, procedimentosFeitos, avaliacoes]);
 
   const temVisitaAvaliacao = useMemo(
     () => visitasAgrupadas.some((v) => v.isAvaliacaoVisita),
@@ -1153,6 +1183,45 @@ export function PlanoVisitasTimeline({
                         })}
                       </div>
                     )}
+
+                    {/* DESCRIÇÃO DA AVALIAÇÃO (QUEIXA, EXPECTATIVAS, OBSERVAÇÕES) */}
+                    {visita.avaliacao &&
+                      (visita.avaliacao.queixa ||
+                        visita.avaliacao.expectativas ||
+                        visita.avaliacao.observacoesAvaliacao) && (
+                        <div className="p-2.5 rounded-lg bg-teal-50/40 border border-teal-100/80 space-y-2">
+                          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#00a88e]">
+                            <FileText className="w-3.5 h-3.5 shrink-0" />
+                            <span>Avaliação Clínica</span>
+                          </div>
+                          <div className="space-y-1.5">
+                            {visita.avaliacao.queixa && (
+                              <div>
+                                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                  Queixa
+                                </div>
+                                <TextoObservacaoExpansivel texto={visita.avaliacao.queixa} />
+                              </div>
+                            )}
+                            {visita.avaliacao.expectativas && (
+                              <div>
+                                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                  Expectativas
+                                </div>
+                                <TextoObservacaoExpansivel texto={visita.avaliacao.expectativas} />
+                              </div>
+                            )}
+                            {visita.avaliacao.observacoesAvaliacao && (
+                              <div>
+                                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                  Observações da avaliação
+                                </div>
+                                <TextoObservacaoExpansivel texto={visita.avaliacao.observacoesAvaliacao} />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
 
                     {/* DESCRIÇÃO CLÍNICA DA VISITA (UNIFICADA POR ATENDIMENTO) */}
                     {visita.observacoes?.length > 0 && (

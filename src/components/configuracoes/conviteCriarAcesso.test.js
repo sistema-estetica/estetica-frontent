@@ -14,7 +14,7 @@ vi.mock("../../services/api", async (importOriginal) => ({
 import { criarAcessoConvite } from "./criarAcessoConvite";
 
 const TEXTO_APROVADO =
-  "Não foi possível concluir o convite, e este e-mail ficou reservado. Peça ao suporte do Procedi para liberá-lo antes de tentar de novo.";
+  "Não foi possível concluir o convite, e este e-mail ficou reservado. Peça ao suporte do Esteli para liberá-lo antes de tentar de novo.";
 const dados = {
   nome: "Dra. Ana Silva",
   email: "ana.silva@clinica.com",

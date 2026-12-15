@@ -1166,6 +1166,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   pacienteNome,
   procedimentosFeitos,
   galeriaFotosInicial = EMPTY_ARRAY,
+  avaliacoes = EMPTY_ARRAY,
   onAgendarItem,
   onAgendarRetornoItem,
   onReagendarItem,
@@ -2933,6 +2934,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
             pacienteId={pacienteId}
             fotosDoPlano={fotosPorPlanoId[String(planoAtivo?.id)] || []}
             fotosPorPlanejamentoItemId={fotosPorPlanejamentoItemId}
+            avaliacoes={avaliacoes}
             canCrud={canCrud}
             canBaixa={canBaixa}
             canReagendar={canReagendar}
@@ -3324,6 +3326,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
                         pacienteId={pacienteId}
                         fotosDoPlano={fotosPlano}
                         fotosPorPlanejamentoItemId={fotosPorPlanejamentoItemId}
+                        avaliacoes={avaliacoes}
                         canCrud={canCrud}
                         canBaixa={canBaixa}
                         canReagendar={canReagendar}
