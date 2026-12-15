@@ -8,6 +8,7 @@ export const SLUG_DA_SECAO = {
   'agenda-feriados': 'feriados',
   'agenda-templates': 'mensagens',
   procedimentos: 'procedimentos',
+  'protocolos-orientacoes': 'protocolos-orientacoes',
   termos: 'termos',
   'metodos-assinatura': 'metodos-de-assinatura',
   fichas: 'fichas',

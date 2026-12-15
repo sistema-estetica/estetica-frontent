@@ -4943,6 +4943,15 @@ function AppRefactoredInner({ onCanalAvisos }) {
           setConsultaModule(null);
           abrirAgendaRetornoClinica(paciente);
           resetJourney();
+          if (resultado?.orientacaoEnvio) {
+            setOrientacoesEnvioModal({
+              open: true,
+              envio: resultado.orientacaoEnvio,
+              pacienteNome: paciente?.nome || '',
+              pacienteId: paciente?.id ?? null,
+              pacienteCpf: sCpf,
+            });
+          }
           return;
         }
         if (escolha === 'analisar') {
@@ -4952,6 +4961,15 @@ function AppRefactoredInner({ onCanalAvisos }) {
             abaDestino: 'planos',
             refreshFalhaNaoBloqueia: true,
           });
+          if (resultado?.orientacaoEnvio) {
+            setOrientacoesEnvioModal({
+              open: true,
+              envio: resultado.orientacaoEnvio,
+              pacienteNome: paciente?.nome || '',
+              pacienteId: paciente?.id ?? null,
+              pacienteCpf: sCpf,
+            });
+          }
           return;
         }
       }
@@ -4962,6 +4980,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
           open: true,
           envio: resultado.orientacaoEnvio,
           pacienteNome: paciente?.nome || '',
+          pacienteId: paciente?.id ?? null,
+          pacienteCpf: sCpf,
         });
       }
     },
@@ -6716,7 +6736,17 @@ function AppRefactoredInner({ onCanalAvisos }) {
         open={orientacoesEnvioModal.open}
         envio={orientacoesEnvioModal.envio}
         pacienteNome={orientacoesEnvioModal.pacienteNome}
-        onClose={() => setOrientacoesEnvioModal({ open: false, envio: null, pacienteNome: '' })}
+        onClose={() => setOrientacoesEnvioModal({ open: false, envio: null, pacienteNome: '', pacienteId: null, pacienteCpf: '' })}
+        onIrParaProntuario={() => {
+          const pid = orientacoesEnvioModal.pacienteId ?? pacienteAtual?.id ?? null;
+          const pcpf = orientacoesEnvioModal.pacienteCpf || selectedPatientCpf || pacienteAtual?.cpf || '';
+          setOrientacoesEnvioModal({ open: false, envio: null, pacienteNome: '', pacienteId: null, pacienteCpf: '' });
+          if (pid != null) {
+            navigate(caminhos.paciente(pid, 'prontuario'), { flushSync: true });
+          } else if (pcpf) {
+            navigate(caminhoPerfilPorCpf(pcpf, 'prontuario'), { flushSync: true });
+          }
+        }}
         toast={toast}
       />
 
