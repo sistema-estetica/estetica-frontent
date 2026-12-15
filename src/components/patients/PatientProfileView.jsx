@@ -14,6 +14,7 @@ import {
   pacienteAlertasManuaisApi,
   pacientesGaleriaApi,
   notasApi,
+  orientacoesEnvioApi,
   procedimentosApi,
   termoAssinaturaApi,
   getApiErrorDetail,
@@ -26,7 +27,7 @@ import { Navigate } from 'react-router';
 import { useToast } from '../../contexts/useToast.js';
 import { mapBackendPatient, mergePacienteDtoWithEditing, proximoAgendamentoEhFuturo } from '../../utils/patientMapping';
 import { useAviso } from '../../contexts/useAviso.js';
-import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
+import { AVISO, PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 import {
   buscarProximoAgendamentoDoPaciente,
   fetchNextAppointmentIsoForPaciente,
@@ -115,6 +116,10 @@ import { buildGroupedChips } from './alertaGrouping.js';
 import { calcSessoesPlano } from '../../utils/planejamentoProfileMetrics.js';
 import { AlertasClinicosPanel, AlertasGroupCards } from './AlertasClinicosPanel.jsx';
 import { DocumentosAssinadosTab } from './documentos/DocumentosAssinadosTab.jsx';
+import { OrientacaoEnvioCard } from './OrientacaoEnvioCard.jsx';
+import { OrientacaoProvaModal } from './OrientacaoProvaModal.jsx';
+import { OrientacaoRetificarModal } from './OrientacaoRetificarModal.jsx';
+import { cpfTemOnzeDigitos } from '../consulta/orientacoesResumo.js';
 import { AbasDoPerfil } from './AbasDoPerfil.jsx';
 import { DynamicQuestion } from '../anamnese/DynamicQuestion.jsx';
 import { mapGetToState as mapPerfilClinicoResponseToState } from '../../hooks/usePerfilClinico';
@@ -1040,6 +1045,87 @@ export function PatientProfileView({
   const geracaoDocumentosRef = useRef(0);
   const geracaoProximoRef = useRef(0);
   const geracaoGaleriaRef = useRef(0);
+  const geracaoOrientacoesRef = useRef(0);
+  const [orientacoesEnvios, setOrientacoesEnvios] = useState([]);
+  const [provaOrientacaoModal, setProvaOrientacaoModal] = useState(null);
+  const [retificarOrientacaoModal, setRetificarOrientacaoModal] = useState(null);
+  const [reenviandoOrientacaoId, setReenviandoOrientacaoId] = useState(null);
+  const [salvandoRetificacao, setSalvandoRetificacao] = useState(false);
+
+  const carregarOrientacoesEnvios = useCallback(async (pacienteIdAlvo) => {
+    const geracao = ++geracaoOrientacoesRef.current;
+    if (!pacienteIdAlvo || typeof orientacoesEnvioApi?.porPaciente !== 'function') {
+      setOrientacoesEnvios([]);
+      return;
+    }
+    try {
+      const lista = await orientacoesEnvioApi.porPaciente(pacienteIdAlvo);
+      if (geracao !== geracaoOrientacoesRef.current || pacienteAbertoIdRef.current !== pacienteIdAlvo) {
+        return;
+      }
+      setOrientacoesEnvios(Array.isArray(lista) ? lista : []);
+    } catch {
+      if (geracao !== geracaoOrientacoesRef.current || pacienteAbertoIdRef.current !== pacienteIdAlvo) {
+        return;
+      }
+      setOrientacoesEnvios([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    const id = selectedPatient?.id ?? null;
+    setOrientacoesEnvios([]);
+    setProvaOrientacaoModal(null);
+    setRetificarOrientacaoModal(null);
+    if (!id) return;
+    carregarOrientacoesEnvios(id);
+  }, [selectedPatient?.id, carregarOrientacoesEnvios]);
+
+  const handleReenviarOrientacao = useCallback(
+    async (envio) => {
+      if (!envio?.orientacaoEnvioId) return envio;
+      setReenviandoOrientacaoId(envio.orientacaoEnvioId);
+      try {
+        const atualizado = await orientacoesEnvioApi.reenviar(envio.orientacaoEnvioId);
+        const id = pacienteAbertoIdRef.current;
+        if (id) await carregarOrientacoesEnvios(id);
+        return atualizado || envio;
+      } catch (e) {
+        toast.error(getApiErrorDetail(e) || 'Não foi possível reenviar as orientações.');
+        return null;
+      } finally {
+        setReenviandoOrientacaoId(null);
+      }
+    },
+    [carregarOrientacoesEnvios, toast],
+  );
+
+  const handleConfirmarRetificacao = useCallback(
+    async (blocos) => {
+      const id = selectedPatient?.id;
+      if (!id || !Array.isArray(blocos) || blocos.length === 0) return;
+      setSalvandoRetificacao(true);
+      try {
+        const origem = retificarOrientacaoModal;
+        await orientacoesEnvioApi.criar({
+          pacienteId: id,
+          atendimentoId: origem?.atendimentoId ?? null,
+          procedimentoFeitoIds: Array.isArray(origem?.procedimentoFeitoIds)
+            ? origem.procedimentoFeitoIds
+            : [],
+          blocos,
+        });
+        setRetificarOrientacaoModal(null);
+        toast.success('Nova versão de orientações gerada com sucesso.');
+        await carregarOrientacoesEnvios(id);
+      } catch (e) {
+        toast.error(getApiErrorDetail(e) || 'Não foi possível retificar as orientações.');
+      } finally {
+        setSalvandoRetificacao(false);
+      }
+    },
+    [selectedPatient?.id, retificarOrientacaoModal, carregarOrientacoesEnvios, toast],
+  );
   /** Paciente aberto agora: resposta de rebusca por aviso de outro paciente é descartada. */
   const pacienteAbertoIdRef = useRef(selectedPatient?.id ?? null);
   useEffect(() => {
@@ -1214,9 +1300,20 @@ export function PatientProfileView({
   useAviso(PREFIXO_AVISO.ATENDIMENTO, recarregarDetalhePorAvisoSemRecarregar, { debounceMs: DEBOUNCE_AVISO_PERFIL_MS });
   useAviso(PREFIXO_AVISO.GALERIA, recarregarGaleriaPorAviso, { debounceMs: DEBOUNCE_AVISO_PERFIL_MS });
   useAviso(PREFIXO_AVISO.TERMOS, recarregarDocumentosPorAviso, { debounceMs: DEBOUNCE_AVISO_PERFIL_MS });
-  // Aviso PACIENTE (criado/editado): só o do paciente aberto. O detalhe rebuscado vai para o catálogo e a lista
-  // (mergePatientById), de onde o cabeçalho lê.
-  useAviso(PREFIXO_AVISO.PACIENTE, recarregarDetalhePorAvisoSemRecarregar, {
+  // Aviso PACIENTE: `PACIENTE.ORIENTACAO_ALTERADA` recarrega SOMENTE `orientacoesEnvios` (sem tempestade);
+  // demais avisos (criado/editado) recarregam o detalhe do paciente aberto.
+  const handleAvisoPacientePerfil = useCallback(
+    (msg) => {
+      if (msg?.tipo === 'recarregar') return undefined;
+      if (msg?.tipo === 'aviso' && msg?.aviso?.tipo === AVISO.PACIENTE.ORIENTACAO_ALTERADA) {
+        const id = pacienteAbertoIdRef.current;
+        return id ? carregarOrientacoesEnvios(id) : undefined;
+      }
+      return recarregarDetalhePorAviso();
+    },
+    [carregarOrientacoesEnvios, recarregarDetalhePorAviso],
+  );
+  useAviso(PREFIXO_AVISO.PACIENTE, handleAvisoPacientePerfil, {
     registroId: selectedPatient?.id ?? null,
     debounceMs: DEBOUNCE_AVISO_PERFIL_MS,
   });
@@ -2283,6 +2380,33 @@ export function PatientProfileView({
                         )}
                       </>
                     ))}
+
+                  {orientacoesEnvios.length > 0 ? (
+                    <div className="mt-6 space-y-3 border-t border-[#e2e8f0] pt-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="flex items-center gap-2 text-[14px] font-bold text-[#0f172a]">
+                          <Sparkles className="h-4 w-4 text-[#00a88e]" strokeWidth={2.2} aria-hidden />
+                          Orientações Pós-Procedimento ({orientacoesEnvios.length})
+                        </h4>
+                      </div>
+                      <div className="space-y-3">
+                        {orientacoesEnvios.map((envio) => (
+                          <OrientacaoEnvioCard
+                            key={envio.orientacaoEnvioId || envio.tokenLink}
+                            envio={envio}
+                            pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
+                            semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
+                            fuso={fuso}
+                            onVerProva={setProvaOrientacaoModal}
+                            onReenviar={handleReenviarOrientacao}
+                            onRetificar={setRetificarOrientacaoModal}
+                            reenviando={reenviandoOrientacaoId === envio.orientacaoEnvioId}
+                            toast={toast}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               )}
 
@@ -2347,9 +2471,32 @@ export function PatientProfileView({
                     paciente={selectedPatient}
                     clinicaInfo={clinicaInfo}
                     perfilInfo={perfilInfo}
+                    orientacoesEnvios={orientacoesEnvios}
+                    semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
+                    onVerProvaOrientacao={setProvaOrientacaoModal}
+                    onReenviarOrientacao={handleReenviarOrientacao}
+                    onRetificarOrientacao={setRetificarOrientacaoModal}
+                    reenviandoOrientacaoId={reenviandoOrientacaoId}
+                    toast={toast}
                   />
                 </div>
               ) : null}
+              <OrientacaoProvaModal
+                open={Boolean(provaOrientacaoModal)}
+                envio={provaOrientacaoModal}
+                pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
+                fuso={fuso}
+                onClose={() => setProvaOrientacaoModal(null)}
+                toast={toast}
+              />
+              <OrientacaoRetificarModal
+                open={Boolean(retificarOrientacaoModal)}
+                blocosIniciais={retificarOrientacaoModal?.snapshot?.blocos}
+                pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
+                salvando={salvandoRetificacao}
+                onClose={() => setRetificarOrientacaoModal(null)}
+                onConfirmar={handleConfirmarRetificacao}
+              />
               </div>
             </div>
           </div>
