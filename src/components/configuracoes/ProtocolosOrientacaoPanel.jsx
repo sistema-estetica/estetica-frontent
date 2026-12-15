@@ -6,17 +6,18 @@ import {
   protocolosOrientacaoApi,
 } from '../../services/api.js';
 import { useToast } from '../../contexts/useToast.js';
-import { useOrg } from '../../contexts/OrgContext.jsx';
+import { usePapel } from '../../hooks/usePapel.js';
 import { PERMISSOES } from '../../constants/permissoes.js';
 import { ConfigFormSectionsSkeleton } from '../shared/ConfigPanelSkeletons';
 import { BarraSalvarConfig } from './BarraSalvarConfig.jsx';
 
 function normalizarCatalogoItem(item) {
+  const proc = item?.procedimento || {};
   const id = String(
-    item?.catalogoProcedimentoSaudeId ?? item?.catalogoProcedimentoId ?? item?.id ?? '',
+    item?.catalogoProcedimentoSaudeId ?? item?.id ?? proc?.id ?? '',
   ).trim();
   const nome = String(
-    item?.nomeProcedimento ?? item?.procedimentoNome ?? item?.nome ?? '',
+    item?.nomeProcedimento ?? item?.procedimentoNome ?? item?.nome ?? proc?.nomeProcedimento ?? proc?.nome ?? '',
   ).trim();
   if (!id || !nome) return null;
   return { id, nome };
@@ -35,10 +36,8 @@ function listasIguais(a, b) {
  */
 export function ProtocolosOrientacaoPanel() {
   const { success, error: toastError } = useToast();
-  const { temPermissao } = useOrg();
-  const podeEditar = typeof temPermissao === 'function'
-    ? temPermissao(PERMISSOES.CLINICA_CATALOGO_EDITAR)
-    : false;
+  const { hasPerm, isDono, isAdmin } = usePapel();
+  const podeEditar = Boolean(isDono || isAdmin || hasPerm?.(PERMISSOES.CLINICA_CATALOGO_EDITAR));
 
   const [loading, setLoading] = useState(true);
   const [catalogo, setCatalogo] = useState([]);
