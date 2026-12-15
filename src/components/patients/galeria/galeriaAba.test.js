@@ -12,6 +12,8 @@ import {
   passaNosFiltros,
   prepararFotos,
   rotuloDaFoto,
+  calcularQuadros,
+  proporcaoDoQuadro,
 } from './galeriaAba.js';
 
 const foto = (id, categoria, dia, extra = {}) => ({ id, categoria, dataReferencia: dia, nomeProcedimento: 'Toxina', ...extra });
@@ -23,7 +25,9 @@ describe('galeriaAba', () => {
     expect(momentoDaFoto({ categoria: 'antes', mapaOverlay: { marcacoes: [{}] } })).toBe('antes');
     expect(momentoDaFoto({ categoria: 'outro', mapaOverlay: { marcacoes: [{}] } })).toBe('mapa');
     expect(momentoDaFoto({ categoria: 'mapa' })).toBe('mapa');
-    expect(momentoDaFoto({ categoria: 'modelo' })).toBe('outro');
+    expect(momentoDaFoto({ categoria: 'modelo' })).toBe('modelo');
+    expect(momentoDaFoto({ categoria: 'produto_etiqueta' })).toBe('produto_etiqueta');
+    expect(momentoDaFoto({ categoria: 'outro' })).toBe('outro');
   });
 
   it('origem: tipo do mapa, depois avaliação, depois procedimento', () => {
@@ -32,6 +36,16 @@ describe('galeriaAba', () => {
     expect(origemDaFoto({ categoria: 'avaliacao' })).toBe('avaliacao');
     expect(origemDaFoto({ categoria: 'antes', procedimentoFeitoId: 'x' })).toBe('procedimento');
     expect(origemDaFoto({ categoria: 'outro' })).toBe('outro');
+  });
+
+  it('origem: foto comum de retorno (procedimento com origem) é retorno, não procedimento', () => {
+    expect(origemDaFoto({ categoria: 'depois', procedimentoFeitoId: 'r', procedimentoFeitoOrigemId: 'x' })).toBe('retorno');
+    expect(origemDaFoto({ categoria: 'mapa', procedimentoFeitoOrigemId: 'x', mapaOverlay: { tipoMapaCodigo: 'procedimento' } })).toBe('retorno');
+    const fotos = prepararFotos(
+      [foto('r', 'depois', '2026-11-20', { procedimentoFeitoId: 'r', procedimentoFeitoOrigemId: 'x' }), foto('p', 'antes', '2026-11-01', { procedimentoFeitoId: 'x' })],
+      'UTC',
+    );
+    expect(fotos.filter((x) => passaNosFiltros(x, { ...FILTROS_GALERIA_INICIAIS, origem: 'retorno' }, '2026-12-08')).map((x) => x.id)).toEqual(['r']);
   });
 
   it('prepara: mais recente primeiro e descarta foto sem data', () => {
@@ -109,6 +123,27 @@ describe('galeriaAba', () => {
     expect(pares).toEqual([['a1', 'd2', 'Toxina']]);
   });
 
+  it('pares: um por procedimento (o mais recente) e o mesmo par de fotos junta os nomes', () => {
+    const fotos = prepararFotos(
+      [
+        // atendimento com dois procedimentos nas mesmas fotos (mapa com os dois)
+        foto('a', 'antes', '2026-11-10', { mapaOverlay: { procedimentos: [{ nome: 'Carboxiterapia' }] } }),
+        foto('d', 'depois', '2026-11-10', { mapaOverlay: { procedimentos: [{ nome: 'Carboxiterapia' }] } }),
+        // Toxina feita de novo antes: só a mais recente vira sugestão
+        foto('a0', 'antes', '2026-08-01'),
+        foto('d0', 'depois', '2026-08-15'),
+        // outro procedimento, em outras fotos
+        foto('ab', 'antes', '2026-10-01', { nomeProcedimento: 'Bioestimulador' }),
+        foto('db', 'depois', '2026-10-20', { nomeProcedimento: 'Bioestimulador' }),
+      ],
+      'UTC',
+    );
+    expect(paresSugeridos(fotos).map((p) => [p.antes.id, p.depois.id, p.procedimento])).toEqual([
+      ['a', 'd', 'Carboxiterapia + Toxina'],
+      ['ab', 'db', 'Bioestimulador'],
+    ]);
+  });
+
   it('rótulo e limite do enquadramento', () => {
     expect(rotuloDaFoto({ momento: 'antes', dia: '2026-03-12' })).toBe('Antes · 12/03/2026');
     expect(limitarAjuste({ z: 1, x: 0.4, y: -0.4 })).toEqual({ z: 1, x: 0, y: 0 });
@@ -133,5 +168,47 @@ describe('escalaParaCobrir', () => {
     expect(escalaParaCobrir(90)).toBeCloseTo(1.25);
     expect(escalaParaCobrir(5)).toBeGreaterThan(1);
     expect(escalaParaCobrir(5)).toBeLessThan(1.2);
+  });
+});
+
+describe('calcularQuadros', () => {
+  const casos = [
+    [304, 460, 4 / 5], [374, 700, 9 / 16], [828, 330, 4 / 5], [552, 256, 9 / 16], [704, 900, 3 / 4], [1216, 600, 4 / 5], [1856, 900, 16 / 9], [988, 640, 9 / 16],
+  ];
+  it('os dois quadros cabem no palco, na proporção pedida, em qualquer tela', () => {
+    casos.forEach(([W, H, r]) => {
+      const q = calcularQuadros(W, H, r, 'lado');
+      expect(Math.abs(q.w / q.h - r)).toBeLessThan(0.02);
+      const larguraTotal = q.empilhar ? q.w : q.w * 2 + q.vao;
+      const alturaTotal = q.empilhar ? q.h * 2 + q.vao : q.h;
+      expect(larguraTotal).toBeLessThanOrEqual(W);
+      expect(alturaTotal).toBeLessThanOrEqual(H + 1);
+    });
+  });
+  it('celular em pé empilha; celular deitado e computador ficam lado a lado', () => {
+    expect(calcularQuadros(374, 700, 4 / 5, 'lado').empilhar).toBe(true);
+    expect(calcularQuadros(828, 330, 4 / 5, 'lado').empilhar).toBe(false);
+    expect(calcularQuadros(1216, 600, 4 / 5, 'lado').empilhar).toBe(false);
+  });
+  it('tablet em pé: empate entre os arranjos fica lado a lado, sem perder tamanho', () => {
+    const q = calcularQuadros(704, 900, 4 / 5, 'lado');
+    expect(q.empilhar).toBe(false);
+    expect(q.w).toBeGreaterThan(340);
+  });
+  it('deslizar usa o maior quadro que cabe', () => {
+    expect(calcularQuadros(374, 700, 4 / 5, 'cortina')).toMatchObject({ w: 374, h: 468, empilhar: false });
+    expect(calcularQuadros(1216, 600, 4 / 5, 'cortina')).toMatchObject({ w: 480, h: 600 });
+  });
+  it('sem medida não inventa tamanho', () => {
+    expect(calcularQuadros(0, 0)).toBeNull();
+  });
+});
+
+describe('proporcaoDoQuadro', () => {
+  it('segue a foto e prende os extremos', () => {
+    expect(proporcaoDoQuadro(900, 1200)).toBeCloseTo(0.75);
+    expect(proporcaoDoQuadro(900, 3000)).toBeCloseTo(9 / 16);
+    expect(proporcaoDoQuadro(3000, 900)).toBeCloseTo(16 / 9);
+    expect(proporcaoDoQuadro(0, 0)).toBeCloseTo(4 / 5);
   });
 });

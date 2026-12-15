@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarRange, Check, ChevronDown, Columns2, Download, FolderKanban, Images, MapPin, Search, Syringe, X } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CalendarRange, Check, ChevronDown, Columns2, Download, FolderKanban, Images, Layers, MapPin, Tag, Search, Syringe, X } from 'lucide-react';
 import { formatarDataCalendario } from '../../../utils/datasClinica.js';
 import { planejamentosApi } from '../../../services/api.js';
 import { PlanoFotoLightbox } from '../../planos/PlanoFotoLightbox.jsx';
@@ -50,29 +50,64 @@ function useFecharFora(aberto, ref, fechar) {
   }, [aberto, ref]);
 }
 
-/** Menu curto em pílula (Plano, Período): mostra a escolha atual; fecha ao tocar fora ou com Esc. */
-function MenuPilula({ id, icone, rotulo, rotuloCurto, ativo, opcoes, valor, onEscolher }) {
+/**
+ * Encaixa a lista do menu dentro da aba: se abrir para a direita estouraria a borda (e seria cortada), ela é
+ * puxada para a esquerda o quanto precisar; nunca passa da borda esquerda. Vale para qualquer largura de tela.
+ */
+function useEncaixeNaAba(aberto, ancoraRef, menuRef, ligado = true) {
+  const [estilo, setEstilo] = useState(undefined);
+  useLayoutEffect(() => {
+    if (!aberto || !ligado) {
+      setEstilo(undefined);
+      return undefined;
+    }
+    const medir = () => {
+      const ancora = ancoraRef.current;
+      const menu = menuRef.current;
+      if (!ancora || !menu) return;
+      const aba = (ancora.closest('[data-testid="galeria-aba"]') || document.documentElement).getBoundingClientRect();
+      const a = ancora.getBoundingClientRect();
+      const largura = Math.min(menu.offsetWidth, aba.width);
+      let dx = 0;
+      if (a.left + largura > aba.right) dx = aba.right - (a.left + largura);
+      if (a.left + dx < aba.left) dx = aba.left - a.left;
+      setEstilo({ left: Math.round(dx), right: 'auto', maxWidth: Math.floor(aba.width) });
+    };
+    medir();
+    window.addEventListener('resize', medir);
+    return () => window.removeEventListener('resize', medir);
+  }, [aberto, ligado, ancoraRef, menuRef]);
+  return estilo;
+}
+
+/**
+ * Menu curto em pílula (Origem, Tipo, Plano, Período): mostra a escolha atual; fecha ao tocar fora ou com Esc.
+ * No celular os menus ficam em duas colunas iguais; a lista se encaixa na aba (useEncaixeNaAba).
+ */
+function MenuPilula({ id, icone, rotulo, rotuloCurto, ativo, opcoes, valor, onEscolher, className = '' }) {
   const Icone = icone;
   const [aberto, setAberto] = useState(false);
   const ref = useRef(null);
+  const menuRef = useRef(null);
+  const encaixe = useEncaixeNaAba(aberto, ref, menuRef);
   useFecharFora(aberto, ref, () => setAberto(false));
   return (
-    <div className="relative min-w-0" ref={ref}>
+    <div className={`relative min-w-0 ${className}`} ref={ref}>
       <button
         type="button"
         id={id}
         aria-haspopup="listbox"
         aria-expanded={aberto}
         onClick={() => setAberto((v) => !v)}
-        className={`${PILULA} max-w-[260px] max-sm:w-full max-sm:max-w-full max-sm:justify-center ${ativo ? PILULA_ON : PILULA_OFF}`}
+        className={`${PILULA} max-w-[260px] max-sm:w-full max-sm:max-w-full max-sm:justify-between max-sm:gap-1 max-sm:px-3 max-sm:text-[12.5px] ${ativo ? PILULA_ON : PILULA_OFF}`}
       >
-        <Icone className="h-4 w-4 shrink-0" strokeWidth={2.25} aria-hidden />
+        <Icone className="h-4 w-4 shrink-0 max-sm:hidden" strokeWidth={2.25} aria-hidden />
         <span className={`truncate ${rotuloCurto ? 'max-sm:hidden' : ''}`}>{rotulo}</span>
         {rotuloCurto && <span className="truncate sm:hidden">{rotuloCurto}</span>}
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {aberto && (
-        <div role="listbox" aria-labelledby={id} className="absolute left-0 z-30 mt-1.5 max-h-[60vh] min-w-[240px] max-w-[min(340px,90vw)] overflow-y-auto rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-xl">
+        <div ref={menuRef} style={encaixe} role="listbox" aria-labelledby={id} className={`absolute left-0 z-30 mt-1.5 max-h-[60vh] w-max min-w-[220px] max-w-[min(340px,90vw)] overflow-y-auto rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-xl`}>
           {opcoes.map((o) => (
             <button
               key={o.id}
@@ -107,6 +142,10 @@ function MenuProcedimentos({ procs, escolhidos, onAlternar, onLimpar }) {
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState('');
   const ref = useRef(null);
+  const menuRef = useRef(null);
+  // no celular a lista é uma folha presa embaixo; do tablet para cima é um menu que se encaixa na aba
+  const menuFlutuante = typeof window !== 'undefined' && !!window.matchMedia?.('(min-width: 640px)')?.matches;
+  const encaixe = useEncaixeNaAba(aberto, ref, menuRef, menuFlutuante);
   const fechar = () => {
     setAberto(false);
     setBusca('');
@@ -124,9 +163,9 @@ function MenuProcedimentos({ procs, escolhidos, onAlternar, onLimpar }) {
         aria-haspopup="listbox"
         aria-expanded={aberto}
         onClick={() => (aberto ? fechar() : setAberto(true))}
-        className={`${PILULA} max-w-[280px] max-sm:w-full max-sm:max-w-full max-sm:justify-center ${n ? PILULA_ON : PILULA_OFF}`}
+        className={`${PILULA} max-w-[280px] max-sm:w-full max-sm:max-w-full max-sm:justify-between max-sm:gap-1 max-sm:px-3 max-sm:text-[12.5px] ${n ? PILULA_ON : PILULA_OFF}`}
       >
-        <Syringe className="h-4 w-4 shrink-0" strokeWidth={2.25} aria-hidden />
+        <Syringe className="h-4 w-4 shrink-0 max-sm:hidden" strokeWidth={2.25} aria-hidden />
         <span className="truncate">{rotulo}</span>
         {n > 1 && <span className="rounded-full bg-[#00a88e] px-1.5 text-[11px] font-bold leading-[18px] text-white">{n}</span>}
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`} aria-hidden />
@@ -134,7 +173,7 @@ function MenuProcedimentos({ procs, escolhidos, onAlternar, onLimpar }) {
       {aberto && (
         <>
           <div className="fixed inset-0 z-30 bg-[#0f172a]/40 motion-safe:animate-[galeria-surge_160ms_ease-out] sm:hidden" aria-hidden onClick={fechar} />
-          <div className="z-40 bg-white p-2 shadow-xl max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-[20px] max-sm:px-3 max-sm:pb-[max(20px,env(safe-area-inset-bottom))] max-sm:pt-3 max-sm:motion-safe:animate-[galeria-sobe_220ms_ease-out] sm:absolute sm:left-0 sm:mt-1.5 sm:w-[320px] sm:rounded-2xl sm:border sm:border-[#e2e8f0]">
+          <div ref={menuRef} style={encaixe} className="z-40 bg-white p-2 shadow-xl max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-[20px] max-sm:px-3 max-sm:pb-[max(20px,env(safe-area-inset-bottom))] max-sm:pt-3 max-sm:motion-safe:animate-[galeria-sobe_220ms_ease-out] sm:absolute sm:left-0 sm:mt-1.5 sm:w-[320px] sm:rounded-2xl sm:border sm:border-[#e2e8f0]">
             <p className="mb-2 px-1 text-[16px] font-bold text-[#0f172a] sm:hidden">Procedimentos</p>
             {procs.length > 6 && (
               <label className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#e2e8f0] px-3 focus-within:border-[#00a88e]">
@@ -306,7 +345,11 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
   });
   procs.sort((a, b) => b.n - a.n);
   const procsEscolhidos = filtros.procedimentos.map((n) => procs.find((p) => p.nome === n)).filter(Boolean);
-  const tipos = TIPOS_GALERIA.map((t) => ({ ...t, n: contar('tipo', (f) => f.momento === t.id) })).filter((t) => t.n > 0 || filtros.tipo === t.id);
+  // tipos montados a partir das fotos: só aparece o tipo que tem foto, e a soma dos tipos dá o total
+  const tipos = [
+    { id: 'todos', rotulo: 'Todos os tipos', n: contar('tipo', () => true) },
+    ...TIPOS_GALERIA.map((t) => ({ ...t, n: contar('tipo', (f) => f.momento === t.id) })).filter((t) => t.n > 0 || filtros.tipo === t.id),
+  ];
   const temSemPlano = fotos.some((f) => !f.planejamentoId);
   const opcoesPlano = [
     { id: 'todos', rotulo: 'Todos os planos' },
@@ -348,25 +391,26 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
 
   return (
     <div className="space-y-4" data-testid="galeria-aba">
-      <div className="space-y-2.5 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+      <div className="space-y-2.5 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-2.5 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
         <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2">
-          <div className="flex max-w-full rounded-full bg-white p-1 shadow-2xs ring-1 ring-[#e2e8f0] max-sm:col-span-2" role="group" aria-label="Origem da foto">
-            {origens.map((o) => {
-              const ativo = filtros.origem === o.id;
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  aria-pressed={ativo}
-                  onClick={() => mudar('origem', o.id)}
-                  className={`inline-flex min-h-[36px] min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors max-sm:flex-1 max-sm:px-1.5 toque:min-h-[44px] ${ativo ? 'bg-[#00a88e] text-white' : 'text-[#475569] hover:text-[#0f172a]'}`}
-                >
-                  <span className="truncate">{o.rotulo}</span>
-                  <span className={`text-[11px] ${ativo ? 'text-white/80' : 'text-[#94a3b8]'}`}>{o.n}</span>
-                </button>
-              );
-            })}
-          </div>
+          <MenuPilula
+            id="galeria-origem"
+            icone={Layers}
+            rotulo={filtros.origem === 'tudo' ? 'Origem' : ORIGENS_GALERIA.find((o) => o.id === filtros.origem)?.rotulo}
+            ativo={filtros.origem !== 'tudo'}
+            opcoes={origens}
+            valor={filtros.origem}
+            onEscolher={(v) => mudar('origem', v)}
+          />
+          <MenuPilula
+            id="galeria-tipo"
+            icone={Tag}
+            rotulo={filtros.tipo ? TIPOS_GALERIA.find((t) => t.id === filtros.tipo)?.rotulo : 'Tipo'}
+            ativo={Boolean(filtros.tipo)}
+            opcoes={tipos}
+            valor={filtros.tipo || 'todos'}
+            onEscolher={(v) => mudar('tipo', v === 'todos' ? null : v)}
+          />
           {procs.length > 0 && (
             <MenuProcedimentos
               procs={procs}
@@ -397,26 +441,9 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Tipo da foto">
-            {tipos.map((t) => {
-              const ativo = filtros.tipo === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  aria-pressed={ativo}
-                  onClick={() => mudar('tipo', ativo ? null : t.id)}
-                  className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-[12px] font-bold toque:min-h-[44px] ${ativo ? 'bg-[#0f172a] text-white' : 'text-[#64748b] hover:bg-white hover:text-[#0f172a]'}`}
-                >
-                  {t.rotulo}
-                  <span className={`text-[11px] ${ativo ? 'text-white/70' : 'text-[#94a3b8]'}`}>{t.n}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="ml-auto flex items-center gap-1.5 max-sm:w-full">
-            <span className="text-[12px] font-medium text-[#64748b]" aria-live="polite">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2.5">
+          <div className="ml-auto flex items-center gap-1.5 max-sm:w-full max-sm:pl-1">
+            <span className="text-[12px] font-medium text-[#64748b] max-sm:text-[13px]" aria-live="polite">
               {lista.length} {lista.length === 1 ? 'foto' : 'fotos'}
             </span>
             {nFiltros > 0 && (
@@ -471,9 +498,9 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
         <div>
           <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Comparações sugeridas</span>
-            <span className="text-[12px] text-[#94a3b8]">antes e depois do mesmo procedimento, em até 60 dias</span>
+            <span className="text-[12px] text-[#94a3b8]">o antes e depois mais recente de cada procedimento</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
             {pares.map(({ antes, depois, procedimento }) => (
               <button
                 key={`${antes.id}-${depois.id}`}
@@ -487,7 +514,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
                 </span>
                 <span className="min-w-0 max-sm:px-1 max-sm:pb-0.5">
                   <span className="block truncate text-[13px] font-semibold text-[#0f172a]">{procedimento}</span>
-                  <span className="block text-[12px] text-[#64748b]">
+                  <span className="block whitespace-nowrap text-[12px] text-[#64748b]">
                     {formatarDataCalendario(antes.dia, 'diaMes')} → {formatarDataCalendario(depois.dia, 'diaMes')}
                   </span>
                 </span>
@@ -536,7 +563,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
                 {g.temSemPlano && <span className="text-[12px] font-semibold text-[#94a3b8]">Sem plano</span>}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {g.fotos.map((f) => {
                 const ordem = selecionando ? selecao.indexOf(f.id) : -1;
                 const nPontos = f.mapaOverlay?.marcacoes?.length || 0;
@@ -559,6 +586,11 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
                         {nPontos > 0 && <span>{nPontos} {nPontos === 1 ? 'ponto' : 'pontos'}</span>}
                       </span>
                     )}
+                    {g.misto && !f.planejamentoId && (
+                      <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white/90" title="Esta foto não é de um procedimento do plano">
+                        Fora do plano
+                      </span>
+                    )}
                     {selecionando && (
                       <span className={`absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[13px] font-bold shadow ${ordem >= 0 ? 'bg-[#00a88e] text-white' : 'bg-black/30 text-transparent'}`}>
                         {ordem >= 0 ? ordem + 1 : ''}
@@ -579,6 +611,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
           pacienteId={pacienteId}
           onClose={() => setVisor(null)}
           acoes={acoesDoVisor}
+          comMiniaturas={false}
         />
       )}
       {comparar && !exportar && (

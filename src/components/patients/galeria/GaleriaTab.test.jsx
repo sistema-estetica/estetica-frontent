@@ -49,11 +49,12 @@ const montar = (props = {}) =>
 const naGrade = () => screen.queryAllByTestId('foto').map((f) => f.textContent).filter((t) => ['a', 'd', 'm'].includes(t));
 
 describe('GaleriaTab', () => {
-  it('sem botão "Filtros": origem, procedimentos e tipo ficam à vista e filtram', () => {
+  it('sem botão "Filtros": origem, tipo e procedimentos ficam à vista, como menus, e filtram', () => {
     montar();
     expect(screen.queryByRole('button', { name: /^Filtros/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Origem da foto' })).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('group', { name: 'Tipo da foto' })).getByRole('button', { name: /^Antes/ }));
+    expect(document.getElementById('galeria-origem')).toHaveTextContent('Origem');
+    fireEvent.click(document.getElementById('galeria-tipo'));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: /^Antes/ }));
     expect(screen.getAllByRole('button', { name: /^Antes ·/ })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /^Depois ·/ })).not.toBeInTheDocument();
   });
@@ -85,9 +86,11 @@ describe('GaleriaTab', () => {
     expect(screen.queryByRole('searchbox', { name: 'Buscar procedimento' })).not.toBeInTheDocument();
   });
 
-  it('origem Avaliações mostra só o mapa de avaliação, com os pontos no selo', () => {
+  it('origem é um menu (como Plano e Período): Avaliação mostra só o mapa de avaliação, com os pontos no selo', () => {
     montar();
-    fireEvent.click(within(screen.getByRole('group', { name: 'Origem da foto' })).getByRole('button', { name: /^Avaliações/ }));
+    fireEvent.click(document.getElementById('galeria-origem'));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: /^Avaliação/ }));
+    expect(document.getElementById('galeria-origem')).toHaveTextContent('Avaliação');
     expect(naGrade()).toEqual(['m']);
     expect(screen.getByText('2 pontos')).toBeInTheDocument();
   });
@@ -111,5 +114,40 @@ describe('GaleriaTab', () => {
     fireEvent.click(within(visor).getByTitle('Comparar com outra foto'));
     expect(screen.queryByRole('dialog', { name: 'Visualizador de mapa' })).not.toBeInTheDocument();
     expect(screen.getByText('Agora escolha a 2ª foto.')).toBeInTheDocument();
+  });
+
+  it('retorno: foto comum de um procedimento de retorno entra no filtro Retorno', () => {
+    montar({ itens: [...itens, { id: 'r', serverId: 'r', categoria: 'depois', dataReferencia: '2026-12-01', nomeProcedimento: 'Toxina', procedimentoFeitoId: 'pf2', procedimentoFeitoOrigemId: 'pf1' }] });
+    fireEvent.click(document.getElementById('galeria-origem'));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: /^Retorno/ }));
+    expect(screen.queryAllByTestId('foto').map((f) => f.textContent)).toContain('r');
+    expect(naGrade()).toEqual([]);
+  });
+
+  it('dia com foto do plano e foto fora dele: o cabeçalho mostra só o plano e a foto de fora leva a marca', async () => {
+    montar({ itens: [...itens, { id: 'x', serverId: 'x', categoria: 'depois', dataReferencia: '2026-11-20', nomeProcedimento: 'Toxina' }] });
+    expect(screen.getByText('Fora do plano')).toBeInTheDocument();
+    // o dia do mapa de avaliação não tem foto de plano: ali o cabeçalho continua dizendo "Sem plano"
+    expect(screen.getAllByText('Sem plano')).toHaveLength(1);
+  });
+
+  it('as contas batem: toda foto cai em um tipo e em uma origem, e as opções somam o total', () => {
+    const extras = [
+      { id: 'pe', serverId: 'pe', categoria: 'produto_etiqueta', dataReferencia: '2026-11-20', nomeProcedimento: 'Toxina' },
+      { id: 'mo', serverId: 'mo', categoria: 'modelo', dataReferencia: '2026-11-20', nomeProcedimento: 'Toxina' },
+      { id: 'av', serverId: 'av', categoria: 'avaliacao', dataReferencia: '2026-10-01' },
+      { id: 'so', serverId: 'so', categoria: 'outro', dataReferencia: '2026-09-01' },
+    ];
+    montar({ itens: [...itens, ...extras] });
+    const soma = (id) => {
+      fireEvent.click(document.getElementById(id));
+      const ns = within(screen.getByRole('listbox')).getAllByRole('option').map((o) => Number(o.textContent.match(/(\d+)\D*$/)?.[1]));
+      fireEvent.keyDown(document, { key: 'Escape' });
+      return { total: ns[0], partes: ns.slice(1).reduce((a, b) => a + b, 0) };
+    };
+    expect(soma('galeria-tipo')).toEqual({ total: 7, partes: 7 });
+    expect(soma('galeria-origem')).toEqual({ total: 7, partes: 7 });
+    fireEvent.click(document.getElementById('galeria-tipo'));
+    expect(within(screen.getByRole('listbox')).getByRole('option', { name: /Produto \/ etiqueta/ })).toBeInTheDocument();
   });
 });
