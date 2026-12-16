@@ -384,6 +384,11 @@ export function normalizePacienteGaleriaItem(raw) {
     atendimentoId: atendimentoId != null && String(atendimentoId).trim() !== '' ? String(atendimentoId).trim() : null,
     planejamentoItemId: effectivePlanejamentoItemId,
     planejamentoId: effectivePlanejamentoId,
+    /** Foto de RETORNO: id do procedimento de origem (null quando não é retorno). */
+    procedimentoFeitoOrigemId:
+      raw.procedimentoFeitoOrigemId != null && String(raw.procedimentoFeitoOrigemId).trim() !== ''
+        ? String(raw.procedimentoFeitoOrigemId).trim()
+        : null,
     mapaOverlay,
   };
 }

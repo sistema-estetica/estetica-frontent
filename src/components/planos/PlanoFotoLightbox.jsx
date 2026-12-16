@@ -1,3 +1,4 @@
+import { FitaDeFotos } from './FitaDeFotos.jsx';
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -264,6 +265,9 @@ export function PlanoFotoLightbox({
   fotos = [],
   pacienteId,
   onClose,
+  acoes = null,
+  /** Fita de miniaturas no rodapé. A Galeria abre sem ela (lá as fotos são do paciente inteiro, não de um plano). */
+  comMiniaturas = true,
 }) {
   const listaFotos = useMemo(() => {
     if (Array.isArray(fotos) && fotos.length > 0) return fotos;
@@ -837,6 +841,8 @@ export function PlanoFotoLightbox({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {/* Ações extras de quem abriu (ex.: Comparar e Baixar na aba Galeria) */}
+            {typeof acoes === 'function' ? acoes(fotoAtual) : null}
             {/* Botão Foto Limpa (Alternar Marcações) */}
             {isMapa && (
               <button
@@ -957,30 +963,9 @@ export function PlanoFotoLightbox({
           )}
         </div>
 
-        {/* Faixa de Miniaturas para Navegação Rápida */}
-        {totalFotos > 1 && (
-          <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-center gap-1.5 overflow-x-auto max-w-full shrink-0">
-            {listaFotos.map((f, idx) => {
-              const ativo = idx === indiceAtual;
-              return (
-                <div
-                  key={f.serverId || f.id || f.fotoId || idx}
-                  onClick={() => setIndiceAtual(idx)}
-                  className={`w-9 h-9 rounded-md overflow-hidden shrink-0 border-2 cursor-pointer transition-all ${ativo ? 'border-[#00a88e] ring-2 ring-[#00a88e]/30 scale-105 shadow-sm' : 'border-slate-300 opacity-60 hover:opacity-100'
-                    }`}
-                  title={f.descricaoLegenda || `Foto ${idx + 1}`}
-                >
-                  <GaleriaArquivoImage
-                    url={f.url}
-                    pacienteId={pacienteId}
-                    fotoId={f.serverId || f.fotoId || f.id}
-                    alt="thumb"
-                    imgClassName="w-full h-full object-cover"
-                  />
-                </div>
-              );
-            })}
-          </div>
+        {/* Fita de miniaturas: sem rolagem lateral, só as que cabem, com páginas (FitaDeFotos) */}
+        {comMiniaturas && totalFotos > 1 && (
+          <FitaDeFotos fotos={listaFotos} indice={indiceAtual} onEscolher={setIndiceAtual} pacienteId={pacienteId} />
         )}
 
         {/* Footer */}

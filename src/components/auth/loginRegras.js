@@ -71,3 +71,42 @@ export function erroDeCadastro(erro) {
   }
   return 'Não foi possível criar a conta agora. Tente de novo em alguns minutos.';
 }
+
+// ---------- Redefinição de senha (Supabase Auth; o Resend só entrega o e-mail) ----------
+
+export const CAMINHO_REDEFINIR = '/redefinir-senha';
+export const MENSAGEM_LINK_ENVIADO =
+  'Se houver uma conta com esse e-mail, enviamos o link para criar uma nova senha. Ele vale 30 minutos.';
+
+/** Frase para o erro do pedido de link. E-mail inexistente nunca chega aqui como erro (não revela quem tem conta). */
+export function erroDePedidoDeLink(erro) {
+  if (ehFalhaDeRede(erro)) return 'Não conseguimos enviar agora. Confira a conexão e tente de novo.';
+  const codigo = String(erro?.code || '');
+  if (erro?.status === 429 || codigo.includes('rate_limit')) {
+    return 'Muitos pedidos seguidos. Espere alguns minutos e peça de novo.';
+  }
+  return 'Não foi possível enviar o link agora. Tente de novo em alguns minutos.';
+}
+
+/** Frase para o erro ao gravar a nova senha. */
+export function erroDeNovaSenha(erro) {
+  if (ehFalhaDeRede(erro)) return 'Não conseguimos salvar agora. Confira a conexão e tente de novo.';
+  const codigo = String(erro?.code || '');
+  const msg = String(erro?.message || '').toLowerCase();
+  if (codigo === 'same_password' || msg.includes('different from the old')) {
+    return 'A nova senha precisa ser diferente da antiga.';
+  }
+  if (codigo === 'weak_password') return 'Essa senha não foi aceita. Escolha outra, mais difícil de adivinhar.';
+  if (codigo === 'session_not_found' || codigo === 'session_expired' || erro?.status === 401 || erro?.status === 403) {
+    return 'O link venceu enquanto você digitava. Peça um novo link.';
+  }
+  return 'Não foi possível salvar a nova senha. Tente de novo em alguns minutos.';
+}
+
+/** Erro que o Supabase devolve no endereço do link (#error_code=otp_expired…). */
+export function erroNoEndereco(hash, search) {
+  const ler = (txt) => new URLSearchParams(String(txt || '').replace(/^[#?]/, ''));
+  const h = ler(hash);
+  const s = ler(search);
+  return h.get('error_code') || h.get('error') || s.get('error_code') || s.get('error') || '';
+}

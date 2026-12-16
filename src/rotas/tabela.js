@@ -1,5 +1,5 @@
 // Tabela única de endereços do Procedi. Segmento fixo vence parâmetro (matchRoutes ranqueia).
-export const ABAS_PACIENTE = ['avulsos', 'prontuario', 'anamnese', 'documentos'];
+export const ABAS_PACIENTE = ['avulsos', 'galeria', 'prontuario', 'anamnese', 'documentos'];
 
 export const SLUG_DA_SECAO = {
   perfil: 'meu-perfil',

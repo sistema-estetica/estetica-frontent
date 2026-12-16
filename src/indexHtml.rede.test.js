@@ -63,10 +63,11 @@ describe("index.html (rede, original)", () => {
     expect(links[4].href).toContain("Bricolage+Grotesque");
     expect(links[4].href).toContain("Inter");
     expect(links[4].href).toContain("Sora");
-    expect(links[4].href.length).toBe(178);
-    expect(links[4].href).toContain("Marcellus");
+    expect(links[4].href.length).toBe(213);
+    expect(links[4].href).toContain("Marcellus"); // marca Esteli na imagem baixada da galeria
+    expect(links[4].href).toContain("Cormorant+Garamond");
     expect(impressao(links[4].href)).toBe(
-      "e80d8e1033344a52481007eb0dd3c056f423b566",
+      "843673d82fa3e192bca6a92f0486cdc1894cbc2c",
     );
   });
 
