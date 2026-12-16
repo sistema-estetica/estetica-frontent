@@ -7,7 +7,7 @@ export const VIEWPORT_DIALOG_OPEN_EVENT = 'procedi:viewport-dialog-open';
 const EXIT_MS = 150;
 
 function prefersReducedMotion() {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
