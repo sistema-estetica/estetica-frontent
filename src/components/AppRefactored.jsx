@@ -79,6 +79,7 @@ import {
   catalogosApi,
   getApiErrorDetail,
   getApiErrorToastMessage,
+  orientacoesEnvioApi,
   pacientesApi,
   pacientesGaleriaApi,
   planejamentosApi,
@@ -1237,7 +1238,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
   const orientacoesOk = itensSemOrientacaoMarcada.length === 0;
 
   React.useEffect(() => {
-    if (activeView !== 'consulta') return undefined;
+    if (activeView !== 'consulta' || !authSessionReady || !orgId) return undefined;
     let cancelado = false;
     protocolosOrientacaoApi
       .listar()
@@ -1258,7 +1259,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
     return () => {
       cancelado = true;
     };
-  }, [activeView]);
+  }, [activeView, authSessionReady, orgId]);
 
   const orientacoesResumoConsulta = React.useMemo(() => {
     const sessaoEfetiva =
@@ -6022,6 +6023,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
                         open: true,
                         envio,
                         pacienteNome: pacienteAtual?.nome ?? '',
+                        pacienteId: pacienteAtual?.id ?? null,
+                        pacienteCpf: pacienteAtual?.cpf ?? '',
                       });
                     }}
                   />
@@ -6742,6 +6745,22 @@ function AppRefactoredInner({ onCanalAvisos }) {
         envio={orientacoesEnvioModal.envio}
         pacienteNome={orientacoesEnvioModal.pacienteNome}
         onClose={() => setOrientacoesEnvioModal({ open: false, envio: null, pacienteNome: '', pacienteId: null, pacienteCpf: '' })}
+        onMarcarEnviado={async (envioAlvo) => {
+          if (!envioAlvo?.orientacaoEnvioId) return null;
+          try {
+            const atualizado = await orientacoesEnvioApi.marcarEnviado(envioAlvo.orientacaoEnvioId);
+            if (atualizado) {
+              setOrientacoesEnvioModal((prev) =>
+                prev?.envio?.orientacaoEnvioId === envioAlvo.orientacaoEnvioId
+                  ? { ...prev, envio: atualizado }
+                  : prev,
+              );
+            }
+            return atualizado;
+          } catch {
+            return null;
+          }
+        }}
         onIrParaProntuario={() => {
           const pid = orientacoesEnvioModal.pacienteId ?? pacienteAtual?.id ?? null;
           const pcpf = orientacoesEnvioModal.pacienteCpf || selectedPatientCpf || pacienteAtual?.cpf || '';

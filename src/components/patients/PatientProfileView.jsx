@@ -14,6 +14,7 @@ import {
   pacienteAlertasManuaisApi,
   pacientesGaleriaApi,
   notasApi,
+  orientacoesApi,
   orientacoesEnvioApi,
   procedimentosApi,
   termoAssinaturaApi,
@@ -116,10 +117,16 @@ import { buildGroupedChips } from './alertaGrouping.js';
 import { calcSessoesPlano } from '../../utils/planejamentoProfileMetrics.js';
 import { AlertasClinicosPanel, AlertasGroupCards } from './AlertasClinicosPanel.jsx';
 import { DocumentosAssinadosTab } from './documentos/DocumentosAssinadosTab.jsx';
-import { OrientacaoEnvioCard } from './OrientacaoEnvioCard.jsx';
+import { OrientacaoEnvioCard, OrientacaoStatusBadge } from './OrientacaoEnvioCard.jsx';
 import { OrientacaoProvaModal } from './OrientacaoProvaModal.jsx';
 import { OrientacaoRetificarModal } from './OrientacaoRetificarModal.jsx';
 import { cpfTemOnzeDigitos } from '../consulta/orientacoesResumo.js';
+import {
+  converterLegadoParaBlocos,
+  ehUuidValido,
+  encontrarEnvioParaProcedimento,
+  enviosOrfaosParaRodape,
+} from '../../utils/orientacoesVinculo.js';
 import { AbasDoPerfil } from './AbasDoPerfil.jsx';
 import { GaleriaTab } from './galeria/GaleriaTab.jsx';
 import { DynamicQuestion } from '../anamnese/DynamicQuestion.jsx';
@@ -1048,7 +1055,13 @@ export function PatientProfileView({
   const geracaoProximoRef = useRef(0);
   const geracaoGaleriaRef = useRef(0);
   const geracaoOrientacoesRef = useRef(0);
+  const geracaoLegadoRef = useRef(0);
+  const marcarEnviadoInFlightRef = useRef(new Set());
+  const gerandoLegadoInFlightRef = useRef(new Set());
   const [orientacoesEnvios, setOrientacoesEnvios] = useState([]);
+  const [orientacoesEnviosErro, setOrientacoesEnviosErro] = useState(null);
+  const [orientacoesLegadoPorProcId, setOrientacoesLegadoPorProcId] = useState({});
+  const [gerandoLegadoProcId, setGerandoLegadoProcId] = useState(null);
   const [provaOrientacaoModal, setProvaOrientacaoModal] = useState(null);
   const [retificarOrientacaoModal, setRetificarOrientacaoModal] = useState(null);
   const [reenviandoOrientacaoId, setReenviandoOrientacaoId] = useState(null);
@@ -1058,6 +1071,7 @@ export function PatientProfileView({
     const geracao = ++geracaoOrientacoesRef.current;
     if (!pacienteIdAlvo || typeof orientacoesEnvioApi?.porPaciente !== 'function') {
       setOrientacoesEnvios([]);
+      setOrientacoesEnviosErro(null);
       return;
     }
     try {
@@ -1066,22 +1080,114 @@ export function PatientProfileView({
         return;
       }
       setOrientacoesEnvios(Array.isArray(lista) ? lista : []);
-    } catch {
+      setOrientacoesEnviosErro(null);
+    } catch (err) {
       if (geracao !== geracaoOrientacoesRef.current || pacienteAbertoIdRef.current !== pacienteIdAlvo) {
         return;
       }
+      if (err?.status === 404) {
+        setOrientacoesEnvios([]);
+        setOrientacoesEnviosErro(null);
+        return;
+      }
       setOrientacoesEnvios([]);
+      setOrientacoesEnviosErro(
+        getApiErrorDetail(err) || 'Não foi possível carregar as orientações pós-procedimento.',
+      );
     }
   }, []);
 
   useEffect(() => {
     const id = selectedPatient?.id ?? null;
+    geracaoLegadoRef.current += 1;
+    marcarEnviadoInFlightRef.current.clear();
+    gerandoLegadoInFlightRef.current.clear();
     setOrientacoesEnvios([]);
+    setOrientacoesEnviosErro(null);
+    setOrientacoesLegadoPorProcId({});
+    setGerandoLegadoProcId(null);
     setProvaOrientacaoModal(null);
     setRetificarOrientacaoModal(null);
     if (!id) return;
     carregarOrientacoesEnvios(id);
   }, [selectedPatient?.id, carregarOrientacoesEnvios]);
+
+  const handleMarcarEnviadoOrientacao = useCallback(async (envio) => {
+    const envioId = envio?.orientacaoEnvioId;
+    if (!envioId || typeof orientacoesEnvioApi?.marcarEnviado !== 'function') return null;
+    if (marcarEnviadoInFlightRef.current.has(envioId)) return null;
+    marcarEnviadoInFlightRef.current.add(envioId);
+    const pacienteIdAlvo = pacienteAbertoIdRef.current;
+    try {
+      const atualizado = await orientacoesEnvioApi.marcarEnviado(envioId);
+      if (atualizado && pacienteAbertoIdRef.current === pacienteIdAlvo) {
+        setOrientacoesEnvios((prev) =>
+          prev.map((item) => (item.orientacaoEnvioId === envioId ? atualizado : item)),
+        );
+      }
+      return atualizado;
+    } catch {
+      // Best-effort silencioso (ex.: 403/404 em modo patients-only) sem bloquear WhatsApp/clipboard.
+      return null;
+    } finally {
+      marcarEnviadoInFlightRef.current.delete(envioId);
+    }
+  }, []);
+
+  const carregarOrientacoesLegadoDoProc = useCallback(async (procId, nomeProc) => {
+    const idStr = procId != null ? String(procId).trim() : '';
+    const pacienteIdAlvo = pacienteAbertoIdRef.current;
+    if (!pacienteIdAlvo || !ehUuidValido(idStr) || typeof orientacoesApi?.listar !== 'function') {
+      return;
+    }
+    const geracao = geracaoLegadoRef.current;
+    try {
+      const lista = await orientacoesApi.listar(idStr);
+      if (geracao !== geracaoLegadoRef.current || pacienteAbertoIdRef.current !== pacienteIdAlvo) {
+        return;
+      }
+      const blocos = converterLegadoParaBlocos(lista, nomeProc);
+      setOrientacoesLegadoPorProcId((prev) => ({ ...prev, [idStr]: blocos }));
+    } catch {
+      if (geracao !== geracaoLegadoRef.current || pacienteAbertoIdRef.current !== pacienteIdAlvo) {
+        return;
+      }
+      setOrientacoesLegadoPorProcId((prev) => ({ ...prev, [idStr]: [] }));
+    }
+  }, []);
+
+  const handleGerarLinkLegado = useCallback(
+    async (proc, blocosLegado) => {
+      const pacienteIdAlvo = selectedPatient?.id;
+      const procId = proc?.id != null ? String(proc.id).trim() : '';
+      if (!pacienteIdAlvo || !procId || !Array.isArray(blocosLegado) || blocosLegado.length === 0) {
+        return;
+      }
+      if (gerandoLegadoInFlightRef.current.has(procId)) return;
+      gerandoLegadoInFlightRef.current.add(procId);
+      setGerandoLegadoProcId(procId);
+      try {
+        const criado = await orientacoesEnvioApi.criar({
+          pacienteId: pacienteIdAlvo,
+          atendimentoId: proc.atendimentoId ?? null,
+          procedimentoFeitoIds: ehUuidValido(procId) ? [procId] : [],
+          blocos: blocosLegado,
+        });
+        toast.success('Link de orientações gerado com sucesso.');
+        await carregarOrientacoesEnvios(pacienteIdAlvo);
+        if (criado?.urlWhatsApp) {
+          window.open(criado.urlWhatsApp, '_blank', 'noopener,noreferrer');
+          handleMarcarEnviadoOrientacao(criado);
+        }
+      } catch (e) {
+        toast.error(getApiErrorDetail(e) || 'Não foi possível gerar o link de orientações.');
+      } finally {
+        gerandoLegadoInFlightRef.current.delete(procId);
+        setGerandoLegadoProcId(null);
+      }
+    },
+    [selectedPatient?.id, carregarOrientacoesEnvios, handleMarcarEnviadoOrientacao, toast],
+  );
 
   const handleReenviarOrientacao = useCallback(
     async (envio) => {
@@ -2127,6 +2233,19 @@ export function PatientProfileView({
                             const nomeProc = proc.procedimentoNome || proc.nome || 'Procedimento';
                             const fotosProc = galeriaItemsForProcedure(proc);
                             const procId = proc.id ?? proc.procedimentoId;
+                            const procIdStr = procId != null ? String(procId).trim() : '';
+                            const isRetornoCard =
+                              depth > 0 ||
+                              String(proc.tipoProcedimentoCodigo || '').toLowerCase() === 'retorno';
+                            const envioOrientacaoProc = encontrarEnvioParaProcedimento(
+                              orientacoesEnvios,
+                              proc,
+                              { isRetorno: isRetornoCard },
+                            );
+                            const blocosLegadoProc =
+                              !envioOrientacaoProc && procIdStr
+                                ? orientacoesLegadoPorProcId[procIdStr]
+                                : undefined;
                             const assinaturaVinculada = (assinaturas || []).find(
                               (a) =>
                                 a &&
@@ -2161,7 +2280,18 @@ export function PatientProfileView({
                                 >
                                   <button
                                     type="button"
-                                    onClick={() => toggleProntuarioRow(rowKey)}
+                                    onClick={() => {
+                                      const vaiAbrir = !open;
+                                      toggleProntuarioRow(rowKey);
+                                      if (
+                                        vaiAbrir &&
+                                        !envioOrientacaoProc &&
+                                        procIdStr &&
+                                        orientacoesLegadoPorProcId[procIdStr] === undefined
+                                      ) {
+                                        carregarOrientacoesLegadoDoProc(procIdStr, nomeProc);
+                                      }
+                                    }}
                                     className={`flex w-full min-h-[44px] items-start gap-2.5 px-3.5 py-3 text-left transition-colors sm:gap-3.5 sm:px-4 sm:py-3.5 ${depth > 0 ? 'hover:bg-sky-50/50' : 'hover:bg-[#f8fafc]'
                                       }`}
                                     aria-expanded={open}
@@ -2191,6 +2321,13 @@ export function PatientProfileView({
                                             Termo assinado
                                           </span>
                                         )}
+                                        {envioOrientacaoProc ? (
+                                          <OrientacaoStatusBadge
+                                            envio={envioOrientacaoProc}
+                                            semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
+                                            compacto
+                                          />
+                                        ) : null}
                                         {proc.observacao && String(proc.observacao).trim() && (
                                           <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
                                             <StickyNote className="h-3 w-3 text-slate-400" />
@@ -2266,6 +2403,36 @@ export function PatientProfileView({
                                           {proc.observacao && String(proc.observacao).trim() ? String(proc.observacao).trim() : '—'}
                                         </p>
                                       </div>
+                                      {envioOrientacaoProc ? (
+                                        <OrientacaoEnvioCard
+                                          envio={envioOrientacaoProc}
+                                          pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
+                                          semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
+                                          fuso={fuso}
+                                          onVerProva={setProvaOrientacaoModal}
+                                          onReenviar={handleReenviarOrientacao}
+                                          onRetificar={setRetificarOrientacaoModal}
+                                          onMarcarEnviado={handleMarcarEnviadoOrientacao}
+                                          reenviando={
+                                            reenviandoOrientacaoId === envioOrientacaoProc.orientacaoEnvioId
+                                          }
+                                          toast={toast}
+                                        />
+                                      ) : Array.isArray(blocosLegadoProc) && blocosLegadoProc.length > 0 ? (
+                                        <OrientacaoEnvioCard
+                                          envio={null}
+                                          blocosLegado={blocosLegadoProc}
+                                          dataLegado={dataLabel}
+                                          pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
+                                          semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
+                                          fuso={fuso}
+                                          onGerarLinkLegado={() =>
+                                            handleGerarLinkLegado(proc, blocosLegadoProc)
+                                          }
+                                          gerandoLegado={gerandoLegadoProcId === procIdStr}
+                                          toast={toast}
+                                        />
+                                      ) : null}
                                       {assinaturaVinculada ? (
                                         <div className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-sm">
                                           <div className="mb-3 flex items-center justify-between">
@@ -2385,32 +2552,52 @@ export function PatientProfileView({
                       </>
                     ))}
 
-                  {orientacoesEnvios.length > 0 ? (
-                    <div className="mt-6 space-y-3 border-t border-[#e2e8f0] pt-5">
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="flex items-center gap-2 text-[14px] font-bold text-[#0f172a]">
-                          <Sparkles className="h-4 w-4 text-[#00a88e]" strokeWidth={2.2} aria-hidden />
-                          Orientações Pós-Procedimento ({orientacoesEnvios.length})
-                        </h4>
-                      </div>
-                      <div className="space-y-3">
-                        {orientacoesEnvios.map((envio) => (
-                          <OrientacaoEnvioCard
-                            key={envio.orientacaoEnvioId || envio.tokenLink}
-                            envio={envio}
-                            pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
-                            semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
-                            fuso={fuso}
-                            onVerProva={setProvaOrientacaoModal}
-                            onReenviar={handleReenviarOrientacao}
-                            onRetificar={setRetificarOrientacaoModal}
-                            reenviando={reenviandoOrientacaoId === envio.orientacaoEnvioId}
-                            toast={toast}
-                          />
-                        ))}
+                  {orientacoesEnviosErro ? (
+                    <div className="mt-6 rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-[13px] text-rose-800">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>{orientacoesEnviosErro}</span>
+                        <button
+                          type="button"
+                          onClick={() => selectedPatient?.id && carregarOrientacoesEnvios(selectedPatient.id)}
+                          className="rounded-lg border border-rose-200 bg-white px-3 py-1 text-[12px] font-semibold text-rose-700 hover:bg-rose-50"
+                        >
+                          Tentar novamente
+                        </button>
                       </div>
                     </div>
                   ) : null}
+
+                  {(() => {
+                    const enviosOrfaos = enviosOrfaosParaRodape(orientacoesEnvios, sortedApiProcedures);
+                    if (enviosOrfaos.length === 0) return null;
+                    return (
+                      <div className="mt-6 space-y-3 border-t border-[#e2e8f0] pt-5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="flex items-center gap-2 text-[14px] font-bold text-[#0f172a]">
+                            <Sparkles className="h-4 w-4 text-[#00a88e]" strokeWidth={2.2} aria-hidden />
+                            Orientações Pós-Procedimento · Retornos e Avulsas ({enviosOrfaos.length})
+                          </h4>
+                        </div>
+                        <div className="space-y-3">
+                          {enviosOrfaos.map((envio) => (
+                            <OrientacaoEnvioCard
+                              key={envio.orientacaoEnvioId || envio.tokenLink}
+                              envio={envio}
+                              pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
+                              semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
+                              fuso={fuso}
+                              onVerProva={setProvaOrientacaoModal}
+                              onReenviar={handleReenviarOrientacao}
+                              onRetificar={setRetificarOrientacaoModal}
+                              onMarcarEnviado={handleMarcarEnviadoOrientacao}
+                              reenviando={reenviandoOrientacaoId === envio.orientacaoEnvioId}
+                              toast={toast}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -2439,6 +2626,14 @@ export function PatientProfileView({
                   procedimentosFeitos={sortedApiProcedures}
                   galeriaFotosInicial={apiGaleriaItems}
                   avaliacoes={apiAvaliacoes}
+                  orientacoesEnvios={orientacoesEnvios}
+                  semCpfOrientacoes={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
+                  onVerProvaOrientacao={setProvaOrientacaoModal}
+                  onReenviarOrientacao={handleReenviarOrientacao}
+                  onRetificarOrientacao={setRetificarOrientacaoModal}
+                  onMarcarEnviadoOrientacao={handleMarcarEnviadoOrientacao}
+                  reenviandoOrientacaoId={reenviandoOrientacaoId}
+                  toastOrientacoes={toast}
                   onAgendarItem={(item, onSaved) =>
                     onAgendarPlanoItem?.(selectedPatient, item, onSaved)
                   }
@@ -2460,10 +2655,19 @@ export function PatientProfileView({
                 <AtendimentosAvulsosTab
                   pacienteId={selectedPatient?.id ?? null}
                   paciente={selectedPatient}
+                  pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
                   roleUserId={roleUserId ?? null}
                   procedimentosFeitos={sortedApiProcedures}
                   galeriaFotosInicial={apiGaleriaItems}
                   avaliacoes={apiAvaliacoes}
+                  orientacoesEnvios={orientacoesEnvios}
+                  semCpfOrientacoes={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
+                  onVerProvaOrientacao={setProvaOrientacaoModal}
+                  onReenviarOrientacao={handleReenviarOrientacao}
+                  onRetificarOrientacao={setRetificarOrientacaoModal}
+                  onMarcarEnviadoOrientacao={handleMarcarEnviadoOrientacao}
+                  reenviandoOrientacaoId={reenviandoOrientacaoId}
+                  toastOrientacoes={toast}
                 />
               )}
               {patientDetailTab === 'galeria' && canSeeGaleria && (
@@ -2487,10 +2691,15 @@ export function PatientProfileView({
                     clinicaInfo={clinicaInfo}
                     perfilInfo={perfilInfo}
                     orientacoesEnvios={orientacoesEnvios}
+                    orientacoesEnviosErro={orientacoesEnviosErro}
+                    onTentarNovamenteOrientacoes={() =>
+                      selectedPatient?.id && carregarOrientacoesEnvios(selectedPatient.id)
+                    }
                     semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
                     onVerProvaOrientacao={setProvaOrientacaoModal}
                     onReenviarOrientacao={handleReenviarOrientacao}
                     onRetificarOrientacao={setRetificarOrientacaoModal}
+                    onMarcarEnviadoOrientacao={handleMarcarEnviadoOrientacao}
                     reenviandoOrientacaoId={reenviandoOrientacaoId}
                     toast={toast}
                   />
@@ -2505,6 +2714,7 @@ export function PatientProfileView({
                 toast={toast}
               />
               <OrientacaoRetificarModal
+                key={retificarOrientacaoModal?.id || 'fechado'}
                 open={Boolean(retificarOrientacaoModal)}
                 blocosIniciais={retificarOrientacaoModal?.snapshot?.blocos}
                 pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}

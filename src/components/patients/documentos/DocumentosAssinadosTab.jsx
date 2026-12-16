@@ -519,10 +519,13 @@ export function DocumentosAssinadosTab({
   perfilInfo,
   ativa = true,
   orientacoesEnvios = [],
+  orientacoesEnviosErro = null,
+  onTentarNovamenteOrientacoes = null,
   semCpf = false,
   onVerProvaOrientacao = null,
   onReenviarOrientacao = null,
   onRetificarOrientacao = null,
+  onMarcarEnviadoOrientacao = null,
   reenviandoOrientacaoId = null,
   toast = null,
 }) {
@@ -716,6 +719,23 @@ export function DocumentosAssinadosTab({
         </section>
       ) : null}
 
+      {orientacoesEnviosErro ? (
+        <section className="min-w-0 rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-[13px] text-rose-800">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{orientacoesEnviosErro}</span>
+            {typeof onTentarNovamenteOrientacoes === 'function' ? (
+              <button
+                type="button"
+                onClick={onTentarNovamenteOrientacoes}
+                className="rounded-lg border border-rose-200 bg-white px-3 py-1 text-[12px] font-semibold text-rose-700 hover:bg-rose-50"
+              >
+                Tentar novamente
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
       {listaOrientacoes.length > 0 ? (
         <section className="min-w-0">
           <header className="mb-3 min-w-0">
@@ -739,6 +759,7 @@ export function DocumentosAssinadosTab({
                 onVerProva={onVerProvaOrientacao}
                 onReenviar={onReenviarOrientacao}
                 onRetificar={onRetificarOrientacao}
+                onMarcarEnviado={onMarcarEnviadoOrientacao}
                 reenviando={reenviandoOrientacaoId === envio.orientacaoEnvioId}
                 toast={toast}
               />

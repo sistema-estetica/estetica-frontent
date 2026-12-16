@@ -130,6 +130,19 @@ describe('OrientacoesPublicasPage', () => {
     expect(screen.getByText(/tentativas incorretas/i)).toBeInTheDocument();
   });
 
+  it('exibe tela de link substituído quando status é CANCELADO sem bloqueio por CPF', async () => {
+    mocks.buscar.mockResolvedValueOnce({
+      ...CABECALHO_NEUTRO,
+      status: 'CANCELADO',
+      bloqueadoPorTentativas: false,
+    });
+
+    render(<OrientacoesPublicasPage token="tok-substituido" />);
+
+    expect(await screen.findByText('Este link foi substituído')).toBeInTheDocument();
+    expect(screen.getByText(/versão mais recente/i)).toBeInTheDocument();
+  });
+
   it('valida CPF, exibe blocos, baixa PDF, confirma recebimento e exibe selo eletrônico', async () => {
     mocks.buscar.mockResolvedValueOnce(CABECALHO_NEUTRO);
     mocks.validarCpf.mockResolvedValueOnce(RESPOSTA_VALIDAR_CPF);

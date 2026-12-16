@@ -144,8 +144,12 @@ export function OrientacoesPublicasPage({ token: tokenProp }) {
           setFase('erro_410');
           return;
         }
-        if (resp?.bloqueadoPorTentativas || statusResp === 'CANCELADO') {
+        if (resp?.bloqueadoPorTentativas) {
           setFase('erro_423');
+          return;
+        }
+        if (statusResp === 'CANCELADO') {
+          setFase('erro_cancelado');
           return;
         }
         setFase('cpf');
@@ -195,6 +199,10 @@ export function OrientacoesPublicasPage({ token: tokenProp }) {
       } catch (erro) {
         const status = extrairStatusErro(erro);
         const codigo = extrairCodigoErro(erro);
+        if (codigo === 'LINK_CANCELADO') {
+          setFase('erro_cancelado');
+          return;
+        }
         if (status === 410 || codigo === 'LINK_EXPIRADO') {
           setFase('erro_410');
           return;
@@ -234,6 +242,10 @@ export function OrientacoesPublicasPage({ token: tokenProp }) {
     } catch (erro) {
       const status = extrairStatusErro(erro);
       const codigo = extrairCodigoErro(erro);
+      if (codigo === 'LINK_CANCELADO') {
+        setFase('erro_cancelado');
+        return;
+      }
       if (status === 410 || codigo === 'LINK_EXPIRADO') {
         setFase('erro_410');
         return;
@@ -340,6 +352,19 @@ export function OrientacoesPublicasPage({ token: tokenProp }) {
         titulo="Este link expirou"
         descricao="Por segurança e privacidade (LGPD), os links públicos de orientações ficam disponíveis por 30 dias após o envio."
         detalhe="Caso você tenha salvo o arquivo em PDF, consulte-o diretamente no seu aparelho ou solicite um novo link à clínica."
+        telefoneClinica={clinicaTelefoneBruto}
+      />
+    );
+  }
+
+  if (fase === 'erro_cancelado') {
+    return (
+      <TelaEstado
+        icone={<Clock className="h-7 w-7" aria-hidden="true" />}
+        corIcone="bg-amber-100 text-amber-700"
+        titulo="Este link foi substituído"
+        descricao="A clínica gerou uma versão mais recente das suas orientações pós-procedimento."
+        detalhe="Utilize o link mais recente recebido no WhatsApp ou entre em contato com a clínica para solicitar um novo."
         telefoneClinica={clinicaTelefoneBruto}
       />
     );

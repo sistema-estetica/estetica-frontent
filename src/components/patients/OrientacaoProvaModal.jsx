@@ -158,6 +158,14 @@ export function OrientacaoProvaModal({
                 <dt className="text-[11.5px] font-semibold text-slate-500">Destino (WhatsApp)</dt>
                 <dd className="text-[#334155]">{envio.destino || '—'}</dd>
               </div>
+              <div>
+                <dt className="text-[11.5px] font-semibold text-slate-500">Disparado no WhatsApp</dt>
+                <dd className="text-[#334155]">
+                  {envio.disparadoWhatsappEm
+                    ? formatarDataHora(envio.disparadoWhatsappEm, fuso)
+                    : 'Não registrado'}
+                </dd>
+              </div>
               <div className="flex items-start gap-1.5">
                 <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden />
                 <div>

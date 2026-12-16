@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
-import { OrientacaoEnvioCard } from './OrientacaoEnvioCard.jsx';
+import { OrientacaoEnvioCard, OrientacaoSecaoRecolhivel } from './OrientacaoEnvioCard.jsx';
 import { OrientacaoProvaModal } from './OrientacaoProvaModal.jsx';
 import { OrientacaoRetificarModal } from './OrientacaoRetificarModal.jsx';
 
@@ -106,6 +106,88 @@ describe('OrientacaoEnvioCard, OrientacaoProvaModal e OrientacaoRetificarModal',
     );
     expect(screen.getByText('Retorno')).toBeInTheDocument();
     expect(screen.getByText('Link gerado · Falta enviar')).toBeInTheDocument();
+  });
+
+  it('exibe status Enviada · Aguardando paciente quando disparadoWhatsappEm está preenchido', () => {
+    render(
+      <OrientacaoEnvioCard
+        envio={{
+          ...ENVIO_CONFIRMADO,
+          status: 'PENDENTE',
+          ativo: true,
+          confirmadoEm: null,
+          visualizadoEm: null,
+          disparadoWhatsappEm: '2026-12-16T11:03:00Z',
+        }}
+        fuso="America/Sao_Paulo"
+      />,
+    );
+    expect(screen.getByText('Enviada · Aguardando paciente')).toBeInTheDocument();
+    expect(screen.getByText(/Enviada via WhatsApp em/i)).toBeInTheDocument();
+  });
+
+  it('abre WhatsApp sincronamente e dispara onMarcarEnviado sem chamar onReenviar quando pendente válido', async () => {
+    const user = userEvent.setup();
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const onMarcarEnviado = vi.fn();
+    const onReenviar = vi.fn();
+    const envioPendente = {
+      ...ENVIO_CONFIRMADO,
+      status: 'PENDENTE',
+      ativo: true,
+      confirmadoEm: null,
+      visualizadoEm: null,
+      disparadoWhatsappEm: null,
+      expiraEm: new Date(Date.now() + 86400_000).toISOString(),
+    };
+    render(
+      <OrientacaoEnvioCard
+        envio={envioPendente}
+        fuso="America/Sao_Paulo"
+        onMarcarEnviado={onMarcarEnviado}
+        onReenviar={onReenviar}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Enviar no WhatsApp/i }));
+    expect(openSpy).toHaveBeenCalledWith(envioPendente.urlWhatsApp, '_blank', 'noopener,noreferrer');
+    expect(onMarcarEnviado).toHaveBeenCalledWith(envioPendente);
+    expect(onReenviar).not.toHaveBeenCalled();
+    openSpy.mockRestore();
+  });
+
+  it('OrientacaoSecaoRecolhivel mostra botão rápido Enviar WhatsApp quando recolhida e pendente', async () => {
+    const user = userEvent.setup();
+    const onToggle = vi.fn();
+    const onMarcarEnviado = vi.fn();
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const envioPendente = {
+      ...ENVIO_CONFIRMADO,
+      status: 'PENDENTE',
+      ativo: true,
+      confirmadoEm: null,
+      visualizadoEm: null,
+      disparadoWhatsappEm: null,
+      expiraEm: new Date(Date.now() + 86400_000).toISOString(),
+    };
+
+    render(
+      <OrientacaoSecaoRecolhivel
+        envio={envioPendente}
+        titulo="Orientações pós desta visita"
+        expanded={false}
+        onToggle={onToggle}
+        onMarcarEnviado={onMarcarEnviado}
+      />,
+    );
+
+    expect(screen.getByText('Orientações pós desta visita')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Enviar WhatsApp/i }));
+    expect(openSpy).toHaveBeenCalledWith(envioPendente.urlWhatsApp, '_blank', 'noopener,noreferrer');
+    expect(onMarcarEnviado).toHaveBeenCalledWith(envioPendente);
+    await user.click(screen.getByRole('button', { name: /Ver orientações/i }));
+    expect(onToggle).toHaveBeenCalled();
+    openSpy.mockRestore();
   });
 
   it('OrientacaoProvaModal mostra todos os tópicos, IP e SHA-256 completo', () => {

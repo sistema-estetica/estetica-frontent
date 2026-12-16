@@ -1007,6 +1007,11 @@ export const orientacoesEnvioApi = {
       `/api/v1/orientacoes-envios/${encodeURIComponent(String(envioId))}/reenviar`,
       enviar('POST', {}),
     ),
+  marcarEnviado: (envioId) =>
+    request(
+      `/api/v1/orientacoes-envios/${encodeURIComponent(String(envioId))}/marcar-enviado`,
+      enviar('POST', {}),
+    ),
 };
 
 /** Perfil pessoal de quem está logado: cadastro, foto, assinatura padrão e templates de orientação. */

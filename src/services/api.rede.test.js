@@ -769,6 +769,17 @@ const CASOS = [
     "{}",
   ],
   [
+    "orientacoesEnvioApi.marcarEnviado",
+    ["env-1"],
+    "POST",
+    "/api/v1/orientacoes-envios/env-1/marcar-enviado",
+    true,
+    true,
+    "application/json",
+    {},
+    "{}",
+  ],
+  [
     "perfilApi.buscar",
     [],
     null,
@@ -2946,7 +2957,7 @@ const METODOS = {
   organizacaoApi: ["atualizar", "criar", "getMinhas"],
   organizacoesHorariosApi: ["atualizar", "buscar"],
   orientacoesApi: ["listar"],
-  orientacoesEnvioApi: ["criar", "porPaciente", "reenviar"],
+  orientacoesEnvioApi: ["criar", "marcarEnviado", "porPaciente", "reenviar"],
   orientacoesPublicasApi: ["buscar", "confirmar", "validarCpf"],
   pacienteAlertasManuaisApi: ["create", "list", "remove", "update"],
   pacientesApi: [

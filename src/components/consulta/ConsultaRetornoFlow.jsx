@@ -191,6 +191,36 @@ export function ConsultaRetornoFlow({
     }];
   }, [procedimentosSessao, catalogoIdPai, nomeProcedimentoPai, parentMeta]);
 
+  const blocosOrientacoesRetorno = useMemo(() => {
+    const baseLista =
+      Array.isArray(listaProcedimentosSessao) && listaProcedimentosSessao.length > 0
+        ? listaProcedimentosSessao
+        : [
+            {
+              catalogoProcedimentoSaudeId:
+                catalogoIdPai && isRealUuid(catalogoIdPai) ? String(catalogoIdPai) : null,
+              nome: nomeProcedimentoPai || 'Orientações de Retorno',
+            },
+          ];
+
+    return baseLista.map((item) => {
+      const cid =
+        item?.catalogoProcedimentoSaudeId ||
+        item?.catalogoId ||
+        (catalogoIdPai && isRealUuid(catalogoIdPai) ? String(catalogoIdPai) : null);
+      const protocolo =
+        cid && Array.isArray(protocolosPorCatalogo?.[String(cid)])
+          ? protocolosPorCatalogo[String(cid)]
+          : [];
+      return {
+        catalogoId: cid,
+        procedimentoNome: item?.nome || nomeProcedimentoPai || 'Orientações de Retorno',
+        itens: protocolo,
+        protocoloOficial: protocolo,
+      };
+    });
+  }, [listaProcedimentosSessao, catalogoIdPai, nomeProcedimentoPai, protocolosPorCatalogo]);
+
   const [procedimentoArmadoId, setProcedimentoArmadoId] = useState(() => {
     return (
       listaProcedimentosSessao[activeProcedureIndex]?.id ||
@@ -1178,24 +1208,14 @@ export function ConsultaRetornoFlow({
       </div>
 
       <OrientacoesPosDrawer
+        key={orientacoesRetornoOpen ? 'retorno-orient-open' : 'retorno-orient-closed'}
         open={orientacoesRetornoOpen}
         onClose={() => setOrientacoesRetornoOpen(false)}
         pacienteNome={pacienteNome}
         pacienteCpf={pacienteCpf}
         modoEnvioManual
         isEnviandoManual={enviandoOrientacoesRetorno}
-        blocosManuaisIniciais={[
-          {
-            catalogoId,
-            procedimentoNome: nomeProcedimento || 'Orientações de Retorno',
-            itens: catalogoId && Array.isArray(protocolosPorCatalogo?.[catalogoId])
-              ? protocolosPorCatalogo[catalogoId]
-              : [],
-            protocoloOficial: catalogoId && Array.isArray(protocolosPorCatalogo?.[catalogoId])
-              ? protocolosPorCatalogo[catalogoId]
-              : [],
-          },
-        ]}
+        blocosManuaisIniciais={blocosOrientacoesRetorno}
         onEnviarManual={async (blocos) => {
           if (!pacienteId || !Array.isArray(blocos) || blocos.length === 0) return;
           setEnviandoOrientacoesRetorno(true);

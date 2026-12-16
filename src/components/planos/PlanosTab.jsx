@@ -1184,6 +1184,14 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   onAbrirPlano,
   gravacaoBloqueada = false,
   avisoGravacaoBloqueada = AVISO_CONSULTA_DE_OUTRO_PACIENTE,
+  orientacoesEnvios = EMPTY_ARRAY,
+  semCpfOrientacoes = false,
+  onVerProvaOrientacao = null,
+  onReenviarOrientacao = null,
+  onRetificarOrientacao = null,
+  onMarcarEnviadoOrientacao = null,
+  reenviandoOrientacaoId = null,
+  toastOrientacoes = null,
 }, ref) {
   const { fuso } = useAgoraDaClinica();
   const isConsulta = variant === 'consulta';
@@ -2933,9 +2941,18 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
           <PlanoVisitasTimeline
             plano={planoComDraft}
             pacienteId={pacienteId}
+            pacienteNome={paciente?.nome || paciente?.nomeCompleto || ''}
             fotosDoPlano={fotosPorPlanoId[String(planoAtivo?.id)] || []}
             fotosPorPlanejamentoItemId={fotosPorPlanejamentoItemId}
             avaliacoes={avaliacoes}
+            orientacoesEnvios={isConsulta ? EMPTY_ARRAY : orientacoesEnvios}
+            semCpfOrientacoes={semCpfOrientacoes}
+            onVerProvaOrientacao={isConsulta ? null : onVerProvaOrientacao}
+            onReenviarOrientacao={isConsulta ? null : onReenviarOrientacao}
+            onRetificarOrientacao={isConsulta ? null : onRetificarOrientacao}
+            onMarcarEnviadoOrientacao={isConsulta ? null : onMarcarEnviadoOrientacao}
+            reenviandoOrientacaoId={isConsulta ? null : reenviandoOrientacaoId}
+            toastOrientacoes={isConsulta ? null : toastOrientacoes}
             canCrud={canCrud}
             canBaixa={canBaixa}
             canReagendar={canReagendar}
@@ -3325,9 +3342,18 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
                       <PlanoVisitasTimeline
                         plano={plano}
                         pacienteId={pacienteId}
+                        pacienteNome={paciente?.nome || paciente?.nomeCompleto || ''}
                         fotosDoPlano={fotosPlano}
                         fotosPorPlanejamentoItemId={fotosPorPlanejamentoItemId}
                         avaliacoes={avaliacoes}
+                        orientacoesEnvios={isConsulta ? EMPTY_ARRAY : orientacoesEnvios}
+                        semCpfOrientacoes={semCpfOrientacoes}
+                        onVerProvaOrientacao={isConsulta ? null : onVerProvaOrientacao}
+                        onReenviarOrientacao={isConsulta ? null : onReenviarOrientacao}
+                        onRetificarOrientacao={isConsulta ? null : onRetificarOrientacao}
+                        onMarcarEnviadoOrientacao={isConsulta ? null : onMarcarEnviadoOrientacao}
+                        reenviandoOrientacaoId={isConsulta ? null : reenviandoOrientacaoId}
+                        toastOrientacoes={isConsulta ? null : toastOrientacoes}
                         canCrud={canCrud}
                         canBaixa={canBaixa}
                         canReagendar={canReagendar}

@@ -20,6 +20,11 @@ import { formatDataSessaoPtBr } from '../../utils/pacienteGaleria.js';
 import { PlanoFotoLightbox } from './PlanoFotoLightbox.jsx';
 import { diaDoInstante } from '../../utils/datasClinica.js';
 import { useFusoClinica } from '../hooks/useFusoClinica.js';
+import { encontrarEnvioParaAvulso } from '../../utils/orientacoesVinculo.js';
+import {
+  OrientacaoSecaoRecolhivel,
+  OrientacaoStatusBadge,
+} from '../patients/OrientacaoEnvioCard.jsx';
 
 const PAGE_SIZE = 15;
 
@@ -56,10 +61,28 @@ function TextoObservacaoExpansivel({ texto }) {
 function AtendimentoAvulsoItemCard({
   atendimento,
   pacienteId,
+  pacienteNome = '',
   onOpenLightbox,
+  envioOrientacao = null,
+  semCpfOrientacoes = false,
+  onVerProvaOrientacao = null,
+  onReenviarOrientacao = null,
+  onRetificarOrientacao = null,
+  onMarcarEnviadoOrientacao = null,
+  reenviandoOrientacaoId = null,
+  toastOrientacoes = null,
 }) {
   const { fuso } = useFusoClinica();
   const [expandido, setExpandido] = useState(false);
+  const escopoOriAvulso = `${pacienteId ?? ''}|${atendimento?.chave ?? ''}`;
+  const [oriState, setOriState] = useState({ key: escopoOriAvulso, open: false });
+  const oriExpandida = oriState.key === escopoOriAvulso ? oriState.open : false;
+  const toggleOriAvulso = () => {
+    setOriState((prev) => ({
+      key: escopoOriAvulso,
+      open: prev.key === escopoOriAvulso ? !prev.open : true,
+    }));
+  };
 
   const fotos = useMemo(() => (Array.isArray(atendimento?.fotos) ? atendimento.fotos : []), [atendimento.fotos]);
   const retornos = Array.isArray(atendimento.retornos) ? atendimento.retornos : [];
@@ -262,6 +285,13 @@ function AtendimentoAvulsoItemCard({
                     </span>
               </p>
             )}
+            {envioOrientacao ? (
+              <OrientacaoStatusBadge
+                envio={envioOrientacao}
+                semCpf={semCpfOrientacoes}
+                compacto
+              />
+            ) : null}
           </div>
         </div>
 
@@ -438,6 +468,25 @@ function AtendimentoAvulsoItemCard({
             </p>
           )}
 
+          {/* ORIENTAÇÕES PÓS-PROCEDIMENTO */}
+          {envioOrientacao ? (
+            <OrientacaoSecaoRecolhivel
+              envio={envioOrientacao}
+              titulo="Orientações pós-procedimento"
+              expanded={oriExpandida}
+              onToggle={toggleOriAvulso}
+              pacienteNome={pacienteNome}
+              semCpf={semCpfOrientacoes}
+              fuso={fuso}
+              onVerProva={onVerProvaOrientacao}
+              onReenviar={onReenviarOrientacao}
+              onRetificar={onRetificarOrientacao}
+              onMarcarEnviado={onMarcarEnviadoOrientacao}
+              reenviando={reenviandoOrientacaoId === envioOrientacao.orientacaoEnvioId}
+              toast={toastOrientacoes}
+            />
+          ) : null}
+
           {/* RETORNOS VINCULADOS */}
           {hasRetornos && (
             <div className="pt-2 border-t border-slate-200/60 space-y-1.5">
@@ -473,11 +522,20 @@ function AtendimentoAvulsoItemCard({
 
 export function PastaAtendimentosAvulsos({
   pacienteId,
+  pacienteNome = '',
   atendimentosAvulsos = [],
   fotosAvulsas: _fotosAvulsas = [],
   onUploadFotoManual,
   onOpenLightbox: onOpenLightboxProp,
   initialOpen: _initialOpen = true,
+  orientacoesEnvios = [],
+  semCpfOrientacoes = false,
+  onVerProvaOrientacao = null,
+  onReenviarOrientacao = null,
+  onRetificarOrientacao = null,
+  onMarcarEnviadoOrientacao = null,
+  reenviandoOrientacaoId = null,
+  toastOrientacoes = null,
 }) {
   const [selectedFoto, setSelectedFoto] = useState(null);
   const [selectedFotosLista, setSelectedFotosLista] = useState([]);
@@ -602,14 +660,29 @@ export function PastaAtendimentosAvulsos({
         </div>
       ) : (
         <div className="space-y-3">
-          {itensVisiveis.map((atendimento) => (
-            <AtendimentoAvulsoItemCard
-              key={atendimento.chave}
-              atendimento={atendimento}
-              pacienteId={pacienteId}
-              onOpenLightbox={handleOpenLightbox}
-            />
-          ))}
+          {itensVisiveis.map((atendimento) => {
+            const envioAvulso =
+              orientacoesEnvios.length > 0
+                ? encontrarEnvioParaAvulso(orientacoesEnvios, atendimento)
+                : null;
+            return (
+              <AtendimentoAvulsoItemCard
+                key={atendimento.chave}
+                atendimento={atendimento}
+                pacienteId={pacienteId}
+                pacienteNome={pacienteNome}
+                onOpenLightbox={handleOpenLightbox}
+                envioOrientacao={envioAvulso}
+                semCpfOrientacoes={semCpfOrientacoes}
+                onVerProvaOrientacao={onVerProvaOrientacao}
+                onReenviarOrientacao={onReenviarOrientacao}
+                onRetificarOrientacao={onRetificarOrientacao}
+                onMarcarEnviadoOrientacao={onMarcarEnviadoOrientacao}
+                reenviandoOrientacaoId={reenviandoOrientacaoId}
+                toastOrientacoes={toastOrientacoes}
+              />
+            );
+          })}
         </div>
       )}
 

@@ -25,6 +25,11 @@ import { calcularFaixaFotos } from './faixaFotosVisita.js';
 import { isItemFinalizado } from '../../utils/planejamentoStatusUi.js';
 import { isSessaoRetorno } from '../../utils/planejamentoSessoes.js';
 import { indexarAvaliacoesPorChave, resolverAvaliacaoPorChave } from '../../utils/planoGaleriaResolver.js';
+import { encontrarEnvioParaVisita } from '../../utils/orientacoesVinculo.js';
+import {
+  OrientacaoSecaoRecolhivel,
+  OrientacaoStatusBadge,
+} from '../patients/OrientacaoEnvioCard.jsx';
 
 const STATUS_SESSAO_IGNORADO_TIMELINE = new Set(['cancelado', 'reagendado', 'nao_compareceu', 'faltou']);
 const STATUS_PF_CANCELADO = new Set(['cancelado', 'reagendado', 'nao_compareceu', 'faltou']);
@@ -473,6 +478,7 @@ function PlanoVisitaGaleria({
 export function PlanoVisitasTimeline({
   plano,
   pacienteId,
+  pacienteNome = '',
   fotosDoPlano = [],
   fotosPorPlanejamentoItemId = {},
   avaliacoes = [],
@@ -495,9 +501,26 @@ export function PlanoVisitasTimeline({
   onToggleSelecao,
   termosFaltantes = [],
   procedimentosFeitos = [],
+  orientacoesEnvios = [],
+  semCpfOrientacoes = false,
+  onVerProvaOrientacao = null,
+  onReenviarOrientacao = null,
+  onRetificarOrientacao = null,
+  onMarcarEnviadoOrientacao = null,
+  reenviandoOrientacaoId = null,
+  toastOrientacoes = null,
 }) {
   const { hojeIso, fuso } = useAgoraDaClinica();
   const [lightboxData, setLightboxData] = useState(null); // { foto, fotos }
+  const escopoOriKey = `${pacienteId ?? ''}|${plano?.id ?? ''}`;
+  const [oriExpandidasState, setOriExpandidasState] = useState({ key: escopoOriKey, map: {} });
+  const oriExpandidasMap = oriExpandidasState.key === escopoOriKey ? oriExpandidasState.map : {};
+  const toggleOriVisita = (chaveVisita) => {
+    setOriExpandidasState((prev) => {
+      const base = prev.key === escopoOriKey ? prev.map : {};
+      return { key: escopoOriKey, map: { ...base, [chaveVisita]: !base[chaveVisita] } };
+    });
+  };
 
   const itens = useMemo(() => Array.isArray(plano?.itens) ? plano.itens : [], [plano]);
 
@@ -1110,6 +1133,20 @@ export function PlanoVisitasTimeline({
                           </span>
                         )}
 
+                        {(() => {
+                          const envioVisitaHeader =
+                            orientacoesEnvios.length > 0
+                              ? encontrarEnvioParaVisita(orientacoesEnvios, visita)
+                              : null;
+                          return envioVisitaHeader ? (
+                            <OrientacaoStatusBadge
+                              envio={envioVisitaHeader}
+                              semCpf={semCpfOrientacoes}
+                              compacto
+                            />
+                          ) : null;
+                        })()}
+
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             todosFinalizados
@@ -1247,6 +1284,37 @@ export function PlanoVisitasTimeline({
                         setLightboxData({ foto: inicial || fotosAvaliacao[0] || fotoInicial, fotos: fotosAvaliacao.length ? fotosAvaliacao : [fotoInicial] });
                       }}
                     />
+
+                    {/* ORIENTAÇÕES PÓS DESTA VISITA (recolhida por padrão; 0 DOM extra quando não houver) */}
+                    {(() => {
+                      const envioVisita =
+                        orientacoesEnvios.length > 0
+                          ? encontrarEnvioParaVisita(orientacoesEnvios, visita)
+                          : null;
+                      if (!envioVisita) return null;
+                      const chaveOri = visita.key || `visita-${idx}`;
+                      return (
+                        <OrientacaoSecaoRecolhivel
+                          envio={envioVisita}
+                          titulo={
+                            visita.isRetornoVisita
+                              ? 'Orientações pós deste retorno'
+                              : 'Orientações pós desta visita'
+                          }
+                          expanded={Boolean(oriExpandidasMap[chaveOri])}
+                          onToggle={() => toggleOriVisita(chaveOri)}
+                          pacienteNome={pacienteNome}
+                          semCpf={semCpfOrientacoes}
+                          fuso={fuso}
+                          onVerProva={onVerProvaOrientacao}
+                          onReenviar={onReenviarOrientacao}
+                          onRetificar={onRetificarOrientacao}
+                          onMarcarEnviado={onMarcarEnviadoOrientacao}
+                          reenviando={reenviandoOrientacaoId === envioVisita.orientacaoEnvioId}
+                          toast={toastOrientacoes}
+                        />
+                      );
+                    })()}
                   </div>
                 </div>
               );

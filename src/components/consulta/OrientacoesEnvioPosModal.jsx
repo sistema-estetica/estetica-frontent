@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, CheckCircle2, Copy, ExternalLink, MessageCircle, X } from 'lucide-react';
+import { orientacoesEnvioApi } from '../../services/api.js';
 
 /**
  * Modal exibido logo após o encerramento da consulta (ou geração no Retorno) quando o backend
@@ -11,9 +12,11 @@ export function OrientacoesEnvioPosModal({
   pacienteNome = '',
   onClose,
   onIrParaProntuario,
+  onMarcarEnviado,
   toast,
 }) {
   const [copiadoId, setCopiadoId] = useState(null);
+  const marcandoInFlightRef = useRef(new Set());
   const envioKey = envio?.orientacaoEnvioId || envio?.tokenLink || 'atual';
   const copiado = open && copiadoId === envioKey;
 
@@ -39,9 +42,32 @@ export function OrientacoesEnvioPosModal({
   const mensagem = String(envio?.mensagemWhatsApp || '').trim();
   const urlWhatsApp = String(envio?.urlWhatsApp || '').trim();
 
+  const registrarDisparoBestEffort = () => {
+    const id = envio?.orientacaoEnvioId;
+    if (!id) return;
+    if (String(envio?.status || '').toUpperCase() !== 'PENDENTE') return;
+    if (envio?.disparadoWhatsappEm || envio?.visualizadoEm || envio?.confirmadoEm) return;
+    if (marcandoInFlightRef.current.has(id)) return;
+    marcandoInFlightRef.current.add(id);
+
+    const promessa =
+      typeof onMarcarEnviado === 'function'
+        ? Promise.resolve(onMarcarEnviado(envio))
+        : typeof orientacoesEnvioApi?.marcarEnviado === 'function'
+          ? orientacoesEnvioApi.marcarEnviado(id)
+          : Promise.resolve(null);
+
+    promessa
+      .catch(() => null)
+      .finally(() => {
+        marcandoInFlightRef.current.delete(id);
+      });
+  };
+
   const handleEnviarWhatsApp = () => {
     if (!urlWhatsApp) return;
     window.open(urlWhatsApp, '_blank', 'noopener,noreferrer');
+    registrarDisparoBestEffort();
   };
 
   const handleCopiar = async () => {
@@ -50,6 +76,7 @@ export function OrientacoesEnvioPosModal({
       await navigator.clipboard?.writeText?.(mensagem);
       setCopiadoId(envioKey);
       toast?.success?.('Mensagem copiada para a área de transferência.');
+      registrarDisparoBestEffort();
       setTimeout(() => setCopiadoId((prev) => (prev === envioKey ? null : prev)), 2500);
     } catch {
       toast?.error?.('Não foi possível copiar automaticamente.');
