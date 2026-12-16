@@ -17,6 +17,7 @@ import {
 } from '../../../utils/mapeamentoCoords.js';
 
 import { simplifyCurveRDP, distance } from '../../../utils/geometry.js';
+import { ehCaneta, ehToqueIgnoradoPelaCaneta, notarCaneta } from '../../../utils/canetaETouch.js';
 
 import { PontoQuantidadeModal } from './PontoQuantidadeModal.jsx';
 import { PontoMarcadorPopover } from './PontoMarcadorPopover.jsx';
@@ -263,6 +264,16 @@ export function FotoVistaCanvasCore({
       return;
     }
 
+    // Caneta: só ela desenha. A palma apoiada chega como toque e não pode virar "2º dedo".
+    notarCaneta(e);
+    if (ehToqueIgnoradoPelaCaneta(e)) return;
+    if (ehCaneta(e)) {
+      // Palma que pousou antes da caneta: o que ela começou é descartado e a caneta assume.
+      pontoPendenteRef.current = null;
+      if (isDrawing.current) descartarTraco(e.currentTarget);
+      dedosAtivosRef.current.clear();
+    }
+
     dedosAtivosRef.current.add(e.pointerId);
     if (dedosAtivosRef.current.size >= 2) {
       pontoPendenteRef.current = null;
@@ -308,6 +319,8 @@ export function FotoVistaCanvasCore({
   const handlePointerMove = (e) => {
     if (readOnly) return;
     if (!isDrawing.current || modo !== 'traco') return;
+    // Só o ponteiro que começou o traço o continua (a palma se mexendo não entra no desenho).
+    if (e.pointerId !== capturaIdRef.current) return;
 
     const coords = clickToPercent(e.clientX, e.clientY, containerRef.current, imgRef.current);
     if (!coords) return;
@@ -328,8 +341,10 @@ export function FotoVistaCanvasCore({
 
   const handlePointerCancel = (e) => {
     dedosAtivosRef.current.delete(e.pointerId);
-    pontoPendenteRef.current = null;
-    if (isDrawing.current) descartarTraco(e.currentTarget);
+    // O tablet cancela o toque da palma quando reconhece a caneta: isso não pode apagar o traço dela.
+    if (ehToqueIgnoradoPelaCaneta(e)) return;
+    if (pontoPendenteRef.current?.pointerId === e.pointerId) pontoPendenteRef.current = null;
+    if (isDrawing.current && e.pointerId === capturaIdRef.current) descartarTraco(e.currentTarget);
   };
 
   const handlePointerUpOrCancel = (e) => {
@@ -362,9 +377,11 @@ export function FotoVistaCanvasCore({
     }
 
     if (!isDrawing.current || modo !== 'traco') return;
+    // Outro ponteiro soltando (a palma) não encerra o traço de quem está desenhando.
+    if (e.pointerId !== capturaIdRef.current) return;
 
     isDrawing.current = false;
-    e.currentTarget.releasePointerCapture(e.pointerId);
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* sem captura */ }
 
     const finalVertices = liveVerticesRef.current;
     // Se tiver arrastado o suficiente
