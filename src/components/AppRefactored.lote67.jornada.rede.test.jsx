@@ -215,7 +215,7 @@ describe("AppRefactored (rede) — jornada de atendimento", () => {
       await assentarMuito();
       const nomes = botoesVisiveis();
       expect(nomes).toContain("Remover Toxina botulínica");
-      expect(nomes).toContain("Ir para Finalização e Orientações");
+      expect(nomes.some((n) => /Revisar \/ Editar Orientações/i.test(n))).toBe(true);
       expect(nomes).toContain("Encerrar consulta");
     },
     TIMEOUT,
@@ -250,7 +250,7 @@ describe("AppRefactored (rede) — jornada de atendimento", () => {
       expect(botoesVisiveis()).toContain("Finalizar Atendimento");
       const dialogo = screen.getByRole("dialog");
       expect(dialogo.textContent).toBe(
-        "Encerrar ou Sair da consulta?O que deseja fazer com o atendimento de Maria Souza?Finalizar AtendimentoApenas Sair (Manter em andamento)Cancelar",
+        "Encerrar ou Sair da consulta?O que deseja fazer com o atendimento de Maria Souza?Orientações pós prontasToxina botulínica (0)RevisarFinalizar AtendimentoApenas Sair (Manter em andamento)Cancelar",
       );
       clicarBotao(/^Cancelar$/);
       await assentarMuito();

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { pacientesApi, agendasApi } from '../../services/api';
 import { useAviso } from '../../contexts/useAviso.js';
-import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
+import { AVISO, PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 import { mapBackendPatient } from '../../utils/patientMapping';
 import {
   normalizeApiList,
@@ -200,6 +200,7 @@ export function usePatientsKpi({ authEnabled = false, bump = 0 } = {}) {
   const recarregarPorAvisoPaciente = useCallback(
     (msg) => {
       if (msg?.tipo === 'recarregar') return;
+      if (msg?.tipo === 'aviso' && msg?.aviso?.tipo === AVISO.PACIENTE.ORIENTACAO_ALTERADA) return;
       recarregarPorAviso();
     },
     [recarregarPorAviso],

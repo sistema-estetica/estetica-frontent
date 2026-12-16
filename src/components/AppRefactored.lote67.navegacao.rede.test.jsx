@@ -190,5 +190,5 @@ const PEGADA_LEITURAS = {
   configuracoes: "24:f822392b",
   "gestao-equipe": "28:d29a995",
   auditoria: "25:68b825c",
-  consulta: "24:5dc326dc",
+  consulta: "25:1a4b4a74",
 };

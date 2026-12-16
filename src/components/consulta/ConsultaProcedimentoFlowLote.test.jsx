@@ -1,8 +1,7 @@
 // Regressão prevenida: Em atendimentos com múltiplos procedimentos simultâneos (lote),
 // a execução não deve ser fragmentada em abas sequenciais obrigatórias nem exigir múltiplos
 // cliques de "Continuar" para cada procedimento individual. O profissional executa todos juntos
-// no mesmo painel/mapa e o botão "Ir para Finalização e Orientações" avança diretamente para
-// a fase de orientações (phase === 'orientacoes').
+// no mesmo painel/mapa e o botão único "Revisar / Editar Orientações" abre o Drawer com todos os blocos.
 
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -37,7 +36,7 @@ describe('Regressão Zero — Fluxo unificado de Múltiplos Procedimentos (sem a
     limparAmbienteSnapshot();
   });
 
-  it('não deve exibir barra de abas numeradas por procedimento e deve avançar direto para orientações ao clicar em continuar', async () => {
+  it('não deve exibir barra de abas numeradas por procedimento e deve abrir o drawer unificado de orientações', async () => {
     const loteMock = [
       {
         id: 'proc-1',
@@ -70,8 +69,7 @@ describe('Regressão Zero — Fluxo unificado de Múltiplos Procedimentos (sem a
           { itemId: 'proc-1', nome: 'Toxina Botulínica Facial', orient: ['Gelo'] },
           { itemId: 'proc-2', nome: 'Preenchimento Labial', orient: ['Massagem'] },
         ]}
-        itensSemOrientacaoMarcada={[]}
-      />
+      />,
     );
 
     await assentar();
@@ -80,15 +78,17 @@ describe('Regressão Zero — Fluxo unificado de Múltiplos Procedimentos (sem a
     expect(screen.queryByText('1. Toxina Botulínica Facial')).toBeNull();
     expect(screen.queryByText('2. Preenchimento Labial')).toBeNull();
 
-    // 2. O botão de avançar deve estar presente
-    const btnAvancar = screen.getByText('Ir para Finalização e Orientações');
-    expect(btnAvancar).toBeTruthy();
+    // 2. O botão único de revisão de orientações deve estar presente com a soma de tópicos
+    const btnOrientacoes = screen.getByRole('button', {
+      name: /Revisar \/ Editar Orientações \(2 tópicos\)/i,
+    });
+    expect(btnOrientacoes).toBeTruthy();
 
-    // 3. Ao clicar, deve ir direto para a fase de orientações sem passar por passo intermediário de abas
-    fireEvent.click(btnAvancar);
+    // 3. Ao clicar, abre o drawer lateral com os dois procedimentos sem checkboxes
+    fireEvent.click(btnOrientacoes);
     await assentar();
 
-    // Na fase de orientações, o botão de finalização aparece
-    expect(screen.getByText('Finalizar Atendimento ✓')).toBeTruthy();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Concluir revisão/i })).toBeTruthy();
   });
 });

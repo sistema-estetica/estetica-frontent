@@ -34,7 +34,7 @@ describe('caminhos', () => {
     expect(caminhos.ficha('f1')).toBe('/configuracoes/fichas/f1');
   });
 
-  it('configuracoes: 11 slugs e inverso', () => {
+  it('configuracoes: 12 slugs e inverso', () => {
     expect(caminhos.configuracoes()).toBe('/configuracoes');
     expect(caminhos.configuracoes(null)).toBe('/configuracoes');
     const esperado = {
@@ -44,13 +44,14 @@ describe('caminhos', () => {
       'agenda-feriados': 'feriados',
       'agenda-templates': 'mensagens',
       procedimentos: 'procedimentos',
+      'protocolos-orientacoes': 'protocolos-orientacoes',
       termos: 'termos',
       'metodos-assinatura': 'metodos-de-assinatura',
       fichas: 'fichas',
       'anamnese-publica': 'anamnese-publica',
       'pacientes-inativados': 'pacientes-inativos',
     };
-    expect(Object.keys(SLUG_DA_SECAO)).toHaveLength(11);
+    expect(Object.keys(SLUG_DA_SECAO)).toHaveLength(12);
     for (const [secao, slug] of Object.entries(esperado)) {
       expect(caminhos.configuracoes(secao)).toBe(`/configuracoes/${slug}`);
       expect(SECAO_DO_SLUG[slug]).toBe(secao);

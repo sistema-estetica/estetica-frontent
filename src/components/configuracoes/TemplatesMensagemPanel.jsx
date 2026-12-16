@@ -17,13 +17,15 @@ const EMOJI_REGEX_GLOBAL = /\p{Extended_Pictographic}/gu;
 const removerEmojis = (s) => String(s ?? '').replace(EMOJI_REGEX_GLOBAL, '');
 const temEmoji = (s) => EMOJI_REGEX.test(String(s ?? ''));
 
-const PLACEHOLDERS = ['{paciente_nome}', '{data}', '{hora}', '{profissional}', '{link}'];
+const PLACEHOLDERS = ['{paciente_nome}', '{clinica}', '{data}', '{hora}', '{profissional}', '{link}'];
 
 const DEFAULT_TEMPLATES = {
   confirmacao:
     'Oi {paciente_nome}! Tudo certo? Te lembrando que amanhã ({data}) às {hora} temos seu atendimento. Você pode confirmar sua presença aqui: {link}',
   lembrete:
     'Oi {paciente_nome}! Seu atendimento é HOJE às {hora}. Tô te esperando! Se precisar reagendar, é só clicar: {link}',
+  orientacoes_pos:
+    'Oi {paciente_nome}! Suas orientações pós-procedimento de {data} na {clinica} estão disponíveis com segurança neste link: {link}',
 };
 
 function TemplateEditor({ titulo, descricao, valor, onChange }) {
@@ -109,8 +111,9 @@ function TemplateEditor({ titulo, descricao, valor, onChange }) {
 export function TemplatesMensagemPanel() {
   const [textoConfirmacao, setTextoConfirmacao] = useState('');
   const [textoLembrete, setTextoLembrete] = useState('');
+  const [textoOrientacoesPos, setTextoOrientacoesPos] = useState('');
   const [loading, setLoading] = useState(true);
-  const [salvos, setSalvos] = useState({ confirmacao: '', lembrete: '' });
+  const [salvos, setSalvos] = useState({ confirmacao: '', lembrete: '', orientacoes_pos: '' });
   const [salvando, setSalvando] = useState(false);
   const { success, error: toastError } = useToast();
 
@@ -123,13 +126,16 @@ export function TemplatesMensagemPanel() {
         const arr = Array.isArray(lista) ? lista : [];
         const conf = arr.find((t) => t.tipo === 'confirmacao');
         const lemb = arr.find((t) => t.tipo === 'lembrete');
+        const orient = arr.find((t) => t.tipo === 'orientacoes_pos');
         // BUG #19: templates antigos no banco podem ter emoji. Limpamos no load
         // pra que o profissional veja o texto ja saneado; salvar depois sobrescreve.
         const confirmacao = removerEmojis(conf?.texto || DEFAULT_TEMPLATES.confirmacao);
         const lembrete = removerEmojis(lemb?.texto || DEFAULT_TEMPLATES.lembrete);
+        const orientacoesPos = removerEmojis(orient?.texto || DEFAULT_TEMPLATES.orientacoes_pos);
         setTextoConfirmacao(confirmacao);
         setTextoLembrete(lembrete);
-        setSalvos({ confirmacao, lembrete });
+        setTextoOrientacoesPos(orientacoesPos);
+        setSalvos({ confirmacao, lembrete, orientacoes_pos: orientacoesPos });
       })
       .catch((e) => toastError(getApiErrorToastMessage(e, 'Erro ao carregar templates')))
       .finally(() => {
@@ -142,7 +148,11 @@ export function TemplatesMensagemPanel() {
   }, [toastError]);
 
   // Barra fixa (06/12): um Salvar para a tela toda; grava só o modelo que mudou.
-  const atuais = { confirmacao: textoConfirmacao, lembrete: textoLembrete };
+  const atuais = {
+    confirmacao: textoConfirmacao,
+    lembrete: textoLembrete,
+    orientacoes_pos: textoOrientacoesPos,
+  };
   const mudados = Object.keys(atuais).filter((tipo) => atuais[tipo] !== salvos[tipo]);
   const algumVazio = mudados.some((tipo) => !atuais[tipo].trim());
 
@@ -165,6 +175,7 @@ export function TemplatesMensagemPanel() {
   const handleCancelar = () => {
     setTextoConfirmacao(salvos.confirmacao);
     setTextoLembrete(salvos.lembrete);
+    setTextoOrientacoesPos(salvos.orientacoes_pos);
   };
 
   return (
@@ -199,6 +210,13 @@ export function TemplatesMensagemPanel() {
         descricao="Enviado para lembrar o paciente proximo da hora"
         valor={textoLembrete}
         onChange={setTextoLembrete}
+      />
+
+      <TemplateEditor
+        titulo="Orientações Pós-Procedimento"
+        descricao="Enviado com o link seguro das orientações pós-procedimento (por LGPD, evite expor o nome do procedimento na prévia do WhatsApp)"
+        valor={textoOrientacoesPos}
+        onChange={setTextoOrientacoesPos}
       />
       <BarraSalvarConfig
         sujo={mudados.length > 0}

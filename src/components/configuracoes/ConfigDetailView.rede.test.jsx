@@ -226,6 +226,7 @@ describe("rede - ConfigDetailView", () => {
       "Templates de mensagem",
       "Pacientes Inativados",
       "Procedimentos",
+      "Protocolos de Orientações",
       "Fichas",
       "Acesso Público",
       "Termos de Consentimento",

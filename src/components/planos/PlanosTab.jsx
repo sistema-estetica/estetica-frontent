@@ -28,7 +28,7 @@ import { useProcedimentosOptions } from '../../hooks/useProcedimentosOptions.js'
 import { useToast } from '../../contexts/useToast.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import NaoEncontrado from '../../rotas/NaoEncontrado.jsx';
-import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
+import { AVISO, PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 import { MENSAGEM_ALTERADO_OUTRO_APARELHO } from '../hooks/useAtendimentoServidor.js';
 import { AVISO_CONSULTA_DE_OUTRO_PACIENTE } from '../consulta/consultaDeOutroPaciente.js';
 import { getApiErrorDetail, planejamentosApi, pacientesGaleriaApi, termosApi, pacientesApi, procedimentosApi } from '../../services/api.js';
@@ -1184,6 +1184,14 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   onAbrirPlano,
   gravacaoBloqueada = false,
   avisoGravacaoBloqueada = AVISO_CONSULTA_DE_OUTRO_PACIENTE,
+  orientacoesEnvios = EMPTY_ARRAY,
+  semCpfOrientacoes = false,
+  onVerProvaOrientacao = null,
+  onReenviarOrientacao = null,
+  onRetificarOrientacao = null,
+  onMarcarEnviadoOrientacao = null,
+  reenviandoOrientacaoId = null,
+  toastOrientacoes = null,
 }, ref) {
   const { fuso } = useAgoraDaClinica();
   const isConsulta = variant === 'consulta';
@@ -1574,7 +1582,8 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   }, [isConsulta, displayPlanos, catalogoOptions, hydrateFromPlano]);
 
   // Sincronização reativa via SSE quando dados do paciente/plano são alterados
-  const handleAvisoPaciente = useCallback(async () => {
+  const handleAvisoPaciente = useCallback(async (msg) => {
+    if (msg?.tipo === 'aviso' && msg?.aviso?.tipo === AVISO.PACIENTE.ORIENTACAO_ALTERADA) return;
     const pid = String(pacienteId ?? '').trim();
     if (!pid) return;
 
@@ -2932,9 +2941,18 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
           <PlanoVisitasTimeline
             plano={planoComDraft}
             pacienteId={pacienteId}
+            pacienteNome={paciente?.nome || paciente?.nomeCompleto || ''}
             fotosDoPlano={fotosPorPlanoId[String(planoAtivo?.id)] || []}
             fotosPorPlanejamentoItemId={fotosPorPlanejamentoItemId}
             avaliacoes={avaliacoes}
+            orientacoesEnvios={isConsulta ? EMPTY_ARRAY : orientacoesEnvios}
+            semCpfOrientacoes={semCpfOrientacoes}
+            onVerProvaOrientacao={isConsulta ? null : onVerProvaOrientacao}
+            onReenviarOrientacao={isConsulta ? null : onReenviarOrientacao}
+            onRetificarOrientacao={isConsulta ? null : onRetificarOrientacao}
+            onMarcarEnviadoOrientacao={isConsulta ? null : onMarcarEnviadoOrientacao}
+            reenviandoOrientacaoId={isConsulta ? null : reenviandoOrientacaoId}
+            toastOrientacoes={isConsulta ? null : toastOrientacoes}
             canCrud={canCrud}
             canBaixa={canBaixa}
             canReagendar={canReagendar}
@@ -3324,9 +3342,18 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
                       <PlanoVisitasTimeline
                         plano={plano}
                         pacienteId={pacienteId}
+                        pacienteNome={paciente?.nome || paciente?.nomeCompleto || ''}
                         fotosDoPlano={fotosPlano}
                         fotosPorPlanejamentoItemId={fotosPorPlanejamentoItemId}
                         avaliacoes={avaliacoes}
+                        orientacoesEnvios={isConsulta ? EMPTY_ARRAY : orientacoesEnvios}
+                        semCpfOrientacoes={semCpfOrientacoes}
+                        onVerProvaOrientacao={isConsulta ? null : onVerProvaOrientacao}
+                        onReenviarOrientacao={isConsulta ? null : onReenviarOrientacao}
+                        onRetificarOrientacao={isConsulta ? null : onRetificarOrientacao}
+                        onMarcarEnviadoOrientacao={isConsulta ? null : onMarcarEnviadoOrientacao}
+                        reenviandoOrientacaoId={isConsulta ? null : reenviandoOrientacaoId}
+                        toastOrientacoes={isConsulta ? null : toastOrientacoes}
                         canCrud={canCrud}
                         canBaixa={canBaixa}
                         canReagendar={canReagendar}

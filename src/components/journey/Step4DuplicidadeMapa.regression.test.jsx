@@ -389,16 +389,8 @@ describe('Regressão — Duplicidade 1:1, CONSULTA no slot 0, Overlay Sync e Rem
       />,
     );
 
-    // Vai para Finalização e abre o Review Gate Modal (tem item de plano -> precisaConfirmacao === true)
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Ir para Finalização e Orientações/i }));
-    });
-    const btnFinalizar = await screen.findByRole('button', { name: /Finalizar|Encerrar|Concluir/i });
-    await act(async () => {
-      fireEvent.click(btnFinalizar);
-    });
-
-    const btnRemover = await screen.findByTitle(/Remover deste atendimento/i);
+    // Remove o único procedimento real pelo botão de remoção do chip em ConsultaProcedimentoFlow
+    const btnRemover = await screen.findByRole('button', { name: 'Remover Biópsia' });
     await act(async () => {
       fireEvent.click(btnRemover);
     });

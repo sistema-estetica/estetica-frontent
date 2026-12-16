@@ -10,6 +10,7 @@ import {
   Globe,
   Clock,
   MessageCircle,
+  Sparkles,
   UserX,
 } from 'lucide-react';
 
@@ -82,11 +83,12 @@ export const CATEGORY_DEFS = [
     key: 'procedimentos',
     group: 'atend',
     label: 'Procedimentos',
-    description: 'Catálogo de serviços',
+    description: 'Catálogo de serviços e protocolos de orientações',
     icon: Stethoscope,
     color: '#00A88E',
     items: [
       { id: 'procedimentos', label: 'Procedimentos', subtitle: 'Catálogo de serviços', icon: Stethoscope, requireFlag: 'canSeeProcedimentos' },
+      { id: 'protocolos-orientacoes', label: 'Protocolos de Orientações', subtitle: 'Cuidados pós-procedimento', icon: Sparkles, requireFlag: 'canSeeProcedimentos' },
     ],
   },
   {

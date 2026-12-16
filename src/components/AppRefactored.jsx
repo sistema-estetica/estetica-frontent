@@ -48,6 +48,7 @@ import { AlertasClinicosPanel } from './patients/AlertasClinicosPanel.jsx';
 import { RoleGuard } from './auth/RoleGuard.jsx';
 import { AnamnesePage } from '../pages/AnamnesePublica/AnamnesePage.jsx';
 import { PublicSignatureFlow } from '../pages/PublicSignature/PublicSignatureFlow.jsx';
+import { OrientacoesPublicasPage } from '../pages/OrientacoesPublicas/OrientacoesPublicasPage.jsx';
 import { usePapel } from '../hooks/usePapel';
 import { PERMISSOES } from '../constants/permissoes';
 import { useAlertasClinicos } from '../hooks/useAlertasClinicos';
@@ -78,11 +79,12 @@ import {
   catalogosApi,
   getApiErrorDetail,
   getApiErrorToastMessage,
+  orientacoesEnvioApi,
   pacientesApi,
   pacientesGaleriaApi,
-  perfilApi,
   planejamentosApi,
   procedimentosApi,
+  protocolosOrientacaoApi,
   termoAssinaturaApi,
   termosApi,
 } from '../services/api';
@@ -151,10 +153,12 @@ import {
   loteConcluiuPlano,
 } from './planos/planoConcluidoClinica.js';
 import { MapeamentoFullscreenOverlay } from './journey/mapeamento/MapeamentoFullscreenOverlay.jsx';
+import { OrientacoesPosDrawer } from './consulta/OrientacoesPosDrawer.jsx';
 import {
-  normalizeOrientacoesTemplateResponse,
-  orientacoesTemplateSignature,
-} from '../utils/orientacoesJourney.js';
+  cpfTemOnzeDigitos,
+  resolverBlocosOrientacoesConsulta,
+} from './consulta/orientacoesResumo.js';
+import { OrientacoesEnvioPosModal } from './consulta/OrientacoesEnvioPosModal.jsx';
 import { montarEntradaFotoPersistida } from './consulta/entradaFotoPersistida.js';
 import { getPatientInitials } from './utils';
 import { toDateKey } from '../utils/agendaDateUtils';
@@ -180,7 +184,6 @@ import {
   mapearItensDaSessao,
   marcarNomesDeTela,
   opcoesParaEntrar,
-  orientacoesPorItemParaPadrao,
   textoDaConsultaAbandonada,
   TEXTO_ABANDONADA_USE_INICIAR,
   textoDasFotosNaoEnviadas,
@@ -425,6 +428,13 @@ function AppRefactoredInner({ onCanalAvisos }) {
   const [retornoAvulsoPickerOpen, setRetornoAvulsoPickerOpen] = React.useState(false);
   const [encerrarConsultaOpen, setEncerrarConsultaOpen] = React.useState(false);
   const [finishingMode, setFinishingMode] = React.useState(null);
+  const [orientacoesDrawerOpen, setOrientacoesDrawerOpen] = React.useState(false);
+  const [orientacoesEnvioModal, setOrientacoesEnvioModal] = React.useState({
+    open: false,
+    envio: null,
+    pacienteNome: '',
+  });
+  const [protocolosOrientacaoPorCatalogo, setProtocolosOrientacaoPorCatalogo] = React.useState({});
   /** Controle do modal "Sair sem salvar?" ao voltar do módulo para o Hub */
   const [unsavedWarningOpen, setUnsavedWarningOpen] = React.useState(false);
   const [unsavedWarningSaving, setUnsavedWarningSaving] = React.useState(false);
@@ -1227,6 +1237,49 @@ function AppRefactoredInner({ onCanalAvisos }) {
   );
   const orientacoesOk = itensSemOrientacaoMarcada.length === 0;
 
+  React.useEffect(() => {
+    if (activeView !== 'consulta' || !authSessionReady || !orgId) return undefined;
+    let cancelado = false;
+    protocolosOrientacaoApi
+      .listar()
+      .then((lista) => {
+        if (cancelado || !Array.isArray(lista)) return;
+        const mapa = {};
+        for (const p of lista) {
+          const catId = String(p?.catalogoProcedimentoSaudeId || '').trim();
+          if (catId && Array.isArray(p?.itens)) {
+            mapa[catId] = p.itens;
+          }
+        }
+        setProtocolosOrientacaoPorCatalogo(mapa);
+      })
+      .catch(() => {
+        // Silencioso: se falhar ou em modo restrito, drawer segue com edição pontual
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [activeView, authSessionReady, orgId]);
+
+  const orientacoesResumoConsulta = React.useMemo(() => {
+    const sessaoEfetiva =
+      journeyState.procedimentosSessao?.length > 0
+        ? journeyState.procedimentosSessao
+        : procedimentosLote;
+    const blocos = resolverBlocosOrientacoesConsulta({
+      itensOrientacoes,
+      procedimentosLote: sessaoEfetiva,
+      protocolosPorCatalogo: protocolosOrientacaoPorCatalogo,
+    });
+    const totalTopicos = blocos.reduce((acc, b) => acc + b.itens.length, 0);
+    return { blocos, totalTopicos };
+  }, [
+    itensOrientacoes,
+    journeyState.procedimentosSessao,
+    procedimentosLote,
+    protocolosOrientacaoPorCatalogo,
+  ]);
+
   const isProcedimentoMode = currentStep === 4 || (activeView === 'consulta' && (consultaModule === 'procedimento' || consultaModule === 'retorno'));
 
   const cameraState = useProcedureCamera({
@@ -1630,6 +1683,16 @@ function AppRefactoredInner({ onCanalAvisos }) {
       : null;
   /** Etapa 3: o encerrar vai pela rota única, com a consulta da tela no servidor; sem ela, nada é gravado. */
   const consultaEncerraNoServidor = Boolean(consultaDasFotos?.id);
+
+  // Reset de segurança: fecha Drawer ao trocar de atendimento/paciente e fecha Modal pós-envio ao trocar de paciente
+  const pacienteIdParaResetOrient = pacienteAtual?.id ?? null;
+  const atendimentoIdParaResetOrient = consultaDasFotos?.id ?? null;
+  React.useEffect(() => {
+    setOrientacoesDrawerOpen(false);
+  }, [pacienteIdParaResetOrient, atendimentoIdParaResetOrient]);
+  React.useEffect(() => {
+    setOrientacoesEnvioModal({ open: false, envio: null, pacienteNome: '' });
+  }, [pacienteIdParaResetOrient]);
   /** Consulta de A aberta no servidor com o perfil/tela de B: nenhuma gravação desta tela pode sair. */
   const consultaDeOutroPaciente =
     activeView === 'consulta' && ehConsultaDeOutroPaciente(consultaAtualServidor, pacienteAtual);
@@ -4719,42 +4782,11 @@ function AppRefactoredInner({ onCanalAvisos }) {
   );
 
   /**
-   * Perguntas depois do encerrar ("Salvar como padrão?" e "Catálogo"), com as condições de hoje. Usada pelo encerrar
-   * no servidor (nomes de `perguntasDaSessao`; orientações por item, decisão 6).
-   * "Salvar como padrão?" é UMA pergunta por item com orientações definidas (`orientacoesPorItem`), comparando a lista
-   * do item com o modelo do nome dele. NÃO DETERMINADO: a decisão 6 pede a chave `catalogoProcedimentoSaudeId`, mas
-   * o modelo do perfil (`/perfil/orientacoes-template`) é por `procedimentoNome`; a chave usada é o nome do item.
+   * Pergunta depois do encerrar ("Catálogo"), preservando cadastro automático de procedimento fora do catálogo.
+   * O popup legado "Salvar como padrão?" foi substituído pelos Protocolos Oficiais da Clínica em Configurações.
    */
   const perguntarPadraoECatalogo = React.useCallback(
-    async ({ nomesUnicos, orientacoesPorItem = [], jaVinculadoAoCatalogo }) => {
-      for (const { nome: snapshotNome, orientacoes: orientacoesPayload } of orientacoesPorItem) {
-        let tplSig = '';
-        try {
-          const tplRaw = await perfilApi.getOrientacoesTemplate(snapshotNome);
-          const tplList = normalizeOrientacoesTemplateResponse(tplRaw);
-          tplSig = orientacoesTemplateSignature(
-            tplList.map((x) => ({ descricao: x.descricao, ordem: x.ordem }))
-          );
-        } catch (e) {
-          if (e?.status !== 404 && e?.status !== 400) {
-            console.warn('getOrientacoesTemplate:', e);
-          }
-        }
-        const curSig = orientacoesTemplateSignature(orientacoesPayload);
-        if (orientacoesPayload.length === 0 || (tplSig !== '' && tplSig === curSig)) continue;
-        const saveTpl = await askFinishJourneyConfirm({
-          title: 'Salvar como padrão?',
-          message: `Salvar estas orientações como padrão para "${snapshotNome}"?`,
-        });
-        if (saveTpl) {
-          try {
-            await perfilApi.salvarOrientacoesTemplate(snapshotNome, orientacoesPayload);
-          } catch {
-            toast.error(`Não foi possível salvar o template de orientações para ${snapshotNome}.`);
-          }
-        }
-      }
-
+    async ({ nomesUnicos, jaVinculadoAoCatalogo }) => {
       let catalogNames = [];
       try {
         const cats = await catalogosApi.list();
@@ -4881,9 +4913,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
           nomeProcedimento: journeyState.nomeProcedimento,
           nomeProcedimentoCatalogoId: journeyState.nomeProcedimentoCatalogoId,
         });
-        // Decisão 6: por item, com a lista que o servidor gravou no procedimento desse item.
-        const orientacoesPorItem = orientacoesPorItemParaPadrao(journeyState.procedimentosSessao, procedimentos);
-        await perguntarPadraoECatalogo({ nomesUnicos, orientacoesPorItem, jaVinculadoAoCatalogo });
+        await perguntarPadraoECatalogo({ nomesUnicos, jaVinculadoAoCatalogo });
       }
 
       // RAMO SEM PLANO: depois do encerrar, com a origem real do DTO (campo certo: procedimentoFeitoId)
@@ -4919,6 +4949,15 @@ function AppRefactoredInner({ onCanalAvisos }) {
           setConsultaModule(null);
           abrirAgendaRetornoClinica(paciente);
           resetJourney();
+          if (resultado?.orientacaoEnvio) {
+            setOrientacoesEnvioModal({
+              open: true,
+              envio: resultado.orientacaoEnvio,
+              pacienteNome: paciente?.nome || '',
+              pacienteId: paciente?.id ?? null,
+              pacienteCpf: sCpf,
+            });
+          }
           return;
         }
         if (escolha === 'analisar') {
@@ -4928,11 +4967,29 @@ function AppRefactoredInner({ onCanalAvisos }) {
             abaDestino: 'planos',
             refreshFalhaNaoBloqueia: true,
           });
+          if (resultado?.orientacaoEnvio) {
+            setOrientacoesEnvioModal({
+              open: true,
+              envio: resultado.orientacaoEnvio,
+              pacienteNome: paciente?.nome || '',
+              pacienteId: paciente?.id ?? null,
+              pacienteCpf: sCpf,
+            });
+          }
           return;
         }
       }
 
       await finalizarAtendimentoNavegacao(sCpf, { refreshFalhaNaoBloqueia: true });
+      if (resultado?.orientacaoEnvio) {
+        setOrientacoesEnvioModal({
+          open: true,
+          envio: resultado.orientacaoEnvio,
+          pacienteNome: paciente?.nome || '',
+          pacienteId: paciente?.id ?? null,
+          pacienteCpf: sCpf,
+        });
+      }
     },
     [
       registrarResolucaoTermos,
@@ -5201,6 +5258,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
     typeof window !== 'undefined' && window.location.pathname.startsWith('/anamnese');
   const isAssinaturaPublica =
     typeof window !== 'undefined' && window.location.pathname.startsWith('/assinar');
+  const isOrientacoesPublicas =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/orientacoes/');
 
   // Link aberto pelo paciente não tem sessão: precisa sair antes dos portões de acesso.
   if (isPaginaPublica) {
@@ -5211,6 +5270,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
   }
   if (isAssinaturaPublica) {
     return <PublicSignatureFlow />;
+  }
+  if (isOrientacoesPublicas) {
+    return <OrientacoesPublicasPage />;
   }
 
   if (!authReady) {
@@ -5951,6 +6013,20 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     pendingMapaCapture={pendingMapaRetornoCapture}
                     onMapaCaptureConsumed={() => setPendingMapaRetornoCapture(null)}
                     onPrepareMapaCapture={handlePrepareMapaRetornoCapture}
+                    atendimentoId={consultaDasFotos?.id ?? null}
+                    pacienteNome={pacienteAtual?.nome ?? ''}
+                    pacienteCpf={pacienteAtual?.cpf ?? ''}
+                    protocolosPorCatalogo={protocolosOrientacaoPorCatalogo}
+                    onOrientacaoEnvioCriado={(envio) => {
+                      if (!envio) return;
+                      setOrientacoesEnvioModal({
+                        open: true,
+                        envio,
+                        pacienteNome: pacienteAtual?.nome ?? '',
+                        pacienteId: pacienteAtual?.id ?? null,
+                        pacienteCpf: pacienteAtual?.cpf ?? '',
+                      });
+                    }}
                   />
                 ) : null}
                 {consultaModule === 'anamnese' ? (
@@ -6165,6 +6241,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     procedureDateIso={journeyProcedureDateIso}
                     itensOrientacoes={itensOrientacoes}
                     setOrientacoesDoItem={setOrientacoesDoItem}
+                    protocolosPorCatalogo={protocolosOrientacaoPorCatalogo}
+                    onOpenOrientacoesDrawer={() => setOrientacoesDrawerOpen(true)}
                     itensSemOrientacaoMarcada={itensSemOrientacaoMarcada}
                     step5Errors={journeyState.step5Errors}
                     setStep5Errors={journeyState.setStep5Errors}
@@ -6219,6 +6297,35 @@ function AppRefactoredInner({ onCanalAvisos }) {
               onConfirm={confirmEncerrarConsulta}
               finishingMode={finishingMode}
               procedimentoSemTermo={execucaoBloqueadaPorTermos}
+              orientacoesResumo={
+                journeyState.isAgendaRetorno ? null : orientacoesResumoConsulta
+              }
+              onRevisarOrientacoes={
+                journeyState.isAgendaRetorno
+                  ? null
+                  : () => {
+                      setEncerrarConsultaOpen(false);
+                      setOrientacoesDrawerOpen(true);
+                    }
+              }
+              pacienteSemCpf={
+                !journeyState.isAgendaRetorno && !cpfTemOnzeDigitos(pacienteAtual?.cpf)
+              }
+            />
+
+            <OrientacoesPosDrawer
+              open={orientacoesDrawerOpen}
+              onClose={() => setOrientacoesDrawerOpen(false)}
+              itensOrientacoes={itensOrientacoes}
+              procedimentosLote={
+                journeyState.procedimentosSessao?.length > 0
+                  ? journeyState.procedimentosSessao
+                  : procedimentosLote
+              }
+              protocolosPorCatalogo={protocolosOrientacaoPorCatalogo}
+              setOrientacoesDoItem={setOrientacoesDoItem}
+              pacienteCpf={pacienteAtual?.cpf ?? ''}
+              pacienteNome={pacienteAtual?.nome ?? ''}
             />
 
             {/* Modal: alterações não salvas na Anamnese */}
@@ -6631,6 +6738,40 @@ function AppRefactoredInner({ onCanalAvisos }) {
         onAnalisarPlano={() => closePlanoConcluidoModal('analisar')}
         onRecusar={() => closePlanoConcluidoModal('recusar')}
         onAceitar={() => closePlanoConcluidoModal('aceitar')}
+      />
+
+      <OrientacoesEnvioPosModal
+        open={orientacoesEnvioModal.open}
+        envio={orientacoesEnvioModal.envio}
+        pacienteNome={orientacoesEnvioModal.pacienteNome}
+        onClose={() => setOrientacoesEnvioModal({ open: false, envio: null, pacienteNome: '', pacienteId: null, pacienteCpf: '' })}
+        onMarcarEnviado={async (envioAlvo) => {
+          if (!envioAlvo?.orientacaoEnvioId) return null;
+          try {
+            const atualizado = await orientacoesEnvioApi.marcarEnviado(envioAlvo.orientacaoEnvioId);
+            if (atualizado) {
+              setOrientacoesEnvioModal((prev) =>
+                prev?.envio?.orientacaoEnvioId === envioAlvo.orientacaoEnvioId
+                  ? { ...prev, envio: atualizado }
+                  : prev,
+              );
+            }
+            return atualizado;
+          } catch {
+            return null;
+          }
+        }}
+        onIrParaProntuario={() => {
+          const pid = orientacoesEnvioModal.pacienteId ?? pacienteAtual?.id ?? null;
+          const pcpf = orientacoesEnvioModal.pacienteCpf || selectedPatientCpf || pacienteAtual?.cpf || '';
+          setOrientacoesEnvioModal({ open: false, envio: null, pacienteNome: '', pacienteId: null, pacienteCpf: '' });
+          if (pid != null) {
+            navigate(caminhos.paciente(pid, 'prontuario'), { flushSync: true });
+          } else if (pcpf) {
+            navigate(caminhoPerfilPorCpf(pcpf, 'prontuario'), { flushSync: true });
+          }
+        }}
+        toast={toast}
       />
 
       {finishJourneyModal ? (
