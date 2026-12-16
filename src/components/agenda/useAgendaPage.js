@@ -216,6 +216,20 @@ function cruzaHorario(inicio, fim, ocupados) {
   return ocupados.some((ocupado) => inicio < ocupado.endMin && fim > ocupado.startMin);
 }
 
+
+export const AVISO_ITENS_DO_PLANO_RETIRADOS =
+  'Os procedimentos do plano do paciente anterior foram retirados.';
+
+/**
+ * Ao trocar ou limpar o paciente, os procedimentos do catálogo continuam valendo; só saem os que
+ * vieram do plano do paciente anterior (os que estão no mapa catálogo → item do plano).
+ */
+export function procedimentosQueFicamAoTrocarPaciente(ids, planoItemPorCatalogo) {
+  const lista = Array.isArray(ids) ? ids : [];
+  const mapa = planoItemPorCatalogo || {};
+  return lista.filter((id) => !mapa[String(id)]);
+}
+
 export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPatientSync } = {}) {
   const { orgId, roleUserId } = useOrg();
   const orgIdStr = String(orgId || '');
@@ -227,7 +241,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
   const canEncaixarForaDisp = papelDaSessao.canEncaixarForaDisp;
   const canDeleteAgenda = papelDaSessao.canDeleteAgenda;
   const canAparecerNaAgenda = papelDaSessao.canAparecerNaAgenda;
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const { hojeIso: todayIso, minutos: nowMinutes, fuso: fusoClinica } = useAgoraDaClinica();
   // Estados que partem de "hoje" nascem null: o hook monta antes do gate do shell (fuso ainda não carregado).
   const [monthDate, setMonthDate] = useState(null);
@@ -1034,6 +1048,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
         '';
       const isRetorno = form.tipoAtendimento === TIPO_ATENDIMENTO_RETORNO;
       const precisaCarregarRaizes = isRetorno && Boolean(id);
+      const mapaPlano = planoItemEscolhidoPorCatalogo || {};
 
       setForm((prev) => ({
         ...prev,
@@ -1044,7 +1059,10 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
         planejamentoItensRaiz: precisaCarregarRaizes ? [] : isRetorno ? prev.planejamentoItensRaiz : [],
         procedimentosRaizLoading: precisaCarregarRaizes,
         procedimentosRaizError: '',
-        catalogoProcedimentoSaudeIds: [],
+        // Retorno escolhe o procedimento de origem do paciente: troca de paciente recomeça a escolha.
+        catalogoProcedimentoSaudeIds: isRetorno
+          ? []
+          : procedimentosQueFicamAoTrocarPaciente(prev.catalogoProcedimentoSaudeIds, mapaPlano),
       }));
       setFormErrors((prev) => ({
         ...prev,
@@ -1053,6 +1071,9 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
         catalogoProcedimentoSaudeIds: undefined,
       }));
       setPlanoItemEscolhidoPorCatalogo({});
+      if (!isRetorno && Object.keys(mapaPlano).length > 0) {
+        toastInfo?.(AVISO_ITENS_DO_PLANO_RETIRADOS);
+      }
 
       if (precisaCarregarRaizes) {
         setPlanoAgendavel([]);
@@ -1065,10 +1086,17 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
         planoLoadTokenRef.current += 1;
       }
     },
-    [carregarProcedimentosRaiz, carregarPlanoAgendavel, form.tipoAtendimento],
+    [
+      carregarProcedimentosRaiz,
+      carregarPlanoAgendavel,
+      form.tipoAtendimento,
+      planoItemEscolhidoPorCatalogo,
+      toastInfo,
+    ],
   );
 
   const clearPacienteSelection = useCallback(() => {
+    const mapaPlano = planoItemEscolhidoPorCatalogo || {};
     setForm((prev) => ({
       ...prev,
       pacienteId: '',
@@ -1079,8 +1107,14 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
       planejamentoItensRaiz: [],
       procedimentosRaizLoading: false,
       procedimentosRaizError: '',
-      catalogoProcedimentoSaudeIds: [],
+      catalogoProcedimentoSaudeIds:
+        prev.tipoAtendimento === TIPO_ATENDIMENTO_RETORNO
+          ? []
+          : procedimentosQueFicamAoTrocarPaciente(prev.catalogoProcedimentoSaudeIds, mapaPlano),
     }));
+    if (form.tipoAtendimento !== TIPO_ATENDIMENTO_RETORNO && Object.keys(mapaPlano).length > 0) {
+      toastInfo?.(AVISO_ITENS_DO_PLANO_RETIRADOS);
+    }
     setPacienteContext(null);
     setPacienteContextLoading(false);
     setPlanoAgendavel([]);
@@ -1093,7 +1127,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
       procedimentoFeitoOrigemId: undefined,
       catalogoProcedimentoSaudeIds: undefined,
     }));
-  }, []);
+  }, [form.tipoAtendimento, planoItemEscolhidoPorCatalogo, toastInfo]);
 
   const setTipoAtendimento = useCallback(
     (nextTipo) => {
@@ -2290,7 +2324,13 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
             next.pacienteNome = patient.nome;
             next.telefone = patient.telefone;
           }
-          next.catalogoProcedimentoSaudeIds = [];
+          next.catalogoProcedimentoSaudeIds =
+            prev.tipoAtendimento === TIPO_ATENDIMENTO_RETORNO
+              ? []
+              : procedimentosQueFicamAoTrocarPaciente(
+                  prev.catalogoProcedimentoSaudeIds,
+                  planoItemEscolhidoPorCatalogo,
+                );
         }
         return next;
       });
@@ -2317,7 +2357,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
         }
       }
     },
-    [patientOptions, carregarPlanoAgendavel]
+    [patientOptions, carregarPlanoAgendavel, planoItemEscolhidoPorCatalogo]
   );
 
   const openCreateModal = useCallback((dateOrOpts, maybeOpts) => {
