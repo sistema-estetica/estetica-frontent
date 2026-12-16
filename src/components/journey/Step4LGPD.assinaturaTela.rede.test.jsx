@@ -13,6 +13,7 @@ import {
   organizacaoApi,
 } from "../../services/api.js";
 import { SignatureFullscreenModal, Step3Termos } from "./Step4LGPD.jsx";
+import { esquecerCaneta } from "../../utils/canetaETouch.js";
 
 // Rede caixa-preta: desenho da assinatura e botões da coluna do paciente.
 vi.mock("../../services/api.js", async (importOriginal) => {
@@ -120,6 +121,33 @@ describe("SignatureFullscreenModal: desenho", () => {
 
     fireEvent.click(confirmar());
     expect(onConfirm.mock.calls).toEqual([["data:img"]]);
+  });
+
+  it("caneta e palma: só a caneta assina; a palma não risca nem encerra o traço", () => {
+    esquecerCaneta();
+    const { canvasRef } = montar();
+    const canvas = canvasRef.current;
+    const evento = (tipo, pointerType, pointerId, x, y) =>
+      fireEvent(
+        canvas,
+        new PointerEvent(tipo, { bubbles: true, pointerType, pointerId, clientX: x, clientY: y }),
+      );
+
+    evento("pointerdown", "pen", 7, 10, 10);
+    chamadas.length = 0;
+    evento("pointerdown", "touch", 3, 90, 90); // palma pousa
+    evento("pointermove", "touch", 3, 92, 95); // e se mexe
+    expect(chamadas).toEqual([]);
+    evento("pointerup", "touch", 3, 92, 95); // soltar a palma não encerra a caneta
+    evento("pointermove", "pen", 7, 40, 40);
+    expect(chamadas).toEqual([["lineTo", 40, 40], ["stroke"]]);
+
+    chamadas.length = 0;
+    evento("pointerup", "pen", 7, 40, 40);
+    evento("pointerdown", "touch", 3, 90, 90); // depois da caneta, o dedo não assina
+    evento("pointermove", "touch", 3, 95, 95);
+    expect(chamadas).toEqual([]);
+    esquecerCaneta();
   });
 
   it("limpar apaga o traço e desliga a confirmação", () => {

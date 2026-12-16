@@ -85,6 +85,7 @@ import { AguardandoPacienteModal } from "../assinaturas/AguardandoPacienteModal.
 import { ListaTermosAguardando } from "./ListaTermosAguardando.jsx";
 import { DialogoTermoSalvo } from "./DialogoTermoSalvo.jsx";
 import { DialogoConfirmarRecusa } from "./DialogoConfirmarRecusa.jsx";
+import { ehCaneta, ehToqueIgnoradoPelaCaneta, notarCaneta } from "../../utils/canetaETouch.js";
 
 const DEFAULT_TERMO_TITULO = "TERMO DE CONSENTIMENTO";
 
@@ -130,6 +131,7 @@ export function SignatureFullscreenModal({
 }) {
   const wrapRef = useRef(null);
   const drawingRef = useRef(false);
+  const ponteiroDoTracoRef = useRef(null);
   const [strokePresent, setStrokePresent] = useState(false);
   const resizeAndPaintCanvas = useCallback(() => {
     try {
@@ -191,24 +193,33 @@ export function SignatureFullscreenModal({
   };
   const onPointerDown = (event) => {
     if (saving) return;
+    // Caneta: só ela assina. A palma apoiada chega como toque e riscava junto ou cortava o traço.
+    notarCaneta(event);
+    if (ehToqueIgnoradoPelaCaneta(event)) return;
+    // Um traço por vez: um segundo ponteiro só assume se for a caneta.
+    if (drawingRef.current && !ehCaneta(event)) return;
     const { ctx } = contextoDoCanvas();
     if (!ctx) return;
     const point = pontoDoEvento(event);
     hasStrokeRef.current = true;
     drawingRef.current = true;
+    ponteiroDoTracoRef.current = event.pointerId;
     setStrokePresent(true);
     ctx.beginPath();
     ctx.moveTo(point.x, point.y);
   };
   const onPointerMove = (event) => {
     if (!drawingRef.current || saving) return;
+    if (event.pointerId !== ponteiroDoTracoRef.current) return;
     const { ctx } = contextoDoCanvas();
     if (!ctx) return;
     const point = pontoDoEvento(event);
     ctx.lineTo(point.x, point.y);
     ctx.stroke();
   };
-  const onPointerUp = () => {
+  const onPointerUp = (event) => {
+    // A palma soltando (ou cancelada pelo tablet) não encerra o traço de quem está assinando.
+    if (event && drawingRef.current && event.pointerId !== ponteiroDoTracoRef.current) return;
     drawingRef.current = false;
   };
   const clearCanvas = () => {
