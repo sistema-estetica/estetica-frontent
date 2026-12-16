@@ -81,7 +81,7 @@ describe("casca de configurações", () => {
     });
   });
 
-  it("perfil não mostra a trilha nem a barra lateral", () => {
+  it("perfil mostra a barra lateral como as outras seções; a trilha é a da própria ficha", () => {
     abrirDetalhe({
       categoryKey: "meu-perfil",
       configSection: "perfil",
@@ -89,7 +89,7 @@ describe("casca de configurações", () => {
     });
     expect(screen.getByText("painel-perfil")).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: TRILHA })).toBeNull();
-    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.getByRole("complementary")).toBeTruthy();
   });
 
   it("seção sem permissão deixa a moldura sem painel", () => {

@@ -211,7 +211,6 @@ export function MetodosAssinaturaPanel() {
               sujo={sujo}
               salvando={salvando}
               podeSalvar={algumLigado}
-              rotuloSalvar="Salvar configurações"
               rotuloSalvando="Salvando…"
               onSalvar={gravar}
               onCancelar={descartar}

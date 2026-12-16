@@ -17,7 +17,7 @@ export const BARRA_BOTAO_PRIMARIO = `${BOTAO_BASE} whitespace-nowrap border bord
  */
 export function BarraSalvarFixa({ testId, portal = false, children }) {
   const barra = (
-    <div data-testid={testId} className={BARRA_FIXA_CLASSE}>
+    <div data-testid={testId} data-barra-salvar-fixa="" className={BARRA_FIXA_CLASSE}>
       {children}
     </div>
   );

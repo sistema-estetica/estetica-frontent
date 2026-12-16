@@ -62,7 +62,7 @@ describe("dados da clínica sem permissão de admin", () => {
     expect(tela.screen.queryByRole("button", { name: "Buscar" })).toBeNull();
     expect(tela.screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
     expect(
-      tela.screen.queryByRole("button", { name: "Salvar alterações" }),
+      tela.screen.queryByRole("button", { name: "Salvar" }),
     ).toBeNull();
     expect(tela.screen.getByLabelText(/Razão social/)).toBeDisabled();
   });

@@ -37,7 +37,7 @@ vi.mock("../../hooks/usePapel.js", () => ({
 // Regravado em 06/12 (barra fixa de salvar: nova árvore e um clique antes de salvar).
 const ESPERADO =
   "b00a6b1068a020c69947e576b02697810a4e3c7dfddc110664e07f0e67752ec3";
-const SALVAR = { name: "Salvar configurações" };
+const SALVAR = { name: "Salvar" };
 
 // O estilo do subtítulo é livre (só aparência); todo o resto da árvore fica travado.
 function semClasseDoSubtitulo(no) {

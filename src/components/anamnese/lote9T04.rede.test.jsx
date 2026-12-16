@@ -121,7 +121,7 @@ describe("rede 9T-04 · painel público", () => {
       fireEvent.click(screen.getByRole("button", { name: "1 ano" }));
       const form = container.querySelector("form");
       // a barra vai por portal para o body
-      const botao = screen.getByRole("button", { name: "Salvar alterações" });
+      const botao = screen.getByRole("button", { name: "Salvar" });
       const evento = new Event("submit", { bubbles: true, cancelable: true });
       act(() => {
         form.dispatchEvent(evento);
