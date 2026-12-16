@@ -8,6 +8,9 @@ import {
   htmlParaParagrafos,
   opcoesDeInstanteComHora,
   resolverImagemParaPdf,
+  reduzirImagemParaPdf,
+  LIMITE_ASSINATURA_PDF,
+  LIMITE_SELFIE_PDF,
 } from './pdf/pdfLeiaute';
 import { normalizarPedidoTermo } from './pdf/pedidoDoTermo';
 
@@ -75,9 +78,15 @@ export async function generateTermoPdf(entrada = {}, contextoExtra = {}) {
 
   const paragrafos = htmlParaParagrafos(html);
   const [assinaturaPacienteImagem, assinaturaProfissionalImagem, selfieImagem] = await Promise.all([
-    resolverImagemParaPdf(pedido.assinaturaPacienteBruta),
-    resolverImagemParaPdf(pedido.assinaturaProfissionalBruta),
-    resolverImagemParaPdf(pedido.selfieBruta),
+    resolverImagemParaPdf(pedido.assinaturaPacienteBruta).then((imagem) =>
+      reduzirImagemParaPdf(imagem, LIMITE_ASSINATURA_PDF),
+    ),
+    resolverImagemParaPdf(pedido.assinaturaProfissionalBruta).then((imagem) =>
+      reduzirImagemParaPdf(imagem, LIMITE_ASSINATURA_PDF),
+    ),
+    resolverImagemParaPdf(pedido.selfieBruta).then((imagem) =>
+      reduzirImagemParaPdf(imagem, LIMITE_SELFIE_PDF),
+    ),
   ]);
 
   let faixaRecusa = '';
