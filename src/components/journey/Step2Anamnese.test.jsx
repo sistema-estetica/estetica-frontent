@@ -165,7 +165,7 @@ describe('Step2Anamnese — Solicitar ao paciente', () => {
   });
 });
 
-describe('Step2Anamnese — blur de queixa/expectativas', () => {
+describe('Step2Anamnese — sem ficha não há queixa nem expectativas', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     stub.envio = null;
@@ -173,44 +173,13 @@ describe('Step2Anamnese — blur de queixa/expectativas', () => {
     anamneseApi.listPaciente.mockResolvedValue([]);
   });
 
-  const textareas = async () => {
-    await screen.findByText('Queixa e Expectativas');
-    const [queixa, expectativas] = [
-      screen.getByPlaceholderText('Descreva o motivo da consulta...'),
-      screen.getByPlaceholderText('O que o paciente espera do procedimento...'),
-    ];
-    return { queixa, expectativas };
-  };
-
-  it('consultaMode: blur chama onCampoAvaliacaoBlur e não o onAutoSaveAnamnese', async () => {
+  it.each([[true], [false]])('consultaMode=%s: só o aviso de escolher uma ficha', async (consultaMode) => {
     const onCampoAvaliacaoBlur = vi.fn();
-    const onAutoSaveAnamnese = vi.fn(async () => {});
-    renderStep2({ queixa: 'dor', expectativas: 'melhorar', onCampoAvaliacaoBlur, onAutoSaveAnamnese });
-    const { queixa, expectativas } = await textareas();
-    expect(queixa).toHaveAttribute('data-campo-consulta', 'avaliacao:queixa');
-    expect(expectativas).toHaveAttribute('data-campo-consulta', 'avaliacao:expectativas');
-    act(() => queixa.focus());
-    act(() => queixa.blur());
-    act(() => expectativas.focus());
-    act(() => expectativas.blur());
-    expect(onCampoAvaliacaoBlur.mock.calls).toEqual([['queixa'], ['expectativas']]);
-    expect(onAutoSaveAnamnese).not.toHaveBeenCalled();
-  });
-
-  it('fora do consultaMode: blur chama o onAutoSaveAnamnese e não o onCampoAvaliacaoBlur', async () => {
-    const onCampoAvaliacaoBlur = vi.fn();
-    const onAutoSaveAnamnese = vi.fn(async () => {});
-    renderStep2({
-      consultaMode: false, queixa: 'dor', expectativas: 'melhorar', onCampoAvaliacaoBlur, onAutoSaveAnamnese,
-    });
-    const { queixa, expectativas } = await textareas();
-    expect(queixa).not.toHaveAttribute('data-campo-consulta');
-    expect(expectativas).not.toHaveAttribute('data-campo-consulta');
-    act(() => queixa.focus());
-    act(() => queixa.blur());
-    act(() => expectativas.focus());
-    act(() => expectativas.blur());
-    await waitFor(() => expect(onAutoSaveAnamnese).toHaveBeenCalledTimes(2));
+    renderStep2({ consultaMode, queixa: 'dor', expectativas: 'melhorar', onCampoAvaliacaoBlur });
+    expect(await screen.findByText('Escolha uma ficha para preencher')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Descreva o motivo da consulta...')).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('O que o paciente espera do procedimento...')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-campo-consulta]')).toBeNull();
     expect(onCampoAvaliacaoBlur).not.toHaveBeenCalled();
   });
 });
@@ -350,14 +319,32 @@ describe('Step2Anamnese — Concluir Anamnese espera a fila da avaliação', () 
     </ToastContext.Provider>
   );
 
+  // O Concluir só liga com ficha e ao menos uma resposta: a ficha já vem aberta e respondida pelo rascunho.
+  const fichaRespondida = {
+    id: FICHA,
+    nome: 'Estética',
+    itens: [{ id: 'it1', ordem: 1, pergunta: { id: 'perg1', tipoResposta: 'texto', enunciado: 'Alguma alergia?' } }],
+  };
+  const RASCUNHO = {
+    pacienteId: 'pac1',
+    fichaSelecionadaId: FICHA,
+    respostas: { perg1: { perguntaId: 'perg1', respostaTexto: 'Dipirona' } },
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
     stub.envio = null;
-    anamneseApi.listFichas.mockResolvedValue([]);
+    anamneseApi.listFichas.mockResolvedValue([{ id: FICHA, nome: 'Estética' }]);
     anamneseApi.listPaciente.mockResolvedValue([]);
+    anamneseApi.getFicha.mockResolvedValue(fichaRespondida);
   });
 
-  const botaoConcluir = async () => screen.findByRole('button', { name: 'Concluir Anamnese' });
+  const botaoConcluir = async () => {
+    await screen.findByPlaceholderText('O que trouxe o paciente nesta consulta…');
+    const botao = await screen.findByRole('button', { name: 'Concluir Anamnese' });
+    await waitFor(() => expect(botao).toBeEnabled());
+    return botao;
+  };
   const montar = (props) =>
     render(
       <Step2Anamnese
@@ -367,6 +354,7 @@ describe('Step2Anamnese — Concluir Anamnese espera a fila da avaliação', () 
         setExpectativas={() => {}}
         pacienteId="pac1"
         consultaMode
+        savedAnamneseState={RASCUNHO}
         {...props}
       />,
       { wrapper },

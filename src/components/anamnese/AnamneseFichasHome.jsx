@@ -17,6 +17,7 @@ import { useToast } from '../../contexts/useToast';
 import { ConfigTableSkeleton } from '../shared/ConfigPanelSkeletons';
 import { ViewportDialog } from '../shared/ViewportDialog.jsx';
 import { AnamneseDocumentoEditor } from './AnamneseDocumentoEditor.jsx';
+import { ehFichaConsultaBasica } from './anamneseFichaUtils.js';
 
 const ESPECIALIDADE_BADGE = {
   Facial: 'bg-violet-100 text-violet-800 border-violet-200',
@@ -102,7 +103,8 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
     setLoading(true);
     try {
       const fs = await anamneseApi.listFichas().catch(() => []);
-      setFichas(Array.isArray(fs) ? fs : []);
+      // A "Consulta Básica" vazia do sistema não aparece na lista (segue no banco, sem uso nas telas).
+      setFichas(Array.isArray(fs) ? fs.filter((f) => !ehFichaConsultaBasica(f)) : []);
     } finally {
       setLoading(false);
     }

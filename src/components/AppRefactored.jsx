@@ -357,7 +357,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
     if (fusoPronto && journeyProcedureDateIso == null) setJourneyProcedureDateIso(hojeDaClinica(fusoClinica));
   }, [fusoPronto, fusoClinica, journeyProcedureDateIso]);
   /** Sincronizado com Step2: false quando a ficha tem perguntas (bloco queixa oculto). */
-  const [queixaVisivel, setQueixaVisivel] = useState(true);
   const [step1Busy, setStep1Busy] = useState(false);
   /** Procedimento já registrado no Step 4, quando existir (na etapa 3 costuma ser null). */
   const [loteProcedimentosFeitosIds, setLoteProcedimentosFeitosIds] = React.useState([]);
@@ -2982,11 +2981,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
             journeyState.step2AnamneseDraft?.fichaSelecionadaId ||
             journeyState.step2AnamneseDraft?.fichaDropdownNovo ||
             '';
-          let anamneseId = fichaId;
-          if (!anamneseId) {
-            const fichaBasica = await anamneseApi.getFichaBasica();
-            anamneseId = fichaBasica?.id ?? fichaBasica?.anamneseId;
-          }
+          // Sem ficha escolhida nada é criado: a anamnese sempre nasce de uma ficha de verdade
+          // (queixa e expectativas moram na Avaliação da consulta).
+          const anamneseId = fichaId;
           if (!anamneseId) return;
 
           const created = await anamneseApi.createPaciente(pacienteId, uid, {
@@ -3387,19 +3384,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
       return false;
     }
 
+    // Queixa e expectativas são da Avaliação; a anamnese não as exige nem grava nada sem ficha.
     const { queixa, expectativas } = journeyState;
-    const skipQueixaExpectativas =
-      !queixaVisivel || anamneseRef.current?.skipQueixaExpectativas?.() === true;
-    if (!skipQueixaExpectativas) {
-    if (!queixa.trim() || !expectativas.trim()) {
-        const e2 = {};
-        if (!queixa.trim()) e2.queixa = true;
-        if (!expectativas.trim()) e2.expectativas = true;
-        journeyState.setStep2Errors(e2);
-        toast.error('Para prosseguir, preencha a queixa principal e as expectativas.');
-        return false;
-      }
-    }
     journeyState.setStep2Errors({});
 
     upsertPatientLocal({ ensureSelected: true });
@@ -3407,9 +3393,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
     const anamneseData = anamneseRef.current?.getAnamneseData?.();
     const temFicha =
       Boolean(anamneseData?.anamneseId) && (anamneseData?.respostas?.length ?? 0) > 0;
-    const temObservacoes = Boolean(queixa.trim() || expectativas.trim());
 
-    if (temFicha || temObservacoes) {
+    if (temFicha) {
       const paciente =
         pacienteAtual ||
         patients.find((p) => {
@@ -3422,17 +3407,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
         console.warn('roleUserId ausente: faça login novamente para vincular o profissional.');
       }
 
-      let anamneseId = anamneseData?.anamneseId;
-
-      if (!temFicha && temObservacoes) {
-        try {
-          const fichaBasica = await anamneseApi.getFichaBasica();
-          anamneseId = fichaBasica?.id ?? fichaBasica?.anamneseId;
-        } catch (err) {
-          console.warn('Erro ao obter ficha básica:', err.message);
-          anamneseId = undefined;
-        }
-      }
+      const anamneseId = anamneseData?.anamneseId;
 
       if (paciente?.id && rid && anamneseId) {
         const q = queixa.trim();
@@ -3458,7 +3433,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
         try {
           if (existingId) {
-            // Registro já existe — atualiza com as respostas completas da ficha
+            // Registro já existe — atualiza com as respostas completas da ficha.
+            // O anamneseId vai junto: se a ficha escolhida mudou, o servidor troca a ficha do preenchimento.
             await anamneseApi.editPaciente(paciente.id, existingId, rid, {
               anamneseId,
               ...(observacoes ? { observacoes } : {}),
@@ -3494,7 +3470,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
     journeyState,
     pacienteAtual,
     patients,
-    queixaVisivel,
     roleUserId,
     selectedPatientCpf,
     toast,
@@ -3786,7 +3761,17 @@ function AppRefactoredInner({ onCanalAvisos }) {
   const handleConcluirAnamnese = React.useCallback(async () => {
     setStep1Busy(true);
     try {
+      const dadosDaFicha = anamneseRef.current?.getAnamneseData?.();
+      const temFichaComResposta =
+        Boolean(dadosDaFicha?.anamneseId) && (dadosDaFicha?.respostas?.length ?? 0) > 0;
+      const emModoDocumento = anamneseRef.current?.skipQueixaExpectativas?.() === true;
       const ok = await salvarAnamneseAntesDeAvancar();
+      // Sem ficha com resposta e sem anamnese já salva nesta consulta, nada de anamnese foi gravado:
+      // não avisa "anamnese salva" nem tira a pendência do paciente (ex.: só o perfil clínico mudou).
+      if (ok && !temFichaComResposta && !emModoDocumento && !anamnesePreenchimentoIdRef.current) {
+        toast.success('Alterações salvas.');
+        return;
+      }
       if (ok) {
         toast.success('Anamnese salva com sucesso.');
         if (pacienteAtual?.id) {
@@ -3888,7 +3873,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
     setAssinaturasRealizadasIds([]);
     patientState.setSelectedPatientCpf(null);
     setJourneyProcedureDateIso(hojeDaClinica(fusoClinica));
-    setQueixaVisivel(true);
     mapeamentoCaptureVistaRef.current = null;
     setPendingMapeamentoCapture(null);
     mapaAplicacaoCaptureVistaRef.current = null;
@@ -3918,7 +3902,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
     setPhotoAnnotationIndex,
     setPhotoAnnotationScope,
     setProcedimentosLote,
-    setQueixaVisivel,
     mapaAplicacaoState,
     mapaRetornoState,
     fusoClinica,
@@ -5437,7 +5420,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
                           respostasAnamnese={journeyState.respostasAnamnese}
                           salvarRespostaAnamnese={journeyState.salvarRespostaAnamnese}
                           setRespostasAnamnese={journeyState.setRespostasAnamnese}
-                          onQueixaVisibilityChange={setQueixaVisivel}
                           perfilClinicoDraft={journeyState.step2PerfilClinicoDraft ?? null}
                           onPerfilClinicoDraftChange={journeyState.setStep2PerfilClinicoDraft ?? (() => { })}
                         />
@@ -5980,7 +5962,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
                       respostasAnamnese={journeyState.respostasAnamnese}
                       salvarRespostaAnamnese={journeyState.salvarRespostaAnamnese}
                       setRespostasAnamnese={journeyState.setRespostasAnamnese}
-                      onQueixaVisibilityChange={setQueixaVisivel}
                       perfilClinicoDraft={journeyState.step2PerfilClinicoDraft ?? null}
                       onPerfilClinicoDraftChange={journeyState.setStep2PerfilClinicoDraft ?? (() => { })}
                       consultaMode

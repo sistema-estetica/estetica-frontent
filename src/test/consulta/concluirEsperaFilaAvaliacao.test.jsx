@@ -3,7 +3,7 @@
  * não grava anamnese (nem POST nem PUT); depois do PATCH, usa o preenchimento devolvido pelo servidor (PUT, nunca
  * POST em /anamnese/paciente = nenhuma segunda ficha).
  */
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { limparAmbienteSnapshot } from '../snapshotConsulta.jsx';
 import { IDS } from '../encerrar/cenariosEncerrar.js';
@@ -16,6 +16,7 @@ import {
   iniciarPeloPaciente,
   montarApp,
 } from './appConsulta.jsx';
+import { campoMotivo, escolherFichaComPerguntas, responderPergunta, rotasDaFicha } from './fichaComPerguntas.js';
 
 vi.mock('../../lib/supabaseClient.js', async () => (await import('../encerrar/servidorEncerrarFalso.js')).supabaseFalso());
 vi.mock('../../contexts/AvisosProvider.jsx', async () => (await import('./canalAvisosTeste.jsx')).avisosProviderFalso());
@@ -50,7 +51,7 @@ describe('concluir espera a fila da avaliação', () => {
           }
           return { ...textos };
         }],
-        ['GET', /^\/api\/v1\/anamnese\/fichas\/basica$/, () => ({ id: IDS.FICHA_BASICA, nome: 'Ficha básica' })],
+        ...rotasDaFicha(),
       ],
     });
     // Conta as chamadas ao fetch (o servidor falso só registra depois que o handler preso retorna).
@@ -66,14 +67,13 @@ describe('concluir espera a fila da avaliação', () => {
     clicarBotao(/(^|sessões|assinatura)Anamnese/);
     await assentarMuito();
 
-    const queixa = screen.getAllByPlaceholderText(/O que trouxe o paciente|Descreva o motivo da consulta/)[0];
+    // ficha com perguntas: o motivo (queixa) vai pela consulta no blur e a resposta liga o Concluir
+    await escolherFichaComPerguntas();
+    const queixa = campoMotivo();
     fireEvent.change(queixa, { target: { value: 'Rugas na testa' } });
     fireEvent.blur(queixa);
     await assentarMuito();
-    const expectativas = screen.getAllByPlaceholderText(/O que o paciente espera/)[0];
-    fireEvent.change(expectativas, { target: { value: 'Suavizar' } });
-    fireEvent.blur(expectativas);
-    await assentarMuito();
+    await responderPergunta('Dipirona');
 
     clicarBotao(/Concluir Anamnese/);
     await assentarMuito(6);

@@ -19,6 +19,7 @@ import {
   buildPerguntaTipoById,
   buildRespostaApiRows,
   buildGruposReacao,
+  ehFichaConsultaBasica,
   groupItensByCategoria,
   isFullWidthItem,
   isRespostaPreenchida,
@@ -42,6 +43,7 @@ import { SolicitacaoPendenteFaixa } from './SolicitacaoPendenteFaixa.jsx';
 import { formatarInstante, instanteMs } from '../../utils/datasClinica';
 import { useFusoClinica } from '../hooks/useFusoClinica';
 import { useToast } from '../../contexts/useToast.js';
+import { ViewportDialog } from '../shared/ViewportDialog.jsx';
 /** Mesmo padrão de `PatientProfileView` / payload gravado em `createPaciente`. */
 function parseQueixaExpectativasObs(observacoes) {
   if (!observacoes || typeof observacoes !== 'string' || !observacoes.trim()) return null;
@@ -59,12 +61,6 @@ function parseQueixaExpectativasObs(observacoes) {
     return { queixa: '', expectativas: observacoes.replace(/^Expectativas:\s*/i, '').trim() };
   }
   return null;
-}
-
-function isConsultaBasicaFicha(f) {
-  if (!f) return false;
-  const n = (f.nome || '').trim().toLowerCase();
-  return n === 'consulta básica' || n === 'consulta basica';
 }
 
 function formatRelativo(dataHora) {
@@ -123,7 +119,6 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
   getPreenchimentoAnamneseId = null,
   onPersistirAnamneseHub = null,
   roleUserId = null,
-  step2Errors = {},
   setStep2Errors = () => {},
   expectativas = '',
   setExpectativas = () => {},
@@ -132,13 +127,11 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
   respostasAnamnese = null,
   salvarRespostaAnamnese = () => {},
   setRespostasAnamnese = () => {},
-  onQueixaVisibilityChange,
   perfilClinicoDraft = null,
   onPerfilClinicoDraftChange = () => {},
   consultaMode = false,
   onConcluirAnamnese,
   isConcluirAnamneseBusy = false,
-  onAutoSaveAnamnese = null,
   onCampoAvaliacaoBlur = () => {},
   esperarFilaAvaliacao = null,
   onSolicitarAoPaciente = null,
@@ -147,7 +140,6 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
   const { fuso } = useFusoClinica();
   const toast = useToast();
   const [esperandoFilaConcluir, setEsperandoFilaConcluir] = useState(false);
-  const [saveStatus, setSaveStatus] = useState(''); // '' | 'saving' | 'saved'
   const [fichas, setFichas] = useState([]);
   const draftValido = savedAnamneseState?.pacienteId === pacienteId;
   const rascunho = draftValido ? savedAnamneseState : null;
@@ -217,9 +209,46 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
 
   const itensPorSecao = useMemo(() => groupItensByCategoria(itensFiltrados), [itensFiltrados]);
 
-  const mostrarQueixaExpectativas = !fichaSelecionada || itensOrdenados.length === 0;
+  // Queixa e expectativas moram só na Avaliação. Sem ficha (ou ficha sem perguntas) a aba pede a escolha de uma ficha.
+  const semFichaComPerguntas = !fichaSelecionada || itensOrdenados.length === 0;
   /** Ficha personalizada com perguntas: complemento opcional no final (motivo da visita). */
   const mostrarComplementoVisita = Boolean(fichaSelecionada && itensOrdenados.length > 0);
+
+  /** O que a aba diz quando não há perguntas para mostrar: nada escolhido, ficha que não abriu ou ficha vazia. */
+  let avisoSemPerguntas = {
+    titulo: 'Escolha uma ficha para preencher',
+    texto: 'A anamnese é opcional: sem ficha, nada é gravado e a consulta segue normalmente.',
+  };
+  if (fichaSelecionada) {
+    avisoSemPerguntas = {
+      titulo: 'Esta ficha não tem perguntas',
+      texto: 'Escolha outra ficha acima para preencher a anamnese.',
+    };
+  } else if (fichaSelecionadaId) {
+    avisoSemPerguntas = {
+      titulo: 'Não foi possível abrir esta ficha',
+      texto: 'Escolha a ficha de novo ou selecione outra.',
+    };
+  }
+
+  /** Mesma conta do getAnamneseData: há ao menos uma resposta que iria para o servidor. */
+  const temRespostaParaGravar = useMemo(() => {
+    if (!fichaSelecionada) return false;
+    const perguntaById = new Map(
+      itensOrdenados.map((item) => [String(item.pergunta?.id), item.pergunta]),
+    );
+    return Object.values(respostas).some((r) => {
+      const pergunta = perguntaById.get(String(r?.perguntaId));
+      return Boolean(pergunta) && buildRespostaApiRows(pergunta, r).length > 0;
+    });
+  }, [fichaSelecionada, itensOrdenados, respostas]);
+  /**
+   * Concluir só grava com ficha e ao menos uma resposta. Fica ligado também ao rever uma anamnese já
+   * salva e quando só o perfil clínico mudou (ele é salvo pelo mesmo botão).
+   */
+  const podeConcluir = Boolean(
+    modoVisualizacao || preenchimentoAnterior || temRespostaParaGravar || perfilClinico.isDirty,
+  );
 
   const [loadingFichas, setLoadingFichas] = useState(true);
   const [loadingFicha, setLoadingFicha] = useState(false);
@@ -230,17 +259,10 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
   const fichaMenuRef = useRef(null);
   const fichaSearchInputRef = useRef(null);
 
-  const queixaOpcional = modoVisualizacao || preenchimentoAnterior != null;
-
-  useEffect(() => {
-    if (!mostrarQueixaExpectativas) {
-      setStep2Errors((prev) => ({ ...prev, queixa: false, expectativas: false }));
-    }
-  }, [mostrarQueixaExpectativas, setStep2Errors]);
-
-  useEffect(() => {
-    onQueixaVisibilityChange?.(mostrarQueixaExpectativas);
-  }, [mostrarQueixaExpectativas, onQueixaVisibilityChange]);
+  /** Ficha que o usuário pediu para abrir no lugar de outra já salva nesta consulta (espera a confirmação). */
+  const [trocaDeFichaPendente, setTrocaDeFichaPendente] = useState(null);
+  /** { preenchimentoId, fichaId } do último Concluir desta consulta: é com ela que a troca de ficha é comparada. */
+  const fichaSalvaRef = useRef(null);
 
   useEffect(() => {
     if (!fichaMenuOpen) return undefined;
@@ -644,6 +666,9 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
         || null;
       if (preenchimentoId) {
         setPreenchimentoAnterior((prev) => prev?.id === preenchimentoId ? prev : { id: preenchimentoId });
+        if (fichaSelecionadaId) {
+          fichaSalvaRef.current = { preenchimentoId: String(preenchimentoId), fichaId: String(fichaSelecionadaId) };
+        }
       }
       setForcarNovoPreenchimento(false);
       setModoVisualizacao(true);
@@ -785,7 +810,9 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
 
   const fichasFiltered = useMemo(
     () =>
-      fichas.filter((f) => (f.nome || '').toLowerCase().includes(fichaSearch.toLowerCase())),
+      fichas.filter(
+        (f) => !ehFichaConsultaBasica(f) && (f.nome || '').toLowerCase().includes(fichaSearch.toLowerCase()),
+      ),
     [fichas, fichaSearch],
   );
 
@@ -799,6 +826,26 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
     }
     return null;
   }, [fichas, fichaDropdownNovo, fichaSelecionadaId, fichaSelecionada]);
+
+  /**
+   * Ficha da anamnese já salva nesta consulta (null se não há, ou se era a "Consulta Básica" vazia de antes).
+   * Vem do último Concluir; ao reabrir a consulta, do histórico do paciente.
+   */
+  function fichaSalvaNestaConsulta() {
+    const preenchimentoId =
+      typeof getPreenchimentoAnamneseId === 'function' ? getPreenchimentoAnamneseId() : null;
+    if (!preenchimentoId) return null;
+    let fichaId = null;
+    if (fichaSalvaRef.current?.preenchimentoId === String(preenchimentoId)) {
+      fichaId = fichaSalvaRef.current.fichaId;
+    } else {
+      const entrada = historicoPaciente.find((h) => String(h?.id) === String(preenchimentoId));
+      fichaId = entrada ? resolveFichaTemplateIdFromEntry(entrada) : null;
+    }
+    if (!fichaId) return null;
+    const ficha = fichas.find((x) => String(x.id) === String(fichaId));
+    return ficha && ehFichaConsultaBasica(ficha) ? null : String(fichaId);
+  }
 
   function renderFichaItem(f) {
     const selected = String(fichaSelecionadaId) === String(f.id);
@@ -817,9 +864,15 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
       <button
         type="button"
         onClick={() => {
-          selecionarFichaParaNovo(f.id);
           setFichaMenuOpen(false);
           setFichaSearch('');
+          // Já existe anamnese salva nesta consulta com outra ficha: trocar substitui as respostas dela.
+          const fichaSalva = fichaSalvaNestaConsulta();
+          if (fichaSalva && String(fichaSalva) !== String(f.id)) {
+            setTrocaDeFichaPendente(f);
+            return;
+          }
+          selecionarFichaParaNovo(f.id);
         }}
         className="flex min-h-[56px] w-full items-center gap-3 border-b border-[#f8fafc] px-3 py-2.5 text-left transition-colors duration-100 last:border-0 hover:bg-[#f8fafc] sm:min-h-0"
       >
@@ -837,7 +890,7 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
             {nPerg > 0 ? (
               <span className="text-[12px] text-[#64748b]">· {nPerg} perguntas</span>
             ) : (
-              <span className="text-[11px] text-[#94a3b8]">Ficha básica — só queixa e expectativas</span>
+              <span className="text-[11px] text-[#94a3b8]">Sem perguntas</span>
             )}
           </div>
         </div>
@@ -852,9 +905,7 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
     );
   }
 
-  const basicaFichaFiltered = fichasFiltered.find(isConsultaBasicaFicha);
-  const fichasCustomFiltered = fichasFiltered.filter((f) => !isConsultaBasicaFicha(f));
-  const showSplitSections = fichas.length > 1;
+  const fichasOferecidas = fichas.filter((f) => !ehFichaConsultaBasica(f));
   const fillWidthCls = consultaMode
     ? 'mb-6 w-full min-w-0'
     : 'mb-6 w-full min-w-0 max-w-5xl xl:max-w-6xl';
@@ -1137,7 +1188,7 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
                   <div className="mx-3 my-2 h-16 animate-pulse rounded-lg bg-[#f1f5f9]" />
                   <div className="mx-3 my-2 h-16 animate-pulse rounded-lg bg-[#f1f5f9]" />
                 </>
-              ) : fichas.length === 0 ? (
+              ) : fichasOferecidas.length === 0 ? (
                 <div className="px-4 py-8 text-center">
                   <p className="text-[13px] font-medium text-[#64748b]">Nenhuma ficha cadastrada ainda.</p>
                   <p className="mt-1 text-[12px] text-[#94a3b8]">Crie fichas em Configurações → Anamnese</p>
@@ -1146,32 +1197,6 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
                 <div className="py-8 text-center">
                   <p className="text-[13px] text-[#94a3b8]">Nenhuma ficha encontrada</p>
                 </div>
-              ) : showSplitSections && basicaFichaFiltered ? (
-                <>
-                  <div className="bg-[#f8fafc] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-[#94a3b8]">
-                    Padrão do sistema
-                  </div>
-                  {renderFichaItem(basicaFichaFiltered)}
-                  {fichasCustomFiltered.length > 0 ? (
-                    <>
-                      <div className="border-t border-[#f1f5f9] bg-[#f8fafc] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-[#94a3b8]">
-                        Suas fichas
-                      </div>
-                      {fichasCustomFiltered.map((f) => (
-                        <Fragment key={f.id}>{renderFichaItem(f)}</Fragment>
-                      ))}
-                    </>
-                  ) : null}
-                </>
-              ) : showSplitSections && !basicaFichaFiltered && fichasCustomFiltered.length > 0 ? (
-                <>
-                  <div className="bg-[#f8fafc] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-[#94a3b8]">
-                    Suas fichas
-                  </div>
-                  {fichasCustomFiltered.map((f) => (
-                    <Fragment key={f.id}>{renderFichaItem(f)}</Fragment>
-                  ))}
-                </>
               ) : (
                 fichasFiltered.map((f) => (
                   <Fragment key={f.id}>{renderFichaItem(f)}</Fragment>
@@ -1183,7 +1208,6 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
 
         {fichaSelecionadaId &&
         fichaSelecionada &&
-        !isConsultaBasicaFicha(fichaSelecionada) &&
         (fichaSelecionada.itens?.length || 0) > 0 &&
         !fichaMenuOpen ? (
           <div className="mt-2 flex items-center gap-2 text-[12px] font-medium text-[#0f766e]">
@@ -1375,102 +1399,16 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
         </div>
       ) : null}
 
-      {/* Queixa/expectativas: só ficha básica ou sem perguntas */}
-      {mostrarQueixaExpectativas ? (
-        <form
-          className={`space-y-6 bg-white border rounded-2xl p-6 ${
-            step2Errors.queixa || step2Errors.expectativas ? 'border-red-300' : 'border-[#00a88e]/25'
-          }`}
+      {/* Sem ficha com perguntas não há o que preencher aqui (queixa e expectativas ficam na Avaliação). */}
+      {semFichaComPerguntas && !loadingFicha && !preenchimentoAnterior && !modoVisualizacao ? (
+        <div
+          data-testid="anamnese-escolha-uma-ficha"
+          className="rounded-2xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] px-6 py-10 text-center"
         >
-          <div>
-            <h4 className="mb-1 text-[15px] font-bold text-[#0f172a]">Queixa e Expectativas</h4>
-            {queixaOpcional ? (
-              <p className="text-[12px] font-medium text-[#64748b]">(opcional se anamnese já preenchida)</p>
-            ) : null}
-          </div>
-          <div className="space-y-2">
-            <label className="ml-1 text-[13px] font-bold text-[#00a88e]">
-              Queixa Principal
-              {!queixaOpcional ? <span className="text-red-500"> *</span> : null}
-            </label>
-            <div className="relative">
-              {saveStatus === 'saving' && (
-                <div className="absolute right-2 top-1 flex items-center gap-1 text-[#94a3b8]">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#94a3b8]" />
-                  <span className="text-[10px] font-semibold uppercase tracking-wider">Salvando...</span>
-                </div>
-              )}
-              {saveStatus === 'saved' && (
-                <div className="absolute right-2 top-1 flex items-center gap-1 text-[#00a88e]">
-                  <span className="text-[11px]">☁️</span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider">Salvo</span>
-                </div>
-              )}
-              <textarea value={queixa}
-                onChange={(e) => {
-                  setQueixa(e.target.value);
-                  setStep2Errors((prev) => ({ ...prev, queixa: false }));
-                }}
-                data-campo-consulta={consultaMode ? 'avaliacao:queixa' : undefined}
-                onBlur={async () => {
-                  if (consultaMode) {
-                    onCampoAvaliacaoBlur?.('queixa');
-                    return;
-                  }
-                  if (!queixa?.trim() || typeof onAutoSaveAnamnese !== 'function') return;
-                  setSaveStatus('saving');
-                  await onAutoSaveAnamnese();
-                  setSaveStatus('saved');
-                  setTimeout(() => setSaveStatus(''), 2500);
-                }}
-                rows={4}
-                readOnly={formularioReadOnly}
-                className={`w-full rounded-xl border-[2px] p-3 text-[16px] font-medium outline-none focus:ring-2 focus:ring-[#00a88e]/25 sm:text-[14px] ${
-                  modoVisualizacao ? 'cursor-default bg-slate-50 opacity-95' : 'bg-[#f8fbfb]'
-                } ${
-                  step2Errors.queixa
-                    ? 'border-red-500 bg-red-50 focus:border-red-600'
-                    : 'border-[#e2e8f0] focus:border-[#00a88e]'
-                }`}
-                placeholder={'Descreva o motivo da consulta...'}
-              />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <label className="ml-1 text-[13px] font-bold text-[#00a88e]">
-              Expectativas do Paciente
-              {!queixaOpcional ? <span className="text-red-500"> *</span> : null}
-            </label>
-            <textarea value={expectativas}
-              onChange={(e) => {
-                setExpectativas(e.target.value);
-                setStep2Errors((prev) => ({ ...prev, expectativas: false }));
-              }}
-              data-campo-consulta={consultaMode ? 'avaliacao:expectativas' : undefined}
-              onBlur={async () => {
-                if (consultaMode) {
-                  onCampoAvaliacaoBlur?.('expectativas');
-                  return;
-                }
-                if (!expectativas?.trim() || typeof onAutoSaveAnamnese !== 'function') return;
-                setSaveStatus('saving');
-                await onAutoSaveAnamnese();
-                setSaveStatus('saved');
-                setTimeout(() => setSaveStatus(''), 2500);
-              }}
-              rows={4}
-              readOnly={formularioReadOnly}
-              className={`w-full rounded-xl border-[2px] p-3 text-[16px] font-medium outline-none focus:ring-2 focus:ring-[#00a88e]/25 sm:text-[14px] ${
-                modoVisualizacao ? 'cursor-default bg-slate-50 opacity-95' : 'bg-[#f8fbfb]'
-              } ${
-                step2Errors.expectativas
-                  ? 'border-red-500 bg-red-50 focus:border-red-600'
-                  : 'border-[#e2e8f0] focus:border-[#00a88e]'
-              }`}
-              placeholder={'O que o paciente espera do procedimento...'}
-            />
-          </div>
-        </form>
+          <ClipboardList className="mx-auto mb-3 h-8 w-8 text-[#94a3b8]" strokeWidth={1.75} aria-hidden />
+          <p className="text-[15px] font-semibold text-[#0f172a]">{avisoSemPerguntas.titulo}</p>
+          <p className="mt-1 text-[13px] text-[#64748b]">{avisoSemPerguntas.texto}</p>
+        </div>
       ) : null}
       </div>
 
@@ -1514,13 +1452,51 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
               }
               onConcluirAnamnese?.();
             }}
-            disabled={isConcluirAnamneseBusy || esperandoFilaConcluir}
+            disabled={isConcluirAnamneseBusy || esperandoFilaConcluir || !podeConcluir}
+            title={podeConcluir ? undefined : 'Escolha uma ficha e responda ao menos uma pergunta'}
             className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-app-accent px-6 py-3 text-[14px] font-semibold text-white shadow-sm hover:bg-[#00967f] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isConcluirAnamneseBusy ? 'Salvando…' : 'Concluir Anamnese'}
           </button>
         </div>
       ) : null}
+
+      <ViewportDialog
+        open={Boolean(trocaDeFichaPendente)}
+        onDismiss={() => setTrocaDeFichaPendente(null)}
+        titleId="anamnese-troca-de-ficha-titulo"
+        className="rounded-2xl"
+      >
+        <div className="p-6">
+          <h2 id="anamnese-troca-de-ficha-titulo" className="text-lg font-bold text-[#0f172a]">
+            Trocar de ficha?
+          </h2>
+          <p className="mt-2 text-[14px] text-[#475569]">
+            As respostas da ficha anterior serão substituídas pelas de
+            {' '}<strong>{trocaDeFichaPendente?.nome || 'outra ficha'}</strong> quando você concluir a anamnese.
+          </p>
+          <div className="mt-6 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setTrocaDeFichaPendente(null)}
+              className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 text-[14px] font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const ficha = trocaDeFichaPendente;
+                setTrocaDeFichaPendente(null);
+                if (ficha) selecionarFichaParaNovo(ficha.id);
+              }}
+              className="min-h-[44px] rounded-xl bg-app-accent px-4 text-[14px] font-semibold text-white hover:bg-[#00967f]"
+            >
+              Trocar de ficha
+            </button>
+          </div>
+        </div>
+      </ViewportDialog>
 
       <ModalEscolhaAssinatura
         open={anamneseEscolhaOpen}
