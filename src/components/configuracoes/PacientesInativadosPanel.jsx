@@ -7,6 +7,7 @@ import { usePapel } from '../../hooks/usePapel.js';
 import { ConfigTableRowsSkeleton } from '../shared/ConfigPanelSkeletons';
 import { formatarInstante } from '../../utils/datasClinica';
 import { useFusoClinica } from '../hooks/useFusoClinica';
+import { NoViewport } from '../shared/NoViewport.jsx';
 
 const CLASSES_REATIVAR = [
   'inline-flex items-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc]',
@@ -98,6 +99,20 @@ export function PacientesInativadosPanel({ onPacientesCatalogRefresh }) {
     setReativarSenha('');
     setReativarSenhaErro('');
   };
+
+  // ESC fecha a confirmação (fora do salvamento), como nos demais modais de Configurações.
+  useEffect(() => {
+    if (!reativarId || reativarSaving) return undefined;
+    const aoTeclar = (evento) => {
+      if (evento.key !== 'Escape') return;
+      evento.preventDefault();
+      setReativarId(null);
+      setReativarSenha('');
+      setReativarSenhaErro('');
+    };
+    window.addEventListener('keydown', aoTeclar);
+    return () => window.removeEventListener('keydown', aoTeclar);
+  }, [reativarId, reativarSaving]);
 
   const handleConfirmReativar = async () => {
     if (!reativarId) return;
@@ -220,6 +235,7 @@ export function PacientesInativadosPanel({ onPacientesCatalogRefresh }) {
       </div>
 
       {reativarId ? (
+        <NoViewport>
         <div
           className="fixed inset-0 z-[240] flex items-center justify-center bg-black/55 p-4"
           role="dialog"
@@ -293,6 +309,7 @@ export function PacientesInativadosPanel({ onPacientesCatalogRefresh }) {
             </div>
           </div>
         </div>
+        </NoViewport>
       ) : null}
     </div>
   );

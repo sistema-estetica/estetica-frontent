@@ -1,6 +1,7 @@
 import { Switch } from '../shared/Switch.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, Clock, Copy, Plus, Trash2 } from 'lucide-react';
+import { NoViewport } from '../shared/NoViewport.jsx';
 import {
   adicionarTurnoInteligente,
   encontrarSobrepostos,
@@ -96,8 +97,9 @@ function ModalCopiar({ diaIdx, onConfirmar, onFechar }) {
   }, []);
 
   return (
+    <NoViewport>
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[160] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="copiar-modal-title"
@@ -139,6 +141,7 @@ function ModalCopiar({ diaIdx, onConfirmar, onFechar }) {
         </div>
       </div>
     </div>
+    </NoViewport>
   );
 }
 
