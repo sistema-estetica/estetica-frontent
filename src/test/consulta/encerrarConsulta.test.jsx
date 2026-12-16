@@ -6,13 +6,11 @@
  * com a lista que o encerrar devolveu para o procedimento desse item; a falha de uma etapa (422) mostra a
  * mensagem do servidor no toast. O aviso ENCERRADO do próprio encerrar não faz a tela sair de novo (ND18).
  */
-import { act, fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { limparAmbienteSnapshot } from '../snapshotConsulta.jsx';
 import { IDS, agendaDto } from '../encerrar/cenariosEncerrar.js';
 import { PNG_A_BASE64, arquivoPng, limparMidia, prepararMidia } from '../encerrar/ambienteMidia.js';
-import { AVISO } from '../../services/avisos/tiposAviso.js';
-import { avisos } from './canalAvisosTeste.jsx';
 import {
   ATENDIMENTO_ID,
   TIMEOUT,
@@ -91,12 +89,6 @@ async function finalizarPeloHub() {
   await assentarMuito(6);
 }
 
-async function esperar(ms) {
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, ms));
-  });
-}
-
 const perguntasNaTela = () => screen.queryAllByText(/^(Salvar como padrão\?|Catálogo)$/);
 const escritasDoEncerrarDeHoje = (srv) => srv.escritas.filter((e) => /\/(procedimentos|agendas|mapas)/.test(e.path));
 
@@ -158,7 +150,7 @@ describe('encerrar da consulta no servidor (Etapa 3)', () => {
     await assentarMuito();
     expect(srv.leituras.some((l) => l.path.startsWith('/api/v1/termos/resolucao?'))).toBe(true);
     expect(screen.getByText(/Procedimento bloqueado até a assinatura de:/i)).toBeTruthy();
-    expect(screen.getByText(/Toxina botulínica/)).toBeTruthy();
+    expect(screen.getAllByText(/Toxina botulínica/).length).toBeGreaterThan(0);
     clicarBotao(/Voltar ao hub/);
     await assentarMuito();
 
@@ -213,25 +205,10 @@ describe('encerrar da consulta no servidor (Etapa 3)', () => {
     await finalizarPeloHub();
 
     expect(escritasDe(srv, 'POST', ENCERRAR)).toHaveLength(1);
-    // ND18: o aviso ENCERRADO do próprio encerrar chega com a pergunta aberta e não tira a pessoa da tela.
-    estado.dto = consultaDto({ status: 'encerrado', encerradoEm: '2026-10-06T13:10:00Z' });
-    avisos.emitirAviso(AVISO.ATENDIMENTO.ENCERRADO, ATENDIMENTO_ID, { atendimentoId: ATENDIMENTO_ID });
-    await esperar(400);
-    await assentarMuito();
-    expect(screen.getByText('Salvar como padrão?')).toBeTruthy();
-    expect(screen.queryByText(TOAST_SUCESSO)).toBeNull();
-    // Uma pergunta por item, cada uma com a lista do seu item.
-    expect(screen.getByText('Salvar estas orientações como padrão para "Toxina botulínica"?')).toBeTruthy();
-    clicarBotao(/^Sim$/);
-    await assentarMuito(6);
-    expect(screen.getByText('Salvar estas orientações como padrão para "Preenchimento labial"?')).toBeTruthy();
-    clicarBotao(/^Sim$/);
-    await assentarMuito(6);
-
+    // Protocolos oficiais agora ficam em Configurações → Protocolos de Orientações (sem popup "Salvar como padrão?").
+    expect(screen.queryByText('Salvar como padrão?')).toBeNull();
     const templates = srv.escritas.filter((e) => e.method === 'PUT' && /orientacoes-template$/.test(e.path));
-    expect(templates.map((t) => t.body.procedimentoNome)).toEqual(['Toxina botulínica', 'Preenchimento labial']);
-    expect(templates[0].body.itens).toEqual([EVITAR_SOL]);
-    expect(templates[1].body.itens).toEqual([NAO_DEITAR]);
+    expect(templates).toHaveLength(0);
 
     // Os dois itens têm catálogo: nenhuma pergunta de catálogo, mesmo fora da lista de /catalogos (regra de hoje).
     expect(perguntasNaTela()).toEqual([]);
@@ -268,16 +245,7 @@ describe('encerrar da consulta no servidor (Etapa 3)', () => {
     await finalizarPeloHub();
 
     expect(escritasDe(srv, 'POST', ENCERRAR)).toHaveLength(1);
-    expect(screen.getByText('Salvar como padrão?')).toBeTruthy();
-    // Só o item com orientações definidas pergunta (o item só com nome nunca as definiu: `orientacoes` nula).
-    expect(screen.getByText('Salvar estas orientações como padrão para "Toxina botulínica"?')).toBeTruthy();
-    expect(screen.queryByText(/padrão para "Peeling caseiro"/)).toBeNull();
-    clicarBotao(/^Sim$/);
-    await assentarMuito();
-
-    const templates = srv.escritas.filter((e) => e.method === 'PUT' && /orientacoes-template$/.test(e.path));
-    expect(templates.map((t) => t.body.procedimentoNome)).toEqual(['Toxina botulínica']);
-    expect(templates[0].body.itens).toEqual([EVITAR_SOL]);
+    expect(screen.queryByText('Salvar como padrão?')).toBeNull();
 
     // "Toxina botulínica" tem catálogo: só o item só com nome pergunta (P5: os nomes vêm de todos os itens).
     expect(screen.getByText('Catálogo')).toBeTruthy();

@@ -106,6 +106,12 @@ await vi.hoisted(async () => {
   m.api.getApiErrorDetail = (e) => e?.message;
   m.api.getFreshToken = () => Promise.resolve("t");
   m.api.listarRelatosPorPaciente = () => Promise.resolve([]);
+  m.api.orientacoesEnvioApi = {
+    porPaciente: () => Promise.resolve([]),
+    criar: () => Promise.resolve({}),
+    reenviar: () => Promise.resolve({}),
+    marcarEnviado: () => Promise.resolve({}),
+  };
 });
 
 import { PatientProfileView } from "./PatientProfileView.jsx";
