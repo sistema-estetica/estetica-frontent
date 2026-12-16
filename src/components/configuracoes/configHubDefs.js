@@ -40,7 +40,7 @@ export const CATEGORY_DEFS = [
     icon: User,
     color: '#F59E0B',
     items: [
-      { id: 'perfil', label: 'Meus Dados', subtitle: 'Informações e assinatura', icon: User, requireFlag: 'canSeePerfil' },
+      { id: 'perfil', label: 'Meu Perfil', subtitle: 'Informações e assinatura', icon: User, requireFlag: 'canSeePerfil' },
     ],
   },
   {

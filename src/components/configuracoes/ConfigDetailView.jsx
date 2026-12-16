@@ -105,6 +105,7 @@ export function ConfigDetailView({
     };
   });
 
+  // Meu Perfil traz a própria trilha (a da ficha da pessoa); a daqui sairia repetida.
   const ehPerfil = effectiveSection === 'perfil';
 
   return (
@@ -121,13 +122,12 @@ export function ConfigDetailView({
 
       {/* Layout sidebar + conteúdo */}
       <div className="flex min-h-[min(70dvh,720px)] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#e2e8f0] bg-white md:flex-row">
-        {!ehPerfil && (
-          <ConfigSidebarFlat
-            groups={visibleGroups}
-            activeSection={effectiveSection}
-            onSelect={handleSetConfigSection}
-          />
-        )}
+        {/* O menu lateral aparece em todas as seções, inclusive em Meu Perfil. */}
+        <ConfigSidebarFlat
+          groups={visibleGroups}
+          activeSection={effectiveSection}
+          onSelect={handleSetConfigSection}
+        />
 
         {/* Painel com rise; a key remonta só o painel ao trocar de seção */}
         <div

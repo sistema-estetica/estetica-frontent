@@ -34,7 +34,7 @@ vi.mock("../../hooks/usePapel.js", () => ({
   usePapel: () => ({ canSeeConfigClinica: duplo.podeEditar }),
 }));
 
-const SALVAR = { name: "Salvar configurações" };
+const SALVAR = { name: "Salvar" };
 const clinica = (extra = {}) => [{ id: "org-1", ...extra }];
 const montar = (estrito = false) =>
   tela.render(

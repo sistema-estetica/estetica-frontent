@@ -468,7 +468,6 @@ export function AnamneseConfigPublicaPanel() {
           sujo={sujo}
           salvando={salvando}
           podeSalvar={!carregando && podeEditar}
-          rotuloSalvar="Salvar alterações"
           onSalvar={() => salvar({ preventDefault() {} })}
           onCancelar={podeEditar ? descartar : undefined}
         />

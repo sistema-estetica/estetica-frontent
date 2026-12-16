@@ -69,7 +69,7 @@ function buscarCep(cep) {
 }
 
 async function salvarEObterPatch() {
-  fireEvent.click(screen.getByRole('button', { name: /Salvar alterações/i }));
+  fireEvent.click(screen.getByRole('button', { name: "Salvar" }));
   await waitFor(() => expect(apiModule.organizacaoApi.atualizar).toHaveBeenCalledTimes(1));
   const [id, patch] = vi.mocked(apiModule.organizacaoApi.atualizar).mock.calls[0];
   expect(id).toBe(ORG_ID);
