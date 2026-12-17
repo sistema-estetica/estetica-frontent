@@ -471,7 +471,7 @@ describe("AnamnesePage rede (caixa-preta do original)", () => {
       await userEvent.click(botao);
       expect(
         await screen.findByText(
-          "Código incorreto. Confira os 6 dígitos e tente novamente.",
+          "Código incorreto ou pedido encerrado. Confira os 6 dígitos ou peça um novo à recepção.",
         ),
       ).toBeInTheDocument();
       expect(screen.getByLabelText("Código")).toBeInTheDocument();
