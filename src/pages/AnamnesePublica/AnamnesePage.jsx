@@ -24,7 +24,10 @@ const MSG_ERRO_ENVIO = 'Erro ao enviar respostas. Tente novamente.';
 export const DECLARACAO_PADRAO = 'Declaro que as informações prestadas são verdadeiras e completas.';
 const declaracaoDaFicha = (modelo) => (modelo?.textoDeclaracao?.trim() ? modelo.textoDeclaracao : DECLARACAO_PADRAO);
 const MSG_CPF_INVALIDO = 'CPF inválido. Digite 11 números.';
-const MSG_CODIGO_INCORRETO = 'Código incorreto. Confira os 6 dígitos e tente novamente.';
+// O servidor responde igual para código errado e para CPF sem pedido: a mensagem cobre os dois.
+const MSG_CODIGO_INCORRETO = 'Código incorreto ou pedido encerrado. Confira os 6 dígitos ou peça um novo à recepção.';
+const MSG_MUITAS_TENTATIVAS = 'Muitas tentativas. Aguarde um minuto e tente de novo.';
+const LIMITE_ESTOURADO = 429;
 const CABECALHOS_JSON = {
   'Content-Type': 'application/json',
   'X-Requested-With': 'XMLHttpRequest',
@@ -203,6 +206,7 @@ function EntradaDoCodigo({ codigo, aoMudar, erro, bloqueado, aoContinuar }) {
       >
         Continuar
       </button>
+      <p className="mt-4 text-center text-sm text-slate-500">Não recebeu o código? Peça à recepção.</p>
     </div>
   );
 }
@@ -323,6 +327,7 @@ export function AnamnesePage() {
         body: JSON.stringify({ cpf: cleanCpf, clinic: clinicSlug, ...(codigoDigitado ? { codigo: codigoDigitado } : {}) }),
       });
       if (!res.ok) {
+        if (res.status === LIMITE_ESTOURADO) throw new Error(MSG_MUITAS_TENTATIVAS);
         const message = await lerMensagemDeErro(res);
         const naoAchou = res.status === 404 || message === 'No message available' || message === 'Not Found';
         throw new Error(
@@ -376,6 +381,8 @@ export function AnamnesePage() {
         body: JSON.stringify({ cpf: cleanCpf, clinic: clinicSlug, codigo }),
       });
       if (!res.ok) {
+        if (res.status === LIMITE_ESTOURADO) throw new Error(MSG_MUITAS_TENTATIVAS);
+        if (res.status === 403) throw new Error(MSG_CODIGO_INCORRETO);
         throw new Error(
           res.status === 409
             ? 'Não há solicitação ativa de anamnese.'
@@ -492,6 +499,7 @@ export function AnamnesePage() {
         if (res.status === 409 && msg === MSG_ERRO_ENVIO) {
           msg = 'Não há solicitação ativa de anamnese. Peça à recepção para liberar o acesso.';
         }
+        if (res.status === LIMITE_ESTOURADO) msg = MSG_MUITAS_TENTATIVAS;
         throw new Error(msg);
       }
       if (lookupData.preenchimentoId) apagarRascunho(lookupData.preenchimentoId);

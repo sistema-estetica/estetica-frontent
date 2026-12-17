@@ -126,7 +126,7 @@ describe("AnamnesePage codigo e termo", () => {
     renderizar();
     await entrar();
     expect(
-      await screen.findByText("Código incorreto. Confira os 6 dígitos e tente novamente."),
+      await screen.findByText("Código incorreto ou pedido encerrado. Confira os 6 dígitos ou peça um novo à recepção."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Código")).toBeInTheDocument();
     expect(screen.queryByText(new RegExp(NOME))).toBeNull();
@@ -217,7 +217,7 @@ describe("AnamnesePage codigo e termo", () => {
   });
 
   it.each([
-    [403, "Código de confirmação inválido."],
+    [403, "Código incorreto ou pedido encerrado."],
     [409, "O texto do termo mudou. Recarregue a página e leia o termo novamente."],
   ])("10. responder %i mostra a mensagem do servidor e nao vai ao sucesso", async (status, message) => {
     montarFetch({ responder: resp({ message }, status) });
@@ -229,5 +229,44 @@ describe("AnamnesePage codigo e termo", () => {
     expect(chamadas("/responder")).toHaveLength(1);
     expect(screen.queryByText("Enviado com sucesso!")).toBeNull();
     expect(screen.getByText("Declaração do Paciente")).toBeInTheDocument();
+  });
+
+  it("11. passo do codigo diz a quem nao tem codigo para pedir a recepcao", async () => {
+    montarFetch();
+    renderizar();
+    await digitarCpf();
+    await screen.findByLabelText("Código");
+    expect(screen.getByText("Não recebeu o código? Peça à recepção.")).toBeInTheDocument();
+  });
+
+  it("12. consulta 429: avisa para aguardar, sem a mensagem generica", async () => {
+    fetch.mockImplementation(() => Promise.resolve(resp({ message: "x" }, 429)));
+    renderizar();
+    await digitarCpf();
+    expect(await screen.findByText("Muitas tentativas. Aguarde um minuto e tente de novo.")).toBeInTheDocument();
+    expect(screen.queryByText("Erro ao buscar dados. Tente novamente.")).toBeNull();
+    expect(screen.getByLabelText("CPF do Paciente")).toBeInTheDocument();
+  });
+
+  it("13. responder 429: avisa para aguardar e fica na assinatura", async () => {
+    montarFetch({ responder: resp({ message: "Muitas tentativas. Tente novamente em instantes." }, 429) });
+    renderizar();
+    await ateAssinatura();
+    await userEvent.click(screen.getByRole("checkbox"));
+    await assinarEEnviar();
+    expect(await screen.findByText("Muitas tentativas. Aguarde um minuto e tente de novo.")).toBeInTheDocument();
+    expect(screen.queryByText("Enviado com sucesso!")).toBeNull();
+  });
+
+  it.each([
+    [429, "Muitas tentativas. Aguarde um minuto e tente de novo."],
+    [403, "Código incorreto ou pedido encerrado. Confira os 6 dígitos ou peça um novo à recepção."],
+  ])("14. recusar %i mostra a mensagem certa e nao vai a Peça à recepção", async (status, texto) => {
+    montarFetch({ recusar: resp({}, status) });
+    renderizar();
+    await entrar();
+    await userEvent.click(await screen.findByRole("button", { name: "Não desejo preencher" }));
+    expect(await screen.findByText(texto)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Peça à recepção" })).toBeNull();
   });
 });
