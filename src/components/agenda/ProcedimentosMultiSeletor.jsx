@@ -11,7 +11,11 @@ function badgeTipo(tipoCodigo) {
   return null;
 }
 
-export function ProcedimentosMultiSeletor({ procedimentos, onRemover, onAbrirPainelB, readOnly, showAdicionar = true }) {
+/**
+ * @param {boolean} [naColuna=false] — lista dentro da coluna lateral do agendamento: com mouse as
+ *   linhas ficam mais baixas e o teto acompanha a altura da tela; no toque continuam com 44px.
+ */
+export function ProcedimentosMultiSeletor({ procedimentos, onRemover, onAbrirPainelB, readOnly, showAdicionar = true, naColuna = false }) {
   const podeAdicionar = !readOnly && showAdicionar && typeof onAbrirPainelB === 'function';
 
   if (!procedimentos || procedimentos.length === 0) {
@@ -34,14 +38,14 @@ export function ProcedimentosMultiSeletor({ procedimentos, onRemover, onAbrirPai
 
   return (
     <div className="rounded-xl border border-ink-200 bg-white">
-      <ul className="max-h-[7.5rem] divide-y divide-ink-100 overflow-y-auto overscroll-contain">
+      <ul className={`divide-y divide-ink-100 overflow-y-auto overscroll-contain ${naColuna ? 'max-h-[min(14.5rem,30vh)]' : 'max-h-[7.5rem]'}`}>
         {procedimentos.map((proc, idx) => {
           const cor = gerarCorAvatar(proc.nome);
           const iniciais = iniciaisDoNome(proc.nome);
           const badge = badgeTipo(proc.tipoCodigo);
 
           return (
-            <li key={`${proc.id}-${idx}`} className="flex items-center gap-2 px-3 py-1">
+            <li key={`${proc.id}-${idx}`} className={`flex items-center gap-2 px-3 ${naColuna ? 'py-0.5 toque:py-1' : 'py-1'}`}>
               <div
                 className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-bold ${cor.bg} ${cor.fg}`}
               >
@@ -68,7 +72,7 @@ export function ProcedimentosMultiSeletor({ procedimentos, onRemover, onAbrirPai
                 <button
                   type="button"
                   onClick={() => onRemover?.(proc.id, idx)}
-                  className={`inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md p-2 text-[#6b7280] hover:bg-red-50 hover:text-red-500 ${FOCUS_RING}`}
+                  className={`inline-flex shrink-0 items-center justify-center rounded-md p-2 text-[#6b7280] hover:bg-red-50 hover:text-red-500 ${naColuna ? 'min-h-[32px] min-w-[32px] toque:min-h-[44px] toque:min-w-[44px]' : 'min-h-[44px] min-w-[44px]'} ${FOCUS_RING}`}
                   aria-label={`Remover ${proc.nome}`}
                 >
                   <X className="h-3.5 w-3.5" />

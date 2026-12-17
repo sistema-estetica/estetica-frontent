@@ -275,6 +275,59 @@ export async function resolverImagemParaPdf(valor, timeoutMs = 3000) {
   });
 }
 
+/** Limites das imagens embutidas no PDF: bastam para a impressão e mantêm o arquivo leve para WhatsApp/4G. */
+export const LIMITE_ASSINATURA_PDF = { maxLado: 1200, qualidade: 0.9 };
+export const LIMITE_SELFIE_PDF = { maxLado: 800, qualidade: 0.82 };
+
+function dataUrlParaBlob(dataUrl) {
+  const virgula = dataUrl.indexOf(',');
+  const mime = /^data:([^;,]+)/i.exec(dataUrl)?.[1] || 'image/png';
+  const binario = atob(dataUrl.slice(virgula + 1));
+  const bytes = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+/**
+ * Reduz a imagem ao tamanho que o PDF de fato usa e a entrega em JPEG sobre fundo branco.
+ * A assinatura sai do quadro em PNG com transparência na resolução da tela (num tablet são
+ * milhões de pixels) e o jsPDF grava esses pixels sem compressão: era o que deixava um termo
+ * simples com vários MB. Em JPEG o arquivo entra no PDF como está.
+ * Sem suporte no ambiente, ou em qualquer falha, devolve a imagem original.
+ */
+export async function reduzirImagemParaPdf(imagem, { maxLado = 1200, qualidade = 0.85 } = {}) {
+  if (!imagem?.dataUrl) return imagem ?? null;
+  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return imagem;
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(dataUrlParaBlob(imagem.dataUrl));
+    const maior = Math.max(bitmap.width, bitmap.height);
+    if (!maior) return imagem;
+    const escala = Math.min(1, maxLado / maior);
+    if (escala === 1 && imagem.formato === 'JPEG') return imagem;
+    const largura = Math.max(1, Math.round(bitmap.width * escala));
+    const altura = Math.max(1, Math.round(bitmap.height * escala));
+    const canvas = document.createElement('canvas');
+    canvas.width = largura;
+    canvas.height = altura;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return imagem;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, largura, altura);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, largura, altura);
+    const reduzida = extrairImagemRaster(canvas.toDataURL('image/jpeg', qualidade));
+    canvas.width = 0;
+    canvas.height = 0;
+    return reduzida || imagem;
+  } catch {
+    return imagem;
+  } finally {
+    bitmap?.close?.();
+  }
+}
+
 export function formatarDataIsoSeNecessario(valor, fuso, formatarInstanteFn) {
   if (valor == null) return '';
   const texto = String(valor).trim();

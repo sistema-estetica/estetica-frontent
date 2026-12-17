@@ -19,6 +19,7 @@ const mockState = vi.hoisted(() => ({
   planejamentosListar: vi.fn(),
   planejamentosCriar: vi.fn(),
   pacientesListar: vi.fn(),
+  toastInfo: vi.fn(),
 }));
 
 vi.mock('../../contexts/OrgContext', () => ({ useOrg: () => mockState.org }));
@@ -26,7 +27,7 @@ vi.mock('../../contexts/useDisponibilidadeRevision.js', () => ({
   useDisponibilidadeRevision: () => ({ bumpRevision: vi.fn() }),
 }));
 vi.mock('../../contexts/useToast.js', () => ({
-  useToast: () => ({ success: vi.fn(), error: vi.fn() }),
+  useToast: () => ({ success: vi.fn(), error: vi.fn(), info: mockState.toastInfo }),
 }));
 vi.mock('../../hooks/usePapel', () => ({
   usePapel: () => ({
@@ -680,5 +681,103 @@ describe('useAgendaPage — Regras de Vínculo entre Agenda e Plano de Tratament
     });
     expect(ok).toBe(true);
     expect(mockState.agendasCreate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useAgendaPage: trocar o paciente no Novo Agendamento', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-25T09:00:00-03:00'));
+    vi.clearAllMocks();
+    mockState.planejamentosListar.mockResolvedValue([]);
+    fetchDashboardAppointmentsForRange.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  async function abrirComPaciente() {
+    const canal = criarAvisosFalsos();
+    const montado = renderHook(() => useAgendaPage({ authEnabled: true }), { wrapper: canal.Wrapper });
+    act(() => {
+      montado.result.current.openCreateModal('2029-10-25');
+    });
+    await act(async () => {
+      montado.result.current.selectPaciente('pac-1', { id: 'pac-1', nome: 'Primeiro Paciente' });
+    });
+    act(() => {
+      montado.result.current.setTipoAtendimento('procedimento');
+      montado.result.current.updateForm('horaInicio', '10:00');
+      montado.result.current.updateForm('horaFimSlot', '10:30');
+    });
+    return montado;
+  }
+
+  it('procedimento do catálogo continua escolhido ao trocar o paciente, sem aviso', async () => {
+    const { result } = await abrirComPaciente();
+    act(() => {
+      result.current.updateForm('catalogoProcedimentoSaudeIds', ['cat-toxina', 'cat-preenchimento']);
+    });
+
+    await act(async () => {
+      result.current.selectPaciente('pac-2', { id: 'pac-2', nome: 'Segundo Paciente' });
+    });
+
+    expect(result.current.form.pacienteId).toBe('pac-2');
+    expect(result.current.form.catalogoProcedimentoSaudeIds).toEqual(['cat-toxina', 'cat-preenchimento']);
+    expect(result.current.form.horaInicio).toBe('10:00');
+    expect(mockState.toastInfo).not.toHaveBeenCalled();
+  });
+
+  it('procedimento do catálogo continua escolhido ao limpar o paciente', async () => {
+    const { result } = await abrirComPaciente();
+    act(() => {
+      result.current.updateForm('catalogoProcedimentoSaudeIds', ['cat-toxina']);
+    });
+
+    act(() => {
+      result.current.clearPacienteSelection();
+    });
+
+    expect(result.current.form.pacienteId).toBe('');
+    expect(result.current.form.catalogoProcedimentoSaudeIds).toEqual(['cat-toxina']);
+    expect(mockState.toastInfo).not.toHaveBeenCalled();
+  });
+
+  it('só o procedimento que veio do plano do paciente anterior sai, com aviso', async () => {
+    const { result } = await abrirComPaciente();
+    act(() => {
+      result.current.updateForm('catalogoProcedimentoSaudeIds', ['cat-toxina', 'cat-preenchimento']);
+      result.current.setPlanoItemEscolhidoPorCatalogo({ 'cat-toxina': 'item-do-plano-1' });
+    });
+
+    await act(async () => {
+      result.current.selectPaciente('pac-2', { id: 'pac-2', nome: 'Segundo Paciente' });
+    });
+
+    expect(result.current.form.catalogoProcedimentoSaudeIds).toEqual(['cat-preenchimento']);
+    expect(result.current.planoItemEscolhidoPorCatalogo).toEqual({});
+    expect(mockState.toastInfo).toHaveBeenCalledTimes(1);
+    expect(mockState.toastInfo).toHaveBeenCalledWith(
+      'Os procedimentos do plano do paciente anterior foram retirados.',
+    );
+  });
+
+  it('no retorno a troca de paciente continua recomeçando a escolha', async () => {
+    const { result } = await abrirComPaciente();
+    act(() => {
+      result.current.setTipoAtendimento('retorno');
+    });
+    act(() => {
+      result.current.updateForm('catalogoProcedimentoSaudeIds', ['cat-toxina']);
+    });
+
+    await act(async () => {
+      result.current.selectPaciente('pac-2', { id: 'pac-2', nome: 'Segundo Paciente' });
+    });
+
+    expect(result.current.form.catalogoProcedimentoSaudeIds).toEqual([]);
   });
 });

@@ -555,7 +555,8 @@ async function requestPublic(path, fetchOpts = {}) {
 // ── Pacientes ──────────────────────────────────────────────
 
 /**
- * Normaliza resposta Spring `Page` ou array legado para UI de listagem.
+ * Normaliza a resposta paginada do servidor (`PageResponse`, página atual em `page`), o `Page` cru do
+ * Spring (página atual em `number`) ou array legado para UI de listagem. Na saída a página é `number`.
  * @param {unknown} raw
  * @returns {{
  *   content: unknown[],
@@ -594,7 +595,9 @@ export function normalizePacientesPage(raw) {
   const content = Array.isArray(raw.content) ? raw.content : [];
   const totalPages =
     typeof raw.totalPages === 'number' && raw.totalPages >= 0 ? raw.totalPages : content.length ? 1 : 0;
-  const number = typeof raw.number === 'number' && raw.number >= 0 ? raw.number : 0;
+  // O servidor (PageResponse) manda a página atual em `page`; o `Page` cru do Spring mandava em `number`.
+  const numeroBruto = typeof raw.number === 'number' ? raw.number : raw.page;
+  const number = typeof numeroBruto === 'number' && numeroBruto >= 0 ? numeroBruto : 0;
   const size = typeof raw.size === 'number' && raw.size >= 0 ? raw.size : content.length;
   const totalElements =
     typeof raw.totalElements === 'number' && raw.totalElements >= 0 ? raw.totalElements : content.length;

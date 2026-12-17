@@ -169,6 +169,7 @@ export function AgendaFormModal({ agenda }) {
   const [procSearchExpanded, setProcSearchExpanded] = useState(false);
   const [retornoOrigemExpanded, setRetornoOrigemExpanded] = useState(false);
   const procSearchWrapRef = useRef(null);
+  const slotsScrollRef = useRef(null);
   const modalPanelRef = useRef(null);
 
   const aplicarProcedimentosSelecionados = useCallback((proximos) => {
@@ -492,6 +493,15 @@ export function AgendaFormModal({ agenda }) {
     [handleSelecionarSlotDireto]
   );
 
+  // Na coluna a lista de horários é mais curta: ao trocar de dia ela já abre no primeiro horário livre.
+  const primeiroLivreDoDia = (agenda.dispDaySlots?.slots || []).find((sl) => sl.state === 'livre' && sl.clickable)?.hhmm || '';
+  useEffect(() => {
+    const box = slotsScrollRef.current;
+    if (!box || !primeiroLivreDoDia) return;
+    const alvo = box.querySelector('button[role="option"]');
+    if (alvo) box.scrollTop = Math.max(0, alvo.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop);
+  }, [agenda.form.data, primeiroLivreDoDia, isDesktop, agenda.form.horaFimSlot]);
+
   // ── Foco inicial ao abrir ───────────────────────────────────────────────────
   const focoInicialRef = useRef(null);
   const modalMode = agenda.modalMode; // primitivo — estável por valor, evita dep instável no efeito abaixo
@@ -608,19 +618,10 @@ export function AgendaFormModal({ agenda }) {
         ? String(agenda.form.horaInicio).slice(0, 5)
         : null;
 
+  // Na coluna a faixa não repete os procedimentos: eles estão no cartão logo acima.
   const faixaIntervaloLabel =
     rangePhase === 'complete'
-      ? [
-        `${String(agenda.form.horaInicio).slice(0, 5)}–${String(horaFimReal || agenda.form.horaFimSlot).slice(0, 5)}`,
-        `${duracaoTotalMin} min`,
-        procedimentosSelecionados.length > 0
-          ? procedimentosSelecionados.map((p) => p.nome).join(', ')
-          : isModoRetorno
-            ? 'Retorno'
-            : null,
-      ]
-        .filter(Boolean)
-        .join(' · ')
+      ? `${String(agenda.form.horaInicio).slice(0, 5)}–${String(horaFimReal || agenda.form.horaFimSlot).slice(0, 5)} · ${duracaoTotalMin} min`
       : '';
 
   const confirmLabel =
@@ -628,7 +629,7 @@ export function AgendaFormModal({ agenda }) {
       ? `Confirmar ${String(agenda.form.horaInicio).slice(0, 5)}`
       : 'Confirmar';
 
-  function renderProcOuRetornoCard({ compact = false } = {}) {
+  function renderProcOuRetornoCard({ compact = false, naColuna = false } = {}) {
     if (isModoProcedimento) {
       const chipsOnly =
         procedimentosSelecionados.length > 0 && !procSearchExpanded && !isReagendar && !lockPlanejamento;
@@ -637,9 +638,21 @@ export function AgendaFormModal({ agenda }) {
       return (
         <div className={`rounded-xl border border-teal-200/90 bg-teal-50/60 shadow-sm transition-all ${compact ? 'p-2.5' : 'p-3.5'}`}>
           {!compact ? (
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-teal-800">
-              Procedimentos do Atendimento <span className="text-red-500">*</span>
-            </p>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-teal-800">
+                Procedimentos do Atendimento <span className="text-red-500">*</span>
+              </p>
+              {naColuna && chipsOnly ? (
+                <button
+                  type="button"
+                  onClick={() => setProcSearchExpanded(true)}
+                  className={`-my-3.5 inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-vivid-teal-700 hover:bg-vivid-teal-100 ${FOCUS_RING}`}
+                >
+                  <Plus className="h-3 w-3" />
+                  Adicionar
+                </button>
+              ) : null}
+            </div>
           ) : null}
           {isReagendar || lockPlanejamento ? (
             <ProcedimentoSearchInput
@@ -655,18 +668,21 @@ export function AgendaFormModal({ agenda }) {
               <ProcedimentosMultiSeletor
                 procedimentos={procedimentosSelecionados}
                 onRemover={handleRemoverProc}
-                showAdicionar
+                showAdicionar={!naColuna}
+                naColuna={naColuna}
                 onAbrirPainelB={() => setProcSearchExpanded(true)}
               />
             </div>
           ) : searching ? (
             <div ref={procSearchWrapRef} className="space-y-2">
-              {procedimentosSelecionados.length > 0 ? (
+              {/* Na coluna a busca sobe para logo abaixo do título (a lista de escolhidos já vem embaixo do campo) */}
+              {procedimentosSelecionados.length > 0 && !naColuna ? (
                 <div className={compact ? 'max-h-[82px] overflow-y-auto' : undefined}>
                   <ProcedimentosMultiSeletor
                     procedimentos={procedimentosSelecionados}
                     onRemover={handleRemoverProc}
                     showAdicionar={false}
+                    naColuna={naColuna}
                   />
                 </div>
               ) : null}
@@ -676,6 +692,7 @@ export function AgendaFormModal({ agenda }) {
                 onToggle={handleToggleProc}
                 onRemover={handleRemoverProc}
                 itensPlano={agenda.itensPlanoDisponiveis}
+                naColuna={naColuna}
               />
               {procedimentosSelecionados.length > 0 ? (
                 <button
@@ -1021,7 +1038,7 @@ export function AgendaFormModal({ agenda }) {
           </div>
 
           {/* Destaque no topo: proc/retorno aparece em toda a largura diretamente abaixo dos seletores */}
-          {(isModoProcedimento || isModoRetorno) ? (
+          {!isDesktop && (isModoProcedimento || isModoRetorno) ? (
             <div className="mt-3">{renderProcOuRetornoCard({ compact: false })}</div>
           ) : null}
 
@@ -1056,30 +1073,10 @@ export function AgendaFormModal({ agenda }) {
         {/* ── Corpo desktop ───────────────────────────────────────────────── */}
         {isDesktop && (
           <div className="min-h-0 flex-1 overflow-hidden">
-            <div
-              className={`grid h-full min-h-0 grid-rows-1 ${rangeCompleteDesktop ? 'grid-cols-1' : 'grid-cols-[1.9fr_1fr]'
-                }`}
-            >
-              <div
-                className={`flex h-full min-h-0 flex-col overflow-hidden px-6 py-3 ${rangeCompleteDesktop ? '' : 'border-r border-ink-100'
-                  }`}
-              >
-                {rangeCompleteDesktop ? (
-                  <div className="mb-2 flex shrink-0 items-center justify-between gap-2 rounded-xl border border-vivid-teal-200 bg-vivid-teal-50/80 px-3 py-2">
-                    <p className="min-w-0 truncate text-[13px] font-semibold text-[#0f766e]">
-                      {faixaIntervaloLabel}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={agenda.clearRangeSelection}
-                      className={`inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-3 text-xs font-semibold text-[#0f766e] hover:bg-white/70 ${FOCUS_RING}`}
-                    >
-                      alterar
-                    </button>
-                  </div>
-                ) : null}
-
-                <div className="mx-auto flex min-h-0 w-full flex-1 flex-col">
+            <div className="grid h-full min-h-0 grid-cols-[1.9fr_1fr] grid-rows-1">
+              {/* Esquerda: só o calendário, com a altura toda do corpo */}
+              <div className="flex h-full min-h-0 flex-col overflow-y-auto border-r border-ink-100 px-6 py-3">
+                <div className="mx-auto flex min-h-[250px] w-full flex-1 flex-col">
                   <CalendarioMensal
                     heatmap={agenda.dispCalendarioHeatmap}
                     loading={Boolean(roleUserIdFiltro) && agenda.dispMonthLoading}
@@ -1099,8 +1096,26 @@ export function AgendaFormModal({ agenda }) {
                 </div>
               </div>
 
-              {!rangeCompleteDesktop ? (
-                <div className="mx-auto flex h-full min-h-0 w-full flex-col overflow-hidden px-4 py-3">
+              {/* Direita: procedimentos em cima, horários embaixo */}
+              <div className="flex h-full min-h-0 w-full flex-col px-4 py-3">
+                {(isModoProcedimento || isModoRetorno) ? (
+                  <div className="mb-3 shrink-0">{renderProcOuRetornoCard({ compact: false, naColuna: true })}</div>
+                ) : null}
+
+                {rangeCompleteDesktop ? (
+                  <div className="mb-2 flex shrink-0 items-center justify-between gap-2 rounded-xl border border-vivid-teal-200 bg-vivid-teal-50/80 px-3 py-1">
+                    <p className="min-w-0 truncate text-[13px] font-semibold text-[#0f766e]">
+                      {faixaIntervaloLabel}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={agenda.clearRangeSelection}
+                      className={`inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-3 text-xs font-semibold text-[#0f766e] hover:bg-white/70 ${FOCUS_RING}`}
+                    >
+                      alterar
+                    </button>
+                  </div>
+                ) : (
                   <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
                     <p
                       className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wide text-[#6b7280]"
@@ -1112,15 +1127,18 @@ export function AgendaFormModal({ agenda }) {
                       <button
                         type="button"
                         onClick={agenda.clearRangeSelection}
-                        className={`inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-ink-500 hover:bg-ink-100 ${FOCUS_RING}`}
+                        className={`-my-2 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-ink-500 hover:bg-ink-100 ${FOCUS_RING}`}
                         aria-label="Limpar seleção de horário"
                       >
                         <X className="h-4 w-4" />
                       </button>
                     ) : null}
                   </div>
+                )}
 
-                  <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+                {/* Horário escolhido: a lista sai (como hoje) e fica só a faixa com "alterar" */}
+                {!rangeCompleteDesktop ? (
+                  <div ref={slotsScrollRef} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
                     <PainelA_SlotsHorario
                       diaSelecionado={agenda.form.data}
                       dayModel={dayModelForSlots}
@@ -1140,8 +1158,8 @@ export function AgendaFormModal({ agenda }) {
                       </p>
                     ) : null}
                   </div>
-                </div>
-              ) : null}
+                ) : null}
+              </div>
             </div>
           </div>
         )}
