@@ -52,6 +52,27 @@ describe("api.js pedidos reescritos", () => {
     expect(init.headers.Authorization).toBe("Bearer tok-novo");
   });
 
+  it("lista lê a página atual do campo `page` que o servidor manda (PageResponse)", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      resposta(200, {
+        content: [{ id: "p21" }],
+        page: 1,
+        size: 20,
+        totalElements: 136,
+        totalPages: 7,
+        first: false,
+        last: false,
+      }),
+    );
+    const pagina = await pacientesApi.list({ page: 1, size: 20 });
+    expect(pagina).toMatchObject({ number: 1, totalPages: 7, totalElements: 136, first: false, last: false });
+  });
+
+  it("lista continua aceitando a página atual em `number` (Page cru do Spring)", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(resposta(200, { content: [], number: 3, totalPages: 7 }));
+    expect((await pacientesApi.list({ page: 3 })).number).toBe(3);
+  });
+
   it("resposta pública sai em POST com os dois cabeçalhos, sem corpo", async () => {
     await confirmacaoPublicaApi.responder("tok-publico", "confirmado");
     const [url, init] = vi.mocked(fetch).mock.calls[0];
