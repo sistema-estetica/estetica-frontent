@@ -1,6 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 import { ConsultaProcedimentoFlow } from './ConsultaProcedimentoFlow.jsx';
 
@@ -10,9 +10,6 @@ vi.mock('../journey/Step4LGPD.jsx', () => ({
     step4Props.ultimo = props;
     return <div>step4-procedimento</div>;
   },
-}));
-vi.mock('../journey/Step5Finalization.jsx', () => ({
-  Step5Finalization: () => <div>step5-finalizacao</div>,
 }));
 
 const baseProps = {
@@ -30,123 +27,78 @@ const baseProps = {
   toast: { error: vi.fn(), success: vi.fn() },
 };
 
-describe('ConsultaProcedimentoFlow — gate de termos e Review Gate Modal', () => {
-  it('Ir para Finalização e Orientações permanece bloqueado sem termo', async () => {
+describe('ConsultaProcedimentoFlow — prévia de orientações e drawer único', () => {
+  it('exibe prévia dos tópicos por procedimento e botão único de rodapé Revisar / Editar Orientações', () => {
+    render(
+      <ConsultaProcedimentoFlow
+        {...baseProps}
+        procedimentosLote={[
+          { itemId: 'it-1', catalogoProcedimentoSaudeId: 'cat-1', nomeProcedimento: 'Toxina' },
+          { itemId: 'it-2', catalogoProcedimentoSaudeId: 'cat-2', nomeProcedimento: 'Preenchimento' },
+        ]}
+        itensOrientacoes={[
+          { itemId: 'it-1', nome: 'Toxina', orient: null, legado: false },
+          { itemId: 'it-2', nome: 'Preenchimento', orient: [{ descricao: 'Aplicar gelo', checado: true, ordem: 1 }], legado: false },
+        ]}
+        protocolosPorCatalogo={{
+          'cat-1': ['Não deitar por 4h', 'Evitar academia por 24h'],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('step4-procedimento')).toBeInTheDocument();
+    expect(screen.getByText('Prévia das orientações pós-procedimento')).toBeInTheDocument();
+    expect(screen.getByText('Toxina')).toBeInTheDocument();
+    expect(screen.getByText('Preenchimento')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Revisar \/ Editar Orientações \(3 tópicos\)/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('abre o OrientacoesPosDrawer localmente quando onOpenOrientacoesDrawer não é passado', () => {
+    render(
+      <ConsultaProcedimentoFlow
+        {...baseProps}
+        procedimentosLote={[
+          { itemId: 'it-1', catalogoProcedimentoSaudeId: 'cat-1', nomeProcedimento: 'Toxina' },
+        ]}
+        itensOrientacoes={[{ itemId: 'it-1', nome: 'Toxina', orient: null, legado: false }]}
+        protocolosPorCatalogo={{ 'cat-1': ['Não deitar por 4h'] }}
+        pacienteCpf="12345678901"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Revisar \/ Editar Orientações \(1 tópico\)/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Concluir revisão/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('delega abertura para onOpenOrientacoesDrawer quando controlado pelo pai', () => {
+    const onOpenOrientacoesDrawer = vi.fn();
+    render(
+      <ConsultaProcedimentoFlow
+        {...baseProps}
+        onOpenOrientacoesDrawer={onOpenOrientacoesDrawer}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Revisar \/ Editar Orientações/i }));
+    expect(onOpenOrientacoesDrawer).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('omite onProcedureOpenCamera quando execucaoBloqueadaPorTermos está ativo', () => {
+    const onProcedureOpenCamera = vi.fn();
     render(
       <ConsultaProcedimentoFlow
         {...baseProps}
         execucaoBloqueadaPorTermos
-        onValidarTermosCatalogo={vi.fn()}
-      />
+        onProcedureOpenCamera={onProcedureOpenCamera}
+      />,
     );
-    const btn = screen.getByRole('button', { name: /Ir para Finalização e Orientações/i });
-    expect(btn).toBeDisabled();
-  });
-
-  it('Ir para Finalização habilita quando o parent já tem PF do catálogo (gate derivado false)', () => {
-    render(
-      <ConsultaProcedimentoFlow
-        {...baseProps}
-        execucaoBloqueadaPorTermos={false}
-        onValidarTermosCatalogo={vi.fn()}
-      />
-    );
-    const btn = screen.getByRole('button', { name: /Ir para Finalização e Orientações/i });
-    expect(btn).not.toBeDisabled();
-  });
-
-  it('quando 1 procedimento avulso é finalizado, encerra direto sem abrir modal', async () => {
-    const encerrarAtendimento = vi.fn();
-    render(
-      <ConsultaProcedimentoFlow
-        {...baseProps}
-        procedimentosLote={[
-          { catalogoProcedimentoSaudeId: 'cat-1', nomeProcedimento: 'Botox', isAvulso: true },
-        ]}
-        orientacoes="Aplicar gelo"
-        encerrarAtendimento={encerrarAtendimento}
-      />
-    );
-    // 1. Vai para orientações
-    const btnContinuar = screen.getByRole('button', { name: /Ir para Finalização e Orientações/i });
-    fireEvent.click(btnContinuar);
-
-    // 2. Clica em Finalizar
-    const btnFinalizar = screen.getByRole('button', { name: /Finalizar Atendimento/i });
-    fireEvent.click(btnFinalizar);
-
-    // 3. Deve chamar encerrarAtendimento direto sem abrir o modal
-    expect(encerrarAtendimento).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/Conferência de Procedimentos do Atendimento/i)).not.toBeInTheDocument();
-  });
-
-  it('quando há múltiplos procedimentos na sessão, abre o Review Gate Modal antes de finalizar', async () => {
-    const encerrarAtendimento = vi.fn();
-    render(
-      <ConsultaProcedimentoFlow
-        {...baseProps}
-        procedimentosLote={[
-          { catalogoProcedimentoSaudeId: 'cat-drenagem', nomeProcedimento: 'Drenagem de Abscesso', isAvulso: false, planejamentoItemId: 'item-1' },
-          { catalogoProcedimentoSaudeId: 'cat-infiltracao', nomeProcedimento: 'Infiltração Intralesional', isAvulso: false, planejamentoItemId: 'item-2' },
-        ]}
-        orientacoes="Repouso e curativo"
-        encerrarAtendimento={encerrarAtendimento}
-      />
-    );
-    // 1. Vai para orientações
-    fireEvent.click(screen.getByRole('button', { name: /Ir para Finalização e Orientações/i }));
-
-    // 2. Clica em Finalizar
-    fireEvent.click(screen.getByRole('button', { name: /Finalizar Atendimento/i }));
-
-    // 3. NÃO deve encerrar direto; deve abrir o modal de conferência
-    expect(encerrarAtendimento).not.toHaveBeenCalled();
-    expect(screen.getByText(/Conferência de Procedimentos do Atendimento/i)).toBeInTheDocument();
-    expect(screen.getByText('Drenagem de Abscesso')).toBeInTheDocument();
-    expect(screen.getByText('Infiltração Intralesional')).toBeInTheDocument();
-    expect(screen.getAllByText('Plano de Tratamento')).toHaveLength(2);
-
-    // 4. Ao confirmar no modal, chama encerrarAtendimento
-    fireEvent.click(screen.getByRole('button', { name: /Confirmar e Finalizar Atendimento/i }));
-    expect(encerrarAtendimento).toHaveBeenCalledTimes(1);
-  });
-
-  it('permite remover um procedimento indesejado do lote diretamente pelo Review Gate Modal', async () => {
-    const setProcedimentosLote = vi.fn();
-    const onValidarTermosCatalogo = vi.fn().mockResolvedValue(true);
-    render(
-      <ConsultaProcedimentoFlow
-        {...baseProps}
-        procedimentosLote={[
-          { catalogoProcedimentoSaudeId: 'cat-drenagem', nomeProcedimento: 'Drenagem de Abscesso', isAvulso: false },
-          { catalogoProcedimentoSaudeId: 'cat-infiltracao', nomeProcedimento: 'Infiltração Intralesional', isAvulso: false },
-        ]}
-        setProcedimentosLote={setProcedimentosLote}
-        onValidarTermosCatalogo={onValidarTermosCatalogo}
-        orientacoes="Curativo"
-      />
-    );
-    fireEvent.click(screen.getByRole('button', { name: /Ir para Finalização e Orientações/i }));
-    const btnFinalizar = await screen.findByRole('button', { name: /Finalizar Atendimento/i });
-    fireEvent.click(btnFinalizar);
-
-    // Clica para remover a Infiltração
-    const removeButtons = await screen.findAllByRole('button', { name: /Remover/i });
-    fireEvent.click(removeButtons[1]);
-
-    await waitFor(() => {
-      expect(setProcedimentosLote).toHaveBeenCalledWith([
-        expect.objectContaining({ catalogoProcedimentoSaudeId: 'cat-drenagem' }),
-      ]);
-    });
-  });
-});
-
-describe('ConsultaProcedimentoFlow — F5 urlArquivoReserva', () => {
-  it('repassa urlArquivoReserva ao Step4Procedimento (foto do módulo Procedimento recebe blob: via reserva)', () => {
-    const urlArquivoReserva = vi.fn(() => 'blob:reserva-1');
-    render(<ConsultaProcedimentoFlow {...baseProps} urlArquivoReserva={urlArquivoReserva} />);
-    expect(step4Props.ultimo.urlArquivoReserva).toBe(urlArquivoReserva);
-    expect(step4Props.ultimo.urlArquivoReserva({ id: 'f1' })).toBe('blob:reserva-1');
+    expect(step4Props.ultimo.onProcedureOpenCamera).toBeUndefined();
   });
 });

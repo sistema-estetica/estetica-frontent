@@ -7,7 +7,7 @@ export const VIEWPORT_DIALOG_OPEN_EVENT = 'procedi:viewport-dialog-open';
 const EXIT_MS = 150;
 
 function prefersReducedMotion() {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
@@ -30,6 +30,8 @@ function getFocusable(container) {
 /**
  * Modal ancorado no viewport (portal em document.body).
  * ESC / backdrop chamam apenas onDismiss — nunca a ação destrutiva.
+ * Por padrão o ESC dentro de um campo de texto não fecha (protege o que se digita);
+ * `dismissOnEscapeFromField` libera o ESC também com o foco num campo (modais curtos).
  */
 export function ViewportDialog({
   open,
@@ -37,6 +39,7 @@ export function ViewportDialog({
   titleId,
   labelledBy,
   className = '',
+  dismissOnEscapeFromField = false,
   children,
 }) {
   const panelRef = useRef(null);
@@ -105,7 +108,7 @@ export function ViewportDialog({
     if (!open) return undefined;
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
-        if (isEditableTarget(event.target)) return;
+        if (!dismissOnEscapeFromField && isEditableTarget(event.target)) return;
         event.preventDefault();
         onDismiss?.();
         return;
@@ -129,7 +132,7 @@ export function ViewportDialog({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onDismiss]);
+  }, [open, onDismiss, dismissOnEscapeFromField]);
 
   if (!present && !open) return null;
 

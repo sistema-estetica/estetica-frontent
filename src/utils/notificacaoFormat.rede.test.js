@@ -35,8 +35,8 @@ describe("notificacaoFormat - rede", () => {
   it("listas e rotulos", () => {
     expect(TIPOS_AGENDA).toEqual(["agenda_cancelada", "agenda_reagendada", T]);
     expect(TIPOS_SUGESTAO).toEqual(["SUGESTAO_PROCEDIMENTO"]);
-    expect(TIPOS_CONFIRMACAO).toHaveLength(3);
-    expect(Object.keys(TIPO_VERBO)).toHaveLength(7);
+    expect(TIPOS_CONFIRMACAO).toHaveLength(4);
+    expect(Object.keys(TIPO_VERBO)).toHaveLength(8);
     expect(CHIP_FILTERS.map((c) => c.id)).toEqual([
       "todas",
       "sugestoes",

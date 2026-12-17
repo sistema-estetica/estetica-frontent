@@ -16,6 +16,7 @@ import { resolveApiUrl } from "../../../config/apiEnv.js";
 import { useOrg } from "../../../contexts/OrgContext.jsx";
 import { useAviso } from "../../../contexts/useAviso.js";
 import { PREFIXO_AVISO } from "../../../services/avisos/tiposAviso.js";
+import { OrientacaoEnvioCard } from "../OrientacaoEnvioCard.jsx";
 import { generateTermoPdf } from "../../../utils/pdfGenerator";
 import { replaceTermVariables } from "../../../utils/replaceTermVariables";
 import { buildPacienteCtx } from "../../../utils/pacienteCtx";
@@ -517,6 +518,16 @@ export function DocumentosAssinadosTab({
   clinicaInfo,
   perfilInfo,
   ativa = true,
+  orientacoesEnvios = [],
+  orientacoesEnviosErro = null,
+  onTentarNovamenteOrientacoes = null,
+  semCpf = false,
+  onVerProvaOrientacao = null,
+  onReenviarOrientacao = null,
+  onRetificarOrientacao = null,
+  onMarcarEnviadoOrientacao = null,
+  reenviandoOrientacaoId = null,
+  toast = null,
 }) {
   const { orgId, fusoHorario } = useOrg();
   const [itens, setItens] = useState([]);
@@ -649,7 +660,9 @@ export function DocumentosAssinadosTab({
     );
   }
 
-  if (itens.length === 0) {
+  const listaOrientacoes = Array.isArray(orientacoesEnvios) ? orientacoesEnvios : [];
+
+  if (itens.length === 0 && listaOrientacoes.length === 0) {
     return (
       <div className="flex flex-col items-center rounded-xl border-2 border-dashed border-slate-300 px-4 py-8 text-center">
         <FileText className="h-10 w-10 text-slate-300" aria-hidden />
@@ -665,43 +678,96 @@ export function DocumentosAssinadosTab({
   const resto = Math.min(JANELA_INICIAL, itens.length - exibidos.length);
 
   return (
-    <section className="min-w-0">
-      <header className="mb-3 min-w-0">
-        <h2 className="text-base font-bold text-slate-900">
-          Documentos assinados
-        </h2>
-        <p className="text-[13px] text-slate-500">
-          {itens.length === 1
-            ? "1 documento"
-            : `${itens.length} documentos · do mais recente para o mais antigo`}
-        </p>
-      </header>
-      <ul className="min-w-0 space-y-3">
-        {exibidos.map((doc) => (
-          <Cartao
-            key={doc.id}
-            doc={doc}
-            fuso={fusoHorario}
-            aberto={aberto === doc.id}
-            novo={novos.has(doc.id)}
-            pdf={pdfEstado[doc.id]}
-            paciente={paciente}
-            clinicaInfo={clinicaInfo}
-            aoAbrir={() => setAberto(aberto === doc.id ? null : doc.id)}
-            aoBaixar={() => baixar(doc)}
-          />
-        ))}
-      </ul>
-      {resto > 0 ? (
-        <button
-          type="button"
-          className="mt-3 min-h-11 w-full rounded-xl border border-dashed border-slate-300 px-3 text-[13px] text-slate-700"
-          onClick={() => setJanela((atual) => atual + JANELA_INICIAL)}
-        >
-          {`Carregar mais documentos (+${resto}) · Exibindo ${exibidos.length} de ${itens.length}`}
-        </button>
+    <div className="min-w-0 space-y-6">
+      {itens.length > 0 ? (
+        <section className="min-w-0">
+          <header className="mb-3 min-w-0">
+            <h2 className="text-base font-bold text-slate-900">
+              Documentos assinados
+            </h2>
+            <p className="text-[13px] text-slate-500">
+              {itens.length === 1
+                ? "1 documento"
+                : `${itens.length} documentos · do mais recente para o mais antigo`}
+            </p>
+          </header>
+          <ul className="min-w-0 space-y-3">
+            {exibidos.map((doc) => (
+              <Cartao
+                key={doc.id}
+                doc={doc}
+                fuso={fusoHorario}
+                aberto={aberto === doc.id}
+                novo={novos.has(doc.id)}
+                pdf={pdfEstado[doc.id]}
+                paciente={paciente}
+                clinicaInfo={clinicaInfo}
+                aoAbrir={() => setAberto(aberto === doc.id ? null : doc.id)}
+                aoBaixar={() => baixar(doc)}
+              />
+            ))}
+          </ul>
+          {resto > 0 ? (
+            <button
+              type="button"
+              className="mt-3 min-h-11 w-full rounded-xl border border-dashed border-slate-300 px-3 text-[13px] text-slate-700"
+              onClick={() => setJanela((atual) => atual + JANELA_INICIAL)}
+            >
+              {`Carregar mais documentos (+${resto}) · Exibindo ${exibidos.length} de ${itens.length}`}
+            </button>
+          ) : null}
+        </section>
       ) : null}
-    </section>
+
+      {orientacoesEnviosErro ? (
+        <section className="min-w-0 rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-[13px] text-rose-800">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{orientacoesEnviosErro}</span>
+            {typeof onTentarNovamenteOrientacoes === 'function' ? (
+              <button
+                type="button"
+                onClick={onTentarNovamenteOrientacoes}
+                className="rounded-lg border border-rose-200 bg-white px-3 py-1 text-[12px] font-semibold text-rose-700 hover:bg-rose-50"
+              >
+                Tentar novamente
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {listaOrientacoes.length > 0 ? (
+        <section className="min-w-0">
+          <header className="mb-3 min-w-0">
+            <h2 className="text-base font-bold text-slate-900">
+              Orientações Pós-Procedimento
+            </h2>
+            <p className="text-[13px] text-slate-500">
+              {listaOrientacoes.length === 1
+                ? "1 envio registrado"
+                : `${listaOrientacoes.length} envios registrados · do mais recente para o mais antigo`}
+            </p>
+          </header>
+          <div className="space-y-3">
+            {listaOrientacoes.map((envio) => (
+              <OrientacaoEnvioCard
+                key={envio.orientacaoEnvioId || envio.tokenLink}
+                envio={envio}
+                pacienteNome={paciente?.nome || paciente?.nomeCompleto || ""}
+                semCpf={semCpf}
+                fuso={fusoHorario}
+                onVerProva={onVerProvaOrientacao}
+                onReenviar={onReenviarOrientacao}
+                onRetificar={onRetificarOrientacao}
+                onMarcarEnviado={onMarcarEnviadoOrientacao}
+                reenviando={reenviandoOrientacaoId === envio.orientacaoEnvioId}
+                toast={toast}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </div>
   );
 }
 

@@ -38,4 +38,35 @@ describe('ConsultaEncerrarConfirmModal', () => {
     );
     expect(screen.queryByText(COPY_ENCERRAR_SEM_TERMO)).not.toBeInTheDocument();
   });
+
+  it('exibe faixa compacta de orientações pós com botão Revisar e aviso não-bloqueante sem CPF mantendo os 3 botões reais', async () => {
+    const onRevisar = vi.fn();
+    render(
+      <ConsultaEncerrarConfirmModal
+        open
+        message="O que deseja fazer?"
+        onCancel={() => {}}
+        onConfirm={() => {}}
+        orientacoesResumo={{
+          blocos: [
+            { procedimentoNome: 'Toxina', itens: ['A', 'B'] },
+            { procedimentoNome: 'Preenchimento', itens: ['C'] },
+          ],
+          totalTopicos: 3,
+        }}
+        onRevisarOrientacoes={onRevisar}
+        pacienteSemCpf
+      />,
+    );
+
+    expect(screen.getByText('Orientações pós prontas')).toBeInTheDocument();
+    expect(screen.getByText('Toxina (2) · Preenchimento (1)')).toBeInTheDocument();
+    expect(screen.getByText(/Paciente sem CPF cadastrado/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Finalizar Atendimento' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Apenas Sair (Manter em andamento)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Revisar' }));
+    expect(onRevisar).toHaveBeenCalledTimes(1);
+  });
 });

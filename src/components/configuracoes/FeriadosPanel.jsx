@@ -4,6 +4,7 @@ import { feriadosApi, getApiErrorToastMessage } from '../../services/api.js';
 import { useToast } from '../../contexts/useToast.js';
 import { ConfigCardStackSkeleton } from '../shared/ConfigPanelSkeletons';
 import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
+import { ViewportDialog } from '../shared/ViewportDialog.jsx';
 
 function formatarData(iso) {
   if (!iso || typeof iso !== 'string' || !iso.includes('-')) return '—';
@@ -14,14 +15,21 @@ function formatarData(iso) {
 function ModalAdicionar({ data, setData, nome, setNome, onClose, onConfirm, saving, hojeIso }) {
   const dataPassada = Boolean(data) && data < hojeIso;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6">
-        <h2 className="mb-4 text-lg font-bold text-[#0f172a]">Adicionar feriado</h2>
+    <ViewportDialog
+      open
+      onDismiss={saving ? undefined : onClose}
+      titleId="feriado-adicionar-titulo"
+      dismissOnEscapeFromField
+      className="rounded-2xl"
+    >
+      <div className="p-6">
+        <h2 id="feriado-adicionar-titulo" className="mb-4 text-lg font-bold text-[#0f172a]">Adicionar feriado</h2>
         <div className="space-y-3">
           <div>
             <label className="mb-1 block text-[13px] font-medium text-[#0f172a]">Data</label>
             <input
               type="date"
+              data-dialog-initial-focus
               value={data}
               min={hojeIso}
               onChange={(e) => setData(e.target.value)}
@@ -40,7 +48,7 @@ function ModalAdicionar({ data, setData, nome, setNome, onClose, onConfirm, savi
               value={nome}
               onChange={(e) => setNome(e.target.value.slice(0, 100))}
               maxLength={100}
-              placeholder="Ex.: Natal - clinica fechada"
+              placeholder="Ex.: Natal - clínica fechada"
               className="w-full rounded-lg border border-[#e2e8f0] px-3 py-2 text-sm"
             />
             <span className="mt-1 block text-xs text-gray-400">{nome.length}/100</span>
@@ -65,7 +73,7 @@ function ModalAdicionar({ data, setData, nome, setNome, onClose, onConfirm, savi
           </button>
         </div>
       </div>
-    </div>
+    </ViewportDialog>
   );
 }
 
@@ -81,13 +89,13 @@ function ModalSugestoes({ sugestoes, feriados, onAdicionar, onClose, hojeIso }) 
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6">
-        <h2 className="mb-2 text-lg font-bold text-[#0f172a]">Feriados nacionais</h2>
+    <ViewportDialog open onDismiss={onClose} titleId="feriado-sugestoes-titulo" className="rounded-2xl">
+      <div className="max-h-[80vh] overflow-y-auto p-6">
+        <h2 id="feriado-sugestoes-titulo" className="mb-2 text-lg font-bold text-[#0f172a]">Feriados nacionais</h2>
         <p className="mb-4 text-[13px] text-[#64748b]">Clique para adicionar individualmente</p>
         {sugestoesFuturas.length === 0 ? (
           <p className="rounded-lg border border-dashed border-[#e2e8f0] bg-[#f8fafc] p-4 text-center text-[13px] text-[#64748b]">
-            Nao ha mais sugestoes nacionais para o restante do ano. Adicione manualmente se precisar.
+            Não há mais sugestões nacionais para o restante do ano. Adicione manualmente se precisar.
           </p>
         ) : (
           <ul className="space-y-2">
@@ -112,7 +120,7 @@ function ModalSugestoes({ sugestoes, feriados, onAdicionar, onClose, hojeIso }) 
                       <p className="text-[12px] text-[#64748b]">{formatarData(s.data)}</p>
                     </div>
                     {jaCadastrado && (
-                      <span className="text-[11px] font-bold text-[#00a88e]">JA ADICIONADO</span>
+                      <span className="text-[11px] font-bold text-[#00a88e]">JÁ ADICIONADO</span>
                     )}
                   </button>
                 </li>
@@ -128,7 +136,7 @@ function ModalSugestoes({ sugestoes, feriados, onAdicionar, onClose, hojeIso }) 
           Fechar
         </button>
       </div>
-    </div>
+    </ViewportDialog>
   );
 }
 
@@ -305,9 +313,14 @@ export function FeriadosPanel() {
       )}
 
       {feriadoParaRemover && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6">
-            <h2 className="mb-2 text-lg font-bold text-[#0f172a]">Remover feriado</h2>
+        <ViewportDialog
+          open
+          onDismiss={() => setFeriadoParaRemover(null)}
+          titleId="feriado-remover-titulo"
+          className="rounded-2xl"
+        >
+          <div className="p-6">
+            <h2 id="feriado-remover-titulo" className="mb-2 text-lg font-bold text-[#0f172a]">Remover feriado</h2>
             <p className="text-sm text-[#64748b]">
               Deseja remover <strong>{feriadoParaRemover.nome}</strong>?
             </p>
@@ -332,7 +345,7 @@ export function FeriadosPanel() {
               </button>
             </div>
           </div>
-        </div>
+        </ViewportDialog>
       )}
     </div>
   );

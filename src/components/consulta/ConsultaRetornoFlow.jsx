@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { corParaProcedimento } from '../../constants/mapeamentoPaletaCores.js';
 import { isRealUuid } from '../../utils/planejamentoDraftUtils.js';
-import { Camera, Copy, ImageIcon, Loader2, Lock, RotateCcw, Trash2, ZoomIn, X } from 'lucide-react';
+import { Camera, Copy, ImageIcon, Loader2, Lock, RotateCcw, Sparkles, Trash2, ZoomIn, X } from 'lucide-react';
 import { useToast } from '../../contexts/useToast.js';
-import { mapasApi, pacientesGaleriaApi, procedimentosApi } from '../../services/api.js';
+import { mapasApi, orientacoesEnvioApi, pacientesGaleriaApi, procedimentosApi } from '../../services/api.js';
+import { OrientacoesPosDrawer } from './OrientacoesPosDrawer.jsx';
 import { GALERIA_CATEGORIA, normalizePacienteGaleriaResponse } from '../../utils/pacienteGaleria.js';
 import { buildGrupoPontosVista, hydrateMapaFromGet } from '../../utils/procedimentoMapaPayload.js';
 import { VISTA_MAPA_APLICACAO_PADRAO } from '../../constants/vistasMapaAplicacao.js';
@@ -80,9 +81,16 @@ export function ConsultaRetornoFlow({
   pendingMapaCapture = null,
   onMapaCaptureConsumed = () => {},
   onPrepareMapaCapture = () => {},
+  atendimentoId = null,
+  pacienteNome = '',
+  pacienteCpf = '',
+  protocolosPorCatalogo = {},
+  onOrientacaoEnvioCriado = null,
 }) {
   const toast = useToast();
   const { fuso } = useFusoClinica();
+  const [orientacoesRetornoOpen, setOrientacoesRetornoOpen] = useState(false);
+  const [enviandoOrientacoesRetorno, setEnviandoOrientacoesRetorno] = useState(false);
   const uploadInputRef = useRef(null);
   const uploadPreRef = useRef(null);
   const uploadPosRef = useRef(null);
@@ -182,6 +190,36 @@ export function ConsultaRetornoFlow({
       procedimentoIndex: 0,
     }];
   }, [procedimentosSessao, catalogoIdPai, nomeProcedimentoPai, parentMeta]);
+
+  const blocosOrientacoesRetorno = useMemo(() => {
+    const baseLista =
+      Array.isArray(listaProcedimentosSessao) && listaProcedimentosSessao.length > 0
+        ? listaProcedimentosSessao
+        : [
+            {
+              catalogoProcedimentoSaudeId:
+                catalogoIdPai && isRealUuid(catalogoIdPai) ? String(catalogoIdPai) : null,
+              nome: nomeProcedimentoPai || 'Orientações de Retorno',
+            },
+          ];
+
+    return baseLista.map((item) => {
+      const cid =
+        item?.catalogoProcedimentoSaudeId ||
+        item?.catalogoId ||
+        (catalogoIdPai && isRealUuid(catalogoIdPai) ? String(catalogoIdPai) : null);
+      const protocolo =
+        cid && Array.isArray(protocolosPorCatalogo?.[String(cid)])
+          ? protocolosPorCatalogo[String(cid)]
+          : [];
+      return {
+        catalogoId: cid,
+        procedimentoNome: item?.nome || nomeProcedimentoPai || 'Orientações de Retorno',
+        itens: protocolo,
+        protocoloOficial: protocolo,
+      };
+    });
+  }, [listaProcedimentosSessao, catalogoIdPai, nomeProcedimentoPai, protocolosPorCatalogo]);
 
   const [procedimentoArmadoId, setProcedimentoArmadoId] = useState(() => {
     return (
@@ -1147,7 +1185,16 @@ export function ConsultaRetornoFlow({
             </div>
           ) : null}
 
-          <div className="mt-auto flex justify-end border-t border-app-border pt-6">
+          <div className="mt-auto flex flex-wrap items-center justify-end gap-3 border-t border-app-border pt-6">
+            <button
+              type="button"
+              onClick={() => setOrientacoesRetornoOpen(true)}
+              disabled={isConcluirBusy}
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-5 py-3 text-[14px] font-semibold text-teal-900 shadow-2xs transition-colors hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Sparkles className="h-4 w-4 text-[#00a88e]" strokeWidth={2.2} aria-hidden />
+              Orientações Pós
+            </button>
             <button
               type="button"
               onClick={() => onConcluirRetorno?.()}
@@ -1159,6 +1206,36 @@ export function ConsultaRetornoFlow({
           </div>
         </div>
       </div>
+
+      <OrientacoesPosDrawer
+        key={orientacoesRetornoOpen ? 'retorno-orient-open' : 'retorno-orient-closed'}
+        open={orientacoesRetornoOpen}
+        onClose={() => setOrientacoesRetornoOpen(false)}
+        pacienteNome={pacienteNome}
+        pacienteCpf={pacienteCpf}
+        modoEnvioManual
+        isEnviandoManual={enviandoOrientacoesRetorno}
+        blocosManuaisIniciais={blocosOrientacoesRetorno}
+        onEnviarManual={async (blocos) => {
+          if (!pacienteId || !Array.isArray(blocos) || blocos.length === 0) return;
+          setEnviandoOrientacoesRetorno(true);
+          try {
+            const envio = await orientacoesEnvioApi.criar({
+              pacienteId,
+              atendimentoId: atendimentoId || null,
+              procedimentoFeitoIds: [],
+              blocos,
+            });
+            setOrientacoesRetornoOpen(false);
+            toast.success('Orientações pós-procedimento geradas com sucesso.');
+            onOrientacaoEnvioCriado?.(envio);
+          } catch (err) {
+            toast.error(err?.message || 'Não foi possível gerar as orientações.');
+          } finally {
+            setEnviandoOrientacoesRetorno(false);
+          }
+        }}
+      />
 
       {/* Modal de Lightbox para foto de referência */}
       {lightboxPhoto ? (

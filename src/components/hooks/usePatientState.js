@@ -14,7 +14,7 @@ import {
 import { hojeDaClinica, instanteMs, parseDataCalendario, proximoAniversario } from '../../utils/datasClinica.js';
 import { useFusoClinica } from './useFusoClinica.js';
 import { useAviso } from '../../contexts/useAviso.js';
-import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
+import { AVISO, PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 
 /** Espera do aviso PACIENTE: avisos juntos dentro dela viram uma rebusca só. */
 const DEBOUNCE_AVISO_PACIENTE_MS = 400;
@@ -216,8 +216,9 @@ export const usePatientState = (opts = {}) => {
    * Aviso PACIENTE (criado/editado em outra aba ou aparelho): rebusca a página atual da lista, com os mesmos
    * filtros, ordenação e busca de texto, sem ligar o loading e sem limpar a tela. Não usa `bumpPatientList`.
    */
-  const rebuscarListaPorAviso = useCallback(() => {
+  const rebuscarListaPorAviso = useCallback((msg) => {
     if (!authEnabled) return;
+    if (msg?.tipo === 'aviso' && msg?.aviso?.tipo === AVISO.PACIENTE.ORIENTACAO_ALTERADA) return;
     rebuscaSilenciosaRef.current = true;
     setPatientListAvisoBump((x) => x + 1);
   }, [authEnabled]);

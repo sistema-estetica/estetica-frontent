@@ -102,10 +102,10 @@ describe('snapshot — ConsultaProcedimentoFlow + MapaAplicacaoPanel', () => {
     expect(html).toMatchSnapshot();
   });
 
-  it('fase de orientações e finalização', async () => {
+  it('drawer de orientações aberto', async () => {
     const { container } = render(<ComMapa />);
     await assentar();
-    fireEvent.click(screen.getByRole('button', { name: /Ir para Finalização e Orientações/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Revisar \/ Editar Orientações/ }));
     await assentar();
     expect(container.innerHTML).toMatchSnapshot();
   });

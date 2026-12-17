@@ -9,6 +9,7 @@ export const TIPO_VERBO = {
   agenda_reagendada: 'Agendamento reagendado',
   agenda_profissional_transferido: ['Transferência', 'de', 'profissional'].join(' '),
   SUGESTAO_PROCEDIMENTO: 'sugeriu procedimento',
+  orientacao_confirmada: 'confirmou recebimento das orientações pós-procedimento',
 };
 
 export const TIPOS_SUGESTAO = ['SUGESTAO_PROCEDIMENTO'];
@@ -17,6 +18,7 @@ export const TIPOS_CONFIRMACAO = [
   'paciente_confirmou',
   'paciente_recusou',
   'paciente_sem_resposta',
+  'orientacao_confirmada',
 ];
 
 export const TIPOS_AGENDA = [
@@ -116,6 +118,14 @@ export function formatarMensagemNotificacao(n) {
       }
       if (nomeSugerido) return `Sugestão de procedimento: ${nomeSugerido}`;
       return 'Sugestão de procedimento no catálogo';
+    }
+    case 'orientacao_confirmada': {
+      const procedimentosLista = Array.isArray(payload.procedimentos)
+        ? payload.procedimentos.filter(Boolean).join(', ')
+        : payload.procedimentoNome || '';
+      const sufixoProc = procedimentosLista ? ` (${procedimentosLista})` : '';
+      if (nome) return `${nome} confirmou recebimento das orientações pós-procedimento${sufixoProc}`;
+      return `Paciente confirmou recebimento das orientações pós-procedimento${sufixoProc}`;
     }
     default:
       return TIPO_VERBO[n?.tipo] || n?.tipo || '';

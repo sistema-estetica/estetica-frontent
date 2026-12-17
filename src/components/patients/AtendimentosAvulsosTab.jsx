@@ -7,10 +7,19 @@ import { useFusoClinica } from '../hooks/useFusoClinica.js';
 
 export function AtendimentosAvulsosTab({
   pacienteId,
+  pacienteNome = '',
   roleUserId,
   procedimentosFeitos = [],
   galeriaFotosInicial = [],
   avaliacoes = [],
+  orientacoesEnvios = [],
+  semCpfOrientacoes = false,
+  onVerProvaOrientacao = null,
+  onReenviarOrientacao = null,
+  onRetificarOrientacao = null,
+  onMarcarEnviadoOrientacao = null,
+  reenviandoOrientacaoId = null,
+  toastOrientacoes = null,
 }) {
   const { planos, loading, error, refresh } = usePlanosPaciente({ pacienteId, roleUserId });
   const { fuso } = useFusoClinica();
@@ -91,9 +100,18 @@ export function AtendimentosAvulsosTab({
 
       <PastaAtendimentosAvulsos
         pacienteId={pacienteId}
+        pacienteNome={pacienteNome}
         atendimentosAvulsos={atendimentosAvulsos}
         fotosAvulsas={fotosAvulsas}
         initialOpen={true}
+        orientacoesEnvios={orientacoesEnvios}
+        semCpfOrientacoes={semCpfOrientacoes}
+        onVerProvaOrientacao={onVerProvaOrientacao}
+        onReenviarOrientacao={onReenviarOrientacao}
+        onRetificarOrientacao={onRetificarOrientacao}
+        onMarcarEnviadoOrientacao={onMarcarEnviadoOrientacao}
+        reenviandoOrientacaoId={reenviandoOrientacaoId}
+        toastOrientacoes={toastOrientacoes}
       />
     </div>
   );

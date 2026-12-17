@@ -50,6 +50,12 @@ const api = vi.hoisted(() => {
     procedimentosApi: { byPaciente: f([]) },
     termoAssinaturaApi: { listarPorPaciente: f([]) },
     atendimentosApi: { avaliacoesPorPaciente: f([]) },
+    orientacoesEnvioApi: {
+      porPaciente: f([]),
+      criar: f({}),
+      reenviar: f({}),
+      marcarEnviado: f({}),
+    },
     getApiErrorDetail: (e) => e?.message,
     getFreshToken: f("tok"),
   };
@@ -251,15 +257,23 @@ describe("ficha · abas e rotas", () => {
       "onAbrirPlano",
       "onAgendarItem",
       "onAgendarRetornoItem",
+      "onMarcarEnviadoOrientacao",
       "onPlanoConcluido",
       "onReagendarItem",
+      "onReenviarOrientacao",
+      "onRetificarOrientacao",
       "onStartAttendance",
+      "onVerProvaOrientacao",
+      "orientacoesEnvios",
       "paciente",
       "pacienteId",
       "pacienteNome",
       "planejamentoIdAlvo",
       "procedimentosFeitos",
+      "reenviandoOrientacaoId",
       "roleUserId",
+      "semCpfOrientacoes",
+      "toastOrientacoes",
       "variant",
     ]);
   });
@@ -289,10 +303,19 @@ describe("ficha · abas e rotas", () => {
     expect(filhos.avulsos.at(-1)).toEqual([
       "avaliacoes",
       "galeriaFotosInicial",
+      "onMarcarEnviadoOrientacao",
+      "onReenviarOrientacao",
+      "onRetificarOrientacao",
+      "onVerProvaOrientacao",
+      "orientacoesEnvios",
       "paciente",
       "pacienteId",
+      "pacienteNome",
       "procedimentosFeitos",
+      "reenviandoOrientacaoId",
       "roleUserId",
+      "semCpfOrientacoes",
+      "toastOrientacoes",
     ]);
   });
 

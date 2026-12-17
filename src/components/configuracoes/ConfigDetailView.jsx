@@ -13,6 +13,7 @@ import { FeriadosPanel } from './FeriadosPanel';
 import { TemplatesMensagemPanel } from './TemplatesMensagemPanel';
 import { PacientesInativadosPanel } from './PacientesInativadosPanel';
 import { BancoProcedimentosPanel } from './BancoProcedimentosPanel';
+import { ProtocolosOrientacaoPanel } from './ProtocolosOrientacaoPanel';
 import { MeuPerfilConfigPanel } from './MeuPerfilConfigPanel';
 import { authHeadersForFetch } from '../../services/api';
 
@@ -184,6 +185,9 @@ function PainelAtivo({
 }) {
   if (configSection === 'procedimentos' && canSeeProcedimentos) {
     return <BancoProcedimentosPanel />;
+  }
+  if (configSection === 'protocolos-orientacoes' && canSeeProcedimentos) {
+    return <ProtocolosOrientacaoPanel />;
   }
   if (configSection === 'termos' && canSeeTermos) {
     return <TermosManager />;
