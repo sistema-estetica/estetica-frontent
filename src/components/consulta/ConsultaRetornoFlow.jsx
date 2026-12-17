@@ -4,6 +4,7 @@ import { isRealUuid } from '../../utils/planejamentoDraftUtils.js';
 import { Camera, Copy, ImageIcon, Loader2, Lock, RotateCcw, Sparkles, Trash2, ZoomIn, X } from 'lucide-react';
 import { useToast } from '../../contexts/useToast.js';
 import { mapasApi, orientacoesEnvioApi, pacientesGaleriaApi, procedimentosApi } from '../../services/api.js';
+import { buildGaleriaArquivoFallbackPath } from '../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
 import { OrientacoesPosDrawer } from './OrientacoesPosDrawer.jsx';
 import { GALERIA_CATEGORIA, normalizePacienteGaleriaResponse } from '../../utils/pacienteGaleria.js';
 import { buildGrupoPontosVista, hydrateMapaFromGet } from '../../utils/procedimentoMapaPayload.js';
@@ -497,7 +498,9 @@ export function ConsultaRetornoFlow({
             const codigo = String(item.tipoFotoCodigo || '').trim().toUpperCase();
             if (!grouped[codigo]) return;
             try {
-              const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url);
+              const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url, {
+                reserva: buildGaleriaArquivoFallbackPath(pacienteId, item.serverId),
+              });
               if (cancelled) return;
               const thumbUrl = URL.createObjectURL(blob);
               blobUrlsRef.current.push(thumbUrl);
@@ -528,7 +531,9 @@ export function ConsultaRetornoFlow({
             const item = galeriaItems.find((i) => String(i.serverId) === String(fid));
             if (!item?.url) return;
             try {
-              const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url);
+              const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url, {
+                reserva: buildGaleriaArquivoFallbackPath(pacienteId, fid),
+              });
               if (cancelled) return;
               const displayUrl = URL.createObjectURL(blob);
               blobUrlsRef.current.push(displayUrl);
