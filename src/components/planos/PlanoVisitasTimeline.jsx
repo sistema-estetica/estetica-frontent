@@ -588,6 +588,7 @@ export function PlanoVisitasTimeline({
       catalogoProcedimentoSaudeId,
       dataRef,
       isRetorno,
+      pfPaiId = null,
     }) => {
       let pfEncontrado = null;
       const alvoRetorno = Boolean(isRetorno);
@@ -619,10 +620,30 @@ export function PlanoVisitasTimeline({
       if (!pfEncontrado && catalogoProcedimentoSaudeId && dataRef) {
         const catTarget = String(catalogoProcedimentoSaudeId).trim();
         const diaTarget = String(dataRef).slice(0, 10);
+        const paiTarget = pfPaiId ? String(pfPaiId).trim() : null;
         pfEncontrado = pfsValidos.find((pf) => {
           const pfCatId = String(pf.catalogoProcedimentoSaudeId || pf.catalogoId || '').trim();
           const pfDia = pf.criadoEm ? diaDoInstante(pf.criadoEm, fuso) : null;
-          return pfCatId === catTarget && pfDia === diaTarget && pfEhRetorno(pf) === alvoRetorno;
+          if (pfCatId !== catTarget || pfDia !== diaTarget || pfEhRetorno(pf) !== alvoRetorno) {
+            return false;
+          }
+          const pfPlanItemId = pf.planejamentoItemId
+            ? String(pf.planejamentoItemId).replace(/_retorno$/, '').trim()
+            : null;
+          if (pfPlanItemId && basePlanejamentoItemId && pfPlanItemId !== basePlanejamentoItemId) {
+            return false;
+          }
+          if (alvoRetorno) {
+            const pfOrigemId = pf.procedimentoFeitoOrigemId
+              ? String(pf.procedimentoFeitoOrigemId).trim()
+              : null;
+            if (pfOrigemId) {
+              if (!paiTarget || pfOrigemId !== paiTarget) return false;
+            } else if (!pfPlanItemId && basePlanejamentoItemId) {
+              return false;
+            }
+          }
+          return true;
         }) || null;
       }
 
@@ -778,6 +799,7 @@ export function PlanoVisitasTimeline({
           catalogoProcedimentoSaudeId: item.catalogoProcedimentoSaudeId || item.catalogoId,
           dataRef: sessaoRetorno?.dataRealizacao || sessaoRetorno?.dataAgendamento || null,
           isRetorno: true,
+          pfPaiId: pfIdItem,
         }) : null;
 
         const retAtendimentoId = retExecReal?.atendimentoId || sessaoRetorno?.atendimentoId || null;

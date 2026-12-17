@@ -21,6 +21,7 @@ import {
   useMapaAplicacaoState,
 } from './hooks';
 import { persistirMapaAplicacao } from '../utils/persistirMapaAplicacao.js';
+import { ehRetornoItemAvulso, resolverPlanejamentoItemIdRetorno } from '../utils/retornoAvulso.js';
 import { usePatientsKpi } from './hooks/usePatientsKpi.js';
 import { useContextoOrgMe } from './hooks/useContextoOrgMe.js';
 import { useFusoClinica } from './hooks/useFusoClinica.js';
@@ -2812,6 +2813,10 @@ function AppRefactoredInner({ onCanalAvisos }) {
         const catId = it?.catalogoProcedimentoSaudeId || it?.catalogoId || null;
         const planItemId = it?.planejamentoItemId ? String(it.planejamentoItemId).trim() : null;
         const planoId = it?.planoId ? String(it.planoId).trim() : null;
+        const isAvulso =
+          it?.tipoOrigem === 'historico' ||
+          (it?.tipoOrigem !== 'plano' && !planItemId && !planoId);
+        const tipoOrigem = it?.tipoOrigem || (isAvulso ? 'historico' : 'plano');
         return {
           id: null,
           procedimentoFeitoOrigemId: itId,
@@ -2819,6 +2824,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
           catalogoId: catId,
           planejamentoItemId: planItemId,
           planoId,
+          isAvulso,
+          tipoOrigem,
           nome,
           tipoProcedimentoCodigo: 'retorno',
         };
@@ -4239,14 +4246,18 @@ function AppRefactoredInner({ onCanalAvisos }) {
         currentProc?.catalogoId ||
         journeyState.nomeProcedimentoCatalogoId ||
         null;
-      const rawPlanejamentoItemId =
-        currentProc?.planejamentoItemId ||
-        (catalogoId ? resolvePlanejamentoItemId(catalogoId) : null) ||
-        journeyState.planejamentoItemId ||
-        null;
-      const cleanPlanejamentoItemId = rawPlanejamentoItemId
-        ? String(rawPlanejamentoItemId).replace(/_retorno$/, '').trim()
-        : null;
+      const itemIsAvulso = ehRetornoItemAvulso(currentProc, {
+        fallbackOrigemId: journeyState.procedimentoFeitoOrigemId,
+        fallbackAgendaId: sharedAgendaId || journeyState.agendaId || agendaPrincipalRetorno,
+      });
+      const cleanPlanejamentoItemId = resolverPlanejamentoItemIdRetorno({
+        proc: currentProc,
+        catalogoId,
+        journeyPlanejamentoItemId: journeyState.planejamentoItemId,
+        fallbackOrigemId: journeyState.procedimentoFeitoOrigemId,
+        fallbackAgendaId: sharedAgendaId || journeyState.agendaId || agendaPrincipalRetorno,
+        resolvePlanejamentoItemId,
+      });
 
       let currentAgendaId = sharedAgendaId || journeyState.agendaId || agendaPrincipalRetorno;
 
@@ -4279,6 +4290,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
       return getOrCreateProcedimentoFeitoId(paciente, {
         allowCreate: true,
         isRetoque,
+        isAvulso: itemIsAvulso,
         catalogoId,
         agendaId: currentAgendaId,
         planejamentoItemId: cleanPlanejamentoItemId,
@@ -4453,18 +4465,30 @@ function AppRefactoredInner({ onCanalAvisos }) {
           return;
         }
 
-        const rawItem =
-          journeyState.procedimentosSessao?.[0]?.planejamentoItemId ||
-          (journeyState.nomeProcedimentoCatalogoId ? resolvePlanejamentoItemId(journeyState.nomeProcedimentoCatalogoId) : null) ||
-          journeyState.planejamentoItemId ||
-          null;
+        const retornoAvulsoCtx = {
+          fallbackOrigemId: journeyState.procedimentoFeitoOrigemId,
+          fallbackAgendaId: journeyState.agendaId || agendaPrincipalRetorno,
+        };
+        const todosAvulsos =
+          procs.length > 0 && procs.every((p) => ehRetornoItemAvulso(p, retornoAvulsoCtx));
+        const primeiroDePlano = procs.find(
+          (p) => p && !ehRetornoItemAvulso(p, retornoAvulsoCtx) && p.planejamentoItemId,
+        );
+        const rawItem = todosAvulsos
+          ? null
+          : (
+            primeiroDePlano?.planejamentoItemId ||
+            journeyState.procedimentosSessao?.[0]?.planejamentoItemId ||
+            (journeyState.nomeProcedimentoCatalogoId ? resolvePlanejamentoItemId(journeyState.nomeProcedimentoCatalogoId) : null) ||
+            journeyState.planejamentoItemId ||
+            null
+          );
         const cleanPlanejamentoItemId = rawItem
           ? String(rawItem).replace(/_retorno$/, '').trim()
           : null;
-        const isPlanoRetorno = Boolean(
+        const isPlanoRetorno = !todosAvulsos && Boolean(
           cleanPlanejamentoItemId ||
-          journeyState.journeyPlanejamentoCtx?.planoId ||
-          journeyState.procedimentosSessao?.[0]?.planejamentoItemId
+          primeiroDePlano?.planejamentoItemId
         );
 
         const snapshot = mapaRetornoState.getSnapshotForPersist();
@@ -5957,14 +5981,14 @@ function AppRefactoredInner({ onCanalAvisos }) {
                   <ConsultaRetornoFlow
                     pacienteId={pacienteAtual?.id}
                     procedimentoFeitoOrigemId={journeyState.procedimentoFeitoOrigemId}
-                    planejamentoItemId={
-                      (
-                        journeyState.procedimentosSessao?.[journeyState.activeProcedureIndex || 0]?.planejamentoItemId ||
-                        (journeyState.nomeProcedimentoCatalogoId ? resolvePlanejamentoItemId(journeyState.nomeProcedimentoCatalogoId) : null) ||
-                        journeyState.planejamentoItemId ||
-                        null
-                      )?.replace?.(/_retorno$/, '') || null
-                    }
+                    planejamentoItemId={resolverPlanejamentoItemIdRetorno({
+                      proc: journeyState.procedimentosSessao?.[journeyState.activeProcedureIndex || 0],
+                      catalogoId: journeyState.nomeProcedimentoCatalogoId,
+                      journeyPlanejamentoItemId: journeyState.planejamentoItemId,
+                      fallbackOrigemId: journeyState.procedimentoFeitoOrigemId,
+                      fallbackAgendaId: journeyState.agendaId || agendaPrincipalRetorno,
+                      resolvePlanejamentoItemId,
+                    })}
                     catalogoId={journeyState.nomeProcedimentoCatalogoId}
                     nomeProcedimento={journeyState.nomeProcedimento}
                     procedimentosSessao={journeyState.procedimentosSessao}

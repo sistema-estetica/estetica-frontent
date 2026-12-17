@@ -986,4 +986,64 @@ describe('Correção de Fotos e Mapas em Retornos de Planos', () => {
     expect(rotulos.indexOf('Avaliação')).toBeGreaterThan(-1);
     expect(rotulos.indexOf('Avaliação')).toBeLessThan(rotulos.indexOf('Antes'));
   });
+
+  it('fallback por catálogo+dia NÃO captura retorno avulso feito no mesmo dia de uma sessão de retorno do plano', () => {
+    const plano = {
+      id: 'plano-A2DABC',
+      itens: [
+        {
+          id: 'item-biopsia-1',
+          catalogoProcedimentoSaudeId: 'cat-biopsia',
+          catalogoNome: 'Biópsia de Pele',
+          statusItem: 'realizado',
+          procedimentoFeitoId: 'pf-pai-plano',
+          sessoes: [
+            {
+              id: 'ses-pai',
+              tipoProcedimentoCodigo: 'procedimento',
+              dataAgendamento: '2026-12-10',
+              statusCodigo: 'realizado',
+              procedimentoFeitoId: 'pf-pai-plano',
+            },
+            {
+              id: 'ses-ret',
+              tipoProcedimentoCodigo: 'retorno',
+              dataAgendamento: '2026-12-16',
+              dataRealizacao: '2026-12-16',
+              statusCodigo: 'realizado',
+            },
+          ],
+        },
+      ],
+    };
+
+    const procedimentosFeitos = [
+      {
+        id: 'pf-pai-plano',
+        planejamentoItemId: 'item-biopsia-1',
+        catalogoProcedimentoSaudeId: 'cat-biopsia',
+        criadoEm: '2026-12-10T10:00:00-03:00',
+      },
+      {
+        id: 'pf-ret-avulso',
+        planejamentoItemId: null,
+        procedimentoFeitoOrigemId: 'pf-pai-avulso-outro',
+        tipoProcedimentoCodigo: 'retorno',
+        catalogoProcedimentoSaudeId: 'cat-biopsia',
+        criadoEm: '2026-12-16T14:30:00-03:00',
+        horaInicio: '14:30',
+        observacao: 'OBSERVACAO_EXCLUSIVA_RETORNO_AVULSO',
+      },
+    ];
+
+    render(
+      <PlanoVisitasTimeline
+        plano={plano}
+        procedimentosFeitos={procedimentosFeitos}
+      />,
+    );
+
+    expect(screen.queryByText('14:30')).not.toBeInTheDocument();
+    expect(screen.queryByText(/OBSERVACAO_EXCLUSIVA_RETORNO_AVULSO/)).not.toBeInTheDocument();
+  });
 });
