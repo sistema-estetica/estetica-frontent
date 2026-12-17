@@ -24,6 +24,7 @@ export function ProcedimentoSearchInput({
   showDuracao = false,
   onSelect,
   itensPlano = [],
+  naColuna = false,
 }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -538,6 +539,7 @@ export function ProcedimentoSearchInput({
               procedimentos={procedimentosSelecionados}
               onRemover={onRemover}
               showAdicionar={false}
+              naColuna={naColuna}
             />
           )}
         </div>
