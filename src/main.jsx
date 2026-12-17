@@ -12,6 +12,7 @@ import { estaTravado } from './pwa/travaAtualizacao.js'
 import { aoMostrarPagina } from './pwa/recarregarAoVoltar.js'
 import { ehRotaPublica } from './pwa/ehRotaPublica.js'
 import AvisoAtualizacao from './pwa/AvisoAtualizacao.jsx'
+import { iniciarEscutaInstalacao } from './pwa/instalarApp.js'
 
 const CHAVE_RECARGA = 'chunk_reload_attempted'
 const FRASES_DE_CHUNK = ['dynamically imported module', 'Importing a module script failed']
@@ -78,6 +79,9 @@ window.addEventListener('unhandledrejection', (event) => {
   if (recarregarUmaVez(mensagem)) return
   renderFatalBootError(motivo)
 })
+
+// O navegador avisa cedo que dá para instalar: a escuta liga antes da primeira tela.
+iniciarEscutaInstalacao()
 
 // Previne inconsistências do bfcache no iOS restaurando páginas em estado quebrado
 window.addEventListener('pageshow', (event) =>

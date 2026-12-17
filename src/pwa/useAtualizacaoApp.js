@@ -6,7 +6,7 @@ import {
   CONSULTA_ENTRE_ABAS, aoMudarMotivos, esperarOutraAba, estaTravado,
   seguradoEmOutraAba, travadoAlemDe, travadoPor,
 } from './travaAtualizacao'
-import { definirSelo } from './seloAtualizacao'
+import { definirFaixaAtualizacao, definirSelo } from './seloAtualizacao'
 
 const INTERVALO = 600000
 const LIMITE = 3000
@@ -163,6 +163,12 @@ export function useAtualizacaoApp(chave) {
   else if (emSalvar && !okTocado) faixa = 'salvar'
   else if (esperando && !escolheuDepois) faixa = 'outraAba'
   else if (escolheuDepois || okTocado) faixa = null
+
+  const temFaixa = Boolean(faixa)
+  useEffect(() => {
+    definirFaixaAtualizacao(temFaixa)
+    return () => definirFaixaAtualizacao(false)
+  }, [temFaixa])
 
   return {
     faixa,

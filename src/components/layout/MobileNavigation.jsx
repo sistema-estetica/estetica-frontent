@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { CalendarDays, LogOut, Menu, UserCog, Users, X } from 'lucide-react';
 import { ProcediSymbol } from './ProcediSymbol.jsx';
 import { useNavGrupos } from './navGrupos.js';
+import ItemInstalarApp from '../../pwa/ItemInstalarApp.jsx';
 
 const VIEW_EQUIPE = 'gestao-equipe';
 const FOCO = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-accent-deep';
@@ -116,6 +117,7 @@ export function MobileNavigation({ activeView, irParaTela, onLogout, pendenciasE
           ))}
         </nav>
         <div className="border-t border-app-border p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <ItemInstalarApp variante="gaveta" aoTocar={() => setAberto(false)} />
           <button
             type="button"
             onClick={() => {

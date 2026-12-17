@@ -65,6 +65,8 @@ As telas estão em `src/components/consulta/`, com etapas e mapa sobre foto em `
 
 O `vite.config.js` gera o service worker sem cache de API. A versão nova não é aplicada por cima de trabalho em andamento: `src/pwa/travaAtualizacao.js` registra os motivos de bloqueio e coordena as abas quando há consulta aberta.
 
+Instalar na tela de início: `src/pwa/instalarApp.js` guarda o aviso do navegador (`beforeinstallprompt`) e decide o caminho do aparelho. Onde o navegador abre a instalação, o botão chama a janela dele; no iPhone e no iPad, que não deixam, abre uma folha com os três toques. O convite fecha com "Agora não" e volta no próximo login, ou não volta mais se a pessoa marcar "Não aparecer novamente" (guardado por usuário no aparelho).
+
 ## Mapa de pastas
 
 | Pasta em `src/`                          | Conteúdo                                                                                                        |
