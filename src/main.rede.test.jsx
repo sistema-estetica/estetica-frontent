@@ -204,9 +204,11 @@ describe("main · subida com o elemento root", () => {
     expect(sessionStorage.getItem("chunk_reload_attempted")).toBeNull();
   });
 
-  it("registra os ouvintes error, unhandledrejection e pageshow", async () => {
+  it("registra os ouvintes error, unhandledrejection, pageshow e os dois de instalar o app", async () => {
     await subir();
     expect(ouvintes.map((o) => o[0]).sort()).toEqual([
+      "appinstalled",
+      "beforeinstallprompt",
       "error",
       "pageshow",
       "unhandledrejection",
@@ -422,6 +424,8 @@ describe("main · fallback de subida", () => {
     await subir();
     expect(corpo()).toContain("Render quebrou");
     expect(ouvintes.map((o) => o[0]).sort()).toEqual([
+      "appinstalled",
+      "beforeinstallprompt",
       "error",
       "pageshow",
       "unhandledrejection",
@@ -481,6 +485,8 @@ describe("main · sem elemento root", () => {
     expect(h.renders).toHaveLength(0);
     expect(h.routers).toHaveLength(0);
     expect(ouvintes.map((o) => o[0]).sort()).toEqual([
+      "appinstalled",
+      "beforeinstallprompt",
       "error",
       "pageshow",
       "unhandledrejection",

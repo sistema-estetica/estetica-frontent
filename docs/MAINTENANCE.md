@@ -52,6 +52,7 @@ Um endereço aberto novo precisa entrar em `PREFIXOS`, lista que também tira es
 - O service worker é gerado no build pelo `vite.config.js`. Não acrescente cache de API, Supabase ou arquivos de paciente.
 - Fluxo que não pode ser interrompido usa `travar` e `liberar`, de `src/pwa/travaAtualizacao.js`; sempre libere ao sair.
 - Ícones: a fonte é `public/pwa-icone-fonte.svg` e os tamanhos estão em `pwa-assets.config.js`. Para gerar de novo: `npx pwa-assets-generator`.
+- Instalar o app: o estado mora em `src/pwa/instalarApp.js`. O convite (`AvisoInstalar.jsx`) não aparece em atendimento, com trabalho travado nem junto do aviso de atualização; o item do menu (`ItemInstalarApp.jsx`) fica sempre. Nada disso aparece no endereço antigo (`HOST_ANTIGO`). Só dá para testar com `npm run build` e `npm run preview`: o `npm run dev` não liga o service worker.
 
 ## Configuração
 

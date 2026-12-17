@@ -108,6 +108,8 @@ import { evaluateProximoRetornoStep5 } from '../utils/proximoRetornoStep5.js';
 
 import { UnsavedChangesModal } from './shared/UnsavedChangesModal';
 import { travar, liberar, segurarEntreAbas, CONSULTA_ENTRE_ABAS } from '../pwa/travaAtualizacao';
+import AvisoInstalar from '../pwa/AvisoInstalar.jsx';
+import { esquecerConviteFechado } from '../pwa/instalarApp.js';
 import { useRotaAtual } from '../rotas/useRotaAtual';
 import { usePacientePorId } from '../rotas/usePacientePorId';
 import { AgendaDashboard } from './agenda';
@@ -534,6 +536,10 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
   // ============ Estados destructurados para facilitar leitura ============
   const { authReady, isLoggedIn, authUser } = authState;
+  // Saiu do sistema (ou a sessão caiu): o convite de instalar fechado "por agora" volta no próximo login.
+  React.useEffect(() => {
+    if (authReady && !isLoggedIn) esquecerConviteFechado();
+  }, [authReady, isLoggedIn]);
   const { currentStep, setCurrentStep, journeyId, isFinishing, setIsFinishing } = journeyState;
   const { patients, setPatients, selectedPatientCpf, setSelectedPatientCpf } = patientState;
   const { patientSearchQuery, setPatientSearchQuery, refreshPatients: fetchPatientsCatalog, mergePatientById } = patientState;
@@ -6672,6 +6678,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
           </>
         )}
       </main>
+
+      <AvisoInstalar usuarioId={authUser?.id} semConvite={isJornadaView || isConsultaView} />
 
       {!isJornadaView && !isConsultaView ? (
         <MobileNavigation

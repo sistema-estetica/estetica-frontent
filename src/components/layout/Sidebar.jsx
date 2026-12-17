@@ -5,6 +5,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { usePapelExibicao } from '../../contexts/PreviaAcessoContext';
 import { ProcediSymbol } from './ProcediSymbol.jsx';
 import { gruposVisiveis } from './navGrupos';
+import ItemInstalarApp from '../../pwa/ItemInstalarApp.jsx';
 
 const FOCO = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-accent';
 
@@ -193,6 +194,7 @@ export function Sidebar({
   const abertos = <NavGruposAbertos {...propsNav} fechados={fechados} alternar={alternarGrupo} />;
   const sairAberto = (
     <div className="border-t border-app-border p-4">
+      <ItemInstalarApp variante="lateral" />
       <button
         type="button"
         onClick={handleLogout}
@@ -218,6 +220,7 @@ export function Sidebar({
       </div>
       <NavTrilhoAgrupado {...propsNav} />
       <div className="mt-auto border-t border-app-border p-3">
+        <ItemInstalarApp variante="trilho" />
         <button
           type="button"
           title="Sair do Sistema"
