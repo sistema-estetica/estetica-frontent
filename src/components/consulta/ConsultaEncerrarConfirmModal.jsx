@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Sparkles } from 'lucide-react';
+import { NoViewport } from '../shared/NoViewport.jsx';
 
 export const COPY_ENCERRAR_SEM_TERMO =
   'Há um procedimento selecionado que ainda não tem termo assinado. Se encerrar agora, ele não será registrado como realizado no prontuário.';
@@ -25,13 +26,14 @@ export function ConsultaEncerrarConfirmModal({
   const mostrarFaixaOrientacoes = blocosResumo.length > 0 || typeof onRevisarOrientacoes === 'function';
 
   return (
+    <NoViewport>
     <div
-      className="fixed inset-0 z-[320] flex items-center justify-center bg-slate-900/45 px-4"
+      className="fixed inset-0 z-[320] flex overflow-y-auto bg-slate-900/45 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="encerrar-consulta-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-[#e2e8f0] bg-white p-6 shadow-2xl">
+      <div className="m-auto w-full max-w-md rounded-xl border border-[#e2e8f0] bg-white p-6 shadow-2xl">
         <h4 id="encerrar-consulta-title" className="text-[16px] font-bold text-[#0f172a]">
           Encerrar ou Sair da consulta?
         </h4>
@@ -122,5 +124,6 @@ export function ConsultaEncerrarConfirmModal({
         </div>
       </div>
     </div>
+    </NoViewport>
   );
 }

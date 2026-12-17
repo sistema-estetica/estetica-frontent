@@ -1,4 +1,5 @@
 import { Tablet, QrCode, MessageCircle, X, Settings } from 'lucide-react';
+import { NoViewport } from '../shared/NoViewport.jsx';
 
 const METODOS = [
   {
@@ -68,8 +69,9 @@ export function ModalEscolhaAssinatura({
   const handlers = { escolherTablet, escolherQr, escolherLink };
 
   return (
-    <div className="fixed inset-0 z-[400] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-xl animate-in fade-in zoom-in-95 duration-200">
+    <NoViewport>
+    <div className="fixed inset-0 z-[400] flex overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div className="m-auto w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-xl animate-in fade-in zoom-in-95 duration-200">
         <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">Como o paciente vai assinar?</h2>
@@ -107,5 +109,6 @@ export function ModalEscolhaAssinatura({
         </div>
       </div>
     </div>
+    </NoViewport>
   );
 }

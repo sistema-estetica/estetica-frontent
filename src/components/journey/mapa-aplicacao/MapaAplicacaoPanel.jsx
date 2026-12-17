@@ -25,6 +25,7 @@ import { MapeamentoFullscreenOverlay } from '../mapeamento/MapeamentoFullscreenO
 import { UnidadeMedidaSelect } from '../mapeamento/UnidadeMedidaSelect.jsx';
 import { corParaProcedimento } from '../../../constants/mapeamentoPaletaCores.js';
 import { ehRotuloDeTela } from '../../consulta/consultaServidor.js';
+import { NoViewport } from '../../shared/NoViewport.jsx';
 import {
   chaveReactProcedimento,
   deduplicarProcedimentosPorCatalogo,
@@ -34,6 +35,7 @@ import {
 function EscolherVistaMapaModal({ open, vistasDisponiveis, onSelect, onClose, hasFoto, countPontosVista }) {
   if (!open) return null;
   return (
+    <NoViewport>
     <div className="fixed inset-0 z-[145] flex items-center justify-center bg-black/50 p-4">
       <div
         role="dialog"
@@ -74,6 +76,7 @@ function EscolherVistaMapaModal({ open, vistasDisponiveis, onSelect, onClose, ha
         </div>
       </div>
     </div>
+    </NoViewport>
   );
 }
 

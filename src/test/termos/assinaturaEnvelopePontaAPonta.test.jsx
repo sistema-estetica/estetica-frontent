@@ -191,12 +191,13 @@ describe('Assinatura de termo: envelope da fila ponta a ponta', () => {
     await waitFor(() => expect(chamadas.some((c) => c.method === 'PUT' && /\/termos$/.test(c.path))).toBe(true), ESPERA);
     await assentar();
     fireEvent.click(await aba.q.findByRole('button', { name: 'Solicitar Assinatura' }));
-    fireEvent.click(await aba.q.findByText('Neste Dispositivo'));
-    const canvas = aba.container.querySelector('canvas');
+    // Os modais de assinatura saem em document.body (portal): o desta aba é o último aberto.
+    fireEvent.click(await screen.findByText('Neste Dispositivo'));
+    const canvas = [...document.querySelectorAll('canvas')].at(-1);
     fireEvent.pointerDown(canvas, { clientX: 5, clientY: 5 });
     fireEvent.pointerMove(canvas, { clientX: 20, clientY: 20 });
     fireEvent.pointerUp(canvas);
-    const confirmar = await aba.q.findByRole('button', { name: 'Confirmar assinatura' });
+    const confirmar = await within(canvas.closest('.fixed')).findByRole('button', { name: 'Confirmar assinatura' });
     await waitFor(() => expect(confirmar).toBeEnabled());
     return confirmar;
   }
