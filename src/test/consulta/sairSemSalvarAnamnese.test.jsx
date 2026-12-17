@@ -1,11 +1,12 @@
 /**
- * F4-front: "Sair sem salvar?" ao voltar do módulo Anamnese para o hub só abre com texto que NÃO está no servidor
- * (avaliacaoTemNaoSalvo): depois do blur (PATCH aceito) volta direto; digitado sem blur abre o modal.
+ * F4-front: "Sair sem salvar?" ao voltar do módulo Anamnese para o hub.
+ * Sem ficha escolhida não há o que digitar na aba (queixa e expectativas moram na Avaliação): volta direto.
+ * Com ficha aberta e o "Motivo da consulta" digitado sem sair do campo, o modal abre.
+ * (O critério fino do texto não salvo, avaliacaoTemNaoSalvo, é coberto em useAtendimentoServidor.foco.test.jsx.)
  */
 import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { limparAmbienteSnapshot } from '../snapshotConsulta.jsx';
-import { IDS } from '../encerrar/cenariosEncerrar.js';
 import {
   TIMEOUT,
   assentarMuito,
@@ -14,12 +15,12 @@ import {
   iniciarPeloPaciente,
   montarApp,
 } from './appConsulta.jsx';
+import { campoMotivo, escolherFichaComPerguntas, rotasDaFicha } from './fichaComPerguntas.js';
 
 vi.mock('../../lib/supabaseClient.js', async () => (await import('../encerrar/servidorEncerrarFalso.js')).supabaseFalso());
 vi.mock('../../contexts/AvisosProvider.jsx', async () => (await import('./canalAvisosTeste.jsx')).avisosProviderFalso());
 
 
-const FICHA_BASICA = IDS.FICHA_BASICA;
 const AVALIACAO_TEXTO = /^\/api\/v1\/atendimentos\/[^/]+\/avaliacao-texto$/;
 
 function rotasDaAvaliacao() {
@@ -31,7 +32,7 @@ function rotasDaAvaliacao() {
       }
       return { ...textos };
     }],
-    ['GET', /^\/api\/v1\/anamnese\/fichas\/basica$/, () => ({ id: FICHA_BASICA, nome: 'Ficha básica' })],
+    ...rotasDaFicha(),
   ];
 }
 
@@ -50,12 +51,10 @@ describe('F4-front: Sair sem salvar? só com o que não está no servidor', () =
     localStorage.clear();
   });
 
-  it('queixa salva pelo blur (PATCH aceito): Voltar ao hub vai direto, sem o modal', async () => {
+  it('sem ficha escolhida: nada para digitar na aba e Voltar ao hub vai direto, sem o modal', async () => {
     await abrirAnamnese();
-    const queixa = screen.getAllByPlaceholderText(/O que trouxe o paciente|Descreva o motivo da consulta/)[0];
-    fireEvent.change(queixa, { target: { value: 'Rugas na testa' } });
-    fireEvent.blur(queixa);
-    await assentarMuito();
+    expect(screen.getByText('Escolha uma ficha para preencher')).toBeTruthy();
+    expect(screen.queryByPlaceholderText('Descreva o motivo da consulta...')).toBeNull();
 
     clicarBotao(/Voltar ao hub/);
     await assentarMuito();
@@ -63,10 +62,10 @@ describe('F4-front: Sair sem salvar? só com o que não está no servidor', () =
     expect(screen.queryByText('Voltar ao hub')).toBeNull();
   }, TIMEOUT);
 
-  it('queixa digitada sem blur: Voltar ao hub abre o modal', async () => {
+  it('ficha aberta e motivo digitado sem blur: Voltar ao hub abre o modal', async () => {
     await abrirAnamnese();
-    const queixa = screen.getAllByPlaceholderText(/O que trouxe o paciente|Descreva o motivo da consulta/)[0];
-    fireEvent.change(queixa, { target: { value: 'Rugas na testa' } });
+    await escolherFichaComPerguntas();
+    fireEvent.change(campoMotivo(), { target: { value: 'Rugas na testa' } });
 
     clicarBotao(/Voltar ao hub/);
     await assentarMuito();

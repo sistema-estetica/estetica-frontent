@@ -291,9 +291,9 @@ afterEach(() => {
 });
 
 describe("Step2Anamnese rede — carregamento e estado inicial", () => {
-  it("sem paciente: não busca histórico; busca fichas uma vez e mostra o formulário de queixa", async () => {
+  it("sem paciente: não busca histórico; busca fichas uma vez e pede a escolha da ficha", async () => {
     const { p } = montar({ pacienteId: null });
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     expect(anamneseApi.listFichas).toHaveBeenCalledTimes(1);
     expect(anamneseApi.listPaciente).not.toHaveBeenCalled();
     expect(screen.getByText("Dados clínicos do paciente")).toBeInTheDocument();
@@ -318,7 +318,7 @@ describe("Step2Anamnese rede — carregamento e estado inicial", () => {
 
   it("StrictMode: fichas e histórico pedidos uma vez (contagem de hoje)", async () => {
     montar({}, { strict: true });
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     expect(anamneseApi.listFichas.mock.calls.length).toBe(1);
     expect(
       anamneseApi.listPaciente.mock.calls.every((c) => c[0] === "pac1"),
@@ -344,7 +344,7 @@ describe("Step2Anamnese rede — carregamento e estado inicial", () => {
   it("erro em listPaciente: cai para lista vazia sem aviso", async () => {
     anamneseApi.listPaciente.mockRejectedValue(new Error("x"));
     montar();
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     await waitFor(() =>
       expect(
         screen.queryByText("Carregando histórico de anamneses do paciente…"),
@@ -359,7 +359,7 @@ describe("Step2Anamnese rede — carregamento e estado inicial", () => {
     anamneseApi.listFichas.mockResolvedValue({ a: 1 });
     anamneseApi.listPaciente.mockResolvedValue("x");
     montar();
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     fireEvent.click(screen.getByText("Selecione uma ficha de anamnese"));
     expect(
       await screen.findByText("Nenhuma ficha cadastrada ainda."),
@@ -368,7 +368,7 @@ describe("Step2Anamnese rede — carregamento e estado inicial", () => {
 
   it("perfil clínico: bloco fora do consultaMode com paciente; não em consultaMode", async () => {
     const { unmount } = montar();
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     expect(screen.getByTestId("bloco-perfil")).toBeInTheDocument();
     expect(
       screen.getByText("Dados permanentes do paciente"),
@@ -406,169 +406,33 @@ describe("Step2Anamnese rede — carregamento e estado inicial", () => {
     );
     unmount();
     montar({ consultaMode: true });
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     expect(screen.queryByTestId("bloco-perfil")).not.toBeInTheDocument();
   });
 
-  it("onQueixaVisibilityChange(true) sem ficha; false com ficha com perguntas", async () => {
-    const onQueixaVisibilityChange = vi.fn();
-    const { p } = montar({
-      onQueixaVisibilityChange,
-      savedAnamneseState: SALVO,
-    });
-    await screen.findByText("Fuma?");
-    expect(onQueixaVisibilityChange.mock.calls[0]).toEqual([true]);
-    await waitFor(() =>
-      expect(ultimo(onQueixaVisibilityChange.mock.calls)).toEqual([false]),
+  it("sem ficha: pede para escolher uma ficha e não mostra queixa nem expectativas", async () => {
+    const { p } = montar();
+    expect(await screen.findByTestId("anamnese-escolha-uma-ficha")).toHaveTextContent(
+      "Escolha uma ficha para preencher",
     );
+    expect(screen.queryByText("Queixa Principal")).not.toBeInTheDocument();
+    expect(screen.queryByText("Expectativas do Paciente")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Descreva o motivo da consulta...")).not.toBeInTheDocument();
     expect(p.setQueixa).not.toHaveBeenCalled();
   });
 
-  it("setStep2Errors: limpa queixa/expectativas quando o formulário some", async () => {
-    const setStep2Errors = vi.fn();
-    montar({ setStep2Errors, savedAnamneseState: SALVO });
+  it("com ficha com perguntas o aviso de escolher ficha some", async () => {
+    montar({ savedAnamneseState: SALVO });
     await screen.findByText("Fuma?");
-    // O efeito que limpa roda depois que a ficha aparece (mostrarQueixaExpectativas vira false): em máquina lenta
-    // (CI) ele ainda não rodou no findByText. Espera a chamada em vez de ler na hora.
-    let f;
-    await waitFor(() => {
-      f = setStep2Errors.mock.calls.map((c) => c[0]).find((x) => typeof x === "function");
-      expect(typeof f).toBe("function");
-    });
-    expect(f({ outro: 1, queixa: true, expectativas: true })).toEqual({
-      outro: 1,
-      queixa: false,
-      expectativas: false,
-    });
-  });
-});
-
-describe("Step2Anamnese rede — queixa e expectativas", () => {
-  const campos = async () => {
-    await screen.findByText("Queixa e Expectativas");
-    return {
-      queixa: screen.getByPlaceholderText("Descreva o motivo da consulta..."),
-      expec: screen.getByPlaceholderText(
-        "O que o paciente espera do procedimento...",
-      ),
-    };
-  };
-
-  it("textos, rótulos e asteriscos de obrigatório", async () => {
-    montar({ queixa: "dor", expectativas: "melhorar" });
-    const { queixa, expec } = await campos();
-    expect(queixa.tagName).toBe("TEXTAREA");
-    expect(queixa).toHaveValue("dor");
-    expect(expec).toHaveValue("melhorar");
-    expect(queixa).toHaveAttribute("rows", "4");
-    expect(expec).toHaveAttribute("rows", "4");
-    expect(queixa).not.toHaveAttribute("readonly");
-    expect(screen.getByText("Queixa Principal").textContent).toBe(
-      "Queixa Principal *",
+    await waitFor(() =>
+      expect(screen.queryByTestId("anamnese-escolha-uma-ficha")).not.toBeInTheDocument(),
     );
-    expect(screen.getByText("Expectativas do Paciente").textContent).toBe(
-      "Expectativas do Paciente *",
-    );
-    expect(
-      screen.queryByText("(opcional se anamnese já preenchida)"),
-    ).not.toBeInTheDocument();
-    expect(queixa.className).toContain("border-[#e2e8f0]");
-  });
-
-  it("step2Errors marca a borda de vermelho", async () => {
-    montar({ step2Errors: { queixa: true, expectativas: true } });
-    const { queixa, expec } = await campos();
-    expect(queixa.className).toContain("border-red-500");
-    expect(expec.className).toContain("border-red-500");
-  });
-
-  it("digitar chama setQueixa/setExpectativas e limpa o erro correspondente", async () => {
-    const setStep2Errors = vi.fn();
-    const { p } = montar({ setStep2Errors });
-    const { queixa, expec } = await campos();
-    setStep2Errors.mockClear();
-    fireEvent.change(queixa, { target: { value: "novo" } });
-    expect(p.setQueixa.mock.calls).toEqual([["novo"]]);
-    expect(
-      setStep2Errors.mock.calls[0][0]({ queixa: true, expectativas: true }),
-    ).toEqual({ queixa: false, expectativas: true });
-    fireEvent.change(expec, { target: { value: "esp" } });
-    expect(p.setExpectativas.mock.calls).toEqual([["esp"]]);
-    expect(
-      setStep2Errors.mock.calls[1][0]({ queixa: true, expectativas: true }),
-    ).toEqual({ queixa: true, expectativas: false });
-  });
-
-  it("consultaMode: data-campo-consulta e blur chama onCampoAvaliacaoBlur sem autosave", async () => {
-    const onCampoAvaliacaoBlur = vi.fn();
-    const onAutoSaveAnamnese = vi.fn(async () => {});
-    montar({
-      consultaMode: true,
-      queixa: "a",
-      expectativas: "b",
-      onCampoAvaliacaoBlur,
-      onAutoSaveAnamnese,
-    });
-    const { queixa, expec } = await campos();
-    expect(queixa).toHaveAttribute("data-campo-consulta", "avaliacao:queixa");
-    expect(expec).toHaveAttribute(
-      "data-campo-consulta",
-      "avaliacao:expectativas",
-    );
-    fireEvent.blur(queixa);
-    fireEvent.blur(expec);
-    expect(onCampoAvaliacaoBlur.mock.calls).toEqual([
-      ["queixa"],
-      ["expectativas"],
-    ]);
-    expect(onAutoSaveAnamnese).not.toHaveBeenCalled();
-  });
-
-  it("blur vazio ou sem onAutoSaveAnamnese não salva", async () => {
-    const onAutoSaveAnamnese = vi.fn(async () => {});
-    montar({ queixa: "  ", expectativas: "", onAutoSaveAnamnese });
-    const { queixa, expec } = await campos();
-    fireEvent.blur(queixa);
-    fireEvent.blur(expec);
-    await aguardar();
-    expect(onAutoSaveAnamnese).not.toHaveBeenCalled();
-    expect(screen.queryByText("Salvando...")).not.toBeInTheDocument();
-  });
-
-  it("autosave fora do consultaMode: Salvando... -> Salvo -> some após 2500ms", async () => {
-    vi.useFakeTimers();
-    let liberar;
-    const onAutoSaveAnamnese = vi.fn(() => new Promise((r) => (liberar = r)));
-    montar({ queixa: "dor", onAutoSaveAnamnese });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    fireEvent.blur(
-      screen.getByPlaceholderText("Descreva o motivo da consulta..."),
-    );
-    expect(screen.getByText("Salvando...")).toBeInTheDocument();
-    await act(async () => liberar());
-    expect(screen.getByText("Salvo")).toBeInTheDocument();
-    expect(screen.queryByText("Salvando...")).not.toBeInTheDocument();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2500);
-    });
-    expect(screen.queryByText("Salvo")).not.toBeInTheDocument();
-    expect(onAutoSaveAnamnese).toHaveBeenCalledTimes(1);
-  });
-
-  it("autosave das expectativas chama onAutoSaveAnamnese uma vez", async () => {
-    const onAutoSaveAnamnese = vi.fn(async () => {});
-    montar({ expectativas: "x", onAutoSaveAnamnese });
-    const { expec } = await campos();
-    fireEvent.blur(expec);
-    await waitFor(() => expect(onAutoSaveAnamnese).toHaveBeenCalledTimes(1));
   });
 });
 
 describe("Step2Anamnese rede — menu de fichas", () => {
   const abrir = async () => {
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     fireEvent.click(screen.getByText("Selecione uma ficha de anamnese"));
   };
 
@@ -613,33 +477,36 @@ describe("Step2Anamnese rede — menu de fichas", () => {
     expect(screen.getByText("· 2 perguntas")).toBeInTheDocument();
   });
 
-  it("ficha básica sozinha mostra o rótulo de ficha básica", async () => {
+  it("ficha básica sozinha: não é oferecida e a lista fica vazia", async () => {
     anamneseApi.listFichas.mockResolvedValue([BASICA]);
     montar();
     await abrir();
-    expect(
-      await screen.findByText("Ficha básica — só queixa e expectativas"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma ficha cadastrada ainda.")).toBeInTheDocument();
+    expect(screen.queryByText("Consulta básica")).not.toBeInTheDocument();
   });
 
-  it("duas fichas com básica: seções Padrão do sistema e Suas fichas", async () => {
+  it("básica + outra ficha: só a outra aparece, sem seções", async () => {
     anamneseApi.listFichas.mockResolvedValue([BASICA, CUSTOM]);
     montar();
     await abrir();
-    expect(await screen.findByText("Padrão do sistema")).toBeInTheDocument();
-    expect(screen.getByText("Suas fichas")).toBeInTheDocument();
-    expect(screen.getByText("Consulta básica")).toBeInTheDocument();
+    expect(await screen.findByText("Estética")).toBeInTheDocument();
+    expect(screen.queryByText("Consulta básica")).not.toBeInTheDocument();
+    expect(screen.queryByText("Padrão do sistema")).not.toBeInTheDocument();
+    expect(screen.queryByText("Suas fichas")).not.toBeInTheDocument();
   });
 
-  it("duas fichas sem básica: só Suas fichas", async () => {
+  it("duas fichas: lista simples, sem seções; ficha sem perguntas avisa", async () => {
     anamneseApi.listFichas.mockResolvedValue([
       CUSTOM,
       { id: "g", nome: "Geral" },
     ]);
     montar();
     await abrir();
-    await screen.findByText("Suas fichas");
+    await screen.findByText("Estética");
+    expect(screen.getByText("Geral")).toBeInTheDocument();
+    expect(screen.getByText("Sem perguntas")).toBeInTheDocument();
     expect(screen.queryByText("Padrão do sistema")).not.toBeInTheDocument();
+    expect(screen.queryByText("Suas fichas")).not.toBeInTheDocument();
   });
 
   it("busca filtra sem diferenciar maiúsculas e mostra 'Nenhuma ficha encontrada'", async () => {
@@ -685,7 +552,7 @@ describe("Step2Anamnese rede — selecionar ficha", () => {
   const escolher = async (extra = {}, opts) => {
     anamneseApi.listFichas.mockResolvedValue([CUSTOM]);
     const m = montar(extra, opts);
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     fireEvent.click(screen.getByText("Selecione uma ficha de anamnese"));
     fireEvent.click(await screen.findByText("Estética"));
     return m;
@@ -710,7 +577,7 @@ describe("Step2Anamnese rede — selecionar ficha", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Motivo da consulta")).toBeInTheDocument();
     expect(screen.getByText("(opcional)")).toBeInTheDocument();
-    expect(screen.queryByText("Queixa e Expectativas")).not.toBeInTheDocument();
+    expect(screen.queryByText("Escolha uma ficha para preencher")).not.toBeInTheDocument();
     expect(
       screen.getByText("Ficha de anamnese", { selector: "p" }),
     ).toBeInTheDocument();
@@ -736,7 +603,7 @@ describe("Step2Anamnese rede — selecionar ficha", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("erro em getFicha: volta ao formulário de queixa", async () => {
+  it("erro em getFicha: avisa que a ficha não abriu e o Concluir segue desligado", async () => {
     anamneseApi.getFicha.mockRejectedValue(new Error("x"));
     await escolher();
     await waitFor(() =>
@@ -744,7 +611,8 @@ describe("Step2Anamnese rede — selecionar ficha", () => {
         screen.queryByText("Carregando perguntas..."),
       ).not.toBeInTheDocument(),
     );
-    expect(screen.getByText("Queixa e Expectativas")).toBeInTheDocument();
+    expect(screen.getByText("Não foi possível abrir esta ficha")).toBeInTheDocument();
+    expect(screen.queryByText("Escolha uma ficha para preencher")).not.toBeInTheDocument();
   });
 
   it("perguntas ordenadas por ordem, com props repassadas ao DynamicQuestion", async () => {
@@ -822,7 +690,7 @@ describe("Step2Anamnese rede — selecionar ficha", () => {
 describe("Step2Anamnese rede — ref", () => {
   it("métodos expostos", async () => {
     const { ref } = montar();
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     expect(Object.keys(ref.current).sort()).toEqual(
       [
         "getAnamneseData",
@@ -841,7 +709,7 @@ describe("Step2Anamnese rede — ref", () => {
 
   it("sem ficha: getAnamneseData null, validate ok, isDirty false, skipQueixa false", async () => {
     const { ref } = montar();
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     expect(ref.current.getAnamneseData()).toBe(null);
     expect(ref.current.validateObrigatorias()).toEqual({
       ok: true,
@@ -856,7 +724,7 @@ describe("Step2Anamnese rede — ref", () => {
     perfil.isDirty = true;
     perfil.isSaving = true;
     const { ref } = montar();
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     expect(ref.current.savePerfilClinico()).toBe("salvo");
     expect(ref.current.isPerfilDirty()).toBe(true);
     expect(ref.current.isPerfilSaving()).toBe(true);
@@ -907,7 +775,7 @@ describe("Step2Anamnese rede — ref", () => {
       consultaMode: true,
       onSolicitarAoPaciente: vi.fn(),
     });
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     act(() =>
       ref.current.registrarEnvioSolicitacao({
         envioId: "e9",
@@ -921,7 +789,7 @@ describe("Step2Anamnese rede — ref", () => {
 
   it("transicionarParaDocumento recarrega o histórico e abre o documento do preenchimento", async () => {
     const { ref } = montar({ getPreenchimentoAnamneseId: () => "pre-novo" });
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     anamneseApi.listPaciente.mockResolvedValue([
       { ...assinada, id: "pre-novo" },
     ]);
@@ -1092,7 +960,7 @@ describe("Step2Anamnese rede — documento único e histórico", () => {
       expect(screen.queryByText("Fuma?")).not.toBeInTheDocument(),
     );
     expect(p.setRespostasAnamnese).toHaveBeenCalledWith({});
-    expect(screen.getByText("Queixa e Expectativas")).toBeInTheDocument();
+    expect(screen.getByText("Escolha uma ficha para preencher")).toBeInTheDocument();
   });
 
   it("observação só com 'Queixa:' ou só 'Expectativas:' e texto sem padrão", async () => {
@@ -1239,7 +1107,7 @@ describe("Step2Anamnese rede — documento único e histórico", () => {
     await waitFor(() =>
       expect(screen.queryByText("Fuma?")).not.toBeInTheDocument(),
     );
-    expect(screen.getByText("Queixa e Expectativas")).toBeInTheDocument();
+    expect(screen.getByText("Escolha uma ficha para preencher")).toBeInTheDocument();
     expect(anamneseApi.listPaciente).toHaveBeenLastCalledWith("pac2");
   });
 });
@@ -1506,7 +1374,7 @@ describe("Step2Anamnese rede — Concluir Anamnese", () => {
 
   it("só em consultaMode", async () => {
     montar({ consultaMode: false });
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     expect(
       screen.queryByRole("button", { name: "Concluir Anamnese" }),
     ).not.toBeInTheDocument();
@@ -1518,9 +1386,38 @@ describe("Step2Anamnese rede — Concluir Anamnese", () => {
     expect(b).toBeDisabled();
   });
 
+  /** Ficha aberta com uma resposta: é quando o Concluir liga. */
+  const comResposta = async (extra = {}, opts) => {
+    anamneseApi.listFichas.mockResolvedValue([CUSTOM]);
+    const m = montar({ consultaMode: true, savedAnamneseState: SALVO, ...extra }, opts);
+    await screen.findByText("Fuma?");
+    fireEvent.click(screen.getByText("responder-11"));
+    return m;
+  };
+
+  it("sem ficha: desabilitado, com a dica", async () => {
+    const onConcluirAnamnese = vi.fn();
+    montar({ consultaMode: true, onConcluirAnamnese });
+    await screen.findByText("Escolha uma ficha para preencher");
+    const b = await botaoConcluir();
+    expect(b).toBeDisabled();
+    expect(b).toHaveAttribute("title", "Escolha uma ficha e responda ao menos uma pergunta");
+    fireEvent.click(b);
+    expect(onConcluirAnamnese).not.toHaveBeenCalled();
+  });
+
+  it("ficha aberta sem resposta: desabilitado; com uma resposta: liga", async () => {
+    anamneseApi.listFichas.mockResolvedValue([CUSTOM]);
+    montar({ consultaMode: true, savedAnamneseState: SALVO });
+    await screen.findByText("Fuma?");
+    expect(await botaoConcluir()).toBeDisabled();
+    fireEvent.click(screen.getByText("responder-11"));
+    await waitFor(async () => expect(await botaoConcluir()).toBeEnabled());
+  });
+
   it("clique chama onConcluirAnamnese uma vez (StrictMode) sem argumentos", async () => {
     const onConcluirAnamnese = vi.fn();
-    montar({ consultaMode: true, onConcluirAnamnese }, { strict: true });
+    await comResposta({ onConcluirAnamnese }, { strict: true });
     fireEvent.click(await botaoConcluir());
     expect(onConcluirAnamnese.mock.calls).toEqual([[]]);
   });
@@ -1529,7 +1426,7 @@ describe("Step2Anamnese rede — Concluir Anamnese", () => {
     let liberar;
     const esperarFilaAvaliacao = vi.fn(() => new Promise((r) => (liberar = r)));
     const onConcluirAnamnese = vi.fn();
-    montar({ consultaMode: true, esperarFilaAvaliacao, onConcluirAnamnese });
+    await comResposta({ esperarFilaAvaliacao, onConcluirAnamnese });
     fireEvent.click(await botaoConcluir());
     expect(
       screen.getByRole("button", { name: "Concluir Anamnese" }),
@@ -1546,8 +1443,7 @@ describe("Step2Anamnese rede — Concluir Anamnese", () => {
 
   it("fila ok: conclui", async () => {
     const onConcluirAnamnese = vi.fn();
-    montar({
-      consultaMode: true,
+    await comResposta({
       esperarFilaAvaliacao: async () => ({ ok: true }),
       onConcluirAnamnese,
     });
@@ -1556,9 +1452,62 @@ describe("Step2Anamnese rede — Concluir Anamnese", () => {
   });
 
   it("sem onConcluirAnamnese não quebra", async () => {
-    montar({ consultaMode: true });
+    await comResposta();
     fireEvent.click(await botaoConcluir());
     await aguardar();
+  });
+});
+
+describe("Step2Anamnese rede — troca de ficha depois de salvar", () => {
+  const GERAL = { id: "g", nome: "Geral", itens: [{}] };
+  const salvaNaConsulta = { id: "pre1", anamneseId: FICHA, status: "aguardando_assinatura", dataHora: new Date().toISOString() };
+
+  /** Anamnese com a ficha Estética já salva nesta consulta (preenchimento pre1), pronta para escolher outra ficha. */
+  const comFichaSalva = async (extra = {}) => {
+    anamneseApi.listFichas.mockResolvedValue([CUSTOM, GERAL]);
+    anamneseApi.listPaciente.mockResolvedValue([salvaNaConsulta]);
+    const m = montar({ consultaMode: true, getPreenchimentoAnamneseId: () => "pre1", ...extra });
+    // a anamnese salva aparece como documento; "Nova ficha" volta ao seletor
+    await screen.findByTestId("documento-stub");
+    fireEvent.click(screen.getByRole("button", { name: "Nova ficha" }));
+    anamneseApi.getFicha.mockClear();
+    fireEvent.click(await screen.findByText("Selecione uma ficha de anamnese"));
+    await screen.findByPlaceholderText("Buscar ficha...");
+    return m;
+  };
+  const itemDoMenu = (nome) => screen.getAllByText(nome).at(-1);
+
+  it("escolher outra ficha pede confirmação; Cancelar não troca", async () => {
+    await comFichaSalva();
+    fireEvent.click(itemDoMenu("Geral"));
+    const dialogo = await screen.findByRole("dialog");
+    expect(dialogo).toHaveTextContent("Trocar de ficha?");
+    expect(dialogo).toHaveTextContent("As respostas da ficha anterior serão substituídas");
+    expect(anamneseApi.getFicha).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(anamneseApi.getFicha).not.toHaveBeenCalled();
+  });
+
+  it("confirmar abre a outra ficha", async () => {
+    await comFichaSalva();
+    fireEvent.click(itemDoMenu("Geral"));
+    fireEvent.click(await screen.findByRole("button", { name: "Trocar de ficha" }));
+    await waitFor(() => expect(anamneseApi.getFicha).toHaveBeenCalledWith("g"));
+  });
+
+  it("escolher a mesma ficha já salva não pergunta nada", async () => {
+    await comFichaSalva();
+    fireEvent.click(itemDoMenu("Estética"));
+    await waitFor(() => expect(anamneseApi.getFicha).toHaveBeenCalledWith(FICHA));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("sem anamnese salva nesta consulta não pergunta nada", async () => {
+    await comFichaSalva({ getPreenchimentoAnamneseId: () => null });
+    fireEvent.click(itemDoMenu("Geral"));
+    await waitFor(() => expect(anamneseApi.getFicha).toHaveBeenCalledWith("g"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
@@ -1601,7 +1550,7 @@ describe("Step2Anamnese rede — pedido pendente (consultaMode)", () => {
   it("onSolicitacaoRespondida substitui o recarregamento interno quando informado", async () => {
     const onSolicitacaoRespondida = vi.fn();
     montar({ consultaMode: true, onSolicitacaoRespondida });
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     expect(onSolicitacaoRespondida).not.toHaveBeenCalled();
   });
 });
@@ -1647,7 +1596,7 @@ describe("Step2Anamnese rede — rascunho do pai", () => {
   it("rascunho de outro paciente é ignorado", async () => {
     anamneseApi.listFichas.mockResolvedValue([CUSTOM]);
     montar({ savedAnamneseState: { ...SALVO, pacienteId: "outro" } });
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     expect(anamneseApi.getFicha).not.toHaveBeenCalled();
   });
 

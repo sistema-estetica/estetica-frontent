@@ -273,13 +273,13 @@ describe("Step2Anamnese cs-rede — ficha do rascunho carregada ao montar", () =
     expect(anamneseApi.getFicha).toHaveBeenCalledTimes(1);
   });
 
-  it("falha: volta ao formulário de queixa, sem pergunta e sem carregando", async () => {
+  it("falha: avisa que a ficha não abriu, sem pergunta e sem carregando", async () => {
     let negar;
     anamneseApi.getFicha.mockReturnValue(new Promise((_, r) => (negar = r)));
     montar({ savedAnamneseState: SALVO });
     await screen.findByText("Carregando perguntas...");
     await act(async () => negar(new Error("x")));
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Não foi possível abrir esta ficha");
     expect(screen.queryByText("Fuma?")).not.toBeInTheDocument();
     expect(
       screen.queryByText("Carregando perguntas..."),
@@ -293,7 +293,7 @@ describe("Step2Anamnese cs-rede — ficha do rascunho carregada ao montar", () =
     montar({ savedAnamneseState: SALVO });
     await screen.findByText("Carregando perguntas...");
     await act(async () => liberar(null));
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Não foi possível abrir esta ficha");
     expect(
       screen.queryByText("Carregando perguntas..."),
     ).not.toBeInTheDocument();
@@ -330,7 +330,7 @@ describe("Step2Anamnese cs-rede — ficha do rascunho carregada ao montar", () =
 
   it("sem ficha no rascunho: não pede a ficha", async () => {
     montar({ savedAnamneseState: { pacienteId: "pac1", respostas: {} } });
-    await screen.findByText("Queixa e Expectativas");
+    await screen.findByText("Escolha uma ficha para preencher");
     expect(anamneseApi.getFicha).not.toHaveBeenCalled();
   });
 });

@@ -482,3 +482,13 @@ export function toVinculosReacaoPayload(vinculos) {
   }
   return out;
 }
+
+/**
+ * "Consulta Básica": ficha vazia que o sistema criava por clínica para gravar anamnese sem ficha.
+ * Ela continua no banco, mas não é mais oferecida nas listas (seletor da consulta e Configurações → Fichas).
+ */
+export function ehFichaConsultaBasica(ficha) {
+  if (!ficha) return false;
+  const nome = (ficha.nome || '').trim().toLowerCase();
+  return nome === 'consulta básica' || nome === 'consulta basica';
+}

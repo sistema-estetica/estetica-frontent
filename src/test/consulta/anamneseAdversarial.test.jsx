@@ -1,18 +1,19 @@
 /**
  * F4 (testador independente): casos adversariais da anamnese da consulta.
  *  (a) Step2Anamnese repassa queixa/expectativas ao AnamneseDocumentoView;
- *  (b) PATCH em voo ao clicar Voltar ao hub: o modal abre;
- *  (c) texto salvo apagado (campo vazio) sem blur: o modal abre;
- *  (d) só espaços a mais: o modal NÃO abre;
- *  (e) 0 perguntas e preenchimentoAnamneseId nulo: o Concluir Anamnese não quebra e leva queixa/expectativas às
- *      observações (cópia feita pelo FRONT em AppRefactored.salvarAnamneseAntesDeAvancar, não pelo back);
+ *  (b) PATCH do "Motivo da consulta" em voo ao clicar Voltar ao hub: o modal abre;
+ *  (c) motivo salvo e depois apagado (campo vazio) sem blur: o modal abre;
+ *  (d) saiu daqui: "só espaços a mais não abrem o modal" não é mais alcançável pela aba Anamnese (sem ficha não há
+ *      campo; com ficha aberta o modal sempre abre). O critério aparado segue coberto em
+ *      useAtendimentoServidor.foco.test.jsx;
+ *  (e) ficha respondida e preenchimentoAnamneseId nulo: o Concluir Anamnese (motivo SEM blur) não quebra e leva a
+ *      queixa às observações (cópia feita pelo FRONT em AppRefactored.salvarAnamneseAntesDeAvancar, não pelo back);
  *  (f) bloco "Queixa e Expectativas" não aparece sem texto e aparece só com expectativas.
  */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { limparAmbienteSnapshot } from '../snapshotConsulta.jsx';
-import { IDS } from '../encerrar/cenariosEncerrar.js';
 import {
   TIMEOUT,
   assentarMuito,
@@ -21,6 +22,7 @@ import {
   iniciarPeloPaciente,
   montarApp,
 } from './appConsulta.jsx';
+import { FICHA_ID, campoMotivo, escolherFichaComPerguntas, responderPergunta, rotasDaFicha } from './fichaComPerguntas.js';
 import { anamneseApi } from '../../services/api';
 import { Step2Anamnese } from '../../components/journey/Step2Anamnese.jsx';
 
@@ -38,9 +40,7 @@ vi.mock('../../components/anamnese/AnamneseDocumentoAssinadoView.jsx', () => ({
   ),
 }));
 
-const FICHA_BASICA = IDS.FICHA_BASICA;
 const AVALIACAO_TEXTO = /^\/api\/v1\/atendimentos\/[^/]+\/avaliacao-texto$/;
-const PLACEHOLDER_QUEIXA = /O que trouxe o paciente|Descreva o motivo da consulta/;
 
 function rotasDaAvaliacao({ segurar = null } = {}) {
   const textos = { queixa: null, expectativas: null, observacoesAvaliacao: null, preenchimentoAnamneseId: null };
@@ -52,7 +52,7 @@ function rotasDaAvaliacao({ segurar = null } = {}) {
       }
       return { ...textos };
     }],
-    ['GET', /^\/api\/v1\/anamnese\/fichas\/basica$/, () => ({ id: FICHA_BASICA, nome: 'Ficha básica' })],
+    ...rotasDaFicha(),
   ];
 }
 
@@ -64,15 +64,13 @@ async function abrirAnamnese(opcoes) {
   esperarEmConsulta();
   clicarBotao(/(^|sessões|assinatura)Anamnese/);
   await assentarMuito();
+  // queixa só é digitada na aba Anamnese pelo "Motivo da consulta" de uma ficha com perguntas
+  await escolherFichaComPerguntas();
   return srv;
 }
 
-function campoQueixa() {
-  return screen.getAllByPlaceholderText(PLACEHOLDER_QUEIXA)[0];
-}
-
 async function salvarQueixaPeloBlur(texto) {
-  const campo = campoQueixa();
+  const campo = campoMotivo();
   fireEvent.change(campo, { target: { value: texto } });
   fireEvent.blur(campo);
   await assentarMuito();
@@ -168,7 +166,7 @@ describe('F4 adversarial: bloco Queixa e Expectativas no AnamneseDocumentoView r
 
 // ---------------------------------------------------------------- (b) (c) (d) (e): app inteiro
 
-describe('F4 adversarial: Sair sem salvar? e Concluir com 0 perguntas', () => {
+describe('F4 adversarial: Sair sem salvar? e Concluir com a ficha respondida', () => {
   afterEach(() => {
     limparAmbienteSnapshot();
     sessionStorage.clear();
@@ -181,7 +179,7 @@ describe('F4 adversarial: Sair sem salvar? e Concluir com 0 perguntas', () => {
     segurar.promessa = new Promise((resolve) => { liberar = resolve; });
     await abrirAnamnese({ segurar });
 
-    const campo = campoQueixa();
+    const campo = campoMotivo();
     fireEvent.change(campo, { target: { value: 'Rugas na testa' } });
     fireEvent.blur(campo);
     await assentarMuito(2); // o PATCH está parado no servidor falso: segue na fila
@@ -204,22 +202,11 @@ describe('F4 adversarial: Sair sem salvar? e Concluir com 0 perguntas', () => {
     expect(screen.getByText('Sair sem salvar?')).toBeTruthy();
   }, TIMEOUT);
 
-  it('(d) só espaços a mais depois do texto salvo: o modal NÃO abre e volta ao hub', async () => {
-    await abrirAnamnese();
-    const campo = await salvarQueixaPeloBlur('Rugas na testa');
-
-    fireEvent.change(campo, { target: { value: '  Rugas na testa   ' } });
-    clicarBotao(/Voltar ao hub/);
-    await assentarMuito();
-    expect(screen.queryByText('Sair sem salvar?')).toBeNull();
-    expect(screen.queryByText('Voltar ao hub')).toBeNull();
-  }, TIMEOUT);
-
-  it('(e) 0 perguntas e id nulo: Concluir (queixa e expectativas SEM blur) não quebra e as observações levam os dois textos', async () => {
+  it('(e) ficha respondida e id nulo: Concluir (motivo SEM blur) não quebra e as observações levam a queixa', async () => {
     const srv = await abrirAnamnese();
 
-    fireEvent.change(campoQueixa(), { target: { value: 'Rugas na testa' } });
-    fireEvent.change(screen.getAllByPlaceholderText(/O que o paciente espera/)[0], { target: { value: 'Suavizar' } });
+    await responderPergunta('Dipirona');
+    fireEvent.change(campoMotivo(), { target: { value: 'Rugas na testa' } });
 
     clicarBotao(/Concluir Anamnese/);
     await assentarMuito(6);
@@ -227,8 +214,8 @@ describe('F4 adversarial: Sair sem salvar? e Concluir com 0 perguntas', () => {
     const anamnese = escritasDaAnamnese(srv);
     const posts = anamnese.filter((e) => e.method === 'POST');
     expect(posts).toHaveLength(1);
-    expect(posts[0].body).toMatchObject({ observacoes: 'Queixa: Rugas na testa. Expectativas: Suavizar' });
-    expect(posts[0].body.respostas ?? []).toEqual([]);
+    expect(posts[0].body).toMatchObject({ anamneseId: FICHA_ID, observacoes: 'Queixa: Rugas na testa' });
+    expect(posts[0].body.respostas).toEqual([{ perguntaId: 'perg1', respostaTexto: 'Dipirona' }]);
     expect(anamnese.filter((e) => e.method === 'PUT')).toEqual([]);
     expect(screen.queryByText(/Erro ao salvar a anamnese/)).toBeNull();
   }, TIMEOUT);

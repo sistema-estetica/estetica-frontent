@@ -1,8 +1,9 @@
 /**
- * Decisões 4 (avaliação no servidor), lado da tela: com consulta na tela, a queixa digitada no módulo Anamnese vai
- * no blur pelo PATCH /atendimentos/{id}/avaliacao-texto (o servidor cria o preenchimento) e o app não grava a
- * anamnese por fora (nenhum POST/PATCH de /anamnese/paciente no blur). O "Concluir Anamnese" usa o preenchimento
- * que veio do servidor: PUT nele, nunca um POST de um segundo preenchimento.
+ * Decisões 4 (avaliação no servidor), lado da tela, depois de a anamnese passar a nascer só de uma ficha:
+ * sem ficha escolhida a aba Anamnese não tem queixa nem expectativas, o Concluir fica desligado e nada de anamnese
+ * é gravado (a ficha "Consulta Básica" não é mais pedida). Com ficha respondida, o "Motivo da consulta" vai no blur
+ * pelo PATCH /atendimentos/{id}/avaliacao-texto e o Concluir grava a ficha: PUT no preenchimento que a consulta já
+ * tem, ou um único POST quando não há.
  */
 import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,19 +18,19 @@ import {
   iniciarPeloPaciente,
   montarApp,
 } from './appConsulta.jsx';
+import { FICHA_ID, campoMotivo, escolherFichaComPerguntas, responderPergunta, rotasDaFicha } from './fichaComPerguntas.js';
 
 vi.mock('../../lib/supabaseClient.js', async () => (await import('../encerrar/servidorEncerrarFalso.js')).supabaseFalso());
 vi.mock('../../contexts/AvisosProvider.jsx', async () => (await import('./canalAvisosTeste.jsx')).avisosProviderFalso());
 
 const PREENCHIMENTO_DO_SERVIDOR = 'b5000000-0000-4000-8000-0000000000a1';
-const FICHA_BASICA = IDS.FICHA_BASICA;
 const AVALIACAO_TEXTO = /^\/api\/v1\/atendimentos\/[^/]+\/avaliacao-texto$/;
 
 /**
- * PATCH avaliacao-texto como o servidor: grava os campos presentes. `criaPreenchimento` (ficha com perguntas): o
- * servidor devolve o id do preenchimento na 1ª queixa; sem ele (0 perguntas, contrato novo) o id segue nulo.
+ * PATCH avaliacao-texto como o servidor: grava os campos presentes. `criaPreenchimento`: a consulta já tem um
+ * preenchimento de anamnese e o servidor devolve o id dele; sem isso o id segue nulo.
  */
-function rotasDaAvaliacao({ criaPreenchimento = false } = {}) {
+function rotasDaAvaliacao({ criaPreenchimento = false, pediuBasica = () => {} } = {}) {
   const textos = { queixa: null, expectativas: null, observacoesAvaliacao: null, preenchimentoAnamneseId: null };
   return [
     ['PATCH', AVALIACAO_TEXTO, ({ body }) => {
@@ -41,11 +42,24 @@ function rotasDaAvaliacao({ criaPreenchimento = false } = {}) {
       }
       return { ...textos };
     }],
-    ['GET', /^\/api\/v1\/anamnese\/fichas\/basica$/, () => ({ id: FICHA_BASICA, nome: 'Ficha básica' })],
+    ['GET', /^\/api\/v1\/anamnese\/fichas\/basica$/, () => {
+      pediuBasica();
+      return { id: IDS.FICHA_BASICA, nome: 'Consulta Básica' };
+    }],
+    ...rotasDaFicha(),
   ];
 }
 
 const escritasDaAnamnese = (srv) => srv.escritas.filter((e) => e.path.startsWith('/api/v1/anamnese/paciente/'));
+
+async function abrirAnamnese(opcoes) {
+  const srv = await montarApp({ rotas: rotasDaAvaliacao(opcoes) });
+  await iniciarPeloPaciente();
+  esperarEmConsulta();
+  clicarBotao(/(^|sessões|assinatura)Anamnese/);
+  await assentarMuito();
+  return srv;
+}
 
 describe('anamnese da consulta no servidor (Decisões 4)', () => {
   afterEach(() => {
@@ -54,26 +68,35 @@ describe('anamnese da consulta no servidor (Decisões 4)', () => {
     localStorage.clear();
   });
 
-  it('0 perguntas (preenchimentoAnamneseId nulo): blur manda pela consulta e o Concluir cria o preenchimento com um único POST', async () => {
-    const srv = await montarApp({ rotas: rotasDaAvaliacao() });
-    await iniciarPeloPaciente();
-    esperarEmConsulta();
-    clicarBotao(/(^|sessões|assinatura)Anamnese/);
-    await assentarMuito();
+  it('sem ficha: sem queixa/expectativas na aba, Concluir desligado e nada de anamnese gravado', async () => {
+    const pediuBasica = vi.fn();
+    const srv = await abrirAnamnese({ pediuBasica });
 
-    const queixa = screen.getAllByPlaceholderText(/O que trouxe o paciente|Descreva o motivo da consulta/)[0];
-    fireEvent.change(queixa, { target: { value: 'Rugas na testa' } });
-    fireEvent.blur(queixa);
-    await assentarMuito();
-    const expectativas = screen.getAllByPlaceholderText(/O que o paciente espera/)[0];
-    fireEvent.change(expectativas, { target: { value: 'Suavizar' } });
-    fireEvent.blur(expectativas);
-    await assentarMuito();
+    expect(screen.getByText('Escolha uma ficha para preencher')).toBeTruthy();
+    expect(screen.queryByPlaceholderText('Descreva o motivo da consulta...')).toBeNull();
+    expect(screen.queryByPlaceholderText(/O que o paciente espera/)).toBeNull();
+    const concluir = screen.getByRole('button', { name: 'Concluir Anamnese' });
+    expect(concluir.disabled).toBe(true);
+    fireEvent.click(concluir);
+    await assentarMuito(4);
 
-    const patches = escritasDe(srv, 'PATCH', AVALIACAO_TEXTO);
-    expect(patches.map((e) => e.body)).toEqual([{ queixa: 'Rugas na testa' }, { expectativas: 'Suavizar' }]);
+    expect(escritasDaAnamnese(srv)).toEqual([]);
+    expect(escritasDe(srv, 'PATCH', AVALIACAO_TEXTO)).toEqual([]);
+    expect(pediuBasica).not.toHaveBeenCalled();
+  }, TIMEOUT);
+
+  it('ficha respondida e sem preenchimento: o motivo vai pela consulta e o Concluir cria com um único POST da ficha', async () => {
+    const srv = await abrirAnamnese();
+    await escolherFichaComPerguntas();
+
+    const motivo = campoMotivo();
+    fireEvent.change(motivo, { target: { value: 'Rugas na testa' } });
+    fireEvent.blur(motivo);
+    await assentarMuito();
+    expect(escritasDe(srv, 'PATCH', AVALIACAO_TEXTO).map((e) => e.body)).toEqual([{ queixa: 'Rugas na testa' }]);
     expect(escritasDaAnamnese(srv)).toEqual([]);
 
+    await responderPergunta('Dipirona');
     clicarBotao(/Concluir Anamnese/);
     await assentarMuito(6);
 
@@ -81,29 +104,20 @@ describe('anamnese da consulta no servidor (Decisões 4)', () => {
     expect(anamnese.filter((e) => e.method === 'PUT')).toEqual([]);
     const posts = anamnese.filter((e) => e.method === 'POST');
     expect(posts).toHaveLength(1);
-    expect(posts[0].body).toMatchObject({ observacoes: 'Queixa: Rugas na testa. Expectativas: Suavizar' });
+    expect(posts[0].body).toMatchObject({ anamneseId: FICHA_ID, observacoes: 'Queixa: Rugas na testa' });
+    expect(posts[0].body.respostas).toEqual([{ perguntaId: 'perg1', respostaTexto: 'Dipirona' }]);
   }, TIMEOUT);
 
-  it('com preenchimento devolvido pelo servidor: o Concluir faz PUT nele, nunca POST', async () => {
-    const srv = await montarApp({ rotas: rotasDaAvaliacao({ criaPreenchimento: true }) });
-    await iniciarPeloPaciente();
-    esperarEmConsulta();
-    clicarBotao(/(^|sessões|assinatura)Anamnese/);
+  it('com preenchimento devolvido pelo servidor: o Concluir faz PUT nele com a ficha escolhida, nunca POST', async () => {
+    const srv = await abrirAnamnese({ criaPreenchimento: true });
+    await escolherFichaComPerguntas();
+
+    const motivo = campoMotivo();
+    fireEvent.change(motivo, { target: { value: 'Rugas na testa' } });
+    fireEvent.blur(motivo);
     await assentarMuito();
 
-    const queixa = screen.getAllByPlaceholderText(/O que trouxe o paciente|Descreva o motivo da consulta/)[0];
-    fireEvent.change(queixa, { target: { value: 'Rugas na testa' } });
-    fireEvent.blur(queixa);
-    await assentarMuito();
-    const expectativas = screen.getAllByPlaceholderText(/O que o paciente espera/)[0];
-    fireEvent.change(expectativas, { target: { value: 'Suavizar' } });
-    fireEvent.blur(expectativas);
-    await assentarMuito();
-
-    const patches = escritasDe(srv, 'PATCH', AVALIACAO_TEXTO);
-    expect(patches.map((e) => e.body)).toEqual([{ queixa: 'Rugas na testa' }, { expectativas: 'Suavizar' }]);
-    expect(escritasDaAnamnese(srv)).toEqual([]);
-
+    await responderPergunta('Dipirona');
     clicarBotao(/Concluir Anamnese/);
     await assentarMuito(6);
 
@@ -114,6 +128,8 @@ describe('anamnese da consulta no servidor (Decisões 4)', () => {
     expect(puts[0].path).toMatch(
       new RegExp(`^/api/v1/anamnese/paciente/${IDS.PACIENTE}/${PREENCHIMENTO_DO_SERVIDOR}\\?roleUserId=`),
     );
-    expect(puts[0].body).toMatchObject({ observacoes: 'Queixa: Rugas na testa. Expectativas: Suavizar' });
+    // o id da ficha vai junto: é com ele que o servidor troca a ficha do preenchimento quando ela mudou
+    expect(puts[0].body).toMatchObject({ anamneseId: FICHA_ID, observacoes: 'Queixa: Rugas na testa' });
+    expect(puts[0].body.respostas).toEqual([{ perguntaId: 'perg1', respostaTexto: 'Dipirona' }]);
   }, TIMEOUT);
 });
