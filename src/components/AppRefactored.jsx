@@ -57,6 +57,7 @@ import { mapBackendPatient } from '../utils/patientMapping';
 import { useOrg } from '../contexts/OrgContext';
 import { useToast } from '../contexts/useToast.js';
 import { getGuaranteedNow, getGuaranteedIso } from '../utils/serverTime.js';
+import { formatarEnderecoClinica } from '../utils/enderecoClinica.js';
 import {
   applyGroupActionAndRefresh,
   excludeInactiveForReagendarGroup,
@@ -2451,10 +2452,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
         const logoRaw = c?.logoUrl ?? c?.logo_url;
         const logoUrl = typeof logoRaw === 'string' ? logoRaw.trim() : '';
 
-        let endCompleto = String(c?.enderecoLogradouro ?? c?.endereco ?? c?.logradouro ?? '').trim();
-        if (c?.enderecoNumero) endCompleto += `, ${c.enderecoNumero}`;
-        if (c?.enderecoCidade) endCompleto += ` - ${c.enderecoCidade}`;
-        if (c?.enderecoEstado) endCompleto += `/${c.enderecoEstado}`;
+        const endCompleto = formatarEnderecoClinica(c);
 
         setClinicaInfo((prev) => ({
           ...prev,
