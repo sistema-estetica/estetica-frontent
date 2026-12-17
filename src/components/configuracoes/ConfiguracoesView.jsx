@@ -1,12 +1,13 @@
 import { ChevronDown, Settings } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ConfigDetailView } from "./ConfigDetailView";
 import { ConfigHub } from "./ConfigHub";
 import {
   CATEGORY_DEFS,
   categoriaDaSecao,
   filterCategoryItems,
-  getVisibleGroups,
+  itensDoMenu,
+  secaoEfetiva,
 } from "./configHubDefs";
 
 /**
@@ -61,26 +62,9 @@ export function ConfiguracoesView({
   }
   const displayCategory = configSection == null ? null : activeCategory;
 
-  const mobileGroups = useMemo(
-    () =>
-      // Mesmo agrupamento do menu lateral: Minhas / Clínica / Atendimento.
-      getVisibleGroups(flags).map(({ key, shortLabel, items }) => ({
-        key,
-        label: shortLabel,
-        items,
-      })),
-    // flags é recriado a cada render; as sete flags resumem o que importa.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      canSeeAgendaConfig,
-      canSeeAnamnese,
-      canSeeClinica,
-      canSeeEquipe,
-      canSeePerfil,
-      canSeeProcedimentos,
-      canSeeTermos,
-    ],
-  );
+  // Lista do celular: mesma regra do menu lateral (só o card aberto; card de um item só fica sem lista).
+  const secaoAberta = secaoEfetiva(configSection, displayCategory, flags);
+  const itensDoCelular = itensDoMenu(secaoAberta, flags);
 
   const handleSelectCategory = (categoryKey) => {
     setActiveCategory(categoryKey);
@@ -96,7 +80,7 @@ export function ConfiguracoesView({
     else irParaSecao(id);
   };
 
-  // Subtítulo acompanha o card da seção aberta (o menu permite pular entre cards).
+  // Subtítulo acompanha o card da seção aberta.
   const subtitulo = displayCategory
     ? ((
         categoriaDaSecao(configSection) ??
@@ -113,15 +97,15 @@ export function ConfiguracoesView({
     <div className="flex min-h-0 min-w-0 flex-col">
       <CabecalhoConfig subtitulo={subtitulo} />
 
-      {displayCategory && (
+      {displayCategory && itensDoCelular.length > 0 && (
         <MobileSectionDropdown
-          activeSection={configSection}
-          groups={mobileGroups}
+          activeSection={secaoAberta}
+          items={itensDoCelular}
           onSelectSection={aoEscolherNoDropdown}
         />
       )}
 
-      {/* key estável: só remonta na ida/volta do hub; pular de card pelo menu não pisca nem perde a rolagem */}
+      {/* key estável: só remonta na ida/volta do hub; trocar de seção pelo menu não pisca nem perde a rolagem */}
       <div
         key={displayCategory === null ? "hub" : "detalhe"}
         className={classeDoConteudo}
@@ -196,14 +180,13 @@ function OpcaoDaSecao({ item, marcado, aoEscolher }) {
 }
 
 // Exclusivo do mobile da ConfiguracoesView; não vale extrair.
+// Só aparece onde o menu lateral não cabe (abaixo de md); a partir de md quem navega é o menu lateral.
 function MobileSectionDropdown(props) {
-  const { activeSection, groups, onSelectSection } = props;
+  const { activeSection, items, onSelectSection } = props;
   const [listaAberta, setListaAberta] = useState(false);
-  const itemAtivo = groups
-    .flatMap((grupo) => grupo.items)
-    .find((item) => item.id === activeSection);
-  const IconeAtivo = itemAtivo?.icon ?? Settings;
-  const rotulo = itemAtivo?.label ?? "Selecionar seção";
+  // A seção aberta está sempre na lista: os itens são os do card dela.
+  const itemAtivo = items.find((item) => item.id === activeSection);
+  const IconeAtivo = itemAtivo.icon;
   const fechar = () => setListaAberta(false);
   const escolher = (id) => {
     fechar();
@@ -211,7 +194,7 @@ function MobileSectionDropdown(props) {
   };
 
   return (
-    <div className="relative mb-4 lg:hidden">
+    <div className="relative mb-4 md:hidden">
       <button
         aria-expanded={listaAberta}
         aria-haspopup="listbox"
@@ -219,12 +202,9 @@ function MobileSectionDropdown(props) {
         onClick={() => setListaAberta((aberta) => !aberta)}
         type="button"
       >
-        <IconeAtivo
-          aria-hidden
-          className={`h-4 w-4 shrink-0 ${itemAtivo ? "text-[#00a88e]" : "text-[#64748b]"}`}
-        />
+        <IconeAtivo aria-hidden className="h-4 w-4 shrink-0 text-[#00a88e]" />
         <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#0f172a]">
-          {rotulo}
+          {itemAtivo.label}
         </span>
         <ChevronDown
           aria-hidden
@@ -245,23 +225,13 @@ function MobileSectionDropdown(props) {
             className="absolute inset-x-0 z-30 mt-1 max-h-[60dvh] overflow-y-auto rounded-xl border border-[#e2e8f0] bg-white shadow-lg"
             role="listbox"
           >
-            {groups.map((grupo, indice) => (
-              <div
-                className={indice > 0 ? "border-t border-[#e2e8f0]" : undefined}
-                key={grupo.key}
-              >
-                <p className="px-4 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.08em] text-[#94a3b8]">
-                  {grupo.label}
-                </p>
-                {grupo.items.map((item) => (
-                  <OpcaoDaSecao
-                    aoEscolher={escolher}
-                    item={item}
-                    key={String(item.id)}
-                    marcado={item.id === activeSection}
-                  />
-                ))}
-              </div>
+            {items.map((item) => (
+              <OpcaoDaSecao
+                aoEscolher={escolher}
+                item={item}
+                key={String(item.id)}
+                marcado={item.id === activeSection}
+              />
             ))}
           </div>
         </>

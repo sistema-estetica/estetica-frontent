@@ -2,44 +2,37 @@ import React from 'react';
 
 /**
  * Sidebar flat (sem accordion) para a visão de detalhe do Settings Hub.
- * Lista TODOS os itens visíveis ao usuário, com título por grupo (Minhas, Clínica, Atendimento),
- * para pular de qualquer configuração para qualquer outra sem voltar ao hub.
+ * Lista só os itens do card aberto (ex.: Agenda = Horário de atendimento, Feriados, Templates de mensagem).
+ * Sem itens (card de um item só) não aparece; para trocar de card, a trilha "Configurações" volta ao hub.
  *
  * @param {object} props
- * @param {Array<{ key: string, shortLabel: string, items: Array<{ id: string, label: string, icon: React.ElementType, subtitle?: string }> }>} props.groups
+ * @param {Array<{ id: string, label: string, icon: React.ElementType, subtitle?: string }>} props.items — ver itensDoMenu
  * @param {string} props.activeSection   — configSection ativo
  * @param {(id: string) => void} props.onSelect
  */
-export function ConfigSidebarFlat({ groups, activeSection, onSelect }) {
-  const comItens = (groups ?? []).filter((grupo) => grupo.items?.length > 0);
-  if (comItens.length === 0) return null;
+export function ConfigSidebarFlat({ items, activeSection, onSelect }) {
+  if (!items?.length) return null;
 
   return (
     <aside
       aria-label="Seções de configuração"
+      // Sem altura fixa: estica até o fim da moldura (com poucos itens o fundo não fica cortado).
       // Com a barra Salvar/Cancelar presa no rodapé, sobra espaço embaixo para ela não cobrir os últimos itens.
-      className="hidden h-full w-[220px] shrink-0 flex-col overflow-y-auto overflow-x-hidden border-b border-[#e2e8f0] bg-[#f8fafc] px-2 py-2 md:flex md:border-b-0 md:border-r [body:has([data-barra-salvar-fixa])_&]:pb-20"
+      className="hidden w-[220px] shrink-0 flex-col overflow-y-auto overflow-x-hidden border-b border-[#e2e8f0] bg-[#f8fafc] px-2 py-2 md:flex md:border-b-0 md:border-r [body:has([data-barra-salvar-fixa])_&]:pb-20"
     >
-      {comItens.map((grupo, indice) => (
-        <div key={grupo.key}>
-          <p className={`px-3 pb-1 ${indice > 0 ? 'pt-4' : 'pt-2'} text-[10px] font-bold uppercase tracking-[0.08em] text-[#94a3b8]`}>
-            {grupo.shortLabel}
-          </p>
-          <ul className="flex flex-col gap-0.5" role="list">
-            {grupo.items.map((item) => (
-              <li key={item.id}>
-                <SidebarFlatItem
-                  icon={item.icon}
-                  label={item.label}
-                  subtitle={item.subtitle}
-                  active={activeSection === item.id}
-                  onClick={() => onSelect(item.id)}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <ul className="flex flex-col gap-0.5" role="list">
+        {items.map((item) => (
+          <li key={item.id}>
+            <SidebarFlatItem
+              icon={item.icon}
+              label={item.label}
+              subtitle={item.subtitle}
+              active={activeSection === item.id}
+              onClick={() => onSelect(item.id)}
+            />
+          </li>
+        ))}
+      </ul>
     </aside>
   );
 }

@@ -147,8 +147,11 @@ describe("rede - ConfigDetailView", () => {
       screen.getByRole("button", { name: /Termos de Consentimento/ }),
     );
     expect(irParaSecao).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /Procedimentos/ }));
-    expect(irParaSecao).toHaveBeenCalledWith("procedimentos");
+    expect(screen.queryByRole("button", { name: /Procedimentos/ })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Métodos de Assinatura/ }),
+    );
+    expect(irParaSecao).toHaveBeenCalledWith("metodos-assinatura");
   });
 
   it("clicar em Fichas na propria secao ainda passa por irParaSecao", () => {
@@ -197,10 +200,8 @@ describe("rede - ConfigDetailView", () => {
     expect(screen.queryByText("painel-termos")).toBeNull();
   });
 
-  it("barra lateral lista TODOS os itens visiveis, com titulo por grupo, na ordem do hub", () => {
-    abrir({
-      categoryKey: "anamnese",
-      configSection: "fichas",
+  it("barra lateral lista so os itens do card aberto, sem titulo de grupo, mesmo com tudo liberado", () => {
+    const todas = {
       canSeeAnamnese: true,
       canSeeProcedimentos: true,
       canSeeTermos: true,
@@ -208,58 +209,74 @@ describe("rede - ConfigDetailView", () => {
       canSeeClinica: true,
       canSeeAgendaConfig: true,
       canSeeEquipe: true,
+    };
+    const casos = [
+      ["agenda", "agenda-feriados", "Feriados", ["Horário de atendimento", "Feriados", "Templates de mensagem"]],
+      ["procedimentos", "procedimentos", "Procedimentos", ["Procedimentos", "Protocolos de Orientações"]],
+      ["anamnese", "fichas", "Fichas", ["Fichas", "Acesso Público"]],
+      ["termos-assinatura", "termos", "Termos de Consentimento", ["Termos de Consentimento", "Métodos de Assinatura"]],
+    ];
+    casos.forEach(([categoryKey, configSection, ativo, esperado]) => {
+      const v = abrir({ categoryKey, configSection, ...todas });
+      const lateral = screen.getByRole("complementary");
+      expect(lateral.querySelectorAll("p").length).toBe(0);
+      expect(
+        [...lateral.querySelectorAll("button")].map(
+          (b) => b.querySelector("span > span").textContent,
+        ),
+      ).toEqual(esperado);
+      expect(
+        lateral.querySelector("[aria-current='page']").textContent,
+      ).toContain(ativo);
+      v.unmount();
     });
-    const lateral = screen.getByRole("complementary");
-    expect([...lateral.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
-      "Minhas",
-      "Clínica",
-      "Atendimento",
-    ]);
-    const itens = [...lateral.querySelectorAll("button")].map(
-      (b) => b.querySelector("span > span").textContent,
-    );
-    expect(itens).toEqual([
-      "Meu Perfil",
-      "Dados da Clínica",
-      "Horário de atendimento",
-      "Feriados",
-      "Templates de mensagem",
-      "Pacientes Inativados",
-      "Procedimentos",
-      "Protocolos de Orientações",
-      "Fichas",
-      "Acesso Público",
-      "Termos de Consentimento",
-      "Métodos de Assinatura",
-    ]);
-    const ativo = lateral.querySelector("[aria-current='page']");
-    expect(ativo.textContent).toContain("Fichas");
   });
 
-  it("grupo sem item visivel nao aparece no menu lateral", () => {
+  it("card de um item so (Meu Perfil, Dados da Clinica, Pacientes) abre sem barra lateral", () => {
+    const casos = [
+      ["meu-perfil", "perfil", "painel-perfil"],
+      ["dados-clinica", "clinica", "painel-clinica"],
+      ["pacientes", "pacientes-inativados", "painel-inativados"],
+    ];
+    casos.forEach(([categoryKey, configSection, painel]) => {
+      const v = abrir({
+        categoryKey,
+        configSection,
+        canSeePerfil: true,
+        canSeeClinica: true,
+        canSeeEquipe: true,
+        canSeeAgendaConfig: true,
+      });
+      expect(screen.getByText(painel)).toBeTruthy();
+      expect(screen.queryByRole("complementary")).toBeNull();
+      v.unmount();
+    });
+  });
+
+  it("card com um item so visivel ao usuario tambem fica sem barra lateral", () => {
+    // Pela URL chega-se a um card; se as permissões deixam só um item dele, não há o que listar.
     abrir({
-      categoryKey: "procedimentos",
-      configSection: "procedimentos",
-      canSeeProcedimentos: true,
-      canSeeTermos: true,
+      categoryKey: "dados-clinica",
+      configSection: "nao-existe",
+      canSeeClinica: true,
+      canSeeAgendaConfig: true,
     });
-    const lateral = screen.getByRole("complementary");
-    expect([...lateral.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
-      "Atendimento",
-    ]);
+    expect(screen.getByText("painel-clinica")).toBeTruthy();
+    expect(screen.queryByRole("complementary")).toBeNull();
   });
 
-  it("clicar num item de outro card chama irParaSecao com o id dele", () => {
-    const irParaSecao = vi.fn();
+  it("secao de outro card aberta pela URL: a barra lateral e a do card dela", () => {
     abrir({
       categoryKey: "anamnese",
-      configSection: "fichas",
+      configSection: "agenda-templates",
       canSeeAnamnese: true,
       canSeeAgendaConfig: true,
-      irParaSecao,
     });
-    fireEvent.click(screen.getByRole("button", { name: /Horário de atendimento/ }));
-    expect(irParaSecao).toHaveBeenCalledWith("horarios-funcionamento");
+    expect(screen.getByText("painel-templates")).toBeTruthy();
+    const lateral = screen.getByRole("complementary");
+    expect(
+      [...lateral.querySelectorAll("button")].map((b) => b.textContent),
+    ).toEqual(["Horário de atendimento", "Feriados", "Templates de mensagem"]);
   });
 
   it("categoria desconhecida: painel segue a secao pedida e a trilha mostra o card dela", () => {

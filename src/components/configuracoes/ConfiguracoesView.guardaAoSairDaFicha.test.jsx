@@ -22,20 +22,14 @@ vi.mock("../anamnese", () => ({
   ),
   AnamneseConfigPublicaPanel: () => <div>painel-anamnese-publica</div>,
 }));
-vi.mock("./HorarioClinicaPanel", () => ({
-  HorarioClinicaPanel: () => <div>painel-horarios</div>,
-}));
-vi.mock("./FeriadosPanel", () => ({
-  FeriadosPanel: () => <div>painel-feriados</div>,
-}));
-vi.mock("./TemplatesMensagemPanel", () => ({
-  TemplatesMensagemPanel: () => <div>painel-templates</div>,
+vi.mock("./ConfigHub", () => ({
+  ConfigHub: () => <div>hub-de-configuracoes</div>,
 }));
 
 /**
  * Réplica mínima da guarda do App (AppRefactored.jsx: irParaSecao navega com
- * state.guarda; useBlocker barra quando há ficha suja). Serve para provar que o
- * salto ENTRE CARDS pelo menu lateral passa pela mesma guarda do salto dentro do card.
+ * state.guarda; useBlocker barra quando há ficha suja). O menu interno só lista o card
+ * aberto; para outro card o caminho é a trilha "Configurações". Os dois passam pela guarda.
  */
 function TelaComGuarda({ aoBloqueio }) {
   const { secao } = useParams();
@@ -74,66 +68,86 @@ function montar() {
   return registro;
 }
 
-describe("guarda de alteração não salva entre cards", () => {
-  it("Fichas sujas → item de outro card (Agenda) no menu lateral fica bloqueado; sem confirmar, o painel não troca", async () => {
+const itemDoMenuLateral = (texto) =>
+  [...screen.getByRole("complementary").querySelectorAll("button")].find((b) =>
+    b.textContent.includes(texto),
+  );
+const voltarAoHub = () =>
+  screen
+    .getByRole("navigation", { name: "Navegação de configurações" })
+    .querySelector("button");
+
+describe("guarda de alteração não salva ao sair da ficha", () => {
+  it("o menu lateral lista só o card aberto (Fichas e Acesso Público), nada da Agenda", () => {
+    montar();
+    expect(
+      [...screen.getByRole("complementary").querySelectorAll("button")].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["FichasEditor de anamnese", "Acesso PúblicoConfigurações de acesso"]);
+  });
+
+  it("Fichas sujas → outro item do card no menu lateral fica bloqueado; sem confirmar, o painel não troca", async () => {
     const registro = montar();
     expect(screen.getByText("painel-fichas")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "sujar-ficha" }));
 
-    const lateral = screen.getByRole("complementary");
     await act(async () => {
-      fireEvent.click(
-        [...lateral.querySelectorAll("button")].find((b) =>
-          b.textContent.includes("Horário de atendimento"),
-        ),
-      );
+      fireEvent.click(itemDoMenuLateral("Acesso Público"));
     });
     expect(registro.bloqueio.state).toBe("blocked");
     expect(screen.getByText("painel-fichas")).toBeInTheDocument();
-    expect(screen.queryByText("painel-horarios")).toBeNull();
+    expect(screen.queryByText("painel-anamnese-publica")).toBeNull();
 
     await act(async () => registro.bloqueio.reset());
     expect(screen.getByText("painel-fichas")).toBeInTheDocument();
   });
 
-  it("confirmar a saída leva ao item do outro card", async () => {
+  it("confirmar a saída leva ao outro item do card", async () => {
     const registro = montar();
     fireEvent.click(screen.getByRole("button", { name: "sujar-ficha" }));
-    const lateral = screen.getByRole("complementary");
     await act(async () => {
-      fireEvent.click(
-        [...lateral.querySelectorAll("button")].find((b) =>
-          b.textContent.includes("Feriados"),
-        ),
-      );
+      fireEvent.click(itemDoMenuLateral("Acesso Público"));
     });
     expect(registro.bloqueio.state).toBe("blocked");
     await act(async () => registro.bloqueio.proceed());
-    expect(screen.getByText("painel-feriados")).toBeInTheDocument();
-    expect(screen.getByText("Horários, feriados e mensagens")).toBeInTheDocument();
+    expect(screen.getByText("painel-anamnese-publica")).toBeInTheDocument();
   });
 
-  it("pelo seletor do celular o salto entre cards também passa pela guarda", async () => {
+  it("pelo seletor do celular a troca de item também passa pela guarda", async () => {
     const registro = montar();
     fireEvent.click(screen.getByRole("button", { name: "sujar-ficha" }));
     fireEvent.click(screen.getByRole("button", { expanded: false, name: /Fichas/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("option", { name: "Templates de mensagem" }));
+      fireEvent.click(screen.getByRole("option", { name: "Acesso Público" }));
     });
     expect(registro.bloqueio.state).toBe("blocked");
-    expect(screen.queryByText("painel-templates")).toBeNull();
+    expect(screen.queryByText("painel-anamnese-publica")).toBeNull();
   });
 
-  it("sem alteração, o salto entre cards troca o painel direto", async () => {
-    montar();
-    const lateral = screen.getByRole("complementary");
+  it("para outro card o caminho é a trilha: Fichas sujas → \"Configurações\" fica bloqueado até confirmar", async () => {
+    const registro = montar();
+    fireEvent.click(screen.getByRole("button", { name: "sujar-ficha" }));
     await act(async () => {
-      fireEvent.click(
-        [...lateral.querySelectorAll("button")].find((b) =>
-          b.textContent.includes("Horário de atendimento"),
-        ),
-      );
+      fireEvent.click(voltarAoHub());
     });
-    expect(screen.getByText("painel-horarios")).toBeInTheDocument();
+    expect(registro.bloqueio.state).toBe("blocked");
+    expect(screen.getByText("painel-fichas")).toBeInTheDocument();
+    expect(screen.queryByText("hub-de-configuracoes")).toBeNull();
+
+    await act(async () => registro.bloqueio.proceed());
+    expect(screen.getByText("hub-de-configuracoes")).toBeInTheDocument();
+  });
+
+  it("sem alteração, a troca de item e a volta ao hub acontecem direto", async () => {
+    montar();
+    await act(async () => {
+      fireEvent.click(itemDoMenuLateral("Acesso Público"));
+    });
+    expect(screen.getByText("painel-anamnese-publica")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(voltarAoHub());
+    });
+    expect(screen.getByText("hub-de-configuracoes")).toBeInTheDocument();
   });
 });

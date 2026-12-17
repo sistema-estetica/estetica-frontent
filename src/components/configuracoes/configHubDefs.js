@@ -14,14 +14,11 @@ import {
   UserX,
 } from 'lucide-react';
 
-/**
- * Os três grupos do hub, na ordem em que aparecem.
- * `shortLabel` é o título curto usado no menu lateral e no seletor do celular.
- */
+/** Os três grupos do hub, na ordem em que aparecem. */
 export const CONFIG_GROUPS = [
-  { key: 'minhas', label: 'Minhas configurações', shortLabel: 'Minhas', description: 'Valem só para você' },
-  { key: 'clinica', label: 'Configurações da clínica', shortLabel: 'Clínica', description: 'Valem para toda a equipe' },
-  { key: 'atend', label: 'Configurações de atendimento', shortLabel: 'Atendimento', description: 'Usadas durante o atendimento' },
+  { key: 'minhas', label: 'Minhas configurações', description: 'Valem só para você' },
+  { key: 'clinica', label: 'Configurações da clínica', description: 'Valem para toda a equipe' },
+  { key: 'atend', label: 'Configurações de atendimento', description: 'Usadas durante o atendimento' },
 ];
 
 /**
@@ -132,6 +129,16 @@ export function filterCategoryItems(category, flags) {
 }
 
 /**
+ * Itens do menu interno quando a seção `secao` está aberta: só os do card dela.
+ * Card com um item só não tem menu (lista vazia); trocar de card é pela trilha "Configurações".
+ */
+export function itensDoMenu(secao, flags) {
+  const card = categoriaDaSecao(secao);
+  const itens = card ? filterCategoryItems(card, flags) : [];
+  return itens.length > 1 ? itens : [];
+}
+
+/**
  * Retorna as categorias visíveis ao usuário (ao menos 1 item com permissão).
  * Cada categoria retornada tem `visibleItems` com os itens filtrados.
  */
@@ -158,4 +165,16 @@ export function getVisibleGroups(flags) {
     }
     return acc;
   }, []);
+}
+
+/**
+ * Seção que de fato abre: a pedida, se o usuário a enxerga (de qualquer card; a URL pode apontar para qualquer uma);
+ * senão o 1º item visível do card de entrada, ou o 1º visível de todos.
+ */
+export function secaoEfetiva(secao, cardDeEntradaKey, flags) {
+  const visiveis = getVisibleGroups(flags).flatMap((grupo) => grupo.items);
+  if (visiveis.some((item) => item.id === secao)) return secao;
+  const cardDeEntrada = CATEGORY_DEFS.find((c) => c.key === cardDeEntradaKey);
+  const primeiroDoCard = cardDeEntrada ? filterCategoryItems(cardDeEntrada, flags)[0]?.id : undefined;
+  return primeiroDoCard ?? visiveis[0]?.id ?? secao;
 }

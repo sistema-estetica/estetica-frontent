@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ConfigSidebarFlat } from './ConfigSidebarFlat';
 import { ConfigBreadcrumb } from './ConfigBreadcrumb';
-import { CATEGORY_DEFS, categoriaDaSecao, filterCategoryItems, getVisibleGroups } from './configHubDefs';
+import { CATEGORY_DEFS, categoriaDaSecao, itensDoMenu, secaoEfetiva } from './configHubDefs';
 
 // Painéis de conteúdo
 import { AnamneseConfigPublicaPanel, AnamneseFichasHome } from '../anamnese';
@@ -19,7 +19,7 @@ import { authHeadersForFetch } from '../../services/api';
 
 /**
  * Visão de detalhe do Settings Hub.
- * Mostra sidebar flat (todos os itens visíveis, por grupo) + painel do item ativo + breadcrumb.
+ * Mostra sidebar flat (só os itens do card aberto; card de um item só fica sem ela) + painel do item ativo + breadcrumb.
  * A troca de painel é animada com fade; a sidebar permanece imóvel.
  *
  * @param {object} props
@@ -76,17 +76,8 @@ export function ConfigDetailView({
     onEquipeInvalidate,
   };
 
-  const visibleGroups = getVisibleGroups(flags);
-  const todosVisiveis = visibleGroups.flatMap((grupo) => grupo.items);
-
-  // Seção efetiva: vale qualquer seção visível, de qualquer card (o menu lista todas).
-  // Só cai no 1º item do card de entrada (ou no 1º visível) quando a seção pedida não é visível.
-  const cardDeEntrada = CATEGORY_DEFS.find((c) => c.key === categoryKey);
-  const primeiroDoCard = cardDeEntrada ? filterCategoryItems(cardDeEntrada, flags)[0]?.id : undefined;
-  const effectiveSection = todosVisiveis.some((i) => i.id === configSection)
-    ? configSection
-    : primeiroDoCard ?? todosVisiveis[0]?.id ?? configSection;
-  const categoryDef = categoriaDaSecao(effectiveSection) ?? cardDeEntrada;
+  const effectiveSection = secaoEfetiva(configSection, categoryKey, flags);
+  const categoryDef = categoriaDaSecao(effectiveSection) ?? CATEGORY_DEFS.find((c) => c.key === categoryKey);
 
   // O aviso de alteração não salva é o do App (useBlocker); aqui só repassamos o "sujo".
   const [fichaDetailLabel, setFichaDetailLabel] = useState(null);
@@ -123,9 +114,9 @@ export function ConfigDetailView({
 
       {/* Layout sidebar + conteúdo */}
       <div className="flex min-h-[min(70dvh,720px)] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#e2e8f0] bg-white md:flex-row">
-        {/* O menu lateral aparece em todas as seções, inclusive em Meu Perfil. */}
+        {/* O menu lateral lista só o card aberto; card de um item só (Meu Perfil, Dados da Clínica...) fica sem ele. */}
         <ConfigSidebarFlat
-          groups={visibleGroups}
+          items={itensDoMenu(effectiveSection, flags)}
           activeSection={effectiveSection}
           onSelect={handleSetConfigSection}
         />

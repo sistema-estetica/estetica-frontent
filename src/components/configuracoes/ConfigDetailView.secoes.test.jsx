@@ -81,7 +81,7 @@ describe("casca de configurações", () => {
     });
   });
 
-  it("perfil mostra a barra lateral como as outras seções; a trilha é a da própria ficha", () => {
+  it("perfil é card de um item só: abre sem barra lateral; a trilha é a da própria ficha", () => {
     abrirDetalhe({
       categoryKey: "meu-perfil",
       configSection: "perfil",
@@ -89,7 +89,34 @@ describe("casca de configurações", () => {
     });
     expect(screen.getByText("painel-perfil")).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: TRILHA })).toBeNull();
-    expect(screen.getByRole("complementary")).toBeTruthy();
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("a barra lateral lista só os itens do card aberto", () => {
+    abrirDetalhe({
+      categoryKey: "agenda",
+      configSection: "horarios-funcionamento",
+      canSeeAgendaConfig: true,
+      canSeeClinica: true,
+      canSeePerfil: true,
+      canSeeProcedimentos: true,
+    });
+    const lateral = screen.getByRole("complementary");
+    expect(
+      [...lateral.querySelectorAll("button")].map((b) => b.textContent),
+    ).toEqual(["Horário de atendimento", "Feriados", "Templates de mensagem"]);
+  });
+
+  it("card de um item só (Dados da Clínica) abre sem barra lateral e com a trilha", () => {
+    abrirDetalhe({
+      categoryKey: "dados-clinica",
+      configSection: "clinica",
+      canSeeAgendaConfig: true,
+      canSeeClinica: true,
+    });
+    expect(screen.getByText("painel-clinica")).toBeTruthy();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.getByRole("navigation", { name: TRILHA })).toBeTruthy();
   });
 
   it("seção sem permissão deixa a moldura sem painel", () => {
@@ -112,10 +139,15 @@ describe("casca de configurações", () => {
         irParaSecao={irParaSecao}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Procedimentos" }));
     fireEvent.click(
-      screen.getByRole("option", { name: "Termos de Consentimento" }),
+      screen.getByRole("button", { expanded: false, name: "Procedimentos" }),
     );
-    expect(irParaSecao).toHaveBeenCalledWith("termos");
+    expect(
+      screen.getAllByRole("option").map((o) => o.textContent),
+    ).toEqual(["Procedimentos", "Protocolos de Orientações"]);
+    fireEvent.click(
+      screen.getByRole("option", { name: "Protocolos de Orientações" }),
+    );
+    expect(irParaSecao).toHaveBeenCalledWith("protocolos-orientacoes");
   });
 });

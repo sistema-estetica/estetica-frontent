@@ -13,10 +13,15 @@ describe("menu lateral das configurações e a barra de salvar", () => {
   });
 
   it("o menu lateral reserva espaço embaixo quando a barra está na tela", () => {
-    const grupos = [{ key: "minhas", shortLabel: "Minhas", items: [{ id: "perfil", label: "Meu Perfil", icon: User }] }];
-    render(<ConfigSidebarFlat groups={grupos} activeSection="perfil" onSelect={() => {}} />);
+    const itens = [{ id: "perfil", label: "Meu Perfil", icon: User }];
+    render(<ConfigSidebarFlat items={itens} activeSection="perfil" onSelect={() => {}} />);
     expect(screen.getByRole("complementary").className).toContain(
       "[body:has([data-barra-salvar-fixa])_&]:pb-20",
     );
+  });
+
+  it("sem itens (card de um item só) o menu lateral não aparece", () => {
+    render(<ConfigSidebarFlat items={[]} activeSection="perfil" onSelect={() => {}} />);
+    expect(screen.queryByRole("complementary")).toBeNull();
   });
 });
