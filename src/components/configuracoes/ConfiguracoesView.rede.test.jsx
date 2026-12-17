@@ -226,29 +226,19 @@ describe("ConfiguracoesView rede: dropdown mobile", () => {
     expect(b.querySelectorAll("svg[aria-hidden='true']").length).toBe(2);
   });
 
-  it("abrir lista mostra os tres grupos (Minhas, Clinica, Atendimento) com opcao marcada", () => {
+  it("abrir lista mostra so os itens do card aberto, sem titulo de grupo, com opcao marcada", () => {
     montar({ configSection: "agenda-feriados", ...TODAS });
     fireEvent.click(seletor());
     const lista = screen.getByRole("listbox", {
       name: "Seções de configuração",
     });
     expect(screen.getByRole("button", { expanded: true })).toBeInTheDocument();
-    const titulos = [...lista.querySelectorAll("p")].map((p) => p.textContent);
-    expect(titulos).toEqual(["Minhas", "Clínica", "Atendimento"]);
+    expect(lista.querySelectorAll("p").length).toBe(0);
     const opcoes = within(lista).getAllByRole("option");
     expect(opcoes.map((o) => o.textContent)).toEqual([
-      "Meu Perfil",
-      "Dados da Clínica",
       "Horário de atendimento",
       "Feriados",
       "Templates de mensagem",
-      "Pacientes Inativados",
-      "Procedimentos",
-      "Protocolos de Orientações",
-      "Fichas",
-      "Acesso Público",
-      "Termos de Consentimento",
-      "Métodos de Assinatura",
     ]);
     const marcadas = opcoes.filter(
       (o) => o.getAttribute("aria-selected") === "true",
@@ -259,23 +249,49 @@ describe("ConfiguracoesView rede: dropdown mobile", () => {
     ).toBeInTheDocument();
   });
 
-  it("sem permissoes so Meu Perfil aparece; secao fora da lista mostra 'Selecionar seção'", () => {
-    montar({ configSection: "procedimentos", ...NENHUMA, canSeePerfil: true });
-    const b = seletor();
-    expect(within(b).getByText("Selecionar seção")).toBeInTheDocument();
-    fireEvent.click(b);
-    const lista = screen.getByRole("listbox");
-    expect([...lista.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
-      "Minhas",
-    ]);
-    const opcoes = screen.getAllByRole("option");
-    expect(opcoes.map((o) => o.textContent)).toEqual(["Meu Perfil"]);
-    expect(opcoes[0].getAttribute("aria-selected")).toBe("false");
+  it("cada card com mais de um item lista so os seus", () => {
+    const casos = [
+      ["procedimentos", ["Procedimentos", "Protocolos de Orientações"]],
+      ["anamnese-publica", ["Fichas", "Acesso Público"]],
+      ["metodos-assinatura", ["Termos de Consentimento", "Métodos de Assinatura"]],
+    ];
+    casos.forEach(([configSection, esperado]) => {
+      const v = montar({ configSection, ...TODAS });
+      fireEvent.click(seletor());
+      expect(
+        screen.getAllByRole("option").map((o) => o.textContent),
+      ).toEqual(esperado);
+      v.unmount();
+    });
+  });
+
+  it("card de um item so (Meu Perfil, Dados da Clinica, Pacientes) nao tem seletor", () => {
+    ["perfil", "clinica", "pacientes-inativados"].forEach((configSection) => {
+      const v = montar({ configSection, ...TODAS });
+      expect(screen.getByTestId("det")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { expanded: false })).toBeNull();
+      expect(v.container.querySelector(".md\\:hidden")).toBeNull();
+      v.unmount();
+    });
+  });
+
+  it("o seletor so existe abaixo de md, onde o menu lateral nao cabe", () => {
+    const { container } = montar({ configSection: "agenda-feriados", ...TODAS });
+    expect(seletor().parentElement.className).toContain("md:hidden");
+    expect(container.querySelector(".lg\\:hidden.relative")).toBeNull();
+  });
+
+  it("secao pedida sem permissao: o seletor acompanha a secao que de fato abre", () => {
+    const v = montar({ configSection: "procedimentos", ...NENHUMA, canSeePerfil: true });
+    expect(screen.queryByRole("button", { expanded: false })).toBeNull();
+    v.unmount();
+    montar({ configSection: "procedimentos", ...NENHUMA, canSeeAgendaConfig: true });
+    expect(within(seletor()).getByText("Horário de atendimento")).toBeInTheDocument();
   });
 
   it("fechar pelo fundo recolhe a lista sem navegar", () => {
     const irParaSecao = vi.fn();
-    montar({ configSection: "perfil", ...TODAS, irParaSecao });
+    montar({ configSection: "fichas", ...TODAS, irParaSecao });
     fireEvent.click(seletor());
     fireEvent.click(
       screen.getByRole("button", { name: "Fechar seletor de seção" }),
@@ -285,7 +301,7 @@ describe("ConfiguracoesView rede: dropdown mobile", () => {
   });
 
   it("clicar o seletor de novo recolhe", () => {
-    montar({ configSection: "perfil", ...TODAS });
+    montar({ configSection: "fichas", ...TODAS });
     fireEvent.click(seletor());
     fireEvent.click(screen.getByRole("button", { expanded: true }));
     expect(screen.queryByRole("listbox")).toBeNull();
@@ -293,7 +309,7 @@ describe("ConfiguracoesView rede: dropdown mobile", () => {
 
   it("escolher opcao fecha a lista e chama irParaSecao(id) uma vez, mesmo em StrictMode", () => {
     const irParaSecao = vi.fn();
-    montar({ configSection: "perfil", ...TODAS, irParaSecao }, true);
+    montar({ configSection: "horarios-funcionamento", ...TODAS, irParaSecao }, true);
     fireEvent.click(seletor());
     fireEvent.click(screen.getByRole("option", { name: "Feriados" }));
     expect(irParaSecao).toHaveBeenCalledTimes(1);
@@ -304,7 +320,7 @@ describe("ConfiguracoesView rede: dropdown mobile", () => {
   it("com guarda no sectionGuardRef, a escolha vai para a guarda e nao para irParaSecao", () => {
     const irParaSecao = vi.fn();
     const guarda = vi.fn();
-    montar({ configSection: "perfil", ...TODAS, irParaSecao }, true);
+    montar({ configSection: "anamnese-publica", ...TODAS, irParaSecao }, true);
     cap.det.sectionGuardRef.current = guarda;
     fireEvent.click(seletor());
     fireEvent.click(screen.getByRole("option", { name: "Fichas" }));
