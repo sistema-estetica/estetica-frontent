@@ -1,4 +1,4 @@
-# Procedi: aplicativo web
+aplicativo web
 
 Interface da plataforma Procedi para clínicas: pacientes, agenda, consulta (avaliação, anamnese, termos, procedimento e retorno), planos de tratamento, equipe, auditoria e configurações.
 
