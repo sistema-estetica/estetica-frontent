@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { NoViewport } from "../shared/NoViewport.jsx";
 import {
   CheckCircle2,
   Shield,
@@ -239,6 +240,7 @@ export function SignatureFullscreenModal({
   if (!open) return null;
 
   return (
+    <NoViewport>
     <div className="fixed inset-0 z-[300] flex flex-col bg-white">
       <header className="flex shrink-0 items-center justify-between border-b border-[#e2e8f0] px-4 py-3">
         <h3 className="text-[16px] font-bold text-[#0f172a]">{title}</h3>
@@ -325,6 +327,7 @@ export function SignatureFullscreenModal({
         </button>
       </footer>
     </div>
+    </NoViewport>
   );
 }
 export function Step3Termos({

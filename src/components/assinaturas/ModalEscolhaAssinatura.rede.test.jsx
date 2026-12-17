@@ -14,12 +14,20 @@ const CB = [
 ];
 const CALLBACKS = () => Object.fromEntries(CB.map((n) => [n, vi.fn()]));
 
+// O modal sai em document.body (portal): o "container" dos testes passa a ser o fundo do modal.
 function desenhar(props) {
-  return render(
+  const r = render(
     <React.StrictMode>
       <ModalEscolhaAssinatura {...props} />
     </React.StrictMode>,
   );
+  const fundo = [...document.body.children].find((el) => el !== r.container && el.classList.contains("fixed"));
+  const container = {
+    childNodes: fundo ? [fundo] : [],
+    innerHTML: fundo ? fundo.outerHTML : "",
+    querySelectorAll: (seletor) => (fundo ? fundo.querySelectorAll(seletor) : []),
+  };
+  return { ...r, container };
 }
 
 // Impressao digital do DOM: tags, atributos e texto; a ordem das classes nao conta.
@@ -93,16 +101,16 @@ const CENARIOS = {
 const ESPERADO = {
   fechado: "da39a3ee5e6b",
   fechadoSemProps: "da39a3ee5e6b",
-  padrao: "40dc715fe423",
-  todos: "40dc715fe423",
-  soTablet: "482489493919",
-  soQr: "ad25aaadda52",
-  soLink: "edaf64cb6580",
-  tabletELink: "9ba1f273f984",
-  nenhumComConfig: "130c0eb28394",
-  nenhumSemConfig: "a4de21be8c1d",
-  nenhumConfigNaoFuncao: "a4de21be8c1d",
-  tudoAtivoComConfig: "40dc715fe423",
+  padrao: "0ee75a984ba6",
+  todos: "0ee75a984ba6",
+  soTablet: "81b68ee5ffba",
+  soQr: "4ad51ae49a69",
+  soLink: "7e5520bd53e6",
+  tabletELink: "92c4bf4ac58a",
+  nenhumComConfig: "b8a88f941555",
+  nenhumSemConfig: "249cab3f67f1",
+  nenhumConfigNaoFuncao: "249cab3f67f1",
+  tudoAtivoComConfig: "0ee75a984ba6",
   botoes: "[0,81,84,86]",
   cliques:
     '["0:onClosex1","1:onSelectTabletx1","2:onSelectQrCodex1","3:onSelectLinkx1"]',

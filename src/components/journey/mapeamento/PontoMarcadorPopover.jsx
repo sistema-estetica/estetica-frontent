@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { corParaProcedimento } from '../../../constants/mapeamentoPaletaCores.js';
 import {
@@ -8,6 +8,8 @@ import {
 } from '../../../constants/mapeamentoMarcador.js';
 import { getPresetsForUnidade, getPassoFallback, normalizeUnidadeMedida } from '../../../constants/quantidadePresets.js';
 import { QuantidadeUnidadeInputGroup } from './UnidadeMedidaSelect.jsx';
+import { NoViewport } from '../../shared/NoViewport.jsx';
+import { MARGEM_JANELA, posicionarPopover } from './posicionarPopover.js';
 
 function PontoMarcadorPopoverForm({
   ponto,
@@ -25,6 +27,9 @@ function PontoMarcadorPopoverForm({
   passo,
 }) {
   const inputRef = useRef(null);
+  const ancoraRef = useRef(null);
+  const formRef = useRef(null);
+  const [posicao, setPosicao] = useState(null);
   const [tamanhoLocal, setTamanhoLocal] = useState(() => normalizeTamanho(ponto.tamanho));
   const unit = normalizeUnidadeMedida(unidadeMedida);
   const step = getPassoFallback(unit, passo);
@@ -38,10 +43,42 @@ function PontoMarcadorPopoverForm({
     }
   }, [unit]);
 
+  // O popover sai em document.body (a área da foto corta o que passa da borda) e segue o ponto na janela.
+  useLayoutEffect(() => {
+    const medir = () => {
+      const ancora = ancoraRef.current?.getBoundingClientRect();
+      const form = formRef.current;
+      if (!ancora || !form) return;
+      const nova = posicionarPopover({
+        ancora: { x: ancora.left, y: ancora.top },
+        largura: form.offsetWidth,
+        altura: form.offsetHeight,
+        janela: { largura: window.innerWidth, altura: window.innerHeight },
+      });
+      setPosicao((atual) =>
+        atual && atual.left === nova.left && atual.top === nova.top ? atual : nova,
+      );
+    };
+    medir();
+    let quadro = 0;
+    const remedir = () => {
+      cancelAnimationFrame(quadro);
+      quadro = requestAnimationFrame(medir);
+    };
+    window.addEventListener('resize', remedir);
+    window.addEventListener('scroll', remedir, true);
+    window.addEventListener('wheel', remedir, { passive: true });
+    return () => {
+      cancelAnimationFrame(quadro);
+      window.removeEventListener('resize', remedir);
+      window.removeEventListener('scroll', remedir, true);
+      window.removeEventListener('wheel', remedir);
+    };
+  }, [anchorLeft, anchorTop]);
+
   const cor = corProp || ponto?.cor || corParaProcedimento(catalogoId);
   const left = anchorLeft ?? 50;
   const top = anchorTop ?? 50;
-  const isNearTop = top < 26;
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -64,15 +101,24 @@ function PontoMarcadorPopoverForm({
         aria-label="Fechar popover"
         onClick={onCancel}
       />
+      <span ref={ancoraRef} aria-hidden="true" className="pointer-events-none absolute h-0 w-0" style={popoverStyle} />
+      <NoViewport>
       <form
+        ref={formRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="ponto-edit-title"
         onSubmit={handleSubmit}
-        style={popoverStyle}
-        className={`absolute z-[45] w-[295px] -translate-x-1/2 ${
-          isNearTop ? 'translate-y-4' : '-translate-y-[calc(100%+12px)]'
-        } rounded-2xl border border-app-border bg-white p-4 shadow-xl`}
+        style={{
+          position: 'fixed',
+          left: posicao?.left ?? 0,
+          top: posicao?.top ?? 0,
+          visibility: posicao ? 'visible' : 'hidden',
+          maxHeight: `calc(100dvh - ${MARGEM_JANELA * 2}px)`,
+        }}
+        className="z-[150] w-[295px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-2xl border border-app-border bg-white p-4 shadow-xl"
+        onPointerDown={(e) => e.stopPropagation()}
+        onPointerUp={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
       >
@@ -176,6 +222,7 @@ function PontoMarcadorPopoverForm({
           </button>
         </div>
       </form>
+      </NoViewport>
     </>
   );
 }

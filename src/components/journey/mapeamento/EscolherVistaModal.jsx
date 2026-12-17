@@ -1,6 +1,7 @@
 import React from 'react';
 import { ImageIcon } from 'lucide-react';
 import { getVistaLabel, getVistasPorGrupo } from '../../../constants/vistasMapeamento.js';
+import { NoViewport } from '../../shared/NoViewport.jsx';
 
 export function EscolherVistaModal({
   open,
@@ -17,6 +18,7 @@ export function EscolherVistaModal({
   const grupoLabel = grupo === 'rosto' ? 'Rosto' : 'Corpo';
 
   return (
+    <NoViewport>
     <div className="fixed inset-0 z-[145] flex items-center justify-center bg-black/50 p-4">
       <div
         role="dialog"
@@ -90,5 +92,6 @@ export function EscolherVistaModal({
         </div>
       </div>
     </div>
+    </NoViewport>
   );
 }

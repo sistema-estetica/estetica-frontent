@@ -4,6 +4,7 @@ import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { Camera, ImageIcon, Maximize2, Upload, X, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { ProtectedPatientMedia } from '../../ui/ProtectedPatientMedia.jsx';
 import { GaleriaArquivoImage } from '../../patients/GaleriaArquivoImage.jsx';
+import { NoViewport } from '../../shared/NoViewport.jsx';
 import {
   usePacienteGaleriaArquivoBlobUrl,
   buildGaleriaArquivoFallbackPath,
@@ -919,6 +920,7 @@ export function GaleriaVistaPickerModal({ open, items, loading, selecting = fals
 
   return (
 
+    <NoViewport>
     <div className="fixed inset-0 z-[145] flex items-center justify-center bg-black/50 p-4">
 
       <div
@@ -1010,6 +1012,7 @@ export function GaleriaVistaPickerModal({ open, items, loading, selecting = fals
       </div>
 
     </div>
+    </NoViewport>
 
   );
 

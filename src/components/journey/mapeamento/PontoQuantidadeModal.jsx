@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { corParaProcedimento } from '../../../constants/mapeamentoPaletaCores.js';
 import { getPresetsForUnidade, getPassoFallback, normalizeUnidadeMedida } from '../../../constants/quantidadePresets.js';
 import { QuantidadeUnidadeInputGroup } from './UnidadeMedidaSelect.jsx';
+import { NoViewport } from '../../shared/NoViewport.jsx';
 
 /** Modal para definir quantidade ao criar um novo ponto. */
 export function PontoQuantidadeModal({
@@ -54,13 +55,14 @@ export function PontoQuantidadeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/40 p-4">
+    <NoViewport>
+    <div className="fixed inset-0 z-[150] flex overflow-y-auto bg-black/40 p-4">
       <form
         role="dialog"
         aria-modal="true"
         aria-labelledby="qty-ponto-title"
         onSubmit={handleSubmit}
-        className="w-full max-w-xs rounded-xl border border-app-border bg-white p-5 shadow-xl"
+        className="m-auto w-full max-w-xs rounded-xl border border-app-border bg-white p-5 shadow-xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <h4 id="qty-ponto-title" className="text-[15px] font-bold text-app-ink">
@@ -137,5 +139,6 @@ export function PontoQuantidadeModal({
         </div>
       </form>
     </div>
+    </NoViewport>
   );
 }
