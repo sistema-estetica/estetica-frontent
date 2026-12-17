@@ -72,7 +72,7 @@ describe("MetodosAssinaturaPanel", () => {
   it("salvar manda os três booleanos", async () => {
     montar();
     const botao = await tela.screen.findByRole("button", {
-      name: "Salvar configurações",
+      name: "Salvar",
     });
     await tela.waitFor(() => expect(duplo.getMinhas).toHaveBeenCalled());
     // barra fixa (06/12): Salvar só acende com alteração
@@ -98,7 +98,7 @@ describe("MetodosAssinaturaPanel", () => {
     const qr = await tela.screen.findByRole("checkbox", { name: /QR Code/ });
     tela.fireEvent.click(qr);
     const botao = tela.screen.getByRole("button", {
-      name: "Salvar configurações",
+      name: "Salvar",
     });
     expect(botao).toBeDisabled();
     expect(
@@ -115,7 +115,7 @@ describe("MetodosAssinaturaPanel", () => {
       "Você não tem permissão para editar os dados da clínica. Entre em contato com um administrador.",
     );
     expect(
-      tela.screen.queryByRole("button", { name: "Salvar configurações" }),
+      tela.screen.queryByRole("button", { name: "Salvar" }),
     ).toBeNull();
     const qr = tela.screen.getByRole("checkbox", { name: /QR Code/ });
     expect(qr).toBeEnabled();

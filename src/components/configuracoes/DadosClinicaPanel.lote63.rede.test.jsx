@@ -58,7 +58,7 @@ describe("DadosClinicaPanel - corpo do patch ao salvar (rede lote 63)", () => {
     fireEvent.change(screen.getByLabelText(/Razão social/), {
       target: { value: " Clinica Rede LTDA  " },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Salvar alterações/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() =>
       expect(apiModule.organizacaoApi.atualizar).toHaveBeenCalledTimes(1),
     );

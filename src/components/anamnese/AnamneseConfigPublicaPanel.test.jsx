@@ -46,7 +46,7 @@ async function montar() {
   return r;
 }
 const salvarBtn = () =>
-  screen.getByRole("button", { name: "Salvar alterações" });
+  screen.getByRole("button", { name: "Salvar" });
 const interruptores = () => screen.getAllByRole("switch");
 
 describe("AnamneseConfigPublicaPanel", () => {
