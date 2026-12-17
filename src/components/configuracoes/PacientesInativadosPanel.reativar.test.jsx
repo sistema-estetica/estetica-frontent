@@ -78,3 +78,19 @@ describe("Pacientes inativados: Reativar segue a permissão", () => {
     expect(duplo.listInativos.mock.calls.length).toBeGreaterThan(0);
   });
 });
+
+describe("Pacientes inativados: confirmação fora do painel", () => {
+  it("abre a confirmação em document.body e fecha com Esc", async () => {
+    const { container } = montar();
+    const botao = await tela.screen.findByRole("button", { name: "Reativar" });
+    await tela.waitFor(() => expect(botao).toBeEnabled());
+    tela.fireEvent.click(botao);
+
+    const dialogo = await tela.screen.findByRole("dialog", { name: "Reativar paciente?" });
+    expect(container.contains(dialogo)).toBe(false);
+    expect(document.body.contains(dialogo)).toBe(true);
+
+    tela.fireEvent.keyDown(window, { key: "Escape" });
+    await tela.waitFor(() => expect(tela.screen.queryByRole("dialog")).toBeNull());
+  });
+});

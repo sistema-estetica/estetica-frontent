@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { HorarioSemanaEditor } from "./HorarioSemanaEditor.jsx";
 
@@ -50,5 +50,16 @@ describe("HorarioSemanaEditor comparado à grade da clínica", () => {
     expect(marca("alerta-turno-fora-1-0")).toHaveTextContent(
       "Fora do expediente da clínica (08:00 - 18:00)",
     );
+  });
+});
+
+describe("HorarioSemanaEditor: confirmação de cópia fora do painel", () => {
+  it("abre o modal Copiar em document.body (painel com transform não corta)", () => {
+    const { container } = abrir({ 1: faixa("09:00", "17:00") });
+    fireEvent.click(screen.getAllByRole("button", { name: /Copiar para todos/ })[0]);
+
+    const dialogo = screen.getByRole("dialog");
+    expect(container.contains(dialogo)).toBe(false);
+    expect(document.body.contains(dialogo)).toBe(true);
   });
 });
