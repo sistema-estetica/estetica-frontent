@@ -219,7 +219,7 @@ describe("rede - ConfigDetailView", () => {
       (b) => b.querySelector("span > span").textContent,
     );
     expect(itens).toEqual([
-      "Meus Dados",
+      "Meu Perfil",
       "Dados da Clínica",
       "Horário de atendimento",
       "Feriados",

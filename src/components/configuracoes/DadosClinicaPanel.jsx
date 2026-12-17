@@ -930,7 +930,6 @@ export function DadosClinicaPanel({ getAuthHeaders, onClinicaAtualizada }) {
             <BarraSalvarConfig
               sujo={sujo}
               salvando={saving}
-              rotuloSalvar="Salvar alterações"
               rotuloSalvando="Salvando…"
               onSalvar={() => handleSubmit({ preventDefault() {} })}
               onCancelar={handleCancel}

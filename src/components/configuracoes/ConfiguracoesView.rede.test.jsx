@@ -237,7 +237,7 @@ describe("ConfiguracoesView rede: dropdown mobile", () => {
     expect(titulos).toEqual(["Minhas", "Clínica", "Atendimento"]);
     const opcoes = within(lista).getAllByRole("option");
     expect(opcoes.map((o) => o.textContent)).toEqual([
-      "Meus Dados",
+      "Meu Perfil",
       "Dados da Clínica",
       "Horário de atendimento",
       "Feriados",
@@ -269,7 +269,7 @@ describe("ConfiguracoesView rede: dropdown mobile", () => {
       "Minhas",
     ]);
     const opcoes = screen.getAllByRole("option");
-    expect(opcoes.map((o) => o.textContent)).toEqual(["Meus Dados"]);
+    expect(opcoes.map((o) => o.textContent)).toEqual(["Meu Perfil"]);
     expect(opcoes[0].getAttribute("aria-selected")).toBe("false");
   });
 

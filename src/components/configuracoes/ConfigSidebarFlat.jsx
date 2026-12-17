@@ -17,7 +17,8 @@ export function ConfigSidebarFlat({ groups, activeSection, onSelect }) {
   return (
     <aside
       aria-label="Seções de configuração"
-      className="hidden h-full w-[220px] shrink-0 flex-col overflow-y-auto overflow-x-hidden border-b border-[#e2e8f0] bg-[#f8fafc] px-2 py-2 md:flex md:border-b-0 md:border-r"
+      // Com a barra Salvar/Cancelar presa no rodapé, sobra espaço embaixo para ela não cobrir os últimos itens.
+      className="hidden h-full w-[220px] shrink-0 flex-col overflow-y-auto overflow-x-hidden border-b border-[#e2e8f0] bg-[#f8fafc] px-2 py-2 md:flex md:border-b-0 md:border-r [body:has([data-barra-salvar-fixa])_&]:pb-20"
     >
       {comItens.map((grupo, indice) => (
         <div key={grupo.key}>

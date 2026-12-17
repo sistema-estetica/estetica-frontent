@@ -100,7 +100,7 @@ function TemplateEditor({ titulo, descricao, valor, onChange }) {
       />
       {emojiAvisoVisivel ? (
         <p className="mt-1 text-[11px] text-red-500">
-          Emojis nao sao permitidos no template de mensagem
+          Emojis não são permitidos no template de mensagem
         </p>
       ) : null}
       <p className="mt-1 text-[11px] text-[#94a3b8]">{valor.length}/1000</p>
@@ -181,7 +181,7 @@ export function TemplatesMensagemPanel() {
   return (
     <div className="space-y-6">
       <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4">
-        <p className="mb-2 text-[13px] font-bold text-[#0f172a]">Variaveis disponiveis</p>
+        <p className="mb-2 text-[13px] font-bold text-[#0f172a]">Variáveis disponíveis</p>
         <div className="flex flex-wrap gap-2">
           {PLACEHOLDERS.map((placeholder) => (
             <code key={placeholder} className="rounded bg-white px-2 py-1 text-[11px] text-[#0f766e]">
@@ -190,7 +190,7 @@ export function TemplatesMensagemPanel() {
           ))}
         </div>
         <p className="mt-2 text-[11px] text-[#64748b]">
-          Use as variaveis no texto e elas serao preenchidas automaticamente ao enviar.
+          Use as variáveis no texto e elas serão preenchidas automaticamente ao enviar.
         </p>
       </div>
 
@@ -207,7 +207,7 @@ export function TemplatesMensagemPanel() {
 
       <TemplateEditor
         titulo="Lembrete (1h antes)"
-        descricao="Enviado para lembrar o paciente proximo da hora"
+        descricao="Enviado para lembrar o paciente próximo da hora"
         valor={textoLembrete}
         onChange={setTextoLembrete}
       />
