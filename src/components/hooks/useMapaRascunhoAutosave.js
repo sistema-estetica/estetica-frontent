@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { atendimentosApi, pacientesGaleriaApi } from '../../services/api';
+import { buildGaleriaArquivoFallbackPath } from '../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 import { mapLocalPontoToApi } from '../../utils/procedimentoMapaPayload.js';
@@ -226,7 +227,9 @@ export function useMapaRascunhoAutosave({
       const item = itens.find((i) => String(i.serverId) === String(fid));
       if (!item?.url) continue;
       try {
-        const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url);
+        const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url, {
+          reserva: buildGaleriaArquivoFallbackPath(pid, fid),
+        });
         if (atualRef.current?.itemId !== iid || atualRef.current?.sujas.includes(vista)) continue;
         ms.setFotoVista(vista, { displayUrl: URL.createObjectURL(blob), fotoGaleriaId: String(fid), source: 'galeria' });
         ms.clearDirty(vista);

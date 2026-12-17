@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { useToast } from '../../../contexts/useToast.js';
 
 import { pacientesGaleriaApi } from '../../../services/api.js';
+import { buildGaleriaArquivoFallbackPath } from '../../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
 
 import { normalizePacienteGaleriaResponse } from '../../../utils/pacienteGaleria.js';
 
@@ -221,7 +222,9 @@ export function MapeamentoFacialPanel({
 
         try {
 
-          const blob = await pacientesGaleriaApi.fetchArquivoBlob(flow.pendingGaleriaItem.url);
+          const blob = await pacientesGaleriaApi.fetchArquivoBlob(flow.pendingGaleriaItem.url, {
+            reserva: buildGaleriaArquivoFallbackPath(pacienteId, flow.pendingGaleriaItem.serverId),
+          });
 
           const displayUrl = URL.createObjectURL(blob);
 
@@ -257,7 +260,7 @@ export function MapeamentoFacialPanel({
 
     },
 
-    [photoFlow, cancelPhotoFlow, state, onPrepareCapture, toast],
+    [photoFlow, cancelPhotoFlow, state, onPrepareCapture, toast, pacienteId],
 
   );
 

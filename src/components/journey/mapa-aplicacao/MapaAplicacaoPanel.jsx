@@ -7,6 +7,7 @@ import {
   planejamentosApi,
   mapasApi,
 } from '../../../services/api.js';
+import { buildGaleriaArquivoFallbackPath } from '../../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
 import {
   getPresetsForUnidade,
   getPassoFallback,
@@ -438,7 +439,9 @@ export function MapaAplicacaoPanel({
           const item = items.find((i) => String(i.serverId) === String(fid));
           if (!item?.url) return;
           try {
-            const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url);
+            const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url, {
+              reserva: buildGaleriaArquivoFallbackPath(pacienteId, fid),
+            });
             if (cancelled) return;
             setFotoVista(vista, {
               displayUrl: URL.createObjectURL(blob),
@@ -507,7 +510,9 @@ export function MapaAplicacaoPanel({
       selectGaleriaInFlightRef.current = true;
       setGaleriaSelecting(true);
       try {
-        const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url);
+        const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url, {
+          reserva: buildGaleriaArquivoFallbackPath(pacienteId, item.serverId),
+        });
         mapaState.setFotoVista(vistaAtual, {
           displayUrl: URL.createObjectURL(blob),
           fotoGaleriaId: item.serverId,
@@ -521,7 +526,7 @@ export function MapaAplicacaoPanel({
         setGaleriaSelecting(false);
       }
     },
-    [mapaState, toast, vistaAtual],
+    [mapaState, toast, vistaAtual, pacienteId],
   );
 
   const handleImportPlano = useCallback(async () => {

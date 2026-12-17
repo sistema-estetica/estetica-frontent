@@ -757,16 +757,21 @@ export const pacientesGaleriaApi = {
   /**
    * Binário da foto (cookie + X-Org-Id). `pathOrUrl`: path /api/v1/.../arquivo?… ou URL absoluta.
    */
-  fetchArquivoBlob: (pathOrUrl) => {
+  /**
+   * `opcoes.reserva`: path do GET autenticado /arquivo. Usado quando a URL pré-assinada do R2
+   * falha (bucket sem CORS para a origem da tela → "Failed to fetch", ou link expirado).
+   */
+  fetchArquivoBlob: (pathOrUrl, opcoes = {}) => {
     const raw = typeof pathOrUrl === 'string' ? pathOrUrl.trim() : '';
     if (!raw) return Promise.reject(new Error('URL da imagem vazia.'));
+    const reserva = typeof opcoes?.reserva === 'string' ? opcoes.reserva.trim() : '';
 
     // URL presigned R2/S3: fetch limpo, sem headers de auth, sem cookie.
     // X-Amz-SignedHeaders=host — qualquer header extra quebra a assinatura e dispara CORS.
     const isPresignedExternal =
       (raw.startsWith('https://') || raw.startsWith('http://')) && raw.includes('X-Amz-Signature');
     if (isPresignedExternal) {
-      return fetch(raw, { method: 'GET', credentials: 'omit' }).then((res) => {
+      const direto = fetch(raw, { method: 'GET', credentials: 'omit' }).then((res) => {
         if (!res.ok) {
           const err = new Error(`[HTTP ${res.status}]`);
           err.status = res.status;
@@ -774,6 +779,12 @@ export const pacientesGaleriaApi = {
         }
         return res.blob();
       });
+      if (!reserva || reserva === raw) return direto;
+      return direto.catch(() =>
+        requestBlob(reserva.startsWith('/') || reserva.startsWith('http') ? reserva : `/${reserva}`, {
+          needsOrg: true,
+        }),
+      );
     }
 
     if (raw.startsWith('http://') || raw.startsWith('https://')) {
