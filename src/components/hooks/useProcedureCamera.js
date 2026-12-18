@@ -457,62 +457,94 @@ export function useProcedureCamera({ // camera do procedimento
     (index, entry) => {
       if (!entry) return;
 
-      let nextSnapshot = null;
-      let effectiveNewUrl = null;
-      setEvaluationCapturedPhotos((prev) => {
-        if (!Array.isArray(prev) || index < 0 || index >= prev.length) return prev;
-        const old = prev[index];
-        const newUrl = entry.url || old?.url;
-        effectiveNewUrl = newUrl;
-        try {
-          if (old?.url && entry.url && old.url !== entry.url) URL.revokeObjectURL(old.url);
-        } catch {
-          // ignore
+      const aplicarSubstituicao = (prevList) => {
+        if (!Array.isArray(prevList) || prevList.length === 0) return null;
+        const entryFotoId = entry.fotoId ?? entry.id ?? entry.meta?.fotoId ?? null;
+        let targetIdx = -1;
+        if (entryFotoId) {
+          targetIdx = prevList.findIndex(
+            (ph) => String(ph?.meta?.fotoId || ph?.fotoId || ph?.id || '') === String(entryFotoId),
+          );
         }
+        if (targetIdx < 0 && index >= 0 && index < prevList.length) {
+          targetIdx = index;
+        }
+        if (targetIdx < 0) return null;
+
+        const old = prevList[targetIdx];
+        const newUrl = entry.url || old?.url;
+        const nextPontos = 'pontos' in entry ? (entry.pontos || []) : (old?.pontos || []);
+        const nextMapaOverlay = 'mapaOverlay' in entry ? entry.mapaOverlay : (old?.mapaOverlay || null);
+        const nextMapaId = 'mapaId' in entry
+          ? entry.mapaId
+          : (nextMapaOverlay ? (nextMapaOverlay.mapaId ?? old?.mapaId ?? null) : null);
+        const nextProcs = 'procedimentosMapeados' in entry
+          ? (entry.procedimentosMapeados || [])
+          : (old?.procedimentosMapeados || []);
+        const nextAngulo = 'anguloFotoCodigo' in entry
+          ? entry.anguloFotoCodigo
+          : (nextMapaOverlay?.anguloFotoCodigo || old?.anguloFotoCodigo || old?.meta?.anguloFotoCodigo || null);
+        const nextIsAnnotated = 'isAnnotated' in entry
+          ? Boolean(entry.isAnnotated)
+          : (old?.isAnnotated ?? (Boolean(nextPontos.length) || Boolean(nextMapaOverlay?.marcacoes?.length)));
+
         const mergedMeta = {
           ...(old?.meta || {}),
           ...(entry.meta || {}),
-          ...(entry.isAnnotated || old?.isAnnotated ? { annotated: true } : {}),
+          ...(nextAngulo ? { anguloFotoCodigo: nextAngulo } : {}),
+          annotated: nextIsAnnotated,
         };
-        nextSnapshot = [...prev];
-        nextSnapshot[index] = {
+
+        const nextList = [...prevList];
+        nextList[targetIdx] = {
           ...old,
           ...entry,
           url: newUrl,
           blob: entry.blob ?? old?.blob ?? null,
           cleanBlob: entry.cleanBlob ?? old?.cleanBlob ?? entry.blob ?? old?.blob ?? null,
           cleanUrl: entry.cleanUrl ?? old?.cleanUrl ?? newUrl,
-          pontos: entry.pontos || old?.pontos || [],
-          mapaOverlay: entry.mapaOverlay || old?.mapaOverlay || null,
-          procedimentosMapeados: entry.procedimentosMapeados || old?.procedimentosMapeados || [],
+          pontos: nextPontos,
+          mapaId: nextMapaId,
+          mapaOverlay: nextMapaOverlay,
+          ...(nextAngulo ? { anguloFotoCodigo: nextAngulo } : {}),
+          procedimentosMapeados: nextProcs,
           meta: mergedMeta,
-          isAnnotated: entry.isAnnotated ?? old?.isAnnotated ?? (Boolean(old?.pontos?.length) || Boolean(entry.pontos?.length) || Boolean(old?.mapaOverlay?.marcacoes?.length) || Boolean(entry.mapaOverlay?.marcacoes?.length)),
+          isAnnotated: nextIsAnnotated,
           uploaded: entry.uploaded ?? old?.uploaded ?? false,
           id: entry.id ?? old?.id ?? entry.fotoId ?? old?.fotoId ?? null,
           fotoId: entry.fotoId ?? old?.fotoId ?? entry.id ?? old?.id ?? null,
         };
-        return nextSnapshot;
-      });
+        return { nextList, oldUrl: old?.url, newUrl };
+      };
 
-      if (!nextSnapshot) return;
+      setEvaluationCapturedPhotos((prev) => {
+        const res = aplicarSubstituicao(prev);
+        if (!res) return prev;
+        try {
+          if (res.oldUrl && entry.url && res.oldUrl !== entry.url) URL.revokeObjectURL(res.oldUrl);
+        } catch {
+          // ignore
+        }
+        return res.nextList;
+      });
 
       const targetCpf = (selectedPatientCpf || cpf || '').trim();
       if (targetCpf) {
         setPatients((pPrev) =>
           pPrev.map((p) => {
             if ((p.cpf || '').trim() !== targetCpf) return p;
+            const res = aplicarSubstituicao(p.evaluationCapturedPhotos);
+            if (!res) return p;
             return {
               ...p,
-              evaluationCapturedPhotos: nextSnapshot.map((ph) => ({
-                ...ph,
-              })),
-              ...(effectiveNewUrl ? { evaluationAnnotatedPhotoUrl: effectiveNewUrl } : {}),
+              evaluationCapturedPhotos: res.nextList.map((ph) => ({ ...ph })),
+              ...(res.newUrl ? { evaluationAnnotatedPhotoUrl: res.newUrl } : {}),
             };
-          })
+          }),
         );
       }
     },
-    [selectedPatientCpf, cpf, setPatients]
+    [selectedPatientCpf, cpf, setPatients],
   );
 
   useEffect(function () {

@@ -27,6 +27,7 @@ export function mergeFotosPorId(locais, doServidor, {
   urlDe,
   entra = () => true,
   categoriaDe,
+  overlayDe,
   versaoDe = versaoDaFotoLocal,
   pacienteId = null,
 }) {
@@ -36,6 +37,27 @@ export function mergeFotosPorId(locais, doServidor, {
   const porId = new Map(servidor.map((f) => [String(f.id), f]));
 
   const extrairIdDaFoto = (f) => f?.meta?.fotoId || f?.fotoId || f?.id || null;
+  const aplicarOverlay = (fotoBase, ov) => {
+    if (!ov || typeof ov !== 'object') return fotoBase;
+    const pontos = Array.isArray(ov.pontos) ? ov.pontos : [];
+    const procedimentos = Array.isArray(ov.procedimentos) ? ov.procedimentos : [];
+    const anguloFotoCodigo = ov.anguloFotoCodigo || ov.anguloCodigo || fotoBase.anguloFotoCodigo || null;
+    return {
+      ...fotoBase,
+      ...(ov.mapaId ? { mapaId: ov.mapaId } : {}),
+      ...(anguloFotoCodigo ? { anguloFotoCodigo } : {}),
+      mapaOverlay: ov,
+      pontos,
+      procedimentosMapeados: procedimentos,
+      isAnnotated: pontos.length > 0 || Boolean(ov.mapaId),
+      meta: {
+        ...(fotoBase.meta || {}),
+        ...(anguloFotoCodigo ? { anguloFotoCodigo } : {}),
+        ...(pontos.length > 0 || ov.mapaId ? { annotated: true } : {}),
+      },
+    };
+  };
+
   let trocou = false;
   const ficam = lista
     .filter((f) => {
@@ -46,25 +68,36 @@ export function mergeFotosPorId(locais, doServidor, {
     .map((f) => {
       const id = extrairIdDaFoto(f);
       if (!id) return f;
+      let atual = f;
+      if (typeof overlayDe === 'function') {
+        const ov = overlayDe(String(id));
+        const jaTemAnotacaoLocal =
+          (Array.isArray(atual.pontos) && atual.pontos.length > 0) ||
+          Boolean(atual.mapaOverlay?.mapaId);
+        if (ov && (!jaTemAnotacaoLocal || (ov.mapaId && atual.mapaOverlay?.mapaId !== ov.mapaId))) {
+          atual = aplicarOverlay(atual, ov);
+          trocou = true;
+        }
+      }
       const srv = porId.get(String(id));
       const versaoServidor = srv?.arquivoAtualizadoEm ?? null;
-      if (!versaoServidor) return f;
-      const versaoLocal = versaoDe(f) ?? null;
-      if (versaoLocal === versaoServidor) return f;
+      if (!versaoServidor) return atual;
+      const versaoLocal = versaoDe(atual) ?? null;
+      if (versaoLocal === versaoServidor) return atual;
       if (!versaoLocal) {
         trocou = true;
-        return { ...f, meta: { ...(f.meta || {}), fotoId: String(id), arquivoAtualizadoEm: versaoServidor } };
+        return { ...atual, meta: { ...(atual.meta || {}), fotoId: String(id), arquivoAtualizadoEm: versaoServidor } };
       }
       // Foto que este aparelho acabou de anotar: a troca só vale quando a do servidor é mais nova.
-      if (Date.parse(versaoServidor) < Date.parse(versaoLocal)) return f;
+      if (Date.parse(versaoServidor) < Date.parse(versaoLocal)) return atual;
       const url = urlDeReservaDaFoto(pacienteId, id, versaoServidor);
-      if (!url) return f;
+      if (!url) return atual;
       trocou = true;
       return {
-        ...f,
+        ...atual,
         url,
         blob: null,
-        meta: { ...(f.meta || {}), fotoId: String(id), arquivoAtualizadoEm: versaoServidor },
+        meta: { ...(atual.meta || {}), fotoId: String(id), arquivoAtualizadoEm: versaoServidor },
       };
     });
   const idsLocais = new Set(ficam.map(extrairIdDaFoto).filter(Boolean).map(String));
@@ -75,7 +108,7 @@ export function mergeFotosPorId(locais, doServidor, {
     const url = urlDe(String(f.id));
     if (!url || urlsLocais.has(url)) continue;
     const categoria = categoriaDe ? categoriaDe(f) : null;
-    novas.push({
+    const novaBase = {
       url,
       blob: null,
       meta: {
@@ -86,7 +119,9 @@ export function mergeFotosPorId(locais, doServidor, {
         ...(f.arquivoAtualizadoEm ? { arquivoAtualizadoEm: f.arquivoAtualizadoEm } : {}),
         source: 'servidor',
       },
-    });
+    };
+    const ov = typeof overlayDe === 'function' ? overlayDe(String(f.id)) : null;
+    novas.push(ov ? aplicarOverlay(novaBase, ov) : novaBase);
   }
   if (!trocou && novas.length === 0 && ficam.length === lista.length) return locais;
   return [...ficam, ...novas];
