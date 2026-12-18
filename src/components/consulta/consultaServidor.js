@@ -599,9 +599,21 @@ export function consultaFechada(dto) {
 /** Opções do `handleStartAttendance` para entrar de novo numa consulta (atalho e "Voltar à consulta"). */
 export function opcoesParaEntrar(dto) {
   const itens = Array.isArray(dto?.itens) ? [...dto.itens].sort((a, b) => a.ordem - b.ordem) : [];
-  const lote = itens.map(linhaDoItemServidor);
-  const principal = itens.find((i) => i.agendaId && i.agendaId === dto?.agendaPrincipalId) ?? itens[0];
   const retorno = String(dto?.tipoProcedimentoCodigo || '').toLowerCase() === 'retorno';
+  const lote = itens.map((item) => {
+    const linha = linhaDoItemServidor(item);
+    if (
+      retorno &&
+      !linha.planejamentoItemId &&
+      !item?.agendaId &&
+      !dto?.agendaPrincipalId &&
+      dto?.procedimentoFeitoOrigemId
+    ) {
+      return { ...linha, isAvulso: true, tipoOrigem: 'historico' };
+    }
+    return linha;
+  });
+  const principal = itens.find((i) => i.agendaId && i.agendaId === dto?.agendaPrincipalId) ?? itens[0];
   return {
     agendaId: dto?.agendaPrincipalId ?? null,
     lote,
