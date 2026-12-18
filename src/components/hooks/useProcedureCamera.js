@@ -492,8 +492,17 @@ export function useProcedureCamera({ // camera do procedimento
           ...(old?.meta || {}),
           ...(entry.meta || {}),
           ...(nextAngulo ? { anguloFotoCodigo: nextAngulo } : {}),
-          annotated: nextIsAnnotated,
         };
+        if (entry.isAnnotated === false) {
+          delete mergedMeta.annotated;
+        } else if (entry.isAnnotated || old?.isAnnotated) {
+          mergedMeta.annotated = true;
+        }
+
+        const incluirMapaId =
+          'mapaId' in entry ||
+          (old != null && 'mapaId' in old) ||
+          nextMapaId != null;
 
         const nextList = [...prevList];
         nextList[targetIdx] = {
@@ -504,7 +513,7 @@ export function useProcedureCamera({ // camera do procedimento
           cleanBlob: entry.cleanBlob ?? old?.cleanBlob ?? entry.blob ?? old?.blob ?? null,
           cleanUrl: entry.cleanUrl ?? old?.cleanUrl ?? newUrl,
           pontos: nextPontos,
-          mapaId: nextMapaId,
+          ...(incluirMapaId ? { mapaId: nextMapaId } : {}),
           mapaOverlay: nextMapaOverlay,
           ...(nextAngulo ? { anguloFotoCodigo: nextAngulo } : {}),
           procedimentosMapeados: nextProcs,
