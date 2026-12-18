@@ -1046,4 +1046,63 @@ describe('Correção de Fotos e Mapas em Retornos de Planos', () => {
     expect(screen.queryByText('14:30')).not.toBeInTheDocument();
     expect(screen.queryByText(/OBSERVACAO_EXCLUSIVA_RETORNO_AVULSO/)).not.toBeInTheDocument();
   });
+
+  it('preserva múltiplas vistas do mesmo mapaId quando o ângulo vem em mapaOverlay.anguloFotoCodigo', () => {
+    const plano = {
+      id: 'plano-multi-vista',
+      itens: [
+        {
+          id: 'item-mv-1',
+          catalogoNome: 'Toxina Botulínica',
+          statusItem: 'realizado',
+          sessoes: [
+            {
+              id: 'ses-mv-1',
+              tipoProcedimentoCodigo: 'procedimento',
+              dataAgendamento: '2026-12-16',
+              statusCodigo: 'realizado',
+              atendimentoId: 'at-mv-1',
+              procedimentoFeitoId: 'pf-mv-1',
+            },
+          ],
+        },
+      ],
+    };
+
+    const fotosDoPlano = [
+      {
+        id: 'foto-av-perfil-dir',
+        atendimentoId: 'at-mv-1',
+        tipoFotoCodigo: 'AVALIACAO',
+        dataISO: '2026-12-16',
+        legenda: 'Perfil direito',
+        url: 'https://exemplo.com/perfil-dir.webp',
+        mapaOverlay: {
+          mapaId: 'mapa-mv-1',
+          tipoMapaCodigo: 'avaliacao',
+          anguloFotoCodigo: 'perfil_dir',
+          marcacoes: [{ id: 'm1', quantidade: null, vertices: [{ ordem: 1, posX: 50, posY: 50 }] }],
+        },
+      },
+      {
+        id: 'foto-av-frontal',
+        atendimentoId: 'at-mv-1',
+        tipoFotoCodigo: 'AVALIACAO',
+        dataISO: '2026-12-16',
+        legenda: 'Frontal',
+        url: 'https://exemplo.com/frontal.webp',
+        mapaOverlay: {
+          mapaId: 'mapa-mv-1',
+          tipoMapaCodigo: 'avaliacao',
+          anguloFotoCodigo: 'frontal',
+          marcacoes: [{ id: 'm2', quantidade: 1, vertices: [{ ordem: 1, posX: 15, posY: 15 }] }],
+        },
+      },
+    ];
+
+    render(<PlanoVisitasTimeline plano={plano} fotosDoPlano={fotosDoPlano} />);
+
+    // Ambas as vistas (perfil_dir e frontal) devem sobreviver à deduplicação por mapaId + ângulo
+    expect(screen.getByText(/^2 fotos$/i)).toBeInTheDocument();
+  });
 });

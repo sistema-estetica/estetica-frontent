@@ -324,7 +324,12 @@ function PlanoVisitaGaleria({
       fotosAvaliacao.forEach((f) => {
         const mapaId = f.mapaOverlay?.id || f.mapaOverlay?.mapaId || f.mapaId;
         if (mapaId) {
-          const angulo = f.anguloFotoCodigo || f.angulo || f.mapaOverlay?.anguloCodigo || 'frontal';
+          const angulo =
+            f.anguloFotoCodigo ||
+            f.angulo ||
+            f.mapaOverlay?.anguloFotoCodigo ||
+            f.mapaOverlay?.anguloCodigo ||
+            'frontal';
           porMapaAngulo.set(`${mapaId}_${angulo}`, f);
         } else {
           const key = String(f.id || f.fotoId || f.url);
@@ -1010,7 +1015,12 @@ export function PlanoVisitasTimeline({
 
     (fotosDoPlano || []).forEach((f) => {
       const mapaId = f.mapaOverlay?.id || f.mapaOverlay?.mapaId || f.mapaId;
-      const angulo = f.anguloFotoCodigo || f.angulo || f.mapaOverlay?.anguloCodigo || 'frontal';
+      const angulo =
+        f.anguloFotoCodigo ||
+        f.angulo ||
+        f.mapaOverlay?.anguloFotoCodigo ||
+        f.mapaOverlay?.anguloCodigo ||
+        'frontal';
       if (mapaId) {
         mapaSeen.set(`${mapaId}_${angulo}`, f);
       } else {

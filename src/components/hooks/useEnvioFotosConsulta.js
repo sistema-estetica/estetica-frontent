@@ -376,17 +376,38 @@ export function useEnvioFotosConsulta({
     };
     const faltam = fotosServidor.some((f) => (!noAparelho.has(String(f.id)) && !foraDasFaixas.has(String(f.id))
       && (ehAvaliacao(f) || donaDa(f) !== null)) || versaoMudou(f));
+    const avaliacoesSemOverlayLocal = fotosServidor.some((f) => {
+      if (!ehAvaliacao(f)) return false;
+      const fid = String(f.id);
+      const local = (aparelhoRef.current?.evaluationCapturedPhotos || []).find(
+        (lf) => String(lf?.meta?.fotoId || lf?.fotoId || lf?.id || '') === fid,
+      );
+      return Boolean(local) && !local.mapaOverlay && !(Array.isArray(local.pontos) && local.pontos.length > 0);
+    });
+    const precisaGaleria = faltam || avaliacoesSemOverlayLocal;
     (async () => {
       const urls = new Map();
       const legendas = new Map();
-      if (faltam) {
+      const overlaysPorFotoId = new Map();
+      if (precisaGaleria) {
         try {
           const r = await pacientesGaleriaApi.list(consultaPacienteId);
           const itens = Array.isArray(r) ? r : (r?.fotos || r?.itens || []);
           for (const item of itens) {
             if (!item?.id) continue;
-            if (item.url) urls.set(String(item.id), item.url);
-            legendas.set(String(item.id), item.legenda ?? null);
+            const itemId = String(item.id);
+            if (item.url) urls.set(itemId, item.url);
+            legendas.set(itemId, item.legenda ?? null);
+            const rawOverlay = item.mapaOverlay ?? item.mapa_overlay ?? null;
+            if (rawOverlay && typeof rawOverlay === 'object') {
+              const pontos = marcacoesApiToOverlayPontos(rawOverlay.marcacoes, rawOverlay.procedimentos);
+              overlaysPorFotoId.set(itemId, {
+                ...rawOverlay,
+                mapaId: rawOverlay.mapaId || rawOverlay.id || null,
+                anguloFotoCodigo: rawOverlay.anguloFotoCodigo || rawOverlay.anguloCodigo || null,
+                pontos,
+              });
+            }
           }
         } catch (err) {
           console.warn('[consulta] Falha ao buscar as URLs das fotos:', err?.message || err);
@@ -397,6 +418,7 @@ export function useEnvioFotosConsulta({
         if (ehFotoDaVistaDoMapa(f.tipoFotoCodigo, legendas.get(String(f.id)))) foraDasFaixas.add(String(f.id));
       }
       const urlDe = (id) => urls.get(id) ?? null;
+      const overlayDe = (id) => overlaysPorFotoId.get(id) ?? null;
       const daAba = (aba) => ({
         idsAnteriores: anteriores,
         urlDe,
@@ -409,6 +431,7 @@ export function useEnvioFotosConsulta({
       ap.setEvaluationCapturedPhotos((prev) => mergeFotosPorId(prev, fotosServidor, {
         idsAnteriores: anteriores,
         urlDe,
+        overlayDe,
         entra: ehAvaliacao,
         pacienteId: consultaPacienteId,
       }));
@@ -459,6 +482,9 @@ export function useEnvioFotosConsulta({
           if (!fid || !fotosGaleriaIds.has(String(fid))) return f;
           const overlay = mapaPorFotoId.get(String(fid));
           if (!overlay) {
+            // Protege foto local ainda não persistida no servidor contra wipe por SSE durante edição concorrente
+            const jaPersistidaNoServidor = Boolean(f.mapaId || f.mapaOverlay?.mapaId);
+            if (!jaPersistidaNoServidor) return f;
             if ((Array.isArray(f.pontos) && f.pontos.length > 0) || f.mapaOverlay || f.isAnnotated) {
               mudou = true;
               return {
@@ -468,11 +494,16 @@ export function useEnvioFotosConsulta({
                 pontos: [],
                 procedimentosMapeados: [],
                 isAnnotated: false,
+                meta: {
+                  ...(f.meta || {}),
+                  annotated: false,
+                },
               };
             }
             return f;
           }
           const pontos = marcacoesApiToOverlayPontos(overlay.marcacoes, overlay.procedimentos);
+          const anguloFotoCodigo = overlay.anguloFotoCodigo || overlay.anguloCodigo || f.anguloFotoCodigo || null;
           const mesmosPontos = JSON.stringify(f.pontos || []) === JSON.stringify(pontos || []);
           const mesmosProcs =
             JSON.stringify(f.mapaOverlay?.procedimentos || []) ===
@@ -480,6 +511,7 @@ export function useEnvioFotosConsulta({
 
           if (
             f.mapaOverlay?.mapaId === overlay.mapaId &&
+            (f.anguloFotoCodigo || null) === anguloFotoCodigo &&
             mesmosPontos &&
             mesmosProcs
           ) {
@@ -488,10 +520,17 @@ export function useEnvioFotosConsulta({
           mudou = true;
           return {
             ...f,
-            mapaOverlay: overlay,
+            ...(overlay.mapaId ? { mapaId: overlay.mapaId } : {}),
+            ...(anguloFotoCodigo ? { anguloFotoCodigo } : {}),
+            mapaOverlay: { ...overlay, pontos },
             pontos,
             procedimentosMapeados: overlay.procedimentos || f.procedimentosMapeados || [],
             isAnnotated: (pontos || []).length > 0,
+            meta: {
+              ...(f.meta || {}),
+              ...(anguloFotoCodigo ? { anguloFotoCodigo } : {}),
+              annotated: (pontos || []).length > 0,
+            },
           };
         });
         return mudou ? next : prev;

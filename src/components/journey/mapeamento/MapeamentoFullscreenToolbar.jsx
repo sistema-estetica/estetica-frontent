@@ -205,6 +205,7 @@ export function MapeamentoFullscreenToolbar({
   corLivre,
   onMudarCorLivre,
   getProcedimentoStats,
+  getProcedimentoStatsGlobal,
   countPontosVista = 0,
   onClose,
   configMarcacao,
@@ -694,9 +695,19 @@ export function MapeamentoFullscreenToolbar({
                 {procedimentos.map((proc, idx) => {
                   const isSelected = activeProcedimentoId === proc.id;
                   const stats = getProcedimentoStats ? getProcedimentoStats(proc.id) : { pontosCount: 0, doseTotal: 0 };
+                  const globalStats = typeof getProcedimentoStatsGlobal === 'function'
+                    ? getProcedimentoStatsGlobal(proc.id)
+                    : null;
+                  const mostrarTotalSessao = Boolean(
+                    globalStats &&
+                    ((Array.isArray(globalStats.vistasAfetadas) && globalStats.vistasAfetadas.length > 1) ||
+                      globalStats.pontosCount > stats.pontosCount),
+                  );
                   const cor = proc.corHex || corParaProcedimento(proc.id);
                   const isColorPickerOpen = colorPickerProcId === proc.id;
-                  const procUnidade = proc.unidadeMedida || unidadeMedida || 'un';
+                  const procUnidade = scope === 'procedure'
+                    ? (unidadeMedida || proc.unidadeMedida || 'un')
+                    : (proc.unidadeMedida || unidadeMedida || 'un');
 
                   return (
                     <div
@@ -795,6 +806,12 @@ export function MapeamentoFullscreenToolbar({
                               {stats.pontosCount} {stats.pontosCount === 1 ? 'pto' : 'ptos'}
                               {stats.doseTotal > 0 ? ` · ${stats.doseTotal} ${procUnidade}` : ''}
                             </p>
+                            {mostrarTotalSessao ? (
+                              <p className="text-[9px] text-slate-400 font-medium">
+                                Total sessão: {globalStats.pontosCount} {globalStats.pontosCount === 1 ? 'pto' : 'ptos'}
+                                {globalStats.doseTotal > 0 ? ` · ${globalStats.doseTotal} ${procUnidade}` : ''}
+                              </p>
+                            ) : null}
                             {scope === 'procedure' ? (() => {
                               const catKey = proc.catalogoProcedimentoSaudeId || proc.catalogoId || proc.id;
                               const st = statusTermoPorProcedimento(catKey, resolucao);

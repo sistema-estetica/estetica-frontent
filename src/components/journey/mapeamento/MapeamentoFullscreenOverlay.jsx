@@ -30,7 +30,7 @@ import { PontosResumoPanel } from './PontosResumoPanel.jsx';
 import { useMapeamentoFullscreenKeyboardShortcuts } from './useMapeamentoFullscreenKeyboardShortcuts.js';
 import { useMediaQuery } from '../../../hooks/useMediaQuery.js';
 import { useToast } from '../../../contexts/useToast.js';
-import { getVistaLabel } from '../../../constants/vistasMapeamento.js';
+import { getVistaLabel, VISTAS_MAPEAMENTO } from '../../../constants/vistasMapeamento.js';
 import {
   MAPEAMENTO_PALETA_CORES,
   corParaProcedimento,
@@ -190,6 +190,8 @@ export function MapeamentoFullscreenOverlay({
   resolucao = null,
   onIrParaTermosGate,
   contarPontosProcedimento,
+  vistasPreenchidas,
+  onSelectVista,
 }) {
   const toast = useToast();
   const [modo, setModo] = useState('ponto');
@@ -218,13 +220,22 @@ export function MapeamentoFullscreenOverlay({
 
   // Modo controlado (quando os handlers de pontos vêm de fora, ex: MapeamentoFacialPanel / ConsultaRetornoFlow)
   const isControlledMode = typeof propOnAddPonto === 'function';
+  const isEvaluationMultiFoto = !isControlledMode && scope === 'evaluation';
+
+  const sessionEpochRef = useRef(0);
+  const saveQueueRef = useRef(Promise.resolve());
+  const pendingSavesRef = useRef(0);
+  const [anguloOverrides, setAnguloOverrides] = useState({});
 
   // Resolução da foto ativa e URL
   const activeIndex = typeof editingIndex === 'number' && editingIndex >= 0 ? editingIndex : 0;
+  const activeIndexRef = useRef(activeIndex);
+  activeIndexRef.current = activeIndex;
   const activePhoto =
     propFoto ||
     (photos && photos[activeIndex]) ||
     (imageSrc ? { url: imageSrc, cleanUrl: imageSrc, displayUrl: imageSrc } : null);
+  const activePhotoKey = String(activePhoto?.fotoId || activePhoto?.id || activePhoto?.meta?.fotoId || `idx_${activeIndex}`);
   const resolvedDisplayUrl =
     activePhoto?.cleanUrl ||
     activePhoto?.url ||
@@ -234,6 +245,7 @@ export function MapeamentoFullscreenOverlay({
 
   const vistaAtual =
     propVistaAtual ||
+    (isEvaluationMultiFoto ? anguloOverrides[activePhotoKey] : null) ||
     resolveAnguloCanonico(activePhoto, null);
 
   // ── DEFESA 1 & 2: Autonomia de estado e isolamento por foto no carrossel ────
@@ -556,7 +568,10 @@ export function MapeamentoFullscreenOverlay({
   const [corLivre, setCorLivre] = useState(COR_PADRAO_AVALIACAO);
   const activeCor =
     activeProc?.corHex || (activeProc?.id ? corParaProcedimento(activeProc.id) : null) || corLivre;
-  const activeUnidade = activeProc?.unidadeMedida || unidadeMedida || 'un';
+  const activeUnidade =
+    scope === 'procedure'
+      ? (unidadeMedida || activeProc?.unidadeMedida || 'un')
+      : (activeProc?.unidadeMedida || unidadeMedida || 'un');
 
   const handleSelectProcedimento = (proc) => {
     setActiveProcedimentoId(proc.id);
@@ -881,271 +896,414 @@ export function MapeamentoFullscreenOverlay({
     [isControlledMode, scope, onRemoverProcedimento, getProcedimentoStatsGlobal, listaProcedimentos, executarRemocaoLocal]
   );
 
-  const getProcedimentoStats = getProcedimentoStatsGlobal;
+  const getProcedimentoStatsVista = useCallback(
+    (procId) => {
+      const targetId = String(procId || '').trim();
+      let pontosCount = 0;
+      let doseTotal = 0;
+      const colecao = Array.isArray(effectivePontosVista) ? effectivePontosVista : [];
+      const apenasUmProc = listaProcedimentos.length <= 1;
+      colecao.forEach((item) => {
+        if (Array.isArray(item.pontos)) {
+          const grupoCatId = String(item.catalogoProcedimentoSaudeId || item.catalogoId || '');
+          item.pontos.forEach((pt) => {
+            const ptId = String(pt.catalogoProcedimentoSaudeId || pt.catalogoId || pt.procedimentoId || grupoCatId || '').trim();
+            if (ptId === targetId || (!ptId && apenasUmProc)) {
+              pontosCount++;
+              doseTotal += Number(pt.quantidade || pt.dose || 0);
+            }
+          });
+        } else {
+          const ptId = String(item.catalogoProcedimentoSaudeId || item.catalogoId || item.procedimentoId || '').trim();
+          if (ptId === targetId || (!ptId && apenasUmProc)) {
+            pontosCount++;
+            doseTotal += Number(item.quantidade || item.dose || 0);
+          }
+        }
+      });
+      return { pontosCount, doseTotal: Number(doseTotal.toFixed(2)), vistasAfetadas: [] };
+    },
+    [effectivePontosVista, listaProcedimentos.length],
+  );
+
+  const getProcedimentoStats = isControlledMode ? getProcedimentoStatsVista : getProcedimentoStatsGlobal;
 
   // ── ESTADO DO MODAL DE DESTINO CLÍNICO (Plano vs Avulso) ───────────────────
   const [modalDestinoOpen, setModalDestinoOpen] = useState(false);
   const [modalDestinoModo, setModalDestinoModo] = useState('novo_plano'); // 'novo_plano' | 'novo_procedimento'
 
-  // ── SALVAMENTO CANÔNICO & AUTOSAVE (Defesa contra 404, SSE Real e Sincronização) ──
+  // Reset de sessão ao trocar de paciente sem F5 (invalida writes da fila em voo)
+  const prevPacienteEpochRef = useRef(pacienteId);
+  useEffect(() => {
+    if (prevPacienteEpochRef.current !== pacienteId) {
+      prevPacienteEpochRef.current = pacienteId;
+      sessionEpochRef.current += 1;
+      setInternalPontos([]);
+      setIsDirty(false);
+      setAnguloOverrides({});
+    }
+  }, [pacienteId]);
+
+  // ── SALVAMENTO CANÔNICO & AUTOSAVE (Fila sequencial, 1 mapa por foto e defesa contra 404/SSE) ──
   const executarSalvar = useCallback(
-    async ({ fecharApos = false, destino = 'plano', sincronizarPlano = false } = {}) => {
-      if (isSaving) return;
-      try {
+    ({ fecharApos = false, destino = 'plano', sincronizarPlano = false } = {}) => {
+      const epochAtStart = sessionEpochRef.current;
+      const targetIndex = activeIndex;
+      const photoSnapshot = activePhoto;
+      const pontosSnapshot = Array.isArray(internalPontos) ? [...internalPontos] : [];
+      const vistaSnapshot = vistaAtual;
+      const displayUrlSnapshot = resolvedDisplayUrl;
+      const procsSnapshot = Array.isArray(listaProcedimentos) ? [...listaProcedimentos] : [];
+      const allPhotosSnapshot = Array.isArray(photos) ? [...photos] : [];
+      const overridesSnapshot = { ...anguloOverrides };
+
+      const runTask = async () => {
+        if (epochAtStart !== sessionEpochRef.current) return;
+        pendingSavesRef.current += 1;
         setIsSaving(true);
-        if (typeof aguardarFotosPendentes === 'function') {
-          try {
-            await aguardarFotosPendentes();
-          } catch (eWait) {
-            console.warn('[MapeamentoFullscreenOverlay] Falha ao aguardar fotos:', eWait);
-          }
-        }
-
-        let resolvedFotoId =
-          activePhoto?.serverId ||
-          activePhoto?.fotoGaleriaId ||
-          activePhoto?.fotoId ||
-          activePhoto?.id ||
-          activePhoto?.meta?.fotoId ||
-          null;
-        if (!resolvedFotoId && typeof obterFotoId === 'function') {
-          resolvedFotoId = obterFotoId(activePhoto);
-        }
-        if (resolvedFotoId && !isRealUuid(resolvedFotoId)) {
-          resolvedFotoId = null;
-        }
-
-        // Se não há foto na galeria ainda (ex: modelo anatômico ou foto local) e há pontos, sobe a imagem limpa para a galeria:
-        if (!resolvedFotoId && internalPontos.length > 0 && isRealUuid(pacienteId) && isRealUuid(roleUserId)) {
-          try {
-            let sourceBlob = activePhoto?.cleanBlob || activePhoto?.blob || null;
-            const urlParaFetch = activePhoto?.cleanUrl || activePhoto?.url || resolvedDisplayUrl;
-            if (!sourceBlob && urlParaFetch) {
-              const resp = await fetch(urlParaFetch);
-              if (resp.ok) sourceBlob = await resp.blob();
+        try {
+          if (typeof aguardarFotosPendentes === 'function') {
+            try {
+              await aguardarFotosPendentes();
+            } catch (eWait) {
+              console.warn('[MapeamentoFullscreenOverlay] Falha ao aguardar fotos:', eWait);
             }
-            if (sourceBlob) {
-              const webpFile = await convertToWebP(sourceBlob, 0.85, 1920);
-              const isAvulsoUpload = destino === 'avulso';
-              const uploadedDto = await pacientesGaleriaApi.upload(pacienteId, webpFile, {
-                roleUserId,
-                tipoFotoCodigo: scope === 'procedure' ? 'MAPA' : 'AVALIACAO',
-                legenda: isAvulsoUpload ? '[avulso][avaliacao] Avaliação facial' : '[avaliacao] Avaliação facial',
-                atendimentoId: isRealUuid(atendimentoId) ? atendimentoId : null,
-              });
-              if (uploadedDto?.id && isRealUuid(uploadedDto.id)) {
-                resolvedFotoId = String(uploadedDto.id);
+          }
+          if (epochAtStart !== sessionEpochRef.current) return;
+
+          const salvarFotoUnica = async ({
+            fotoAlvo,
+            idxAlvo,
+            pontosAlvo,
+            vistaAlvo,
+            urlFallback,
+            procsAlvo,
+            atualizarProcsLocais = false,
+          }) => {
+            let resolvedFotoId =
+              fotoAlvo?.serverId ||
+              fotoAlvo?.fotoGaleriaId ||
+              fotoAlvo?.fotoId ||
+              fotoAlvo?.id ||
+              fotoAlvo?.meta?.fotoId ||
+              null;
+            if (!resolvedFotoId && typeof obterFotoId === 'function') {
+              resolvedFotoId = obterFotoId(fotoAlvo);
+            }
+            if (resolvedFotoId && !isRealUuid(resolvedFotoId)) {
+              resolvedFotoId = null;
+            }
+
+            if (!resolvedFotoId && pontosAlvo.length > 0 && isRealUuid(pacienteId) && isRealUuid(roleUserId)) {
+              try {
+                let sourceBlob = fotoAlvo?.cleanBlob || fotoAlvo?.blob || null;
+                const urlParaFetch = fotoAlvo?.cleanUrl || fotoAlvo?.url || urlFallback;
+                if (!sourceBlob && urlParaFetch) {
+                  const resp = await fetch(urlParaFetch);
+                  if (resp.ok) sourceBlob = await resp.blob();
+                }
+                if (sourceBlob) {
+                  const webpFile = await convertToWebP(sourceBlob, 0.85, 1920);
+                  const isAvulsoUpload = destino === 'avulso';
+                  const uploadedDto = await pacientesGaleriaApi.upload(pacienteId, webpFile, {
+                    roleUserId,
+                    tipoFotoCodigo: scope === 'procedure' ? 'MAPA' : 'AVALIACAO',
+                    legenda: isAvulsoUpload ? '[avulso][avaliacao] Avaliação facial' : '[avaliacao] Avaliação facial',
+                    atendimentoId: isRealUuid(atendimentoId) ? atendimentoId : null,
+                  });
+                  if (uploadedDto?.id && isRealUuid(uploadedDto.id)) {
+                    resolvedFotoId = String(uploadedDto.id);
+                  }
+                }
+              } catch (errUp) {
+                console.warn('[MapeamentoFullscreenOverlay] Falha ao subir foto base para galeria:', errUp);
               }
             }
-          } catch (errUp) {
-            console.warn('[MapeamentoFullscreenOverlay] Falha ao subir foto base para galeria:', errUp);
-          }
-        }
 
-        // DEFESA 5: Sincronização com o Plano Ativo apenas quando autorizado (somente procedimentos com >= 1 ponto)
-        const procedimentosComPontosNoMapa =
-          internalPontos.length > 0
-            ? listaProcedimentos.filter((p) => (getProcedimentoStatsGlobal(p.id)?.pontosCount || 0) > 0)
-            : [];
+            const catIdsNosPontos = new Set(
+              pontosAlvo
+                .map((pt) => String(pt?.catalogoProcedimentoSaudeId || pt?.catalogoId || pt?.procedimentoId || '').trim())
+                .filter(Boolean),
+            );
+            const procsComPontosFoto =
+              pontosAlvo.length > 0
+                ? procsAlvo.filter((p) => {
+                    const cid = String(p?.catalogoProcedimentoSaudeId || p?.catalogoId || p?.id || '').trim();
+                    return (cid && catIdsNosPontos.has(cid)) || (catIdsNosPontos.size === 0 && procsAlvo.length === 1);
+                  })
+                : [];
 
-        let itensCriadosPorCatalogo = {};
-        if (sincronizarPlano && destino === 'plano' && pacienteId && isRealUuid(pacienteId)) {
-          const catIdsParaGarantir = procedimentosComPontosNoMapa
-            .map((p) => p.catalogoProcedimentoSaudeId || p.catalogoId || p.id)
-            .filter(isRealUuid);
-          if (catIdsParaGarantir.length > 0) {
-            try {
-              itensCriadosPorCatalogo =
-                (await garantirProcedimentosNoPlano({
-                  pacienteId,
-                  catalogoProcedimentoSaudeIds: catIdsParaGarantir,
-                  roleUserId,
-                })) || {};
-            } catch (errGarantir) {
-              console.warn('[MapeamentoFullscreenOverlay] Falha ao garantir procedimentos no plano:', errGarantir);
+            let itensCriadosPorCatalogo = {};
+            if (sincronizarPlano && destino === 'plano' && pacienteId && isRealUuid(pacienteId)) {
+              const catIdsParaGarantir = procsComPontosFoto
+                .map((p) => p.catalogoProcedimentoSaudeId || p.catalogoId || p.id)
+                .filter(isRealUuid);
+              if (catIdsParaGarantir.length > 0) {
+                try {
+                  itensCriadosPorCatalogo =
+                    (await garantirProcedimentosNoPlano({
+                      pacienteId,
+                      catalogoProcedimentoSaudeIds: catIdsParaGarantir,
+                      roleUserId,
+                    })) || {};
+                } catch (errGarantir) {
+                  console.warn('[MapeamentoFullscreenOverlay] Falha ao garantir procedimentos no plano:', errGarantir);
+                }
+              }
             }
-          }
-        }
 
-        // DEFESA 6: Ângulo Anatômico Canônico de tb_angulo_foto (Zero 404)
-        const anguloCanonico = resolveAnguloCanonico(activePhoto, vistaAtual);
+            const anguloCanonico = resolveAnguloCanonico(fotoAlvo, vistaAlvo);
 
-        const listaProcedimentosEnriquecida = listaProcedimentos.map((proc) => {
-          const catId = String(proc.catalogoProcedimentoSaudeId || proc.catalogoId || proc.id || '').trim();
-          const resolvedPiId =
-            destino === 'plano'
-              ? (proc.planejamentoItemId || itensCriadosPorCatalogo[catId] || null)
-              : null;
-          return {
-            ...proc,
-            catalogoProcedimentoSaudeId: isRealUuid(catId) ? catId : proc.catalogoProcedimentoSaudeId,
-            planejamentoItemId: isRealUuid(resolvedPiId) ? resolvedPiId : null,
-          };
-        });
-        setProcedimentosLocais(listaProcedimentosEnriquecida);
-
-        const procedimentosPayload = listaProcedimentosEnriquecida
-          .filter(
-            (proc) =>
-              (getProcedimentoStatsGlobal(proc.id)?.pontosCount || 0) > 0 &&
-              (isRealUuid(proc.catalogoProcedimentoSaudeId || proc.id) || isRealUuid(proc.planejamentoItemId))
-          )
-          .map((proc, idx) => ({
-            catalogoProcedimentoSaudeId: isRealUuid(proc.catalogoProcedimentoSaudeId || proc.id)
-              ? proc.catalogoProcedimentoSaudeId || proc.id
-              : null,
-            catalogoNome: proc.nome,
-            ordem: idx + 1,
-            corHex: proc.corHex || corParaProcedimento(proc.id),
-            planejamentoItemId: isRealUuid(proc.planejamentoItemId) ? proc.planejamentoItemId : null,
-          }));
-
-        // Clamping estrito (0 a 100) para respeitar as validações @Min(0) @Max(100) do backend
-        const clampCoord = (n) => Math.max(0, Math.min(100, Number(Number(n ?? 0).toFixed(4))));
-
-        const marcacoesPayload = internalPontos.map((pt) => {
-          const ptCatId = isRealUuid(pt.catalogoProcedimentoSaudeId)
-            ? pt.catalogoProcedimentoSaudeId
-            : isRealUuid(pt.catalogoId)
-              ? pt.catalogoId
-              : null;
-
-          let procIndex = procedimentosPayload.findIndex(
-            (proc) =>
-              (ptCatId && (proc.catalogoProcedimentoSaudeId === ptCatId || proc.id === ptCatId)) ||
-              (pt.planejamentoItemId && proc.planejamentoItemId === pt.planejamentoItemId)
-          );
-          if (procIndex < 0 && procedimentosPayload.length === 1) {
-            procIndex = 0;
-          }
-
-          return {
-            anguloFotoCodigo: anguloCanonico,
-            tipoGeometria: pt.tipoGeometria || (pt.vertices?.length > 1 ? 'traco' : 'ponto'),
-            quantidade: normalizarDose(pt.quantidade),
-            tamanho: pt.tamanho != null ? Number(pt.tamanho) : 1,
-            procedimentoIndex: procIndex >= 0 ? procIndex : 0,
-            catalogoProcedimentoSaudeId: ptCatId,
-            corHex: pt.corHex || pt.cor || (ptCatId ? corParaProcedimento(ptCatId) : COR_PADRAO_AVALIACAO),
-            vertices: pt.vertices?.length
-              ? pt.vertices.map((v, i) => ({
-                ordem: i + 1,
-                posX: clampCoord(v.posX ?? v.x),
-                posY: clampCoord(v.posY ?? v.y),
-              }))
-              : [{
-                ordem: 1,
-                posX: clampCoord(pt.posX),
-                posY: clampCoord(pt.posY),
-              }],
-          };
-        });
-
-        const effectivePlanItemId =
-          destino === 'plano'
-            ? (procedimentosPayload.find((p) => isRealUuid(p.planejamentoItemId))?.planejamentoItemId ||
-              listaProcedimentosEnriquecida.find((p) => isRealUuid(p.planejamentoItemId))?.planejamentoItemId ||
-              null)
-            : null;
-        const effectivePlanId = destino === 'plano' ? (planoContexto?.id || itensCriadosPorCatalogo?.planoId || null) : null;
-
-        const resolvedTipoMapaCodigo = scope === 'procedure' ? 'procedimento' : scope === 'retorno' ? 'retorno' : 'avaliacao';
-
-        const mapaPayload = {
-          pacienteId: pacienteId || null,
-          tipoMapaCodigo: resolvedTipoMapaCodigo,
-          planejamentoId: effectivePlanId,
-          planejamentoItemId: effectivePlanItemId,
-          ...(effectivePlanItemId ? { origemTipo: 'planejamento', origemId: effectivePlanItemId } : {}),
-          fotoGaleriaIdPorVista: resolvedFotoId ? { [anguloCanonico]: resolvedFotoId } : {},
-          procedimentos: procedimentosPayload,
-          marcacoes: marcacoesPayload,
-          atendimentoId: isRealUuid(atendimentoId) ? atendimentoId : null,
-        };
-
-        let savedMapa = null;
-        // Evita HTTP 400 Bad Request (@NotEmpty marcacoes) quando não há pontos no mapa
-        if (internalPontos.length > 0) {
-          try {
-            savedMapa = await mapasApi.salvar(mapaPayload);
-          } catch (errSalvar) {
-            console.warn('[MapeamentoFullscreenOverlay] Erro ao salvar mapa:', errSalvar);
-          }
-        } else if (resolvedFotoId && typeof mapasApi.limparPorFotoGaleria === 'function') {
-          try {
-            await mapasApi.limparPorFotoGaleria(resolvedFotoId, {
-              tipoMapaCodigo: resolvedTipoMapaCodigo,
-              atendimentoId: isRealUuid(atendimentoId) ? atendimentoId : null,
+            const listaProcedimentosEnriquecida = procsAlvo.map((proc) => {
+              const catId = String(proc.catalogoProcedimentoSaudeId || proc.catalogoId || proc.id || '').trim();
+              const resolvedPiId =
+                destino === 'plano'
+                  ? (proc.planejamentoItemId || itensCriadosPorCatalogo[catId] || null)
+                  : null;
+              return {
+                ...proc,
+                catalogoProcedimentoSaudeId: isRealUuid(catId) ? catId : proc.catalogoProcedimentoSaudeId,
+                planejamentoItemId: isRealUuid(resolvedPiId) ? resolvedPiId : null,
+              };
             });
-            savedMapa = null;
-          } catch (errLimpar) {
-            console.warn('[MapeamentoFullscreenOverlay] Erro ao limpar mapa da foto:', errLimpar);
-          }
-        }
+            if (atualizarProcsLocais && epochAtStart === sessionEpochRef.current && activeIndexRef.current === idxAlvo) {
+              setProcedimentosLocais(listaProcedimentosEnriquecida);
+            }
 
-        const cleanBlob = activePhoto?.cleanBlob || activePhoto?.blob || null;
-        const cleanUrl = activePhoto?.cleanUrl || activePhoto?.url || resolvedDisplayUrl;
+            const procedimentosPayload = listaProcedimentosEnriquecida
+              .filter((proc) => {
+                const cid = String(proc.catalogoProcedimentoSaudeId || proc.catalogoId || proc.id || '').trim();
+                const temPonto = (cid && catIdsNosPontos.has(cid)) || (catIdsNosPontos.size === 0 && pontosAlvo.length > 0 && listaProcedimentosEnriquecida.length === 1);
+                return temPonto && (isRealUuid(proc.catalogoProcedimentoSaudeId || proc.id) || isRealUuid(proc.planejamentoItemId));
+              })
+              .map((proc, idx) => ({
+                catalogoProcedimentoSaudeId: isRealUuid(proc.catalogoProcedimentoSaudeId || proc.id)
+                  ? proc.catalogoProcedimentoSaudeId || proc.id
+                  : null,
+                catalogoNome: proc.nome,
+                ordem: idx + 1,
+                corHex: proc.corHex || corParaProcedimento(proc.id),
+                planejamentoItemId: isRealUuid(proc.planejamentoItemId) ? proc.planejamentoItemId : null,
+              }));
 
-        const saveCallback = onSalvarFotoAnotada || onAnnotatedCaptureSaved;
-        if (typeof saveCallback === 'function') {
-          saveCallback({
-            index: activeIndex,
-            newUrl: cleanUrl,
-            blob: cleanBlob,
-            cleanBlob,
-            cleanUrl,
-            procedimentosMapeados: listaProcedimentosEnriquecida,
-            pontos: internalPontos,
-            isAnnotated: internalPontos.length > 0,
-            mapaId: internalPontos.length > 0 ? (savedMapa?.id || null) : null,
-            planejamentoId: effectivePlanId,
-            planejamentoItemId: effectivePlanItemId,
-            destinoAvaliacao: destino,
-            isAvulso: destino === 'avulso',
-            fotoId: resolvedFotoId,
-            mapaOverlay: internalPontos.length > 0 ? {
-              mapaId: savedMapa?.id || null,
+            const clampCoord = (n) => Math.max(0, Math.min(100, Number(Number(n ?? 0).toFixed(4))));
+
+            const marcacoesPayload = pontosAlvo.map((pt) => {
+              const ptCatId = isRealUuid(pt.catalogoProcedimentoSaudeId)
+                ? pt.catalogoProcedimentoSaudeId
+                : isRealUuid(pt.catalogoId)
+                  ? pt.catalogoId
+                  : null;
+
+              let procIndex = procedimentosPayload.findIndex(
+                (proc) =>
+                  (ptCatId && (proc.catalogoProcedimentoSaudeId === ptCatId || proc.id === ptCatId)) ||
+                  (pt.planejamentoItemId && proc.planejamentoItemId === pt.planejamentoItemId),
+              );
+              if (procIndex < 0 && procedimentosPayload.length === 1) {
+                procIndex = 0;
+              }
+
+              return {
+                anguloFotoCodigo: anguloCanonico,
+                tipoGeometria: pt.tipoGeometria || (pt.vertices?.length > 1 ? 'traco' : 'ponto'),
+                quantidade: normalizarDose(pt.quantidade),
+                tamanho: pt.tamanho != null ? Number(pt.tamanho) : 1,
+                procedimentoIndex: procIndex >= 0 ? procIndex : 0,
+                catalogoProcedimentoSaudeId: ptCatId,
+                corHex: pt.corHex || pt.cor || (ptCatId ? corParaProcedimento(ptCatId) : COR_PADRAO_AVALIACAO),
+                vertices: pt.vertices?.length
+                  ? pt.vertices.map((v, i) => ({
+                      ordem: i + 1,
+                      posX: clampCoord(v.posX ?? v.x),
+                      posY: clampCoord(v.posY ?? v.y),
+                    }))
+                  : [{
+                      ordem: 1,
+                      posX: clampCoord(pt.posX),
+                      posY: clampCoord(pt.posY),
+                    }],
+              };
+            });
+
+            const effectivePlanItemId =
+              destino === 'plano'
+                ? (procedimentosPayload.find((p) => isRealUuid(p.planejamentoItemId))?.planejamentoItemId ||
+                  listaProcedimentosEnriquecida.find((p) => isRealUuid(p.planejamentoItemId))?.planejamentoItemId ||
+                  null)
+                : null;
+            const effectivePlanId = destino === 'plano' ? (planoContexto?.id || itensCriadosPorCatalogo?.planoId || null) : null;
+            const resolvedTipoMapaCodigo = scope === 'procedure' ? 'procedimento' : scope === 'retorno' ? 'retorno' : 'avaliacao';
+
+            const mapaPayload = {
+              pacienteId: pacienteId || null,
               tipoMapaCodigo: resolvedTipoMapaCodigo,
-              tipoMapaNome: resolvedTipoMapaCodigo === 'procedimento' ? 'Procedimento' : resolvedTipoMapaCodigo === 'retorno' ? 'Retorno' : 'Avaliação',
-              pontos: internalPontos,
-              marcacoes: internalPontos,
-              procedimentos: listaProcedimentosEnriquecida,
               planejamentoId: effectivePlanId,
               planejamentoItemId: effectivePlanItemId,
-            } : null,
-          });
-        }
+              ...(effectivePlanItemId ? { origemTipo: 'planejamento', origemId: effectivePlanItemId } : {}),
+              fotoGaleriaIdPorVista: resolvedFotoId ? { [anguloCanonico]: resolvedFotoId } : {},
+              procedimentos: procedimentosPayload,
+              marcacoes: marcacoesPayload,
+              atendimentoId: isRealUuid(atendimentoId) ? atendimentoId : null,
+            };
 
-        setIsDirty(false);
-        if (fecharApos) {
-          onClose?.();
+            let savedMapa = null;
+            if (pontosAlvo.length > 0) {
+              try {
+                // Defesa em profundidade: se destino='plano' em foto sem mapaId, pré-cria mapa próprio avulso antes de vincular ao plano
+                const fotoJaTemMapa = Boolean(fotoAlvo?.mapaId || fotoAlvo?.mapaOverlay?.mapaId);
+                if (isEvaluationMultiFoto && destino === 'plano' && effectivePlanItemId && resolvedFotoId && !fotoJaTemMapa) {
+                  await mapasApi.salvar({
+                    ...mapaPayload,
+                    planejamentoId: null,
+                    planejamentoItemId: null,
+                    origemTipo: undefined,
+                    origemId: undefined,
+                    procedimentos: procedimentosPayload.map((p) => ({ ...p, planejamentoItemId: null })),
+                  });
+                }
+                savedMapa = await mapasApi.salvar(mapaPayload);
+              } catch (errSalvar) {
+                console.warn('[MapeamentoFullscreenOverlay] Erro ao salvar mapa:', errSalvar);
+              }
+            } else if (resolvedFotoId && typeof mapasApi.limparPorFotoGaleria === 'function') {
+              try {
+                await mapasApi.limparPorFotoGaleria(resolvedFotoId, {
+                  tipoMapaCodigo: resolvedTipoMapaCodigo,
+                  atendimentoId: isRealUuid(atendimentoId) ? atendimentoId : null,
+                });
+                savedMapa = null;
+              } catch (errLimpar) {
+                console.warn('[MapeamentoFullscreenOverlay] Erro ao limpar mapa da foto:', errLimpar);
+              }
+            }
+
+            if (epochAtStart !== sessionEpochRef.current) return;
+
+            const cleanBlob = fotoAlvo?.cleanBlob || fotoAlvo?.blob || null;
+            const cleanUrl = fotoAlvo?.cleanUrl || fotoAlvo?.url || urlFallback;
+            const saveCallback = onSalvarFotoAnotada || onAnnotatedCaptureSaved;
+            if (typeof saveCallback === 'function') {
+              saveCallback({
+                index: idxAlvo,
+                newUrl: cleanUrl,
+                blob: cleanBlob,
+                cleanBlob,
+                cleanUrl,
+                anguloFotoCodigo: anguloCanonico,
+                procedimentosMapeados: pontosAlvo.length > 0 ? listaProcedimentosEnriquecida : [],
+                pontos: pontosAlvo,
+                isAnnotated: pontosAlvo.length > 0,
+                mapaId: pontosAlvo.length > 0 ? (savedMapa?.id || null) : null,
+                planejamentoId: effectivePlanId,
+                planejamentoItemId: effectivePlanItemId,
+                destinoAvaliacao: destino,
+                isAvulso: destino === 'avulso',
+                fotoId: resolvedFotoId,
+                mapaOverlay: pontosAlvo.length > 0 ? {
+                  mapaId: savedMapa?.id || null,
+                  anguloFotoCodigo: anguloCanonico,
+                  tipoMapaCodigo: resolvedTipoMapaCodigo,
+                  tipoMapaNome: resolvedTipoMapaCodigo === 'procedimento' ? 'Procedimento' : resolvedTipoMapaCodigo === 'retorno' ? 'Retorno' : 'Avaliação',
+                  pontos: pontosAlvo,
+                  marcacoes: pontosAlvo,
+                  procedimentos: listaProcedimentosEnriquecida,
+                  planejamentoId: effectivePlanId,
+                  planejamentoItemId: effectivePlanItemId,
+                } : null,
+              });
+            }
+          };
+
+          if (isEvaluationMultiFoto && fecharApos && allPhotosSnapshot.length > 1) {
+            for (let idx = 0; idx < allPhotosSnapshot.length; idx++) {
+              if (epochAtStart !== sessionEpochRef.current) return;
+              const ph = allPhotosSnapshot[idx];
+              const isAtual = idx === targetIndex;
+              const pts = isAtual
+                ? pontosSnapshot
+                : (ph?.mapaOverlay?.pontos || ph?.pontos || []);
+              if (!isAtual && pts.length === 0) continue;
+              const phKey = String(ph?.fotoId || ph?.id || ph?.meta?.fotoId || `idx_${idx}`);
+              const vistaPh = isAtual
+                ? vistaSnapshot
+                : (overridesSnapshot[phKey] || resolveAnguloCanonico(ph, null));
+              const procsUniao = deduplicarProcedimentosPorCatalogo(
+                normalizarListaProcedimentos(
+                  [
+                    ...(ph?.mapaOverlay?.procedimentos || ph?.procedimentosMapeados || []),
+                    ...procsSnapshot,
+                    ...(procedimentosDoPlano || []),
+                  ],
+                  catalogoMap,
+                ),
+              );
+              await salvarFotoUnica({
+                fotoAlvo: ph,
+                idxAlvo: idx,
+                pontosAlvo: pts,
+                vistaAlvo: vistaPh,
+                urlFallback: isAtual ? displayUrlSnapshot : (ph?.cleanUrl || ph?.url || null),
+                procsAlvo: procsUniao.length > 0 ? procsUniao : procsSnapshot,
+                atualizarProcsLocais: isAtual,
+              });
+            }
+          } else {
+            await salvarFotoUnica({
+              fotoAlvo: photoSnapshot,
+              idxAlvo: targetIndex,
+              pontosAlvo: pontosSnapshot,
+              vistaAlvo: vistaSnapshot,
+              urlFallback: displayUrlSnapshot,
+              procsAlvo: procsSnapshot,
+              atualizarProcsLocais: true,
+            });
+          }
+
+          if (epochAtStart !== sessionEpochRef.current) return;
+          if (activeIndexRef.current === targetIndex) {
+            setIsDirty(false);
+          }
+          if (fecharApos) {
+            onClose?.();
+          }
+        } catch (err) {
+          console.error('[MapeamentoFullscreenOverlay] Erro ao persistir anotações:', err);
+        } finally {
+          pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
+          if (pendingSavesRef.current === 0) {
+            setIsSaving(false);
+          }
         }
-      } catch (err) {
-        console.error('[MapeamentoFullscreenOverlay] Erro ao persistir anotações:', err);
-      } finally {
-        setIsSaving(false);
-      }
+      };
+
+      const nextPromise = saveQueueRef.current.catch(() => {}).then(runTask);
+      saveQueueRef.current = nextPromise;
+      return nextPromise;
     },
     [
-      isSaving,
-      aguardarFotosPendentes,
-      activePhoto,
-      obterFotoId,
       activeIndex,
-      pacienteId,
-      listaProcedimentos,
-      getProcedimentoStatsGlobal,
-      roleUserId,
-      vistaAtual,
+      activePhoto,
       internalPontos,
-      planoContexto,
-      scope,
+      vistaAtual,
       resolvedDisplayUrl,
+      listaProcedimentos,
+      photos,
+      anguloOverrides,
+      aguardarFotosPendentes,
+      obterFotoId,
+      pacienteId,
+      roleUserId,
+      scope,
+      atendimentoId,
+      planoContexto,
       onSalvarFotoAnotada,
       onAnnotatedCaptureSaved,
+      isEvaluationMultiFoto,
+      procedimentosDoPlano,
+      catalogoMap,
       onClose,
-      atendimentoId,
-    ]
+    ],
   );
 
   // Iniciação do fluxo de salvamento com guarda do Destino Clínico
@@ -1160,19 +1318,33 @@ export function MapeamentoFullscreenOverlay({
         executarSalvar({ fecharApos: true });
         return;
       }
-      if (internalPontos.length === 0) {
+      const totalPontosSessao = (photos || []).reduce((acc, ph, idx) => {
+        const pts = idx === activeIndex ? internalPontos : (ph?.mapaOverlay?.pontos || ph?.pontos || []);
+        return acc + (Array.isArray(pts) ? pts.length : 0);
+      }, (photos && photos.length > 0) ? 0 : internalPontos.length);
+
+      if (totalPontosSessao === 0) {
         executarSalvar({ fecharApos: true, destino: 'avulso', sincronizarPlano: false });
         return;
       }
 
-      // Verifica se há procedimentos mapeados que ainda não estão vinculados ao plano ativo
       const planoIdsSet = new Set(
         (procedimentosDoPlano || [])
           .map((p) => String(p.catalogoProcedimentoSaudeId || p.id).trim())
-          .filter(Boolean)
+          .filter(Boolean),
       );
 
-      const procsPendentes = listaProcedimentos.filter((p) => {
+      const procsTodasFotos = deduplicarProcedimentosPorCatalogo(
+        normalizarListaProcedimentos(
+          [
+            ...listaProcedimentos,
+            ...(photos || []).flatMap((ph) => ph?.mapaOverlay?.procedimentos || ph?.procedimentosMapeados || []),
+          ],
+          catalogoMap,
+        ),
+      );
+
+      const procsPendentes = procsTodasFotos.filter((p) => {
         const id = String(p.catalogoProcedimentoSaudeId || p.catalogoId || p.id || '').trim();
         return id && !planoIdsSet.has(id);
       });
@@ -1183,11 +1355,10 @@ export function MapeamentoFullscreenOverlay({
         setModalDestinoModo(temPlano ? 'novo_procedimento' : 'novo_plano');
         setModalDestinoOpen(true);
       } else {
-        // Todos os procedimentos já pertencem ao plano ativo
         executarSalvar({ fecharApos: true, destino: 'plano', sincronizarPlano: true });
       }
     },
-    [isControlledMode, scope, internalPontos.length, procedimentosDoPlano, listaProcedimentos, planoContexto?.id, executarSalvar]
+    [isControlledMode, scope, photos, activeIndex, internalPontos, procedimentosDoPlano, listaProcedimentos, catalogoMap, planoContexto?.id, executarSalvar],
   );
 
   // Autosave 700ms debounced — NUNCA toca no plano de tratamento em segundo plano
@@ -1259,6 +1430,7 @@ export function MapeamentoFullscreenOverlay({
         corLivre={corLivre}
         onMudarCorLivre={setCorLivre}
         getProcedimentoStats={getProcedimentoStats}
+        getProcedimentoStatsGlobal={isControlledMode ? getProcedimentoStatsGlobal : undefined}
         countPontosVista={countPontosTotal}
         onClose={onClose}
         configMarcacao={configMarcacao}
@@ -1317,11 +1489,52 @@ export function MapeamentoFullscreenOverlay({
         ) : null}
 
         {/* Barra Superior Discreta Flutuante */}
-        <div className="absolute top-3.5 left-4 right-4 z-40 pointer-events-none flex items-center justify-between">
-          <div className="pointer-events-auto flex items-center gap-2 rounded-xl bg-white/95 px-3 py-1.5 backdrop-blur-xl border border-slate-200/90 shadow-md text-slate-800">
-            <span className="text-xs font-bold text-slate-800">
-              {vistaAtual ? getVistaLabel(vistaAtual) : (scope === 'procedure' ? 'Mapeamento Procedimento' : 'Avaliação Facial')}
-            </span>
+        <div className="absolute top-3.5 left-14 md:left-4 right-4 z-40 pointer-events-none flex items-center justify-between gap-2">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-xl bg-white/95 px-3 py-1.5 backdrop-blur-xl border border-slate-200/90 shadow-md text-slate-800 max-w-[70%] overflow-x-auto">
+            {isEvaluationMultiFoto ? (
+              <select
+                aria-label="Selecionar vista da foto"
+                value={vistaAtual || 'frontal'}
+                onChange={(e) => {
+                  const novaVista = e.target.value;
+                  setAnguloOverrides((prev) => ({ ...prev, [activePhotoKey]: novaVista }));
+                  if (internalPontos.length > 0) setIsDirty(true);
+                }}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-bold text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-500"
+              >
+                {VISTAS_MAPEAMENTO.map((v) => (
+                  <option key={v.codigo} value={v.codigo}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            ) : isControlledMode && Array.isArray(vistasPreenchidas) && vistasPreenchidas.length > 1 && typeof onSelectVista === 'function' ? (
+              <div className="flex items-center gap-1" role="tablist" aria-label="Vistas do mapa">
+                {vistasPreenchidas.map((cod) => {
+                  const ativa = cod === vistaAtual;
+                  return (
+                    <button
+                      key={cod}
+                      type="button"
+                      role="tab"
+                      aria-selected={ativa}
+                      onClick={() => onSelectVista(cod)}
+                      className={`rounded-lg px-2 py-0.5 text-xs font-bold transition-colors cursor-pointer ${
+                        ativa
+                          ? 'bg-teal-600 text-white shadow-2xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {getVistaLabel(cod)}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <span className="text-xs font-bold text-slate-800">
+                {vistaAtual ? getVistaLabel(vistaAtual) : (scope === 'procedure' ? 'Mapeamento Procedimento' : 'Avaliação Facial')}
+              </span>
+            )}
             {photos.length > 1 && (
               <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
                 Foto {activeIndex + 1} de {photos.length}
@@ -1448,7 +1661,7 @@ export function MapeamentoFullscreenOverlay({
                 onClick={() => {
                   if (idx === activeIndex) return;
                   if (isDirty) {
-                    executarSalvar({ fecharApos: false });
+                    executarSalvar({ fecharApos: false, destino: 'avulso', sincronizarPlano: false });
                   }
                   if (typeof onSelectCapturedPhoto === 'function') onSelectCapturedPhoto(idx);
                   if (typeof setEditingIndex === 'function') setEditingIndex(idx);

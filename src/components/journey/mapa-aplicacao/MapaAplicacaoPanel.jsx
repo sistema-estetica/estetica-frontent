@@ -281,11 +281,18 @@ export function MapaAplicacaoPanel({
 
   const presets = useMemo(() => getPresetsForUnidade(unidadeMedida), [unidadeMedida]);
 
-  const handleUnidadeMedidaChange = useCallback((unit) => {
-    const u = normalizeUnidadeMedida(unit);
-    setUnidadeMedida(u);
-    setPasso(getPassoFallback(u, undefined));
-  }, []);
+  const handleUnidadeMedidaChange = useCallback(
+    (unit) => {
+      const u = normalizeUnidadeMedida(unit);
+      setUnidadeMedida(u);
+      setPasso(getPassoFallback(u, undefined));
+      const targetCatId = procedimentoArmado?.id || catalogoId;
+      if (targetCatId) {
+        mapaState?.setUnidadeMedidaCatalogo?.(targetCatId, u);
+      }
+    },
+    [procedimentoArmado?.id, catalogoId, mapaState],
+  );
 
   const vistasPreenchidas = mapaState.getVistasPreenchidas();
   const vistaAtual = mapaState.vistaAtual;
@@ -368,6 +375,12 @@ export function MapaAplicacaoPanel({
       setPasso(1);
       return;
     }
+    const unidadeManual = mapaState?.getUnidadeMedidaCatalogo?.(targetCatId);
+    if (unidadeManual) {
+      setUnidadeMedida(unidadeManual);
+      setPasso(getPassoFallback(unidadeManual, undefined));
+      return;
+    }
     let cancelled = false;
     catalogosApi
       .get(targetCatId)
@@ -386,7 +399,7 @@ export function MapaAplicacaoPanel({
     return () => {
       cancelled = true;
     };
-  }, [catalogoId, procedimentoArmado?.id]);
+  }, [catalogoId, procedimentoArmado?.id, mapaState]);
 
   useEffect(() => {
     if (!pendingCapture?.blob || !pendingCapture?.vista) return;
@@ -784,6 +797,8 @@ export function MapaAplicacaoPanel({
         scope="procedure"
         pacienteId={pacienteId}
         vistaAtual={vistaAtual}
+        vistasPreenchidas={vistasPreenchidas.length ? vistasPreenchidas : [vistaAtual]}
+        onSelectVista={mapaState.setVistaAtual}
         foto={fotoAtual}
         procedimentoArmado={procedimentoArmado}
         hideProcedimentoPicker={false}

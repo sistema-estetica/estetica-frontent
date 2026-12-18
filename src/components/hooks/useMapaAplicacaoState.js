@@ -97,6 +97,7 @@ export function useMapaAplicacaoState() {
   const [fotosPorVista, setFotosPorVista] = useState({});
   const [pontosPorVista, setPontosPorVista] = useState({});
   const [fotoGaleriaIdPorVista, setFotoGaleriaIdPorVista] = useState({});
+  const [unidadeMedidaPorCatalogo, setUnidadeMedidaPorCatalogo] = useState({});
   const [dirtyVistas, setDirtyVistas] = useState(() => new Set());
   /** PF ids já hidratados com conteúdo real nesta sessão (sobrevive unmount do panel). */
   const hydratedProcedimentoFeitoIdsRef = useRef(new Set());
@@ -645,11 +646,27 @@ export function useMapaAplicacaoState() {
     [fotosPorVista, pontosPorVista, fotoGaleriaIdPorVista, dirtyVistas],
   );
 
+  const setUnidadeMedidaCatalogo = useCallback((catId, unit) => {
+    const k = String(catId || '').trim();
+    if (!k || !unit) return;
+    setUnidadeMedidaPorCatalogo((prev) => (prev[k] === unit ? prev : { ...prev, [k]: unit }));
+  }, []);
+
+  const getUnidadeMedidaCatalogo = useCallback(
+    (catId) => {
+      const k = String(catId || '').trim();
+      if (!k) return null;
+      return unidadeMedidaPorCatalogo[k] || null;
+    },
+    [unidadeMedidaPorCatalogo],
+  );
+
   const resetMapa = useCallback(() => {
     setVistaAtual(VISTA_MAPA_APLICACAO_PADRAO);
     setFotosPorVista({});
     setPontosPorVista({});
     setFotoGaleriaIdPorVista({});
+    setUnidadeMedidaPorCatalogo({});
     setDirtyVistas(new Set());
     hydratedProcedimentoFeitoIdsRef.current = new Set();
   }, []);
@@ -671,6 +688,9 @@ export function useMapaAplicacaoState() {
     fotosPorVista,
     pontosPorVista,
     fotoGaleriaIdPorVista,
+    unidadeMedidaPorCatalogo,
+    setUnidadeMedidaCatalogo,
+    getUnidadeMedidaCatalogo,
     setFotoVista,
     removerFotoVista,
     getFotoVista,

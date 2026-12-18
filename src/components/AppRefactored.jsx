@@ -21,6 +21,8 @@ import {
   useMapaAplicacaoState,
 } from './hooks';
 import { persistirMapaAplicacao } from '../utils/persistirMapaAplicacao.js';
+import { normalizePacienteGaleriaResponse } from '../utils/pacienteGaleria.js';
+import { marcacoesApiToOverlayPontos } from './journey/mapeamento/mapaMarcacoesOverlayUtils.js';
 import { ehRetornoItemAvulso, resolverPlanejamentoItemIdRetorno } from '../utils/retornoAvulso.js';
 import { usePatientsKpi } from './hooks/usePatientsKpi.js';
 import { useContextoOrgMe } from './hooks/useContextoOrgMe.js';
@@ -1919,24 +1921,37 @@ function AppRefactoredInner({ onCanalAvisos }) {
     planejamentoItemId,
     fotoId,
     isAvulso,
+    anguloFotoCodigo,
+    mapaOverlay: incomingMapaOverlay,
   }) => {
     if (destinoAvaliacao) {
       journeyState.setDestinoAvaliacao(destinoAvaliacao);
     }
     const targetIdx = Number.isInteger(index) && index >= 0 ? index : 0;
-    const prevPh = (cameraState.evaluationCapturedPhotos || [])[targetIdx] || {};
+    const prevList = Array.isArray(cameraState.evaluationCapturedPhotos) ? cameraState.evaluationCapturedPhotos : [];
+    const prevPh = prevList[targetIdx] || {};
     const resolvedCleanBlob = cleanBlob || prevPh?.cleanBlob || prevPh?.blob || blob || null;
     const resolvedCleanUrl = cleanUrl || prevPh?.cleanUrl || prevPh?.url || newUrl || null;
-    const resolvedMapaId = mapaId || prevPh?.mapaId || null;
+    const isLimpezaExplicita = incomingMapaOverlay === null || isAnnotated === false;
+    const resolvedMapaId = isLimpezaExplicita ? null : (mapaId || prevPh?.mapaId || null);
+    const resolvedAngulo =
+      anguloFotoCodigo ||
+      incomingMapaOverlay?.anguloFotoCodigo ||
+      prevPh?.anguloFotoCodigo ||
+      prevPh?.meta?.anguloFotoCodigo ||
+      'frontal';
     const resolvedPlanId =
-      destinoAvaliacao === 'avulso'
+      destinoAvaliacao === 'avulso' || isLimpezaExplicita
         ? null
         : (planejamentoId ||
           prevPh?.planejamentoId ||
           journeyState.journeyPlanejamentoCtx?.id ||
           journeyState.journeyPlanejamentoCtx?.planejamentoId ||
           null);
-    const resolvedPlanItemId = destinoAvaliacao === 'avulso' ? null : (planejamentoItemId || prevPh?.planejamentoItemId || null);
+    const resolvedPlanItemId =
+      destinoAvaliacao === 'avulso' || isLimpezaExplicita
+        ? null
+        : (planejamentoItemId || prevPh?.planejamentoItemId || null);
 
     if (resolvedMapaId) {
       ultimoMapaAvaliacaoRef.current = {
@@ -1945,6 +1960,24 @@ function AppRefactoredInner({ onCanalAvisos }) {
         planejamentoItemId: resolvedPlanItemId,
       };
     }
+
+    const resolvedPontos = isLimpezaExplicita ? [] : (Array.isArray(pontos) ? pontos : (prevPh?.pontos || []));
+    const resolvedProcsFoto = isLimpezaExplicita
+      ? []
+      : (Array.isArray(procedimentosMapeados) ? procedimentosMapeados : (prevPh?.procedimentosMapeados || []));
+    const resolvedOverlay = isLimpezaExplicita
+      ? null
+      : {
+          ...(incomingMapaOverlay || {}),
+          mapaId: resolvedMapaId,
+          anguloFotoCodigo: resolvedAngulo,
+          tipoMapaCodigo: incomingMapaOverlay?.tipoMapaCodigo || 'avaliacao',
+          pontos: resolvedPontos,
+          marcacoes: resolvedPontos,
+          procedimentos: resolvedProcsFoto,
+          planejamentoId: resolvedPlanId,
+          planejamentoItemId: resolvedPlanItemId,
+        };
 
     cameraState.replaceEvaluationCapturedPhotoAt(targetIdx, {
       ...prevPh,
@@ -1955,17 +1988,16 @@ function AppRefactoredInner({ onCanalAvisos }) {
       fotoId: fotoId || prevPh?.fotoId || prevPh?.meta?.fotoId || null,
       isAvulso: Boolean(isAvulso ?? (destinoAvaliacao === 'avulso')),
       destinoAvaliacao: destinoAvaliacao || prevPh?.destinoAvaliacao || null,
-      meta: { ...(prevPh?.meta || {}), ...(fotoId ? { fotoId } : {}) },
-      pontos: pontos || prevPh?.pontos || [],
-      mapaOverlay: {
-        pontos: pontos || prevPh?.pontos || [],
-        marcacoes: pontos || prevPh?.pontos || [],
-        procedimentos: procedimentosMapeados || prevPh?.procedimentosMapeados || [],
-        planejamentoId: resolvedPlanId,
-        planejamentoItemId: resolvedPlanItemId,
+      anguloFotoCodigo: resolvedAngulo,
+      meta: {
+        ...(prevPh?.meta || {}),
+        ...(fotoId ? { fotoId } : {}),
+        anguloFotoCodigo: resolvedAngulo,
       },
-      procedimentosMapeados: procedimentosMapeados || prevPh?.procedimentosMapeados || [],
-      isAnnotated: isAnnotated ?? true,
+      pontos: resolvedPontos,
+      mapaOverlay: resolvedOverlay,
+      procedimentosMapeados: resolvedProcsFoto,
+      isAnnotated: isLimpezaExplicita ? false : (isAnnotated ?? resolvedPontos.length > 0),
       mapaId: resolvedMapaId,
       planejamentoId: resolvedPlanId,
       planejamentoItemId: resolvedPlanItemId,
@@ -1974,19 +2006,34 @@ function AppRefactoredInner({ onCanalAvisos }) {
     cameraState.setAnamnesePhotoBlob(resolvedCleanBlob);
     journeyState.setImageSrc(resolvedCleanUrl);
     journeyState.setPaths([]);
-    if (Array.isArray(procedimentosMapeados) && procedimentosMapeados.length > 0) {
-      const procsValidos = procedimentosMapeados
-        .filter((p) => isRealUuid(p.catalogoProcedimentoSaudeId || p.catalogoId || p.nomeProcedimentoCatalogoId))
-        .map((p) => ({
-          ...p,
-          catalogoProcedimentoSaudeId: p.catalogoProcedimentoSaudeId || p.catalogoId || p.nomeProcedimentoCatalogoId || null,
-        }));
+
+    // Consolida procedimentosAvaliados pela união de todas as fotos anotadas da sessão
+    const uniaoProcsMap = new Map();
+    prevList.forEach((ph, idx) => {
+      const lista = idx === targetIdx ? resolvedProcsFoto : (ph?.mapaOverlay?.procedimentos || ph?.procedimentosMapeados || []);
+      (Array.isArray(lista) ? lista : []).forEach((p) => {
+        const cid = String(p?.catalogoProcedimentoSaudeId || p?.catalogoId || p?.nomeProcedimentoCatalogoId || '').trim();
+        if (cid && isRealUuid(cid) && !uniaoProcsMap.has(cid)) {
+          uniaoProcsMap.set(cid, { ...p, catalogoProcedimentoSaudeId: cid });
+        }
+      });
+    });
+    if (uniaoProcsMap.size === 0 && Array.isArray(resolvedProcsFoto)) {
+      resolvedProcsFoto.forEach((p) => {
+        const cid = String(p?.catalogoProcedimentoSaudeId || p?.catalogoId || p?.nomeProcedimentoCatalogoId || '').trim();
+        if (cid && isRealUuid(cid) && !uniaoProcsMap.has(cid)) {
+          uniaoProcsMap.set(cid, { ...p, catalogoProcedimentoSaudeId: cid });
+        }
+      });
+    }
+    const procsValidos = Array.from(uniaoProcsMap.values());
+    if (procsValidos.length > 0 || isLimpezaExplicita) {
       journeyState.setProcedimentosAvaliados(procsValidos);
 
-      if (destinoAvaliacao === 'plano' || resolvedPlanId) {
+      if (procsValidos.length > 0 && (destinoAvaliacao === 'plano' || resolvedPlanId)) {
         const itemMap = {};
         const itensEnriquecidos = [];
-        procedimentosMapeados.forEach((p) => {
+        procsValidos.forEach((p) => {
           const cid = String(p.catalogoProcedimentoSaudeId || p.catalogoId || p.nomeProcedimentoCatalogoId || '').trim();
           const piId = p.planejamentoItemId ? String(p.planejamentoItemId).trim() : null;
           if (cid && piId) {
@@ -2253,27 +2300,38 @@ function AppRefactoredInner({ onCanalAvisos }) {
         .list(pid)
         .then((resp) => {
           if (cancel) return;
-          const itens = Array.isArray(resp) ? resp : resp?.itens || resp?.fotos || [];
+          const itens = normalizePacienteGaleriaResponse(resp);
           const currentAtendId = consultaServidor.atual?.id || atendimentoIdConsultaRef.current;
 
           const filtradas = itens
             .filter((f) => ehFotoReferenciaAvaliacao(f, currentAtendId))
-            .map((f) => ({
-              ...f,
-              id: f.id || f.fotoId,
-              fotoId: f.fotoId || f.id,
-              url: f.url,
-              cleanUrl: f.cleanUrl || f.url,
-              pontos: f.pontos || f.mapaOverlay?.pontos || [],
-              mapaOverlay: f.mapaOverlay || (f.pontos ? { pontos: f.pontos } : null),
-            }));
+            .map((f) => {
+              const overlay = f.mapaOverlay || null;
+              const pontosNorm = overlay?.marcacoes?.length
+                ? marcacoesApiToOverlayPontos(overlay.marcacoes, overlay.procedimentos)
+                : (f.pontos || overlay?.pontos || []);
+              return {
+                ...f,
+                id: f.serverId || f.id || f.fotoId,
+                fotoId: f.fotoId || f.serverId || f.id,
+                url: f.url,
+                cleanUrl: f.cleanUrl || f.url,
+                pontos: pontosNorm,
+                mapaOverlay: overlay
+                  ? { ...overlay, pontos: pontosNorm }
+                  : (pontosNorm.length ? { pontos: pontosNorm } : null),
+              };
+            });
 
-          // Deduplicação inteligente de fotos de avaliação por mapaId_angulo ou url/id
+          // Deduplicação por fotoId (fallback mapaId_angulo) preservando múltiplas fotos de avaliação
           const deduplicadasMap = new Map();
           for (const f of filtradas) {
+            const fid = f.fotoId || f.id;
             const mapaId = f.mapaOverlay?.mapaId || f.mapaOverlay?.id || f.mapaId;
             const angulo = f.anguloFotoCodigo || f.angulo || f.mapaOverlay?.anguloFotoCodigo || 'frontal';
-            const chave = mapaId ? `mapa_${mapaId}_${angulo}` : `foto_${f.fotoId || f.id || f.url}`;
+            const chave = fid
+              ? `foto_${fid}`
+              : (mapaId ? `mapa_${mapaId}_${angulo}` : `url_${f.url}`);
             deduplicadasMap.set(chave, f);
           }
           setFotosAvaliacaoPlano(Array.from(deduplicadasMap.values()));
