@@ -17,7 +17,7 @@ function retornosQueContam(item) {
   );
 }
 
-export function PlanoProtocoloResumo({ itens = [], plano }) {
+export function PlanoProtocoloResumo({ itens = [], plano, headerActions = null }) {
   const { concluidos, agendados, semData } = useMemo(() => {
     let conc = 0;
     let agen = 0;
@@ -57,26 +57,41 @@ export function PlanoProtocoloResumo({ itens = [], plano }) {
     return Math.max(0, diff);
   }, [criadoEm, agoraMs]);
 
+  const headerContent = (
+    <>
+      <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
+        Plano de Tratamento
+      </h1>
+      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+        {plano?.statusCodigo === 'concluido'
+          ? 'CONCLUÍDO'
+          : plano?.statusCodigo === 'encerrado'
+            ? 'ENCERRADO'
+            : 'MONTANDO'}
+      </span>
+      <span className="text-xs text-slate-400 font-medium">
+        {diasAberto != null
+          ? `Aberto há ${diasAberto} ${diasAberto === 1 ? 'dia' : 'dias'} · `
+          : 'Iniciado hoje · '}
+        {itens.length} procedimento{itens.length !== 1 ? 's' : ''}
+      </span>
+    </>
+  );
+
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
-      <div className="flex items-center gap-2.5 flex-wrap">
-        <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
-          Plano de Tratamento
-        </h1>
-        <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
-          {plano?.statusCodigo === 'concluido'
-            ? 'CONCLUÍDO'
-            : plano?.statusCodigo === 'encerrado'
-              ? 'ENCERRADO'
-              : 'MONTANDO'}
-        </span>
-        <span className="text-xs text-slate-400 font-medium">
-          {diasAberto != null
-            ? `Aberto há ${diasAberto} ${diasAberto === 1 ? 'dia' : 'dias'} · `
-            : 'Iniciado hoje · '}
-          {itens.length} procedimento{itens.length !== 1 ? 's' : ''}
-        </span>
-      </div>
+      {headerActions ? (
+        <div className="flex items-center justify-between gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {headerContent}
+          </div>
+          <div className="shrink-0">{headerActions}</div>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {headerContent}
+        </div>
+      )}
 
       {/* TRILHA DO PLANO / BARRA MULTI-COLORIDA V6 */}
       <div className="pt-2 border-t border-slate-100 space-y-2">

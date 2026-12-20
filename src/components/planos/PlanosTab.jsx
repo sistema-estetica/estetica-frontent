@@ -11,7 +11,6 @@ import {
   Save,
   Trash2,
   XCircle,
-  MoreVertical,
   AlertTriangle,
   Zap,
   Search,
@@ -81,6 +80,7 @@ import {
   somarDias,
 } from '../../utils/datasClinica.js';
 import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
+import { contarAgendamentosFuturosVinculados } from '../../utils/planoAgendamentosFuturos.js';
 
 const EMPTY_ARRAY = Object.freeze([]);
 
@@ -1201,6 +1201,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   const canBaixa = !isPacienteInativo && !gravacaoBloqueada;
   const canReagendar = !isPacienteInativo && !gravacaoBloqueada;
   const canAgendar = !isPacienteInativo && !gravacaoBloqueada;
+  const canCancelarPlano = !isPacienteInativo && !gravacaoBloqueada;
   const _canConcluirRetorno = isConsulta;
 
   const {
@@ -1264,7 +1265,6 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   const [editItemState, setEditItemState] = useState(null);
   const [concluirRetornoModal, setConcluirRetornoModal] = useState(null);
   const [encerrarModalPlanoId, setEncerrarModalPlanoId] = useState(null);
-  const [planoMenuAbertoId, setPlanoMenuAbertoId] = useState(null);
   const [galeriaFotos, setGaleriaFotos] = useState(galeriaFotosInicial || []);
   const [filtroStatus, setFiltroStatus] = useState('todos'); // 'todos', 'ativo', 'concluido', 'avulsos'
 
@@ -1308,16 +1308,10 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Fecha menu de opções do plano ao clicar fora
+  // Fecha modal de cancelamento ao trocar de paciente
   useEffect(() => {
-    function handleClickOutsideMenu() {
-      setPlanoMenuAbertoId(null);
-    }
-    if (planoMenuAbertoId) {
-      document.addEventListener('click', handleClickOutsideMenu);
-      return () => document.removeEventListener('click', handleClickOutsideMenu);
-    }
-  }, [planoMenuAbertoId]);
+    setEncerrarModalPlanoId(null);
+  }, [pacienteId]);
 
   const toggleSelecao = useCallback((key) => {
     setSelecionados((prev) => {
@@ -1491,6 +1485,16 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
         ? sortedPlanos.filter((p) => p.statusCodigo === 'ativo')
         : sortedPlanos,
     [sortedPlanos, isConsulta],
+  );
+
+  const planoParaEncerrar = useMemo(
+    () =>
+      encerrarModalPlanoId
+        ? displayPlanos.find(
+            (p) => String(p.id) === String(encerrarModalPlanoId) && p.statusCodigo === 'ativo',
+          ) || null
+        : null,
+    [displayPlanos, encerrarModalPlanoId],
   );
 
   const planosAtivos = useMemo(
@@ -2027,6 +2031,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
 
   const handleEncerrar = useCallback(
     async (planoId) => {
+      if (isPacienteInativo || gravacaoBloqueada) return;
       setActionError('');
       try {
         await alterarStatusPlano(planoId, 'encerrado');
@@ -2035,18 +2040,22 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
         setActionError(getApiErrorDetail(e) || e?.message || 'Não foi possível encerrar o plano.');
       }
     },
-    [alterarStatusPlano, onPlanoModificado],
+    [alterarStatusPlano, gravacaoBloqueada, isPacienteInativo, onPlanoModificado],
   );
 
-  const openEncerrarModal = useCallback((planoId) => {
-    setEncerrarModalPlanoId(planoId);
-  }, []);
+  const openEncerrarModal = useCallback(
+    (planoId) => {
+      if (isPacienteInativo || gravacaoBloqueada) return;
+      setEncerrarModalPlanoId(planoId);
+    },
+    [gravacaoBloqueada, isPacienteInativo],
+  );
 
   const handleConfirmEncerrar = useCallback(() => {
-    const id = encerrarModalPlanoId;
+    const id = planoParaEncerrar?.id ?? null;
     setEncerrarModalPlanoId(null);
     if (id) handleEncerrar(id);
-  }, [encerrarModalPlanoId, handleEncerrar]);
+  }, [planoParaEncerrar, handleEncerrar]);
 
   const handleConcluirPlano = useCallback(
     async (planoId) => {
@@ -2897,6 +2906,22 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
             itens={itensPlano}
             plano={planoComDraft}
             catalogoOptions={catalogoOptions}
+            headerActions={
+              planoAtivo?.statusCodigo === 'ativo' && canCancelarPlano ? (
+                <button
+                  type="button"
+                  disabled={mutating || Boolean(savingPlanoId)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openEncerrarModal(planoAtivo.id);
+                  }}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-600 transition-colors hover:border-rose-300 hover:bg-rose-50 disabled:opacity-50"
+                >
+                  <XCircle className="h-3.5 w-3.5" aria-hidden />
+                  <span>Cancelar plano</span>
+                </button>
+              ) : null
+            }
           />
 
           {/* OBSERVAÇÕES CLÍNICAS INLINE COM STATUS SALVO AUTOMÁTICO */}
@@ -3259,7 +3284,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 self-end sm:self-auto">
+                    <div className="flex items-center flex-wrap justify-end gap-2 self-end sm:self-auto">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                           prontoParaConcluir
@@ -3274,40 +3299,19 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
                           : statusUi.label || (isAtivo ? 'EM ANDAMENTO' : 'FINALIZADO')}
                       </span>
 
-                      {isAtivo && (
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setPlanoMenuAbertoId((prev) => (prev === plano.id ? null : plano.id));
-                            }}
-                            className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-                            title="Mais opções do plano"
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </button>
-
-                          {planoMenuAbertoId === plano.id && (
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              className="absolute right-0 top-7 z-50 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl animate-in fade-in zoom-in-95 duration-100"
-                            >
-                              <button
-                                type="button"
-                                disabled={mutating}
-                                onClick={() => {
-                                  setPlanoMenuAbertoId(null);
-                                  openEncerrarModal(plano.id);
-                                }}
-                                className="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors flex items-center gap-2"
-                              >
-                                <XCircle className="w-4 h-4" />
-                                <span>Encerrar Plano (Desistência)</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
+                      {isAtivo && canCancelarPlano && (
+                        <button
+                          type="button"
+                          disabled={mutating || Boolean(savingPlanoId)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEncerrarModal(plano.id);
+                          }}
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-600 transition-colors hover:border-rose-300 hover:bg-rose-50 disabled:opacity-50"
+                        >
+                          <XCircle className="h-3.5 w-3.5" aria-hidden />
+                          <span>Cancelar plano</span>
+                        </button>
                       )}
 
                       <div className="p-1 rounded-md text-slate-400">
@@ -3620,7 +3624,12 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
       />
 
       <PlanoEncerrarConfirmModal
-        open={Boolean(encerrarModalPlanoId)}
+        open={Boolean(planoParaEncerrar)}
+        agendamentosFuturosCount={
+          planoParaEncerrar
+            ? contarAgendamentosFuturosVinculados(planoParaEncerrar, hojeDaClinica(fuso), fuso)
+            : 0
+        }
         onCancel={() => setEncerrarModalPlanoId(null)}
         onConfirm={handleConfirmEncerrar}
       />

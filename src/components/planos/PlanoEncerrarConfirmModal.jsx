@@ -1,7 +1,12 @@
 import React, { useEffect } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, X, XCircle } from 'lucide-react';
 
-function PlanoEncerrarConfirmModalInner({ onCancel, onConfirm }) {
+function PlanoEncerrarConfirmModalInner({ onCancel, onConfirm, agendamentosFuturosCount = 0 }) {
+  const count =
+    Number.isFinite(agendamentosFuturosCount) && agendamentosFuturosCount > 0
+      ? Math.floor(agendamentosFuturosCount)
+      : 0;
+
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onCancel?.();
@@ -30,7 +35,7 @@ function PlanoEncerrarConfirmModalInner({ onCancel, onConfirm }) {
               id="plano-encerrar-title"
               className="font-display text-[17px] font-extrabold leading-snug text-ink-900"
             >
-              Encerrar plano?
+              Cancelar plano?
             </h2>
             <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">
               O plano deixará de estar ativo e o tratamento será interrompido. Esta ação não pode
@@ -47,20 +52,35 @@ function PlanoEncerrarConfirmModalInner({ onCancel, onConfirm }) {
           </button>
         </div>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-ink-150 p-5 sm:flex-row sm:justify-end">
+        <div className="px-5 pt-4">
+          {count > 0 ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[12.5px] leading-relaxed text-amber-900">
+              {count === 1
+                ? '1 agendamento futuro vinculado não será cancelado automaticamente. Se necessário, cancele-o na Agenda.'
+                : `${count} agendamentos futuros vinculados não serão cancelados automaticamente. Se necessário, cancele-os na Agenda.`}
+            </div>
+          ) : (
+            <p className="text-[12.5px] leading-relaxed text-ink-500">
+              Agendamentos existentes na Agenda não são cancelados automaticamente.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4 flex flex-col-reverse gap-2 border-t border-ink-150 p-5 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onCancel}
             className="h-10 rounded-xl border border-ink-200 bg-white px-4 text-[13px] font-semibold text-ink-600 hover:bg-ink-50"
           >
-            Cancelar
+            Manter plano
           </button>
           <button
             type="button"
             onClick={() => onConfirm?.()}
-            className="h-10 rounded-xl border border-status-danger/30 bg-white px-4 text-[13px] font-semibold text-status-danger-ink transition-colors hover:bg-status-danger-bg"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-status-danger/30 bg-white px-4 text-[13px] font-semibold text-status-danger-ink transition-colors hover:bg-status-danger-bg"
           >
-            Encerrar plano
+            <XCircle className="h-4 w-4" aria-hidden />
+            <span>Cancelar plano</span>
           </button>
         </div>
       </div>
@@ -68,8 +88,19 @@ function PlanoEncerrarConfirmModalInner({ onCancel, onConfirm }) {
   );
 }
 
-export function PlanoEncerrarConfirmModal({ open, onCancel, onConfirm }) {
+export function PlanoEncerrarConfirmModal({
+  open,
+  onCancel,
+  onConfirm,
+  agendamentosFuturosCount = 0,
+}) {
   if (!open) return null;
 
-  return <PlanoEncerrarConfirmModalInner onCancel={onCancel} onConfirm={onConfirm} />;
+  return (
+    <PlanoEncerrarConfirmModalInner
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+      agendamentosFuturosCount={agendamentosFuturosCount}
+    />
+  );
 }
