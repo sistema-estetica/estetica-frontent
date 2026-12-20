@@ -23,6 +23,7 @@ import { PlanoFotoLightbox } from './PlanoFotoLightbox.jsx';
 import { PlanoItemCard } from './PlanoItemCard.jsx';
 import { calcularFaixaFotos } from './faixaFotosVisita.js';
 import { isItemFinalizado } from '../../utils/planejamentoStatusUi.js';
+import { calcularNumeroVezDoItem } from '../../utils/planoVezesProcedimento.js';
 import { isSessaoRetorno } from '../../utils/planejamentoSessoes.js';
 import { indexarAvaliacoesPorChave, resolverAvaliacaoPorChave } from '../../utils/planoGaleriaResolver.js';
 import { encontrarEnvioParaVisita } from '../../utils/orientacoesVinculo.js';
@@ -529,23 +530,7 @@ export function PlanoVisitasTimeline({
 
   const itens = useMemo(() => Array.isArray(plano?.itens) ? plano.itens : [], [plano]);
 
-  // Contagem de vezes que o paciente já fez determinado procedimento no histórico
-  const contagemProcedimentosFeitos = useMemo(() => {
-    const map = new Map();
-    (procedimentosFeitos || []).forEach((proc) => {
-      const id = String(proc.catalogoProcedimentoSaudeId || proc.id || '').trim();
-      const nome = String(proc.nomeProcedimento || proc.nome || '').trim().toLowerCase();
-      if (id) map.set(id, (map.get(id) || 0) + 1);
-      if (nome) map.set(nome, (map.get(nome) || 0) + 1);
-    });
-    return map;
-  }, [procedimentosFeitos]);
-
-  const getVezesFeitas = (item) => {
-    const id = String(item.catalogoProcedimentoSaudeId || item.catalogoId || '').trim();
-    const nome = String(item.catalogoNome || '').trim().toLowerCase();
-    return (id && contagemProcedimentosFeitos.get(id)) || (nome && contagemProcedimentosFeitos.get(nome)) || 0;
-  };
+  const getNumeroVez = (item) => calcularNumeroVezDoItem(item, procedimentosFeitos);
 
   // Separação em dois grupos: Itens Sem Data (Pool não agendado) e Itens Agendados (Visitas)
   const { poolSemData, visitasAgrupadas } = useMemo(() => {
@@ -1054,7 +1039,7 @@ export function PlanoVisitasTimeline({
             {poolSemData.map((item) => {
               const key = String(item.id || item.planejamentoItemId || item.tempId);
               const isSel = selecionados.has(key);
-              const vezes = getVezesFeitas(item);
+              const numeroVez = getNumeroVez(item);
               const temTermo = termosFaltantes.some(
                 (tf) => String(tf.catalogoId) === String(item.catalogoProcedimentoSaudeId || item.catalogoId)
               );
@@ -1081,7 +1066,7 @@ export function PlanoVisitasTimeline({
                   selecionavel={true}
                   selecionado={isSel}
                   onToggleSelecao={() => onToggleSelecao?.(key)}
-                  vezesFeitas={vezes}
+                  numeroVez={numeroVez}
                   temTermoPendente={temTermo}
                 />
               );
@@ -1216,7 +1201,7 @@ export function PlanoVisitasTimeline({
                         {visita.itens.map((item) => {
                           const key = String(item.id || item.planejamentoItemId || item.tempId);
                           const isSel = selecionados.has(key);
-                          const vezes = getVezesFeitas(item);
+                          const numeroVez = getNumeroVez(item);
                           const temTermo = termosFaltantes.some(
                             (tf) => String(tf.catalogoId) === String(item.catalogoProcedimentoSaudeId || item.catalogoId)
                           );
@@ -1245,7 +1230,7 @@ export function PlanoVisitasTimeline({
                               selecionavel={true}
                               selecionado={isSel}
                               onToggleSelecao={() => onToggleSelecao?.(key)}
-                              vezesFeitas={vezes}
+                              numeroVez={numeroVez}
                               temTermoPendente={temTermo}
                             />
                           );
