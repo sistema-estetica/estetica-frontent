@@ -52,6 +52,7 @@ export function PlanoItemCard({
   selecionado = false,
   onToggleSelecao,
   vezesFeitas = 0,
+  numeroVez,
   temTermoPendente = false,
   planoTitulo,
   visitaLabel,
@@ -299,14 +300,28 @@ export function PlanoItemCard({
                   </span>
                 );
               })()}
-              <span>·</span>
-              {vezesFeitas > 0 ? (
-                <span className="font-semibold text-teal-700">
-                  {vezesFeitas + 1}ª vez
-                </span>
-              ) : (
-                <span>1ª vez</span>
-              )}
+              {(() => {
+                if (item?.isRetorno || numeroVez === null) return null;
+                const n =
+                  typeof numeroVez === 'number' && numeroVez > 0
+                    ? numeroVez
+                    : numeroVez === undefined
+                      ? vezesFeitas > 0
+                        ? vezesFeitas + 1
+                        : 1
+                      : null;
+                if (!n) return null;
+                return (
+                  <>
+                    <span>·</span>
+                    {n > 1 ? (
+                      <span className="font-semibold text-teal-700">{n}ª vez</span>
+                    ) : (
+                      <span>1ª vez</span>
+                    )}
+                  </>
+                );
+              })()}
               {temTermoPendente && (
                 <>
                   <span>·</span>

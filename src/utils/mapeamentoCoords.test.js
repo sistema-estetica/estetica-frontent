@@ -140,4 +140,9 @@ describe('getObjectContainMetrics + percentToContainerPositionFromMetrics', () =
     expect(portrait.drawH).toBeLessThanOrEqual(dvhCapH);
     expect(portrait.drawW).toBeLessThanOrEqual(3024);
   });
+
+  it('g) piso mínimo interativo: imagem pequena (10px) não colapsa o container fora do fullscreen', () => {
+    expect(resolveCanvasNativeMaxWidthPx(10, false)).toBe(320);
+    expect(resolveCanvasNativeMaxWidthPx(10, true)).toBeNull();
+  });
 });

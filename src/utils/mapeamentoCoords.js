@@ -132,11 +132,13 @@ export function percentToContainerPosition(posX, posY, containerEl, imgEl) {
 
 
 
+export const MIN_CANVAS_INTERACTIVE_WIDTH_PX = 320;
+
 export function resolveCanvasNativeMaxWidthPx(naturalWidth, fillViewport = false) {
   if (fillViewport) return null;
   const nw = Number(naturalWidth);
   if (!Number.isFinite(nw) || nw <= 0) return null;
-  return nw;
+  return Math.max(nw, MIN_CANVAS_INTERACTIVE_WIDTH_PX);
 }
 
 function clampRound(value, min, max) {

@@ -515,7 +515,7 @@ export function FotoVistaCanvasCore({
 
   const containerMaxH = fillViewport ? 'max-h-full' : maxHeightClass;
 
-  const containerSize = fillViewport ? 'h-full w-full' : 'mx-auto w-full';
+  const containerSize = fillViewport ? 'h-full w-full' : 'mx-auto w-full min-w-[min(100%,280px)]';
 
   const nativeMaxWidthPx = resolveCanvasNativeMaxWidthPx(imgLayout.naturalWidth, fillViewport);
 
@@ -643,13 +643,18 @@ export function FotoVistaCanvasCore({
               maxScale={5}
             >
               {({ state }) => (
-                <TransformComponent wrapperClass="w-full h-full" contentClass="w-full h-full flex items-center justify-center">
+                <TransformComponent
+                  wrapperClass={fillViewport ? '!w-full !h-full' : '!w-full'}
+                  contentClass={fillViewport ? '!w-full !h-full flex items-center justify-center' : '!w-full flex items-center justify-center'}
+                  wrapperStyle={fillViewport ? { width: '100%', height: '100%' } : { width: '100%' }}
+                  contentStyle={fillViewport ? { width: '100%', height: '100%' } : { width: '100%' }}
+                >
                   <div
                     ref={containerRef}
 
                     className={`relative z-[1] ${canMark ? 'mapa-area-desenho ' : ''}${containerSize} ${containerMaxH} max-w-full overflow-hidden rounded-xl pointer-events-auto ${previewMode && onRequestFullscreen ? 'cursor-pointer' : canMark ? 'cursor-crosshair' : readOnly && onRequestFullscreen ? 'cursor-zoom-in' : ''} touch-none`}
                     style={{
-                      ...(effectiveAspect ? { aspectRatio: effectiveAspect } : {}),
+                      ...(!fillViewport && effectiveAspect ? { aspectRatio: effectiveAspect } : {}),
                       ...(nativeMaxWidthPx ? { maxWidth: `${nativeMaxWidthPx}px` } : {}),
                     }}
                     onPointerDown={handlePointerDown}
