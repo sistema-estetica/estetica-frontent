@@ -1,3 +1,5 @@
+import { limparPrefixoTecnicoErro } from './apiErrorFormat.js';
+
 function backendMessageBlob(err) {
   let bodyJson = '';
   try {
@@ -58,9 +60,10 @@ export function formatJourneyFinishError(err) {
   // Texto de sessão só quando a renovação do acesso falhou de forma definitiva (api.js); outro 401 segue
   // o caminho comum abaixo.
   if (err?.status === 401 && err?.sessaoExpirada === true) {
-    return `${err.message || 'Não autorizado'}. Sessão expirada ou sem permissão — faça login novamente.`;
+    const detalhe = limparPrefixoTecnicoErro(err.message);
+    return `${detalhe || 'Não autorizado'}. Sessão expirada ou sem permissão — faça login novamente.`;
   }
-  return err?.message || 'Não foi possível registrar o procedimento.';
+  return limparPrefixoTecnicoErro(err?.message) || 'Não foi possível registrar o procedimento.';
 }
 
 /**
@@ -81,10 +84,16 @@ export function formatAgendamentoApiError(err, opts = {}) {
   }
 
   if (status === 401 && err?.sessaoExpirada === true) {
-    return `${raw || '[HTTP 401]'} — Sessão não autenticada: confira no Network se o POST envia Cookie com jwt, use só http://localhost:5173 ou só http://127.0.0.1:5173 (não misture), e deixe VITE_API_BASE_URL vazio em dev.`;
+    const detalhe = limparPrefixoTecnicoErro(raw);
+    return detalhe
+      ? `${detalhe}. Sua sessão expirou — faça login novamente.`
+      : 'Sua sessão expirou — faça login novamente.';
   }
   if (status === 403) {
-    return `${raw || '[HTTP 403]'} — Sem permissão para esta operação na organização atual (X-Org-Id).`;
+    const detalhe = limparPrefixoTecnicoErro(raw);
+    return detalhe
+      ? `${detalhe} — Sem permissão para esta operação na organização atual.`
+      : 'Sem permissão para esta operação na organização atual.';
   }
 
   if (status === 409 || isAgendaSlotOverlapError(err)) {
@@ -102,5 +111,5 @@ export function formatAgendamentoApiError(err, opts = {}) {
     }
     return 'Já existe o mesmo paciente e procedimento neste horário. Escolha outro paciente, outro procedimento ou outro horário.';
   }
-  return raw || 'Não foi possível concluir a operação.';
+  return limparPrefixoTecnicoErro(raw) || 'Não foi possível concluir a operação.';
 }

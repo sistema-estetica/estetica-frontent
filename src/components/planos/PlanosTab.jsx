@@ -31,6 +31,7 @@ import { AVISO, PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 import { MENSAGEM_ALTERADO_OUTRO_APARELHO } from '../hooks/useAtendimentoServidor.js';
 import { AVISO_CONSULTA_DE_OUTRO_PACIENTE } from '../consulta/consultaDeOutroPaciente.js';
 import { getApiErrorDetail, planejamentosApi, pacientesGaleriaApi, termosApi, pacientesApi, procedimentosApi } from '../../services/api.js';
+import { extrairDetalheLimpoErro, limparPrefixoTecnicoErro } from '../../utils/apiErrorFormat.js';
 import { enriquecerPlanosComCatalogo } from '../../utils/planejamentoNormalize.js';
 import { calcResumoProtocolo, isRealUuid, normalizeDraftItemForCompare } from '../../utils/planejamentoDraftUtils.js';
 import {
@@ -1659,10 +1660,16 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
         }
       }
     } catch (e) {
-      const detail = getApiErrorDetail(e) || e?.message || 'Não foi possível criar o plano.';
+      const detailRaw = getApiErrorDetail(e);
+      const detail =
+        limparPrefixoTecnicoErro(detailRaw) ||
+        extrairDetalheLimpoErro(e, 'Não foi possível criar o plano.');
       if (e?.status === 409) {
         clearError();
-        toast.error(detail || 'Este paciente já possui um plano ativo.');
+        toast.error(
+          limparPrefixoTecnicoErro(detailRaw) ||
+            extrairDetalheLimpoErro(e, 'Este paciente já possui um plano ativo.'),
+        );
         return;
       }
       setActionError(detail);
