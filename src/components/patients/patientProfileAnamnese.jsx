@@ -5,8 +5,13 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { ClipboardList, Loader2 } from "lucide-react";
+import { ClipboardList, Clock, Loader2 } from "lucide-react";
 import { anamneseApi } from "../../services/api";
+import {
+  historicoTimestamp,
+  isPreenchimentoEmBrancoDoPaciente,
+  semPreenchimentosEmBranco,
+} from "../journey/step2Vigente.js";
 import { useToast } from "../../contexts/useToast.js";
 import { useAviso } from "../../contexts/useAviso.js";
 import { PREFIXO_AVISO } from "../../services/avisos/tiposAviso.js";
@@ -54,6 +59,36 @@ function Carregando({ texto }) {
     <div className="flex items-center justify-center py-12">
       <Loader2 className="w-6 h-6 animate-spin text-[#00a88e]" />
       <span className="ml-2 text-[#64748b] text-[13px]">{texto}</span>
+    </div>
+  );
+}
+
+/** Banner informativo de solicitação pendente em branco (derivado da lista já carregada, sem botão morto). */
+function BannerPedidosEmBranco({ pedidos, fuso }) {
+  if (!Array.isArray(pedidos) || pedidos.length === 0) return null;
+  const ordenados = [...pedidos].sort(
+    (a, b) => historicoTimestamp(b) - historicoTimestamp(a),
+  );
+  const maisRecente = ordenados[0];
+  const dataFormatada = maisRecente?.dataHora
+    ? formatarInstante(maisRecente.dataHora, fuso, "dataHora")
+    : "";
+  const mensagem =
+    pedidos.length > 1
+      ? `${pedidos.length} solicitações de anamnese enviadas${dataFormatada ? ` (última em ${dataFormatada})` : ""} — aguardando paciente responder.`
+      : `Solicitação enviada${dataFormatada ? ` em ${dataFormatada}` : ""} — aguardando paciente responder.`;
+  return (
+    <div
+      role="status"
+      className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900"
+    >
+      <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+      <div className="min-w-0">
+        <p className="font-semibold text-amber-950">{mensagem}</p>
+        <p className="mt-0.5 text-[12px] text-amber-800">
+          Esta solicitação ainda não tem respostas e não substitui a ficha anterior.
+        </p>
+      </div>
     </div>
   );
 }
@@ -181,15 +216,33 @@ export function AnamneseTab({
   const [observacoesEdicao, setObservacoesEdicao] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [faltando, setFaltando] = useState(() => new Set());
-  const [anamneses, setAnamneses] = useState([]);
+  // Guarda de qual paciente é a lista: trocar pacienteId sem desmontar nunca renderiza 1 frame com dados do anterior.
+  const [estadoLista, setEstadoLista] = useState({ pacienteId: null, itens: [] });
+  const mesmoPaciente = estadoLista.pacienteId === (pacienteId ?? null);
+  const anamneses = useMemo(
+    () => (mesmoPaciente ? estadoLista.itens : []),
+    [mesmoPaciente, estadoLista.itens],
+  );
+  const anamnesesValidas = useMemo(
+    () => semPreenchimentosEmBranco(anamneses),
+    [anamneses],
+  );
+  const pedidosEmBranco = useMemo(
+    () => anamneses.filter(isPreenchimentoEmBrancoDoPaciente),
+    [anamneses],
+  );
   const [detalhes, setDetalhes] = useState({});
   const [carregando, setCarregando] = useState(true);
+  const carregandoEfetivo =
+    Boolean(pacienteId) && (!mesmoPaciente || carregando);
   // Com rota, o endereço é a fonte (selecionada e modo editar); o estado local só vale sem rota.
   const emRota = !!(rota && irPara);
   const [escolhidaLocal, setEscolhidaLocal] = useState(null);
   const escolhidaId = emRota
-    ? (rota.anamneseId ?? anamneses[0]?.id ?? null)
-    : escolhidaLocal;
+    ? (rota.anamneseId ?? anamnesesValidas[0]?.id ?? null)
+    : mesmoPaciente
+      ? escolhidaLocal
+      : null;
   const [fichas, setFichas] = useState({});
   const [editandoLocal, setEditandoLocal] = useState(null);
   const editandoId = emRota
@@ -204,19 +257,40 @@ export function AnamneseTab({
   const geracaoRef = useRef(0);
 
   useEffect(() => {
-    if (!pacienteId) return;
     const geracao = ++geracaoRef.current;
+    setEstadoLista((antes) =>
+      antes.pacienteId === null && antes.itens.length === 0
+        ? antes
+        : { pacienteId: null, itens: [] },
+    );
+    setEscolhidaLocal(null);
+    setDetalhes((antes) => (Object.keys(antes).length === 0 ? antes : {}));
+    setFichas((antes) => (Object.keys(antes).length === 0 ? antes : {}));
+    setEditandoLocal(null);
+    setFalhaCargaId(null);
+    if (!pacienteId) {
+      setCarregando(false);
+      return;
+    }
     setCarregando(true);
     anamneseApi
       .listPaciente(pacienteId)
       .then((dados) => {
         if (geracao !== geracaoRef.current) return;
         const lista = Array.isArray(dados) ? dados : [];
-        setAnamneses(lista);
-        if (lista.length > 0) setEscolhidaLocal(lista[0].id);
+        const validas = semPreenchimentosEmBranco(lista);
+        setEstadoLista({ pacienteId, itens: lista });
+        setEscolhidaLocal(validas[0]?.id ?? null);
       })
-      .catch((err) => console.warn("Erro ao buscar anamneses:", err.message))
-      .finally(() => setCarregando(false));
+      .catch((err) => {
+        if (geracao === geracaoRef.current) {
+          console.warn("Erro ao buscar anamneses:", err.message);
+          setEstadoLista({ pacienteId, itens: [] });
+        }
+      })
+      .finally(() => {
+        if (geracao === geracaoRef.current) setCarregando(false);
+      });
   }, [pacienteId]);
 
   /** Aviso ANAMNESE: rebusca só a lista, sem loading e sem limpar; mantém a anamnese escolhida se ela continuar lá. */
@@ -231,11 +305,12 @@ export function AnamneseTab({
     }
     if (geracao !== geracaoRef.current) return;
     const lista = Array.isArray(dados) ? dados : [];
-    setAnamneses(lista);
+    const validas = semPreenchimentosEmBranco(lista);
+    setEstadoLista({ pacienteId, itens: lista });
     setEscolhidaLocal((atual) =>
-      atual != null && lista.some((a) => a.id === atual)
+      atual != null && validas.some((a) => a.id === atual)
         ? atual
-        : (lista[0]?.id ?? atual),
+        : (validas[0]?.id ?? null),
     );
   }, [pacienteId]);
   useAviso(PREFIXO_AVISO.ANAMNESE, rebuscarLista, {
@@ -244,16 +319,22 @@ export function AnamneseTab({
 
   // Detalhe da anamnese escolhida, uma busca por anamnese.
   useEffect(() => {
-    if (!pacienteId || !escolhidaId || escolhidaId in detalhes) return;
+    if (!pacienteId || !escolhidaId || escolhidaId in detalhes) return undefined;
+    let cancelada = false;
     anamneseApi
       .getPaciente(pacienteId, escolhidaId)
-      .then((dados) =>
-        setDetalhes((antes) => ({ ...antes, [escolhidaId]: dados })),
-      )
+      .then((dados) => {
+        if (cancelada) return;
+        setDetalhes((antes) => ({ ...antes, [escolhidaId]: dados }));
+      })
       .catch((err) => {
+        if (cancelada) return;
         console.warn("Erro ao carregar detalhe da anamnese:", err?.message);
         setFalhaCargaId(escolhidaId);
       });
+    return () => {
+      cancelada = true;
+    };
   }, [pacienteId, escolhidaId, detalhes]);
 
   // Ficha (template) da anamnese escolhida, quando o detalhe ou a lista dizem qual é.
@@ -427,7 +508,7 @@ export function AnamneseTab({
     [fuso],
   );
 
-  if (carregando) return <Carregando texto="Carregando anamneses..." />;
+  if (carregandoEfetivo) return <Carregando texto="Carregando anamneses..." />;
 
   if (anamneses.length === 0) {
     return (
@@ -448,8 +529,27 @@ export function AnamneseTab({
   ) {
     return <NaoEncontrado />;
   }
+
+  if (anamnesesValidas.length === 0 && pedidosEmBranco.length > 0) {
+    return (
+      <div className="space-y-4">
+        <BannerPedidosEmBranco pedidos={pedidosEmBranco} fuso={fuso} />
+        <div className="text-center py-12 text-[#94a3b8]">
+          <ClipboardList className="w-10 h-10 mx-auto mb-2 opacity-30" />
+          <p className="text-[14px] font-medium">
+            Aguardando o paciente responder a anamnese enviada
+          </p>
+          <p className="text-[12px] mt-1">
+            As respostas aparecerão aqui assim que o paciente concluir o preenchimento.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const atual =
-    anamneses.find((a) => String(a.id) === String(escolhidaId)) || anamneses[0];
+    anamnesesValidas.find((a) => String(a.id) === String(escolhidaId)) ||
+    anamnesesValidas[0];
   const detalhe = detalhes[atual.id] || atual;
 
   if (editandoId != null && String(editandoId) === String(atual.id)) {
@@ -491,6 +591,7 @@ export function AnamneseTab({
   };
   return (
     <div className="space-y-4">
+      <BannerPedidosEmBranco pedidos={pedidosEmBranco} fuso={fuso} />
       <label className="block min-w-0">
         <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
           Preenchimentos
@@ -500,7 +601,7 @@ export function AnamneseTab({
           onChange={trocarPreenchimento}
           className="w-full max-w-xl rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-800 outline-none focus:border-[#00a88e]"
         >
-          {anamneses.map((an) => (
+          {anamnesesValidas.map((an) => (
             <option key={an.id} value={an.id}>
               {rotulos(an)}
             </option>
