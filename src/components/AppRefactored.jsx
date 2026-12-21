@@ -199,6 +199,12 @@ import {
   indiceAtivoSemMarcador,
 } from './consulta/consultaServidor.js';
 import { urlDeReservaDaFoto } from './consulta/mergeFotosPorId.js';
+import { ConfirmarUsarItemDoPlano } from './consulta/ConfirmarUsarItemDoPlano.jsx';
+import {
+  idDoItemDoPlano,
+  mapasDosItensDaConsulta,
+  perdasAoUsarItemDoPlano,
+} from './consulta/perdasAoUsarItemDoPlano.js';
 import { cardDoAtalho, loteDasLinhas } from '../utils/loteAgendasDoPaciente.js';
 import { nowComparableDateTimeClinica } from '../utils/patientProfileDerivedDates.js';
 import { AtalhoConsulta } from './layout/AtalhoConsulta.jsx';
@@ -3812,7 +3818,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
     trocarModuloPeloUsuario('hub');
   }, [trocarModuloPeloUsuario, aguardarFilaDaAvaliacao]);
 
-  const handleSelectProcedimentoDoPlano = React.useCallback(
+  const usarItemDoPlano = React.useCallback(
     async (item, plano) => {
       if (!item) return;
       if (consultaDeOutroPaciente) {
@@ -3826,8 +3832,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
       );
       const catId = String(item.catalogoProcedimentoSaudeId || item.catalogoId || '').trim() || null;
       const nome = item.catalogoNome || 'Procedimento';
-      const rawPlanoItemId = item.id || item.planejamentoItemId || null;
-      const planoItemId = rawPlanoItemId ? String(rawPlanoItemId).replace(/_retorno$/, '').trim() : null;
+      const planoItemId = idDoItemDoPlano(item);
       const agendaId = item.sessaoAtiva?.agendaId || null;
       const planoId = plano?.id || item.planejamentoId || null;
       const origemDoItem = item.procedimentoFeitoOrigemId || item.origemId || null;
@@ -3891,6 +3896,61 @@ function AppRefactoredInner({ onCanalAvisos }) {
     },
     [journeyState, toast, substituirPeloPlanoNoServidor, trocarModuloPeloUsuario, consultaDeOutroPaciente],
   );
+
+  // Card 19: "Usar item do plano" troca a sessão inteira; se algo da consulta é apagado, a tela pergunta antes.
+  const [confirmacaoUsarPlano, setConfirmacaoUsarPlano] = React.useState(null);
+  const usarPlanoOcupadoRef = React.useRef(false);
+  const handleSelectProcedimentoDoPlano = React.useCallback(
+    async (item, plano) => {
+      if (!item) return;
+      if (consultaDeOutroPaciente) {
+        toast.error(AVISO_CONSULTA_DE_OUTRO_PACIENTE);
+        return;
+      }
+      // Segundo toque enquanto a conferência ou a troca correm não dispara outra.
+      if (usarPlanoOcupadoRef.current) return;
+      usarPlanoOcupadoRef.current = true;
+      try {
+        const planejamentoItemId = idDoItemDoPlano(item);
+        if (planejamentoItemId) {
+          // O mapa que ainda espera para subir sobe antes, para a pergunta enxergá-lo.
+          await aguardarMapaRascunho();
+          const perdas = perdasAoUsarItemDoPlano({
+            procedimentosSessao: journeyState.procedimentosSessao,
+            consulta: consultaDasFotos,
+            planejamentoItemId,
+            mapaPorItem: await mapasDosItensDaConsulta(consultaDasFotos),
+          });
+          if (perdas) {
+            setConfirmacaoUsarPlano({ item, plano, nomeDoPlano: item.catalogoNome || 'Procedimento', perdas });
+            return;
+          }
+        }
+        await usarItemDoPlano(item, plano);
+      } finally {
+        usarPlanoOcupadoRef.current = false;
+      }
+    },
+    [
+      consultaDeOutroPaciente,
+      toast,
+      aguardarMapaRascunho,
+      journeyState.procedimentosSessao,
+      consultaDasFotos,
+      usarItemDoPlano,
+    ],
+  );
+  const confirmarUsarItemDoPlano = React.useCallback(async () => {
+    const pedido = confirmacaoUsarPlano;
+    setConfirmacaoUsarPlano(null);
+    if (!pedido || usarPlanoOcupadoRef.current) return;
+    usarPlanoOcupadoRef.current = true;
+    try {
+      await usarItemDoPlano(pedido.item, pedido.plano);
+    } finally {
+      usarPlanoOcupadoRef.current = false;
+    }
+  }, [confirmacaoUsarPlano, usarItemDoPlano]);
 
   const handleConcluirAnamnese = React.useCallback(async () => {
     setStep1Busy(true);
@@ -5482,6 +5542,12 @@ function AppRefactoredInner({ onCanalAvisos }) {
                 ? 'Você tem alterações não salvas na Gestão de equipe.'
                 : undefined
         }
+      />
+
+      <ConfirmarUsarItemDoPlano
+        pedido={confirmacaoUsarPlano}
+        onVoltar={() => setConfirmacaoUsarPlano(null)}
+        onConfirmar={confirmarUsarItemDoPlano}
       />
 
       {/* Navegação lateral, presente em todas as telas autenticadas. */}
