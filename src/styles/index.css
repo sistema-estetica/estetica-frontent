@@ -705,7 +705,11 @@
   }
 
   .termo-folha .ql-editor ol {
-    list-style-type: decimal !important;
+    list-style-type: decimal;
+  }
+
+  .termo-folha .ql-editor ol:has(> li[data-list]) {
+    list-style-type: none !important;
   }
 
   .termo-folha .ql-editor ul li,
@@ -716,12 +720,17 @@
     text-align: left;
   }
 
-  .termo-folha .ql-editor ul li {
+  .termo-folha .ql-editor ul li:not(:has(> .ql-ui)) {
     list-style-type: disc !important;
   }
 
-  .termo-folha .ql-editor ol li {
+  .termo-folha .ql-editor ol li:not([data-list]):not(:has(> .ql-ui)) {
     list-style-type: decimal !important;
+  }
+
+  .termo-folha .ql-editor li[data-list],
+  .termo-folha .ql-editor li:has(> .ql-ui) {
+    list-style-type: none !important;
   }
 
   .termo-folha--edit {

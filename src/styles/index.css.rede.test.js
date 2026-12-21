@@ -81,7 +81,8 @@ export function impressao(css) {
 
 // 06/12: .anamnese-sora deixou de forçar a Sora (ficha usa Inter, protótipo da barra fixa).
 // 08/12: marca Esteli (.procedi-marca-nome em Marcellus, caixa alta).
-const ORIGINAL = "ce82d60143210076721dd556abe9d0526b19c56d";
+// 21/12: .termo-folha .ql-editor evita numeração duplicada em listas bullet/data-list do Quill 2.
+const ORIGINAL = "f5535e4c058825037aaf9786a37f3d9615917740";
 
 describe("index.css (rede do CSS efetivo)", () => {
   const css = fs.readFileSync(path.resolve(dirAtual, "index.css"), "utf8");
