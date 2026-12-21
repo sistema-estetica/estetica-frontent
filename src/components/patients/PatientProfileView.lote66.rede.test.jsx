@@ -703,6 +703,9 @@ describe("ficha · nota rápida e alertas manuais", () => {
     expect(screen.queryByText("Nenhuma nota registrada")).toBeNull();
     api.notasApi.list.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "Excluir nota" }));
+    // a lixeira pergunta antes; só o "Excluir" da pergunta apaga
+    expect(api.notasApi.remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
     await waitFor(() => expect(api.notasApi.remove).toHaveBeenCalledWith("n1"));
     await waitFor(() => expect(api.notasApi.list).toHaveBeenCalledWith("p1"));
   });

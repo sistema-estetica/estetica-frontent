@@ -120,6 +120,8 @@ import { DocumentosAssinadosTab } from './documentos/DocumentosAssinadosTab.jsx'
 import { OrientacaoEnvioCard, OrientacaoStatusBadge } from './OrientacaoEnvioCard.jsx';
 import { OrientacaoProvaModal } from './OrientacaoProvaModal.jsx';
 import { OrientacaoRetificarModal } from './OrientacaoRetificarModal.jsx';
+import { UnsavedChangesModal } from '../shared/UnsavedChangesModal.jsx';
+import { ViewportDialogLayerContext } from '../shared/viewportDialogLayerContext.js';
 import { cpfTemOnzeDigitos } from '../consulta/orientacoesResumo.js';
 import {
   converterLegadoParaBlocos,
@@ -530,6 +532,10 @@ export function PatientProfileView({
   const [gerarPdfBusy, setGerarPdfBusy] = useState(false);
   const gerarPdfInFlightRef = useRef(false);
   const [editing, setEditing] = useState(null);
+  /** Retrato do cadastro na abertura da edição: serve para saber se algo foi mudado antes de sair. */
+  const editingInicialRef = useRef(null);
+  const [confirmarSairEdicao, setConfirmarSairEdicao] = useState(false);
+  const [notaParaExcluir, setNotaParaExcluir] = useState(null);
   const birthParts = useMemo(
     () => parsePatientBirthDate(patient.dataNascimento),
     [patient.dataNascimento],
@@ -646,9 +652,29 @@ export function PatientProfileView({
   }, [selectedPatient?.id]);
 
   const fecharEdicaoCadastro = () => {
+    setConfirmarSairEdicao(false);
     setEditing(null);
     setEditFormErrors({});
     setProfileSaveError('');
+  };
+  /** X e Cancelar da edição: com algo mudado pergunta antes; sem mudança fecha direto. */
+  const pedirFecharEdicaoCadastro = () => {
+    const inicial = editingInicialRef.current;
+    const mudou =
+      !cadastroReadOnly &&
+      editing != null &&
+      inicial != null &&
+      Object.keys(editing).some(
+        (k) =>
+          k !== 'telefoneTouched' &&
+          k !== 'rgTouched' &&
+          String(editing[k] ?? '') !== String(inicial[k] ?? ''),
+      );
+    if (mudou) {
+      setConfirmarSairEdicao(true);
+      return;
+    }
+    fecharEdicaoCadastro();
   };
   const handleAgendarPacienteClick = useCallback(() => {
     if (!selectedPatient?.id) {
@@ -873,7 +899,7 @@ export function PatientProfileView({
     const { countryCode, nationalNumber } = parsePhoneFromApi(patient.telefone || '', 'BR');
     const cpfRaw = String(patient.cpf || '').replace(/\D/g, '');
     const rgStr = patient.rg != null ? String(patient.rg) : '';
-    setEditing({
+    const inicial = {
       nome: patient.nome || '',
       email: patient.email || '',
       telefoneCountryCode: countryCode,
@@ -900,7 +926,9 @@ export function PatientProfileView({
       dataNascimentoIso: patient.dataNascimento || '',
       dataNascimentoDisplay: isoDateToBrazilianDisplay(patient.dataNascimento || ''),
       idade: patient.idade ?? '',
-    });
+    };
+    editingInicialRef.current = inicial;
+    setEditing(inicial);
   }, [patient]);
 
   const clearEditFieldError = (field) =>
@@ -1913,12 +1941,8 @@ export function PatientProfileView({
           </div>
           {isEditing && editing ? (
             <div className="fixed inset-0 z-[245] flex items-center justify-center p-4" role="presentation">
-              <button
-                type="button"
-                aria-label="Fechar"
-                className="absolute inset-0 cursor-default bg-black/55"
-                onClick={fecharEdicaoCadastro}
-              />
+              {/* o fundo não fecha: toque fora não pode jogar fora o que foi digitado */}
+              <div className="absolute inset-0 bg-black/55" aria-hidden="true" />
               <div
                 role="dialog"
                 aria-modal="true"
@@ -1951,7 +1975,8 @@ export function PatientProfileView({
                     )}
                     <button
                       type="button"
-                      onClick={fecharEdicaoCadastro}
+                      onClick={pedirFecharEdicaoCadastro}
+                      aria-label="Fechar cadastro"
                       className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-[#64748b] transition-colors hover:bg-slate-50"
                     >
                       <X className="h-4 w-4" strokeWidth={2.5} />
@@ -2056,11 +2081,7 @@ export function PatientProfileView({
                       ev.preventDefault();
                       saveEditProfile();
                     }}
-                    onCancel={() => {
-                      setEditing(null);
-                      setEditFormErrors({});
-                      setProfileSaveError('');
-                    }}
+                    onCancel={pedirFecharEdicaoCadastro}
                     salvando={profileSaving}
                     cpfInputId="patient-profile-edit-cpf"
                     onManageAlerts={handleScrollToAlertas}
@@ -2069,6 +2090,30 @@ export function PatientProfileView({
               </div>
             </div>
           ) : null}
+          {/* as perguntas abrem acima da janela de edição (z-245) */}
+          <ViewportDialogLayerContext.Provider value={380}>
+            <UnsavedChangesModal
+              isOpen={confirmarSairEdicao}
+              title="Sair sem salvar?"
+              message="As alterações feitas neste cadastro serão perdidas."
+              onContinue={() => setConfirmarSairEdicao(false)}
+              onDiscard={fecharEdicaoCadastro}
+            />
+            <UnsavedChangesModal
+              isOpen={notaParaExcluir != null}
+              title="Excluir esta nota?"
+              message="A nota será apagada do perfil do paciente."
+              discardLabel="Excluir"
+              discardTone="danger"
+              continueLabel="Voltar"
+              onContinue={() => setNotaParaExcluir(null)}
+              onDiscard={() => {
+                const id = notaParaExcluir;
+                setNotaParaExcluir(null);
+                if (id != null) handleDeleteNote(id);
+              }}
+            />
+          </ViewportDialogLayerContext.Provider>
           <div className="overflow-hidden rounded-[18px] border border-[#e2e8f0] bg-white shadow-md">
             <AbasDoPerfil
               abas={[
@@ -2901,7 +2946,7 @@ export function PatientProfileView({
                           {nota._fromApi && canCreateNotaPaciente ? (
                             <button
                               type="button"
-                              onClick={() => handleDeleteNote(nota.id)}
+                              onClick={() => setNotaParaExcluir(nota.id)}
                               className="text-[#94a3b8] transition-colors hover:text-red-600"
                               aria-label="Excluir nota"
                             >

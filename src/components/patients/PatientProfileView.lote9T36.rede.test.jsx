@@ -373,7 +373,8 @@ describe("9T-36", () => {
     confere("salvo servidor");
   });
 
-  it.each([0, 1, 2])("cadastro fecha pelo caminho %s", async (i) => {
+  // caminho 0 = toque no fundo, que deixou de fechar; 1 = X; 2 = Cancelar
+  it.each([0, 1, 2])("cadastro fecha pelo caminho %s (o fundo, 0, não fecha)", async (i) => {
     abrir();
     await espera();
     await clica(q('[data-t="editar"]'));
@@ -383,6 +384,7 @@ describe("9T-36", () => {
     const botoes = [...camada.querySelectorAll("button")];
     if (i === 2) await act(async () => m.form.onCancel());
     else await clica(i === 0 ? camada.firstElementChild : botoes.at(-1));
+    expect(q('[data-t="form"]') === null).toBe(i !== 0);
     confere(`fecha ${i}`);
   });
 
