@@ -116,6 +116,7 @@ export function buildMonthHeatmap({
   profissionalRoleUserId,
   selectedIso,
   duracaoPretendida,
+  feriadosPorIso = {},
 }) {
   const today = resolveAgoraClinica({ fuso, todayIso }).todayIso;
   const baseCells = buildCalendarCells(monthDate, today || null);
@@ -156,12 +157,19 @@ export function buildMonthHeatmap({
     const clickable =
       cell.inCurrentMonth && hasWindows && !isPast && fitsDuration;
 
+    const feriadoObj =
+      feriadosPorIso && cell.iso ? feriadosPorIso[cell.iso] || null : null;
+    const feriado = Boolean(feriadoObj);
+    const feriadoNome = feriadoObj?.nome ? String(feriadoObj.nome).trim() || null : null;
+
     return {
       ...cell,
       isPast,
       clickable,
       density,
       fechado,
+      feriado,
+      feriadoNome,
       vagas,
       maiorJanelaLivreMinutos,
       duracaoPretendida: fitDur,
@@ -182,15 +190,27 @@ export function buildMonthHeatmap({
  * @param {object} params
  * @returns {{ monthLabel: string, weekLabels: string[], cells: Array }}
  */
-export function buildNeutralMonthHeatmap({ monthDate, todayIso, fuso, selectedIso }) {
+export function buildNeutralMonthHeatmap({
+  monthDate,
+  todayIso,
+  fuso,
+  selectedIso,
+  feriadosPorIso = {},
+}) {
   const today = resolveAgoraClinica({ fuso, todayIso }).todayIso;
   const cells = buildCalendarCells(monthDate, today || null).map((cell) => {
     const isPast = cell.iso < today;
+    const feriadoObj =
+      feriadosPorIso && cell.iso ? feriadosPorIso[cell.iso] || null : null;
+    const feriado = Boolean(feriadoObj);
+    const feriadoNome = feriadoObj?.nome ? String(feriadoObj.nome).trim() || null : null;
     return {
       ...cell,
       isPast,
       density: 'neutral',
       fechado: false,
+      feriado,
+      feriadoNome,
       vagas: null,
       maiorJanelaLivreMinutos: null,
       duracaoPretendida: null,

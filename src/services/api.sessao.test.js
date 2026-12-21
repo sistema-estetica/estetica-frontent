@@ -334,15 +334,19 @@ describe('textos de sessão em agendaErrors e pacienteGaleria (B-42 FD)', () => 
   const expirada = () => Object.assign(comum(), { sessaoExpirada: true });
 
   it('401 comum → mensagem do backend, sem texto de sessão', () => {
-    expect(formatJourneyFinishError(comum())).toBe('[HTTP 401] Senha incorreta.');
-    expect(formatAgendamentoApiError(comum())).toBe('[HTTP 401] Senha incorreta.');
+    expect(formatJourneyFinishError(comum())).toBe('Senha incorreta.');
+    expect(formatAgendamentoApiError(comum())).toBe('Senha incorreta.');
     expect(formatPacienteGaleriaError(comum())).toBe('Senha incorreta.');
     expect(getApiErrorToastMessage(comum(), 'Falhou.')).toBe('Senha incorreta.');
   });
 
   it('401 com sessaoExpirada → texto de sessão (os que já existem)', () => {
-    expect(formatJourneyFinishError(expirada())).toContain('Sessão expirada ou sem permissão — faça login novamente.');
-    expect(formatAgendamentoApiError(expirada())).toContain('— Sessão não autenticada');
+    expect(formatJourneyFinishError(expirada())).toBe(
+      'Senha incorreta. Sessão expirada ou sem permissão — faça login novamente.',
+    );
+    expect(formatAgendamentoApiError(expirada())).toBe(
+      'Senha incorreta. Sua sessão expirou — faça login novamente.',
+    );
     // Item 4: a galeria volta a mostrar a mensagem do backend; nunca o antigo "Não autorizado (401)".
     expect(formatPacienteGaleriaError(expirada())).toBe('Senha incorreta.');
     expect(formatPacienteGaleriaError(expirada())).not.toContain('Não autorizado (401)');

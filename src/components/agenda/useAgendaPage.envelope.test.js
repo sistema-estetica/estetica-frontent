@@ -53,6 +53,7 @@ vi.mock('../../services/api', () => ({
     buscar: (...args) => state.dispBuscar(...args),
   },
   equipeApi: { list: (...args) => state.equipeList(...args) },
+  feriadosApi: { listar: vi.fn().mockResolvedValue([]) },
   getApiErrorToastMessage: () => 'Erro',
   isAbortError: () => false,
   organizacoesHorariosApi: {

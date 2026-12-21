@@ -12,6 +12,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { orientacoesPublicasApi } from '../../services/api';
+import { extrairDetalheLimpoErro } from '../../utils/apiErrorFormat';
 import { FUSO_PADRAO, formatarInstante } from '../../utils/datasClinica';
 import { formatarTelefone } from '../../utils/formatters';
 import { baixarOrientacoesPdf } from '../../utils/pdf/orientacoesPdf';
@@ -214,8 +215,10 @@ export function OrientacoesPublicasPage({ token: tokenProp }) {
         const restantes = extrairTentativasRestantes(erro);
         setTentativasRestantes(restantes);
         setErroCpf(
-          erro?.message ||
+          extrairDetalheLimpoErro(
+            erro,
             'CPF não confere com o cadastro deste atendimento. Confira os dígitos e tente novamente.',
+          ),
         );
       } finally {
         setValidandoCpf(false);
@@ -251,7 +254,10 @@ export function OrientacoesPublicasPage({ token: tokenProp }) {
         return;
       }
       setErroConfirmar(
-        erro?.message || 'Não foi possível registrar sua confirmação agora. Tente novamente.',
+        extrairDetalheLimpoErro(
+          erro,
+          'Não foi possível registrar sua confirmação agora. Tente novamente.',
+        ),
       );
     } finally {
       setIsSubmitting(false);

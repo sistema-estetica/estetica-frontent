@@ -1,4 +1,5 @@
 import { instanteMs } from "../../utils/datasClinica.js";
+import { semPreenchimentosEmBranco } from "../journey/step2Vigente.js";
 import { calculateAgeFromISODate, formatRgForDisplay, maskCPF } from "../utils/formatters";
 
 const msDe = (iso) => {
@@ -99,15 +100,50 @@ const CODIGOS_CICATRIZ = ["ant_cicatriz_queloide", "ant_queloides"];
 
 const emLista = (valor) => (Array.isArray(valor) ? valor : []);
 
-/** Perfil clínico (já mapeado) + os dois grupos que o PDF mostra à parte. */
-export function perfilParaFicha(perfil) {
-  const antecedentes = emLista(perfil.antecedentes);
+const nomeTextoDeclaracao = (item) =>
+  aparar(
+    typeof item === "string"
+      ? item
+      : item?.nome || item?.descricao || item?.texto,
+  );
+
+/** Perfil clínico (já mapeado) + os dois grupos que o PDF mostra à parte (+ declarações da anamnese assinada, sem histórico familiar, só quando houver). */
+export function perfilParaFicha(perfil, resumoClinico) {
+  const base = perfil || {};
+  const antecedentes = emLista(base.antecedentes);
   const dos = (codigos) =>
     antecedentes.filter((a) => codigos.includes(a.codigo));
+  const vistas = new Set(
+    [
+      ...emLista(base.alergias),
+      ...emLista(base.alergiasAlimentares),
+      ...emLista(base.alergiasMedicamentosas),
+      ...emLista(base.alergiasPrincipioAtivo),
+      ...emLista(base.medicamentosEmUso),
+      ...antecedentes,
+      ...emLista(base.condicoesSaude),
+    ]
+      .map(nomeTextoDeclaracao)
+      .filter(Boolean)
+      .map((n) => n.toLowerCase()),
+  );
+  const declaracoesAnamnese = [
+    ...emLista(resumoClinico?.declaracoesCriticas),
+    ...emLista(resumoClinico?.declaracoesDemais),
+  ]
+    .map(nomeTextoDeclaracao)
+    .filter((texto) => {
+      if (!texto) return false;
+      const chave = texto.toLowerCase();
+      if (vistas.has(chave)) return false;
+      vistas.add(chave);
+      return true;
+    });
   return {
-    ...perfil,
+    ...base,
     gestacaoLactacao: dos(CODIGOS_GESTACAO),
     cicatrizacao: dos(CODIGOS_CICATRIZ),
+    ...(declaracoesAnamnese.length > 0 ? { declaracoesAnamnese } : {}),
   };
 }
 
@@ -237,7 +273,8 @@ export async function lerAnamneseEstetica({ listar, detalhar, formatarData }) {
     return {};
   }
   if (!Array.isArray(lista)) return {};
-  const recente = [...lista].sort(
+  const validas = semPreenchimentosEmBranco(lista);
+  const recente = [...validas].sort(
     (a, b) => msDe(b.dataHora) - msDe(a.dataHora),
   )[0];
   if (!recente) return {};

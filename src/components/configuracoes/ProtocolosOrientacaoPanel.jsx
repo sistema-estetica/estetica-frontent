@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import {
   clinicaProcedimentoApi,
@@ -48,6 +48,8 @@ export function ProtocolosOrientacaoPanel() {
   const [busca, setBusca] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [removendo, setRemovendo] = useState(false);
+  const [trocaPendenteId, setTrocaPendenteId] = useState(null);
+  const salvandoRef = useRef(false);
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -105,13 +107,32 @@ export function ProtocolosOrientacaoPanel() {
     [catalogo, selecionadoId],
   );
 
+  const procTrocaPendente = useMemo(
+    () => (trocaPendenteId ? catalogo.find((c) => c.id === trocaPendenteId) || null : null),
+    [catalogo, trocaPendenteId],
+  );
+
   const salvoAtual = selecionadoId ? protocolosSalvos[selecionadoId]?.itens || [] : [];
   const sujo = selecionadoId != null && !listasIguais(itensEditando, salvoAtual);
+  const temAlteracoesNaoSalvas = podeEditar && (sujo || novoTexto.trim().length > 0);
+
+  const aplicarTrocaProcedimento = useCallback(
+    (id) => {
+      setSelecionadoId(id);
+      setItensEditando(protocolosSalvos[id]?.itens ? [...protocolosSalvos[id].itens] : []);
+      setNovoTexto('');
+      setTrocaPendenteId(null);
+    },
+    [protocolosSalvos],
+  );
 
   const handleSelecionar = (id) => {
-    setSelecionadoId(id);
-    setItensEditando(protocolosSalvos[id]?.itens ? [...protocolosSalvos[id].itens] : []);
-    setNovoTexto('');
+    if (id === selecionadoId) return;
+    if (temAlteracoesNaoSalvas) {
+      setTrocaPendenteId(id);
+      return;
+    }
+    aplicarTrocaProcedimento(id);
   };
 
   const handleAdicionar = () => {
@@ -128,10 +149,13 @@ export function ProtocolosOrientacaoPanel() {
   };
 
   const handleSalvar = async () => {
-    if (!podeEditar || !selecionadoId || salvando) return;
+    if (!podeEditar || !selecionadoId || salvandoRef.current) return false;
+    salvandoRef.current = true;
     setSalvando(true);
     try {
-      const limpos = itensEditando.map((x) => x.trim()).filter(Boolean);
+      const pendente = novoTexto.trim();
+      const base = itensEditando.map((x) => x.trim()).filter(Boolean);
+      const limpos = pendente ? [...base, pendente] : base;
       const salvo = await protocolosOrientacaoApi.salvar(selecionadoId, limpos);
       const itensResp = Array.isArray(salvo?.itens) ? salvo.itens : limpos;
       setProtocolosSalvos((prev) => ({
@@ -143,11 +167,24 @@ export function ProtocolosOrientacaoPanel() {
         },
       }));
       setItensEditando([...itensResp]);
+      setNovoTexto('');
       success('Protocolo oficial salvo com sucesso.');
+      return true;
     } catch (e) {
       toastError(getApiErrorToastMessage(e, 'Erro ao salvar protocolo.'));
+      return false;
     } finally {
+      salvandoRef.current = false;
       setSalvando(false);
+    }
+  };
+
+  const handleSalvarETrocar = async () => {
+    if (trocaPendenteId == null) return;
+    const destinoId = trocaPendenteId;
+    const ok = await handleSalvar();
+    if (ok) {
+      aplicarTrocaProcedimento(destinoId);
     }
   };
 
@@ -338,7 +375,7 @@ export function ProtocolosOrientacaoPanel() {
 
                 {podeEditar ? (
                   <BarraSalvarConfig
-                    sujo={sujo}
+                    sujo={temAlteracoesNaoSalvas}
                     salvando={salvando}
                     podeSalvar
                     onSalvar={handleSalvar}
@@ -350,6 +387,68 @@ export function ProtocolosOrientacaoPanel() {
           </div>
         </div>
       )}
+
+      {trocaPendenteId != null ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          onClick={() => {
+            if (!salvando) setTrocaPendenteId(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="protocolo-nao-salvo-titulo"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3
+              id="protocolo-nao-salvo-titulo"
+              className="text-[16px] font-bold text-[#0f172a]"
+            >
+              Alterações não salvas
+            </h3>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-[#475569]">
+              Você fez alterações em{' '}
+              <strong className="font-semibold text-[#0f172a]">
+                {procSelecionado?.nome || 'este procedimento'}
+              </strong>
+              . O que deseja fazer antes de trocar para{' '}
+              <strong className="font-semibold text-[#0f172a]">
+                {procTrocaPendente?.nome || 'o outro procedimento'}
+              </strong>
+              ?
+            </p>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={salvando}
+                onClick={() => setTrocaPendenteId(null)}
+                className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[13px] font-semibold text-[#334155] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Continuar editando
+              </button>
+              <button
+                type="button"
+                disabled={salvando}
+                onClick={() => aplicarTrocaProcedimento(trocaPendenteId)}
+                className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-[13px] font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Descartar alterações
+              </button>
+              <button
+                type="button"
+                disabled={salvando}
+                onClick={handleSalvarETrocar}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#00a88e] px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-[#00967f] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {salvando ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+                Salvar e trocar
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

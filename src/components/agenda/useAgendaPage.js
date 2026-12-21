@@ -10,6 +10,7 @@ import {
   confirmacaoApi,
   disponibilidadeApi,
   equipeApi,
+  feriadosApi,
   getApiErrorToastMessage,
   isAbortError,
   organizacoesHorariosApi,
@@ -276,6 +277,9 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
   const [weekGridAppointments, setWeekGridAppointments] = useState([]);
   const [disponibilidades, setDisponibilidades] = useState({});
   const [clinicaHorarios, setClinicaHorarios] = useState([]);
+  const feriadosMountedRef = useRef(true);
+  const feriadosCacheRef = useRef({ orgId: '', carregados: new Set(), emVoo: new Set() });
+  const [feriadosPorIso, setFeriadosPorIso] = useState({});
   const [slotsOcupados, setSlotsOcupados] = useState([]);
   const [slotsOcupadosLoading, setSlotsOcupadosLoading] = useState(false);
   const [submittingReagendar, setSubmittingReagendar] = useState(false);
@@ -366,6 +370,89 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
       cancelled = true;
     };
   }, [authEnabled, orgIdStr]);
+
+  useEffect(() => {
+    feriadosMountedRef.current = true;
+    return () => {
+      feriadosMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    feriadosCacheRef.current = { orgId: orgIdStr, carregados: new Set(), emVoo: new Set() };
+    setFeriadosPorIso({});
+  }, [orgIdStr]);
+
+  const formDataIsoFeriado = toDateKey(form.data);
+  const dispMonthYmFeriado = dispMonthDate ? monthKey(dispMonthDate) : '';
+  const formDataYmFeriado =
+    formDataIsoFeriado && /^\d{4}-\d{2}-\d{2}$/.test(formDataIsoFeriado)
+      ? formDataIsoFeriado.slice(0, 7)
+      : '';
+
+  useEffect(() => {
+    if (!authEnabled || !orgIdStr || (!modalMode && !bloqueioModalOpen)) return undefined;
+    if (typeof feriadosApi?.listar !== 'function') return undefined;
+    if (feriadosCacheRef.current.orgId !== orgIdStr) {
+      feriadosCacheRef.current = { orgId: orgIdStr, carregados: new Set(), emVoo: new Set() };
+    }
+    const cache = feriadosCacheRef.current;
+    const mesesAlvo = Array.from(new Set([dispMonthYmFeriado, formDataYmFeriado].filter(Boolean)));
+    const mesesPendentes = mesesAlvo.filter(
+      (ym) => !cache.carregados.has(ym) && !cache.emVoo.has(ym),
+    );
+    if (mesesPendentes.length === 0) return undefined;
+
+    const targetOrgId = orgIdStr;
+    mesesPendentes.forEach((ym) => {
+      const [y, m] = ym.split('-').map(Number);
+      if (!y || !m) return;
+      const bounds = monthRangeIso(new Date(y, m - 1, 1));
+      cache.emVoo.add(ym);
+      Promise.resolve(feriadosApi.listar(bounds.start, bounds.end))
+        .then((raw) => {
+          // Não descarta por troca de mês: o cache é cumulativo por iso na mesma org.
+          // Só descarta após unmount ou se a org mudou (referência de cache trocada).
+          if (
+            !feriadosMountedRef.current ||
+            feriadosCacheRef.current !== cache ||
+            feriadosCacheRef.current.orgId !== targetOrgId
+          ) {
+            return;
+          }
+          cache.carregados.add(ym);
+          const lista = normalizeApiList(raw);
+          if (lista.length === 0) return;
+          setFeriadosPorIso((prev) => {
+            const next = { ...prev };
+            let changed = false;
+            for (const item of lista) {
+              const iso = toDateKey(item?.data);
+              if (!iso) continue;
+              next[iso] = {
+                id: item?.id ?? null,
+                data: iso,
+                nome: item?.nome ? String(item.nome).trim() : 'Feriado',
+              };
+              changed = true;
+            }
+            return changed ? next : prev;
+          });
+        })
+        .catch(() => {
+          // Fallback silencioso: não bloqueia agendamento e permite nova tentativa futura.
+        })
+        .finally(() => {
+          cache.emVoo.delete(ym);
+        });
+    });
+    return undefined;
+  }, [authEnabled, orgIdStr, modalMode, bloqueioModalOpen, dispMonthYmFeriado, formDataYmFeriado]);
+
+  const feriadoSelecionado = useMemo(() => {
+    const iso = toDateKey(form.data);
+    return iso && feriadosPorIso[iso] ? feriadosPorIso[iso] : null;
+  }, [form.data, feriadosPorIso]);
 
   const disponibilidadesNormalizadas = useMemo(() => {
     const mapa = disponibilidades && typeof disponibilidades === 'object' ? disponibilidades : {};
@@ -1325,6 +1412,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
       profissionalRoleUserId: role,
       selectedIso: toDateKey(form.data) || dispCalendarioDia,
       duracaoPretendida: calendarioFitDuracaoMin,
+      feriadosPorIso,
     });
   }, [
     modalMode,
@@ -1338,6 +1426,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
     form.data,
     calendarioFitDuracaoMin,
     clinicaHorarios,
+    feriadosPorIso,
   ]);
 
   const dispNeutralHeatmap = useMemo(() => {
@@ -1351,12 +1440,14 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
         dtos: dispMonthDtos,
         todayIso,
         selectedIso: toDateKey(form.data) || dispCalendarioDia,
+        feriadosPorIso,
       });
     }
     return buildNeutralMonthHeatmap({
       monthDate: dispMonthDate,
       todayIso,
       selectedIso: toDateKey(form.data) || dispCalendarioDia,
+      feriadosPorIso,
     });
   }, [
     modalMode,
@@ -1367,6 +1458,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
     todayIso,
     form.data,
     dispCalendarioDia,
+    feriadosPorIso,
   ]);
 
   const dispCalendarioHeatmap = dispHeatmap ?? dispNeutralHeatmap;
@@ -3227,6 +3319,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
     setSlotDuracaoMin,
     dispHeatmap,
     dispCalendarioHeatmap,
+    feriadoSelecionado,
     dispMonthError,
     dispMonthLoading,
     retryDispMonth,

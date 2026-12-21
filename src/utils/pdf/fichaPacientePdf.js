@@ -544,6 +544,63 @@ export function desenharFicha(doc, pedido) {
       { destacarAlertas: true },
     );
 
+    const declaracoesAnamnese = Array.isArray(perfil.declaracoesAnamnese)
+      ? perfil.declaracoesAnamnese.map(nomeDeItem).filter(Boolean)
+      : [];
+
+    if (declaracoesAnamnese.length > 0) {
+      const largTexto = LARGURA_CONTEUDO - 6;
+      const textoDeclaracoes = declaracoesAnamnese.join(" · ");
+      estilo(doc, { peso: "bold", tamanho: 8.8, cor: PALETA_PDF.inkPrimary });
+      const linhasDecl = splitSeguro(doc, textoDeclaracoes, largTexto);
+      const alturaCaixa = 6.2 + linhasDecl.length * ALTURA_LINHA + 1.8;
+      const alturaPaginaUtil = LIMITE_Y - MARGEM_TOPO - 10;
+
+      if (alturaCaixa <= alturaPaginaUtil) {
+        garantirEspaco(alturaCaixa + 4);
+        const caixaY = y - 2.6;
+        doc.setFillColor?.(...PALETA_PDF.alertBg);
+        doc.rect?.(MARGEM_X, caixaY, LARGURA_CONTEUDO, alturaCaixa, "F");
+        doc.setFillColor?.(...PALETA_PDF.alertAccent);
+        doc.rect?.(MARGEM_X, caixaY, 1.3, alturaCaixa, "F");
+        estilo(doc, { peso: "bold", tamanho: 6.8, cor: PALETA_PDF.alertAccent });
+        escreverLinha(
+          doc,
+          "DECLARAÇÕES DA ANAMNESE ASSINADA (declarado pela paciente)",
+          MARGEM_X + 3.5,
+          y + 0.8,
+        );
+        y += 4.8;
+        estilo(doc, { peso: "bold", tamanho: 8.8, cor: PALETA_PDF.inkPrimary });
+        linhasDecl.forEach((linha) => {
+          escreverLinha(doc, linha, MARGEM_X + 3.5, y);
+          y += ALTURA_LINHA;
+        });
+        y += 3.2;
+      } else {
+        garantirEspaco(16);
+        estilo(doc, { peso: "bold", tamanho: 6.8, cor: PALETA_PDF.alertAccent });
+        escreverLinha(
+          doc,
+          "DECLARAÇÕES DA ANAMNESE ASSINADA (declarado pela paciente)",
+          MARGEM_X + 3.5,
+          y + 0.8,
+        );
+        y += 4.8;
+        linhasDecl.forEach((linha) => {
+          garantirEspaco(ALTURA_LINHA + 1);
+          doc.setFillColor?.(...PALETA_PDF.alertBg);
+          doc.rect?.(MARGEM_X, y - 3.0, LARGURA_CONTEUDO, ALTURA_LINHA + 0.4, "F");
+          doc.setFillColor?.(...PALETA_PDF.alertAccent);
+          doc.rect?.(MARGEM_X, y - 3.0, 1.3, ALTURA_LINHA + 0.4, "F");
+          estilo(doc, { peso: "bold", tamanho: 8.8, cor: PALETA_PDF.inkPrimary });
+          escreverLinha(doc, linha, MARGEM_X + 3.5, y);
+          y += ALTURA_LINHA;
+        });
+        y += 3.2;
+      }
+    }
+
     const camposEstetica = [
       ["QUEIXA PRINCIPAL", anamnese.queixaPrincipal],
       ["EXPECTATIVA", anamnese.expectativa],

@@ -1042,6 +1042,18 @@ export function AgendaFormModal({ agenda }) {
             <div className="mt-3">{renderProcOuRetornoCard({ compact: false })}</div>
           ) : null}
 
+          {!isDesktop && agenda.feriadoSelecionado ? (
+            <div
+              role="status"
+              className="mt-3 flex shrink-0 items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+              <span>
+                Atenção: este dia é um feriado cadastrado pela clínica ({agenda.feriadoSelecionado.nome}). Você ainda pode agendar normalmente se desejar.
+              </span>
+            </div>
+          ) : null}
+
           {/* Alerta de Retorno Vinculado no Reagendamento do Procedimento Pai */}
           {isReagendar && agenda.retornosVinculadosReagendar?.length > 0 ? (
             <div
@@ -1094,6 +1106,17 @@ export function AgendaFormModal({ agenda }) {
                     selectedTimeLabel={selectedTimeLabel}
                   />
                 </div>
+                {agenda.feriadoSelecionado ? (
+                  <div
+                    role="status"
+                    className="mt-2 flex shrink-0 items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+                    <span>
+                      Atenção: este dia é um feriado cadastrado pela clínica ({agenda.feriadoSelecionado.nome}). Você ainda pode agendar normalmente se desejar.
+                    </span>
+                  </div>
+                ) : null}
               </div>
 
               {/* Direita: procedimentos em cima, horários embaixo */}
@@ -1282,6 +1305,7 @@ export function AgendaFormModal({ agenda }) {
           onClearRange={agenda.clearRangeSelection}
           onCancel={() => setDispSheetOpen(false)}
           horaInicioError={agenda.formErrors?.horaInicio}
+          feriadoSelecionado={agenda.feriadoSelecionado}
         />
       )}
 

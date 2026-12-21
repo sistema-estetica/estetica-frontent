@@ -27,6 +27,7 @@ import {
 import { sanitizeOrgId, resolveApiUrl, shouldAttachApiAuthToFetchUrl } from '../config/apiEnv';
 import { supabase } from '../lib/supabaseClient';
 import { updateServerTimeOffset } from '../utils/serverTime';
+import { limparPrefixoTecnicoErro } from '../utils/apiErrorFormat';
 
 let currentOrgId = '';
 
@@ -326,7 +327,8 @@ export function getApiErrorToastMessage(err, fallback) {
   const axMsg =
     ax && typeof ax === 'object' && ax.message != null ? String(ax.message).trim() : '';
   if (axMsg) return axMsg;
-  if (rawMessage) return rawMessage;
+  const rawLimpo = limparPrefixoTecnicoErro(rawMessage);
+  if (rawLimpo) return rawLimpo;
   return fallback || 'Não foi possível carregar. Tente recarregar a página.';
 }
 

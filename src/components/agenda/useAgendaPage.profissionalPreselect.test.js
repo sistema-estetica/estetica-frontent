@@ -21,7 +21,9 @@ vi.mock("../../hooks/useProcedimentosOptions", () => {
   const vazio = { options: [], loading: false, refetch: () => {} };
   return { useProcedimentosOptions: () => vazio };
 });
-vi.mock("../../services/api", () => ({}));
+vi.mock("../../services/api", () => ({
+  feriadosApi: { listar: vi.fn().mockResolvedValue([]) },
+}));
 vi.mock("./ConfirmacaoForaDispModal", () => {
   const confirmacao = { modal: null, abrirConfirmacao: async () => true };
   return { useConfirmacaoForaDisp: () => confirmacao };

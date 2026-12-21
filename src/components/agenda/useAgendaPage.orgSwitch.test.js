@@ -39,6 +39,7 @@ vi.mock("../../services/api", () => {
     organizacoesHorariosApi: { buscar: pendente },
     agendasApi: { listar: pendente, listarPorPeriodo: pendente },
     disponibilidadeApi: { listar: pendente, listarMes: pendente },
+    feriadosApi: { listar: pendente },
     pacientesApi: { listar: pendente },
     procedimentosApi: { listar: pendente },
     getApiErrorToastMessage: () => "",

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { AlertTriangle, X } from 'lucide-react';
 import { CalendarioMensal } from './CalendarioMensal.jsx';
 import { PainelA_SlotsHorario } from './PainelA_SlotsHorario.jsx';
 
@@ -37,6 +37,7 @@ export function AgendaFormDataHoraSheet({
   onClearRange,
   onCancel,
   horaInicioError,
+  feriadoSelecionado = null,
 }) {
   useEffect(() => {
     if (!open) return undefined;
@@ -87,6 +88,17 @@ export function AgendaFormDataHoraSheet({
             compactChrome={compactChrome}
           />
         </div>
+        {feriadoSelecionado ? (
+          <div
+            role="status"
+            className="mt-3 flex shrink-0 items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+            <span>
+              Atenção: este dia é um feriado cadastrado pela clínica ({feriadoSelecionado.nome}). Você ainda pode agendar normalmente se desejar.
+            </span>
+          </div>
+        ) : null}
         <div className="mt-6 shrink-0">
           <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-ink-400">
             Horários disponíveis

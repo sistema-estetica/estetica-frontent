@@ -159,7 +159,7 @@ export function ConsultaAvaliacaoFlow({
                 <button
                   type="button"
                   onClick={() => onAnnotatePhoto(idx)}
-                  className="absolute inset-0 z-[1] flex items-center justify-center bg-black/35 opacity-100 transition-all sm:bg-black/0 sm:opacity-0 sm:group-hover:bg-black/45 sm:group-hover:opacity-100"
+                  className="absolute inset-0 z-[1] flex items-center justify-center bg-black/35 opacity-100 transition-all [@media(hover:hover)]:bg-black/0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:bg-black/45 [@media(hover:hover)]:group-hover:opacity-100"
                 >
                   <span className="rounded-lg bg-white px-3 py-2 text-[12px] font-bold text-[#0f172a] shadow sm:py-1.5">
                     Anotar

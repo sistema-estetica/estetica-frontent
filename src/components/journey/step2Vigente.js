@@ -31,7 +31,7 @@ export function isPreenchimentoEmBrancoDoPaciente(entry) {
   return typeof q === 'number' && Number.isFinite(q) && q === 0;
 }
 
-function semPreenchimentosEmBranco(lista) {
+export function semPreenchimentosEmBranco(lista) {
   return Array.isArray(lista) ? lista.filter((h) => !isPreenchimentoEmBrancoDoPaciente(h)) : [];
 }
 
