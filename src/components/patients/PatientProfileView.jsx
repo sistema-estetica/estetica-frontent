@@ -685,7 +685,17 @@ export function PatientProfileView({
       if (canSeeProntuario) {
         try {
           const bruto = await perfilClinicoApi.get(pacienteId);
-          perfilClinico = perfilParaFicha(mapPerfilClinicoResponseToState(bruto));
+          let resumoClinico = alertasClinicos?.resumo;
+          if (alertasClinicos?.isLoading === true) {
+            resumoClinico = await ouPadrao(
+              () => perfilClinicoApi.resumo(pacienteId),
+              resumoClinico,
+            );
+          }
+          perfilClinico = perfilParaFicha(
+            mapPerfilClinicoResponseToState(bruto),
+            resumoClinico,
+          );
         } catch (err) {
           toast.error(err?.message || 'Não foi possível carregar o perfil clínico. PDF não gerado.');
           return;
@@ -756,6 +766,7 @@ export function PatientProfileView({
     selectedPatient, patient, hojeIso, fuso, orgId, toast, clinicaInfo,
     canSeeProntuario, canSeeDocumentos, canSeeGaleria,
     apiProcedures, ultimaVisitaCardDisplay, proximoRetornoKpiDisplay,
+    alertasClinicos?.resumo, alertasClinicos?.isLoading,
   ]);
 
   const applyProfilePhoto = useCallback(

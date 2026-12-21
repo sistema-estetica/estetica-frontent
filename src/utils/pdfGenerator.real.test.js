@@ -202,4 +202,31 @@ describe('pdfGenerator com jsPDF@4.2.1 REAL (V-08 / V-09)', () => {
     expect(textosEmitidos.some((t) => t.includes('Responsável técnico · Dra. Helena · CRM 9999'))).toBe(true);
     expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(1000);
   });
+
+  it('generateFichaPacientePdf exibe sub-bloco de declarações da anamnese assinada quando presente', () => {
+    const doc = generateFichaPacientePdf({
+      clinicaCtx: { nome: 'Clínica Procedi' },
+      pacienteCtx: { nome: 'Paula Lima' },
+      canSeeProntuario: true,
+      canSeeDocumentos: false,
+      canSeeGaleria: false,
+      perfilClinico: {
+        alergias: [],
+        medicamentosEmUso: [],
+        declaracoesAnamnese: ['Alergia a medicamentos: Dipirona (Coceira)', 'Herpes labial recorrente'],
+      },
+      anamneseEstetica: {},
+      historico: { procedimentos: [] },
+      documentos: [],
+      fotos: [],
+    });
+
+    expect(doc).toBeTruthy();
+    expect(typeof doc.then).toBe('undefined');
+    const textosEmitidos = registro.textCalls.map((c) => c[0]);
+    expect(textosEmitidos).toContain('DECLARAÇÕES DA ANAMNESE ASSINADA (declarado pela paciente)');
+    expect(textosEmitidos.some((t) => t.includes('Alergia a medicamentos: Dipirona (Coceira)'))).toBe(true);
+    expect(textosEmitidos.some((t) => t.includes('Herpes labial recorrente'))).toBe(true);
+    expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(1000);
+  });
 });
