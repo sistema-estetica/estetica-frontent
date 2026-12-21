@@ -230,6 +230,54 @@ describe("ProcedureCameraWidget · rede", () => {
     expect(fechar).toHaveBeenCalledTimes(3);
   });
 
+  it("com foto tirada, o véu não fecha nem descarta; Fechar, Cancelar, Repetir e Confirmar seguem iguais", () => {
+    const fechar = vi.fn();
+    const repetir = vi.fn();
+    const confirmar = vi.fn();
+    const { container } = render(
+      <ProcedureCameraWidget
+        {...modal({
+          closePhotoModal: fechar,
+          retakePhoto: repetir,
+          confirmPhoto: confirmar,
+          photoPreviewUrl: "blob:p",
+          photoPreviewBlob: new Blob(["x"]),
+        })}
+      />,
+    );
+    const veu = container.querySelector('[class*="bg-black/60"]');
+    fireEvent.mouseDown(veu);
+    fireEvent.mouseUp(veu);
+    fireEvent.click(veu);
+    expect(fechar).not.toHaveBeenCalled();
+    expect(screen.getByAltText("Previa da foto")).toHaveAttribute("src", "blob:p");
+    fireEvent.click(screen.getByRole("button", { name: "Repetir" }));
+    expect(repetir).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(fechar).toHaveBeenCalledTimes(2);
+  });
+
+  it("depois de Repetir (prévia some), o véu volta a fechar", () => {
+    const fechar = vi.fn();
+    const { container, rerender } = render(
+      <ProcedureCameraWidget
+        {...modal({ closePhotoModal: fechar, photoPreviewUrl: "blob:p" })}
+      />,
+    );
+    fireEvent.mouseDown(container.querySelector('[class*="bg-black/60"]'));
+    expect(fechar).not.toHaveBeenCalled();
+    rerender(
+      <ProcedureCameraWidget
+        {...modal({ closePhotoModal: fechar, photoPreviewUrl: undefined, videoReady: true })}
+      />,
+    );
+    fireEvent.mouseDown(container.querySelector('[class*="bg-black/60"]'));
+    expect(fechar).toHaveBeenCalledTimes(1);
+  });
+
   it("mouseDown, mouseUp e clique em Capturar capturam 1x e não fecham a janela", () => {
     const fechar = vi.fn();
     const capturar = vi.fn();
