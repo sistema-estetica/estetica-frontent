@@ -60,7 +60,7 @@ export function formatJourneyFinishError(err) {
   // Texto de sessão só quando a renovação do acesso falhou de forma definitiva (api.js); outro 401 segue
   // o caminho comum abaixo.
   if (err?.status === 401 && err?.sessaoExpirada === true) {
-    const detalhe = limparPrefixoTecnicoErro(err.message);
+    const detalhe = limparPrefixoTecnicoErro(err.message).replace(/\.+$/, '');
     return `${detalhe || 'Não autorizado'}. Sessão expirada ou sem permissão — faça login novamente.`;
   }
   return limparPrefixoTecnicoErro(err?.message) || 'Não foi possível registrar o procedimento.';
@@ -84,7 +84,7 @@ export function formatAgendamentoApiError(err, opts = {}) {
   }
 
   if (status === 401 && err?.sessaoExpirada === true) {
-    const detalhe = limparPrefixoTecnicoErro(raw);
+    const detalhe = limparPrefixoTecnicoErro(raw).replace(/\.+$/, '');
     return detalhe
       ? `${detalhe}. Sua sessão expirou — faça login novamente.`
       : 'Sua sessão expirou — faça login novamente.';
