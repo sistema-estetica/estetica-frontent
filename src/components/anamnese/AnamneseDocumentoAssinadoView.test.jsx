@@ -378,4 +378,114 @@ describe('AnamneseDocumentoView', () => {
     await screen.findAllByText('Marina Alves');
     await waitFor(() => expect(onEnvioAtivoChange).toHaveBeenLastCalledWith(null));
   });
+
+  it('agrupa multipla_escolha em um único card com chips e mantém contadores e filtros isolados', async () => {
+    anamneseApi.getDocumento.mockResolvedValue({
+      ...baseDoc,
+      assinaturaPaciente: 'data:image/png;base64,xx',
+      pacienteAssinouEm: '2026-12-21T12:00:00Z',
+      conteudoHash: 'hashmulti',
+      gravadoEm: '2026-12-21T12:00:00Z',
+      conteudoJsonb: {
+        anamnese_nome: 'Harmonização Facial',
+        texto_declaracao: 'Declaro.',
+        itens: [
+          {
+            pergunta_id: 'q-doencas',
+            tipo_resposta: 'multipla_escolha',
+            categoria: 'História Médica',
+            pergunta: 'Marque se tem ou já teve alguma dessas doenças:',
+            prioridade: 'CRITICA',
+            ordem: 1,
+            resposta: { opcao: { id: 'o1', texto: 'Anemia' } },
+          },
+          {
+            pergunta_id: 'q-doencas',
+            tipo_resposta: 'multipla_escolha',
+            categoria: 'História Médica',
+            pergunta: 'Marque se tem ou já teve alguma dessas doenças:',
+            prioridade: 'CRITICA',
+            ordem: 1,
+            resposta: { opcao: { id: 'o2', texto: 'Pressão Alta' } },
+          },
+          {
+            pergunta_id: 'q-doencas',
+            tipo_resposta: 'multipla_escolha',
+            categoria: 'História Médica',
+            pergunta: 'Marque se tem ou já teve alguma dessas doenças:',
+            prioridade: 'CRITICA',
+            ordem: 1,
+            resposta: { opcao: { id: 'o3', texto: 'Diabetes' } },
+          },
+          {
+            pergunta_id: 'q-doencas',
+            tipo_resposta: 'multipla_escolha',
+            categoria: 'História Médica',
+            pergunta: 'Marque se tem ou já teve alguma dessas doenças:',
+            prioridade: 'CRITICA',
+            ordem: 1,
+            resposta: { opcao: { id: 'o2', texto: 'Pressão Alta' } },
+          },
+        ],
+      },
+    });
+
+    const spyErr = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<AnamneseDocumentoView pacienteId="pac1" preenchimentoId="p1" />);
+
+    expect(await screen.findAllByText('Marque se tem ou já teve alguma dessas doenças:')).toHaveLength(1);
+    expect(screen.getByText('Anemia')).toBeInTheDocument();
+    expect(screen.getByText('Pressão Alta')).toBeInTheDocument();
+    expect(screen.getByText('Diabetes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ficha completa\s*1/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Só as críticas\s*0/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Foi pro prontuário\s*0/i })).toBeInTheDocument();
+    expect(spyErr.mock.calls.flat().join(' ')).not.toMatch(/same key/i);
+    spyErr.mockRestore();
+  });
+
+  it('reseta filtro e selo de integridade ao trocar preenchimentoId sem desmontar', async () => {
+    const user = userEvent.setup();
+    anamneseApi.getDocumento.mockResolvedValue({
+      ...baseDoc,
+      assinaturaPaciente: 'data:image/png;base64,xx',
+      pacienteAssinouEm: '2026-12-21T12:00:00Z',
+      conteudoHash: 'hash1',
+      gravadoEm: '2026-12-21T12:00:00Z',
+    });
+    anamneseApi.verificarGravada.mockResolvedValue({ valido: true });
+
+    const { rerender } = render(<AnamneseDocumentoView pacienteId="pac1" preenchimentoId="p1" />);
+    await screen.findAllByText('Marina Alves');
+    await user.click(screen.getByRole('button', { name: /Só as críticas/ }));
+    await user.click(screen.getByRole('button', { name: 'Conferir' }));
+    await screen.findByText(/Documento íntegro/i);
+
+    anamneseApi.getDocumento.mockResolvedValue({
+      ...baseDoc,
+      preenchimentoId: 'p2',
+      assinaturaPaciente: 'data:image/png;base64,yy',
+      pacienteAssinouEm: '2026-12-21T13:00:00Z',
+      conteudoHash: 'hash2',
+      gravadoEm: '2026-12-21T13:00:00Z',
+      conteudoJsonb: {
+        ...baseDoc.conteudoJsonb,
+        itens: [
+          {
+            pergunta_id: 'q2',
+            categoria: 'Geral',
+            pergunta: 'Pratica atividade física?',
+            prioridade: 'NORMAL',
+            ordem: 1,
+            resposta: { boolean: false },
+          },
+        ],
+      },
+    });
+    rerender(<AnamneseDocumentoView pacienteId="pac1" preenchimentoId="p2" />);
+
+    expect(await screen.findByText('Pratica atividade física?')).toBeInTheDocument();
+    expect(screen.queryByText(/Documento íntegro/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Conferir' })).toBeInTheDocument();
+  });
 });

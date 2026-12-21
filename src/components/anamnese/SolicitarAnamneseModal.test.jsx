@@ -395,6 +395,34 @@ describe('SolicitarAnamneseModal', () => {
     expect(onRecusado).not.toHaveBeenCalled();
     vi.useRealTimers();
   });
+
+  it('re-dispara gerar ao trocar anamneseId com o modal aberto', async () => {
+    const { rerender } = render(
+      <SolicitarAnamneseModal
+        open
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
+        payload={{ pacienteId: 'pac-1', telefonePaciente: '11999999999', pacienteNome: 'Marina', anamneseId: 'ficha-a' }}
+        onClose={() => {}}
+      />,
+    );
+    await waitFor(() => expect(anamneseEnvioApi.gerar).toHaveBeenCalledTimes(1));
+    expect(anamneseEnvioApi.gerar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pacienteId: 'pac-1', anamneseId: 'ficha-a' }),
+    );
+
+    rerender(
+      <SolicitarAnamneseModal
+        open
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
+        payload={{ pacienteId: 'pac-1', telefonePaciente: '11999999999', pacienteNome: 'Marina', anamneseId: 'ficha-b' }}
+        onClose={() => {}}
+      />,
+    );
+    await waitFor(() => expect(anamneseEnvioApi.gerar).toHaveBeenCalledTimes(2));
+    expect(anamneseEnvioApi.gerar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pacienteId: 'pac-1', anamneseId: 'ficha-b' }),
+    );
+  });
 });
 
 describe('montarUrlWhatsAppAnamnese', () => {

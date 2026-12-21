@@ -30,6 +30,34 @@ function envelopeItens(conteudo) {
   return Array.isArray(raw) ? raw : [];
 }
 
+function agruparMultiplaEscolha(itens) {
+  const resultado = [];
+  const grupoPorPergunta = new Map();
+  for (const item of itens) {
+    const tipo = String(item?.tipo_resposta || item?.tipoResposta || '');
+    const id = perguntaId(item);
+    const opcao = item?.resposta?.opcao;
+    const textoOpcao = opcao?.texto != null ? String(opcao.texto).trim() : '';
+    if (tipo === 'multipla_escolha' && id != null && textoOpcao) {
+      const chave = String(id);
+      const entry = { id: opcao.id != null ? String(opcao.id) : textoOpcao, texto: textoOpcao };
+      const existente = grupoPorPergunta.get(chave);
+      if (existente) {
+        if (!existente.opcoesMultipla.some((o) => o.id === entry.id)) {
+          existente.opcoesMultipla.push(entry);
+        }
+        continue;
+      }
+      const agrupado = { ...item, opcoesMultipla: [entry] };
+      grupoPorPergunta.set(chave, agrupado);
+      resultado.push(agrupado);
+      continue;
+    }
+    resultado.push(item);
+  }
+  return resultado;
+}
+
 function maskCpf(cpf) {
   const d = String(cpf || '').replace(/\D/g, '');
   if (d.length !== 11) return cpf || '—';
@@ -178,6 +206,8 @@ export function AnamneseDocumentoView({
   }, [pacienteId, preenchimentoId, documento]);
 
   useEffect(() => {
+    setFilter('completa');
+    setIntegridade(null);
     if (documento) {
       setGravada(documento);
       setLoading(false);
@@ -198,7 +228,12 @@ export function AnamneseDocumentoView({
   }, [gravada, loading]);
 
   const allItens = useMemo(
-    () => envelopeItens(gravada?.conteudoJsonb).slice().sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)),
+    () =>
+      agruparMultiplaEscolha(
+        envelopeItens(gravada?.conteudoJsonb)
+          .slice()
+          .sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)),
+      ),
     [gravada]
   );
 
@@ -486,14 +521,16 @@ export function AnamneseDocumentoView({
                 </span>
               </h4>
               <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
-                {secao.itens.map((item) => {
+                {secao.itens.map((item, idx) => {
                   const kind = highlightKind(item);
                   const chip = chipNome(item);
+                  const opcoesMultipla = item.opcoesMultipla;
                   const noProntuario = isProntuario(item);
                   const grupoProduto = item.grupo_produto || item.grupoProduto || null;
+                  const itemKey = `${perguntaId(item) || `${item.ordem}-${item.pergunta}`}-${item.resposta?.catalogo?.id || item.resposta?.opcao?.id || idx}`;
                   return (
                     <div
-                      key={item.pergunta_id || `${item.ordem}-${item.pergunta}`}
+                      key={itemKey}
                       className={`px-4 py-3 ${
                         kind === 'cr'
                           ? 'border-l-[3px] border-l-red-500 bg-red-50/40'
@@ -509,7 +546,16 @@ export function AnamneseDocumentoView({
                         </p>
                       ) : null}
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                        {chip ? (
+                        {opcoesMultipla?.length > 0 ? (
+                          opcoesMultipla.map((opt) => (
+                            <span
+                              key={opt.id}
+                              className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[12px] font-semibold text-[#334155]"
+                            >
+                              {opt.texto}
+                            </span>
+                          ))
+                        ) : chip ? (
                           <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[12px] font-semibold text-[#334155]">
                             {chip}
                           </span>
