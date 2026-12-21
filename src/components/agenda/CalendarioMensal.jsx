@@ -28,6 +28,12 @@ const LEGEND_FECHADO = {
     'bg-[repeating-linear-gradient(-45deg,#e5e7eb,#e5e7eb_2px,#f9fafb_2px,#f9fafb_6px)] ring-1 ring-ink-200',
 };
 
+const LEGEND_FERIADO = {
+  key: 'feriado',
+  label: 'Feriado',
+  swatch: 'bg-amber-100 ring-1 ring-amber-400',
+};
+
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8A6] focus-visible:ring-offset-1';
 
@@ -53,6 +59,9 @@ function formatMinutosLabel(min) {
 
 function cellAriaLabel(cell, labelExtenso, isSelecionado, selectedTimeLabel) {
   const partes = [labelExtenso];
+  if (cell.feriado) {
+    partes.push(cell.feriadoNome ? `Feriado: ${cell.feriadoNome}` : 'Feriado');
+  }
   if (cell.fechado) {
     partes.push('fechado');
   } else if (cell.isPast) {
@@ -80,6 +89,9 @@ function cellAriaLabel(cell, labelExtenso, isSelecionado, selectedTimeLabel) {
 function cellTitle(cell) {
   if (!cell.inCurrentMonth) return undefined;
   const partes = [];
+  if (cell.feriado) {
+    partes.push(cell.feriadoNome ? `Feriado: ${cell.feriadoNome}` : 'Feriado');
+  }
   if (cell.fechado) {
     partes.push('Fechado — sem expediente');
   } else if (typeof cell.maiorJanelaLivreMinutos === 'number' && cell.maiorJanelaLivreMinutos > 0) {
@@ -116,7 +128,13 @@ function cellButtonClass(cell, diaSelecionado) {
   }
 
   if (isSelecionado) {
-    return `${base} cursor-pointer bg-[#0f766e] text-white ring-2 ring-[#14B8A6] shadow-md`;
+    return cell.feriado
+      ? `${base} cursor-pointer bg-[#0f766e] text-white ring-2 ring-amber-400 shadow-md`
+      : `${base} cursor-pointer bg-[#0f766e] text-white ring-2 ring-[#14B8A6] shadow-md`;
+  }
+
+  if (cell.feriado) {
+    return `${base} cursor-pointer border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100`;
   }
 
   if (cell.density === 'neutral') {
@@ -171,9 +189,11 @@ export function CalendarioMensal({
 
   const diasSemana = compactChrome ? DIAS_SEMANA_CURTOS : DIAS_SEMANA_LONGOS;
 
-  const legendItems = showFechadoLegend
+  const hasFeriadoInMonth = Boolean(heatmap?.cells?.some((c) => c?.inCurrentMonth && c?.feriado));
+  const baseLegend = showFechadoLegend
     ? [LEGEND_BASE[0], LEGEND_BASE[1], LEGEND_BASE[2], LEGEND_FECHADO, LEGEND_BASE[3]]
     : LEGEND_BASE;
+  const legendItems = hasFeriadoInMonth ? [...baseLegend, LEGEND_FERIADO] : baseLegend;
 
   function handleDiaClick(cell) {
     if (!cell.inCurrentMonth || !cell.clickable || cell.isPast || cell.fechado) return;
@@ -338,11 +358,25 @@ export function CalendarioMensal({
                   <>
                     <span className="text-[11px] leading-none opacity-90">{cell.day}</span>
                     <span className="text-[10px] font-bold leading-none">{selectedTimeLabel}</span>
+                    {cell.feriado ? (
+                      <span
+                        aria-hidden
+                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-300"
+                      />
+                    ) : null}
                   </>
                 ) : (
                   <>
                     <span className="leading-none">{cell.day}</span>
-                    {showVagas ? (
+                    {cell.feriado && !cell.isPast ? (
+                      <span
+                        className={`text-[8px] font-semibold uppercase leading-none tracking-wide ${
+                          isSelecionado ? 'text-amber-200' : 'text-amber-700'
+                        }`}
+                      >
+                        feriado
+                      </span>
+                    ) : showVagas ? (
                       <span className="text-[8px] font-medium leading-none opacity-80">
                         {cell.vagas} vaga{cell.vagas !== 1 ? 's' : ''}
                       </span>

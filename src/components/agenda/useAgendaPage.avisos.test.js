@@ -25,6 +25,7 @@ vi.mock('../../services/api', () => {
   return ({
     agendasApi: agendas, anamneseApi: service, catalogosApi: service, confirmacaoApi: service,
     disponibilidadeApi: service, equipeApi: { list: vi.fn().mockResolvedValue([]) },
+    feriadosApi: { listar: vi.fn().mockResolvedValue([]) },
     getApiErrorToastMessage: () => 'Erro', isAbortError: () => false,
     organizacoesHorariosApi: service, pacientesApi: service, planejamentosApi: service, procedimentosApi: service,
   });
