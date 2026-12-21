@@ -13,7 +13,6 @@ import {
   Undo2,
   FileText,
   Settings2,
-  Palette,
   Search,
   X,
   Loader2,
@@ -35,7 +34,7 @@ import {
   readStoredSidebarCollapsed,
 } from './mapeamentoFullscreenSidebarStorage.js';
 import { MAPEAMENTO_PALETA_CORES, corParaProcedimento } from '../../../constants/mapeamentoPaletaCores.js';
-import { getPresetsForUnidade, getPassoFallback } from '../../../constants/quantidadePresets.js';
+import { getPresetsForUnidade, getPassoFallback, UNIDADES_MEDIDA_OPCOES } from '../../../constants/quantidadePresets.js';
 import { chaveReactProcedimento } from '../../../utils/deduplicarProcedimentosMapa.js';
 
 const DEFAULT_TOOLBAR_WIDTH_PX = 240;
@@ -51,6 +50,76 @@ function stopBubble(e) {
   e.stopPropagation();
 }
 
+
+function parseDoseDigitada(raw) {
+  const normalized = String(raw ?? '').replace(',', '.').trim();
+  if (!normalized) return null;
+  const num = Number(normalized);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Number(num.toFixed(2));
+}
+
+function DosePadraoInput({
+  value,
+  unidadeMedida,
+  onCommit,
+  className,
+  ariaLabel = 'Dose do próximo ponto',
+}) {
+  const passoAtual = getPassoFallback(unidadeMedida, undefined);
+  const valorNumerico = Number(value);
+  const fallbackVal = Number.isFinite(valorNumerico) && valorNumerico > 0 ? valorNumerico : passoAtual;
+
+  const [isFocused, setIsFocused] = useState(false);
+  const [doseTexto, setDoseTexto] = useState(() => String(fallbackVal));
+  const valorExibido = isFocused ? doseTexto : String(fallbackVal);
+
+  const handleChange = (e) => {
+    const raw = e.target.value;
+    if (raw !== '' && !/^\d*([.,]\d{0,2})?$/.test(raw)) {
+      return;
+    }
+    setDoseTexto(raw);
+    const parsed = parseDoseDigitada(raw);
+    if (parsed !== null) {
+      onCommit?.(parsed);
+    }
+  };
+
+  const handleFocus = () => {
+    setDoseTexto(String(fallbackVal));
+    setIsFocused(true);
+  };
+
+  const handleBlur = () => {
+    const parsed = parseDoseDigitada(doseTexto);
+    const valido = parsed !== null ? Math.max(passoAtual, parsed) : passoAtual;
+    setDoseTexto(String(valido));
+    setIsFocused(false);
+    onCommit?.(valido);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.currentTarget.blur();
+    }
+  };
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      aria-label={ariaLabel}
+      value={valorExibido}
+      onFocus={handleFocus}
+      onChange={handleChange}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+      onClick={stopBubble}
+      className={className}
+    />
+  );
+}
 
 function ConfigFields({
   modo,
@@ -93,13 +162,12 @@ function ConfigFields({
           <label className="block">
             <span className="mb-1 block text-[11px] font-semibold text-slate-600">Dose padrão</span>
             <div className="relative">
-              <input
-                type="number"
-                min="0.1"
-                step={unidadeMedida && String(unidadeMedida).toLowerCase() === 'ml' ? '0.1' : '1'}
+              <DosePadraoInput
                 value={configMarcacao.dosePadrao}
-                onChange={(e) =>
-                  setConfigMarcacao({ ...configMarcacao, dosePadrao: Number(e.target.value) || 0 })
+                unidadeMedida={unidadeMedida}
+                ariaLabel="Dose padrão"
+                onCommit={(novaDose) =>
+                  setConfigMarcacao({ ...configMarcacao, dosePadrao: novaDose })
                 }
                 className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[13px] font-medium text-slate-700 shadow-sm outline-none focus:border-app-accent focus:ring-1 focus:ring-app-accent"
               />
@@ -190,7 +258,7 @@ export function MapeamentoFullscreenToolbar({
   vistaAtual,
   titulo,
   toolbarWidthPx = DEFAULT_TOOLBAR_WIDTH_PX,
-  procedimentoArmado,
+  procedimentoArmado: _procedimentoArmado,
   panelOpen: _panelOpen,
   onToggleProcedimentoPanel: _onToggleProcedimentoPanel,
   procedimentos = [],
@@ -202,8 +270,8 @@ export function MapeamentoFullscreenToolbar({
   onArmar,
   onRemoverProcedimento,
   onMudarCorProcedimento,
-  corLivre,
-  onMudarCorLivre,
+  corLivre: _corLivre,
+  onMudarCorLivre: _onMudarCorLivre,
   getProcedimentoStats,
   getProcedimentoStatsGlobal,
   countPontosVista = 0,
@@ -243,7 +311,7 @@ export function MapeamentoFullscreenToolbar({
   const registrarDose = configMarcacao?.registrarDose !== false;
   const [isCollapsed, setIsCollapsed] = useState(() => readStoredSidebarCollapsed());
   const [colorPickerProcId, setColorPickerProcId] = useState(null);
-  const [collapsedPaletteOpen, setCollapsedPaletteOpen] = useState(false);
+  const [unidadeSessaoPorProc, setUnidadeSessaoPorProc] = useState({});
   const isMdUp = useMediaQuery('(min-width: 768px)');
 
   const { options: catalogoOptions = [], loading: catalogoLoading } = useCatalogoMapeamentoOptions({
@@ -316,20 +384,7 @@ export function MapeamentoFullscreenToolbar({
 
   const closeConfirms = () => {
     setShowClearConfirm(false);
-    setCollapsedPaletteOpen(false);
   };
-
-  const activeProc =
-    procedimentoArmado ||
-    procedimentos.find((p) => p.id === activeProcedimentoId) ||
-    procedimentos[0] ||
-    null;
-
-  const activeCor =
-    activeProc?.corHex ||
-    (activeProc?.id ? corParaProcedimento(activeProc.id) : null) ||
-    corLivre ||
-    '#0d9488';
 
 
   return (
@@ -705,9 +760,14 @@ export function MapeamentoFullscreenToolbar({
                   );
                   const cor = proc.corHex || corParaProcedimento(proc.id);
                   const isColorPickerOpen = colorPickerProcId === proc.id;
-                  const procUnidade = scope === 'procedure'
-                    ? (unidadeMedida || proc.unidadeMedida || 'un')
-                    : (proc.unidadeMedida || unidadeMedida || 'un');
+                  const unidadeCatalogoRaw = scope === 'procedure'
+                    ? (unidadeMedida || proc.unidadeMedida || '')
+                    : (proc.unidadeMedida || unidadeMedida || '');
+                  const unidadeCatalogoLimpa = String(unidadeCatalogoRaw || '').trim();
+                  const semUnidadeCatalogo = !unidadeCatalogoLimpa || unidadeCatalogoLimpa.toLowerCase() === 'un';
+                  const procUnidade = semUnidadeCatalogo
+                    ? (unidadeSessaoPorProc[proc.id] || 'un')
+                    : unidadeCatalogoLimpa;
 
                   return (
                     <div
@@ -856,14 +916,44 @@ export function MapeamentoFullscreenToolbar({
                           className="mt-1 pt-1.5 border-t border-slate-200/80 flex flex-col gap-1"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-1.5">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                               Dose do Próximo Ponto
                             </span>
-                            <span className="text-[10px] font-bold text-emerald-700 uppercase">
-                              {procUnidade}
-                            </span>
+                            {semUnidadeCatalogo ? (
+                              <select
+                                aria-label={`Unidade da sessão para ${proc.nome}`}
+                                title="Ajusta o passo e os atalhos de dose apenas nesta sessão (o mapa persiste somente a quantidade)."
+                                value={String(procUnidade).toLowerCase()}
+                                onClick={stopBubble}
+                                onChange={(e) => {
+                                  e.stopPropagation();
+                                  const novaUnidade = e.target.value;
+                                  setUnidadeSessaoPorProc((prev) => ({
+                                    ...prev,
+                                    [proc.id]: novaUnidade,
+                                  }));
+                                }}
+                                className="rounded border border-slate-200 bg-white px-1 py-0.5 text-[10px] font-bold uppercase text-emerald-700 outline-none focus:border-emerald-500 cursor-pointer"
+                              >
+                                {UNIDADES_MEDIDA_OPCOES.map((opt) => (
+                                  <option key={opt.key} value={opt.key}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className="text-[10px] font-bold text-emerald-700 uppercase">
+                                {procUnidade}
+                              </span>
+                            )}
                           </div>
+
+                          {semUnidadeCatalogo ? (
+                            <p className="text-[9px] leading-tight text-slate-400">
+                              Unidade ajusta passo e atalhos só nesta sessão.
+                            </p>
+                          ) : null}
 
                           <div className="flex items-center gap-1.5">
                             <button
@@ -871,32 +961,40 @@ export function MapeamentoFullscreenToolbar({
                               title="Diminuir dose"
                               onClick={() => {
                                 const passoAtual = getPassoFallback(procUnidade, undefined);
+                                const atual = Number(configMarcacao?.dosePadrao);
+                                const base = Number.isFinite(atual) && atual > 0 ? atual : passoAtual;
                                 const novaDose = Math.max(
                                   passoAtual,
-                                  Number(((configMarcacao?.dosePadrao || 1) - passoAtual).toFixed(2))
+                                  Number((base - passoAtual).toFixed(2))
                                 );
                                 setConfigMarcacao?.((prev) => ({ ...prev, dosePadrao: novaDose }));
                               }}
-                              className="flex h-6 w-6 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:border-slate-300 shadow-2xs active:scale-95 transition-all cursor-pointer"
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:border-slate-300 shadow-2xs active:scale-95 transition-all cursor-pointer"
                             >
                               <Minus className="h-3 w-3" />
                             </button>
 
-                            <div className="flex-1 text-center py-0.5 rounded-lg border border-slate-200 bg-slate-50 font-bold text-[12px] text-slate-800 shadow-inner">
-                              {configMarcacao?.dosePadrao || 1}
-                            </div>
+                            <DosePadraoInput
+                              value={configMarcacao?.dosePadrao}
+                              unidadeMedida={procUnidade}
+                              ariaLabel={`Dose do próximo ponto para ${proc.nome}`}
+                              onCommit={(novaDose) =>
+                                setConfigMarcacao?.((prev) => ({ ...prev, dosePadrao: novaDose }))
+                              }
+                              className="min-w-0 flex-1 text-center py-0.5 px-1 rounded-lg border border-slate-200 bg-white font-bold text-[12px] text-slate-800 shadow-inner outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                            />
 
                             <button
                               type="button"
                               title="Aumentar dose"
                               onClick={() => {
                                 const passoAtual = getPassoFallback(procUnidade, undefined);
-                                const novaDose = Number(
-                                  ((configMarcacao?.dosePadrao || 1) + passoAtual).toFixed(2)
-                                );
+                                const atual = Number(configMarcacao?.dosePadrao);
+                                const base = Number.isFinite(atual) && atual > 0 ? atual : passoAtual;
+                                const novaDose = Number((base + passoAtual).toFixed(2));
                                 setConfigMarcacao?.((prev) => ({ ...prev, dosePadrao: novaDose }));
                               }}
-                              className="flex h-6 w-6 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:border-slate-300 shadow-2xs active:scale-95 transition-all cursor-pointer"
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:border-slate-300 shadow-2xs active:scale-95 transition-all cursor-pointer"
                             >
                               <Plus className="h-3 w-3" />
                             </button>
@@ -938,186 +1036,11 @@ export function MapeamentoFullscreenToolbar({
                   Nenhum procedimento no mapa
                 </p>
                 <p className="mt-0.5 text-[10px] text-slate-400">
-                  Busque no catálogo acima ou escolha uma cor abaixo para anotação livre.
+                  Selecione um procedimento acima para começar a marcar no mapa.
                 </p>
               </div>
             ) : null
           )}
-
-          {/* PALETA DE CORES (Só exibe se não houver procedimentos cadastrados) */}
-          {(!procedimentos || procedimentos.length === 0) ? (
-            !collapsed ? (
-            <div className="mx-0.5 rounded-xl border border-slate-200/90 bg-slate-50/70 p-2.5 text-left shadow-2xs">
-              <div className="mb-2 flex items-center justify-between gap-1.5">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <Palette className="h-3.5 w-3.5 text-slate-500 shrink-0" strokeWidth={2} />
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 truncate">
-                    Cor da Marcação
-                  </p>
-                </div>
-                {activeProc ? (
-                  <span
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold text-slate-700 bg-white border border-slate-200 shadow-2xs truncate max-w-[125px]"
-                    title={`Procedimento ativo: ${activeProc.nome}`}
-                  >
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: activeCor }}
-                    />
-                    <span className="truncate">{activeProc.nome}</span>
-                  </span>
-                ) : (
-                  <span
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium text-slate-600 bg-white border border-slate-200 shadow-2xs"
-                    title="Anotação Livre"
-                  >
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: activeCor }}
-                    />
-                    <span>Livre</span>
-                  </span>
-                )}
-              </div>
-
-              <div className="grid grid-cols-6 gap-1.5">
-                {MAPEAMENTO_PALETA_CORES.map((c) => {
-                  const procOwner = procedimentos.find(
-                    (p) => (p.corHex || corParaProcedimento(p.id)).toLowerCase() === c.toLowerCase()
-                  );
-                  const isEmUso = Boolean(procOwner);
-                  const isAtiva = activeCor.toLowerCase() === c.toLowerCase();
-                  const isEmUsoOutro = isEmUso && procOwner?.id !== activeProc?.id;
-                  const tooltipText = isEmUsoOutro
-                    ? `Cor em uso por "${procOwner.nome}" (clique para definir em "${activeProc.nome}" e trocar)`
-                    : isEmUso
-                      ? `Cor atual de "${procOwner.nome}"`
-                      : activeProc
-                        ? `Definir esta cor para "${activeProc.nome}"`
-                        : `Selecionar esta cor para anotação livre`;
-
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      aria-label={tooltipText}
-                      title={tooltipText}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (activeProc) {
-                          onMudarCorProcedimento?.(activeProc.id, c);
-                        } else if (procOwner) {
-                          onSelectProcedimento?.(procOwner);
-                        } else {
-                          onMudarCorLivre?.(c);
-                        }
-                      }}
-                      className={`group relative flex h-6 w-6 items-center justify-center rounded-full transition-all hover:scale-115 active:scale-95 cursor-pointer ${isAtiva
-                          ? 'ring-2 ring-emerald-500 ring-offset-2 scale-110 shadow-sm'
-                          : 'border border-black/15 hover:border-black/30'
-                        }`}
-                      style={{ backgroundColor: c }}
-                    >
-                      {/* Indicador de cor em uso */}
-                      {isEmUso ? (
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${isAtiva ? 'bg-white shadow-2xs' : 'bg-white/90 shadow-2xs'
-                            }`}
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400 font-medium">
-                <span className="flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-slate-400 inline-block" />
-                  <span>= em uso</span>
-                </span>
-                <span>{activeProc ? '1 clique p/ alternar' : 'Cor livre'}</span>
-              </div>
-            </div>
-          ) : (
-            /* Modo collapsed: botão compacto da cor com popover flutuante */
-            <div className="relative flex flex-col items-center">
-              <button
-                type="button"
-                aria-label={`Paleta de cores. Cor ativa: ${activeCor}`}
-                title={`Paleta de cores (${activeProc ? activeProc.nome : 'Anotação'})`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setCollapsedPaletteOpen((prev) => !prev);
-                }}
-                className="relative flex h-10 w-10 items-center justify-center rounded-lg text-[#64748b] hover:bg-slate-100 hover:text-app-accent-deep cursor-pointer"
-              >
-                <span
-                  className="h-5 w-5 rounded-full border-2 border-white shadow-sm ring-1 ring-slate-300"
-                  style={{ backgroundColor: activeCor }}
-                />
-              </button>
-
-              {collapsedPaletteOpen ? (
-                <>
-                  <div
-                    className="fixed inset-0 z-[60]"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCollapsedPaletteOpen(false);
-                    }}
-                  />
-                  <div
-                    className="absolute left-12 top-0 z-[70] w-52 rounded-xl border border-slate-200 bg-white p-3 shadow-2xl animate-in fade-in zoom-in-95 duration-100"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      Cor da Marcação
-                    </p>
-                    <div className="grid grid-cols-6 gap-1.5">
-                      {MAPEAMENTO_PALETA_CORES.map((c) => {
-                        const procOwner = procedimentos.find(
-                          (p) => (p.corHex || corParaProcedimento(p.id)).toLowerCase() === c.toLowerCase()
-                        );
-                        const isEmUso = Boolean(procOwner);
-                        const isAtiva = activeCor.toLowerCase() === c.toLowerCase();
-                        const tooltipText = isEmUso
-                          ? `Em uso por: ${procOwner.nome}`
-                          : `Cor livre`;
-
-                        return (
-                          <button
-                            key={c}
-                            type="button"
-                            title={tooltipText}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (activeProc) {
-                                onMudarCorProcedimento?.(activeProc.id, c);
-                              } else if (procOwner) {
-                                onSelectProcedimento?.(procOwner);
-                              } else {
-                                onMudarCorLivre?.(c);
-                              }
-                              setCollapsedPaletteOpen(false);
-                            }}
-                            className={`flex h-5 w-5 items-center justify-center rounded-full border transition-transform hover:scale-120 cursor-pointer ${isAtiva ? 'ring-2 ring-emerald-500 ring-offset-1 scale-105' : 'border-black/10'
-                              }`}
-                            style={{ backgroundColor: c }}
-                          >
-                            {isEmUso ? (
-                              <span className="h-1 w-1 rounded-full bg-white shadow-2xs" />
-                            ) : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </>
-              ) : null}
-            </div>
-          )
-        ) : null}
 
           {/* EXIBIÇÃO CLÍNICA */}
           {!collapsed ? (
