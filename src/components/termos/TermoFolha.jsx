@@ -74,8 +74,10 @@ export function TermoFolha({
   // View: placeholders substituídos + sanitização. Edit: conteúdo cru (placeholders visíveis).
   const conteudoView = useMemo(() => {
     if (editavel) return '';
+    const textoCru = String(conteudo || '').trim();
+    const preservarHtml = /<\/?(p|div|ul|ol|li|h[1-6]|br)\b/i.test(textoCru);
     const substituido = replaceTermVariables(
-      String(conteudo || '').trim(),
+      textoCru,
       {
         pac: pacienteCtx || {},
         clinica: clinicaCtx || {},
@@ -84,7 +86,7 @@ export function TermoFolha({
         procedimentos,
         nomeProcedimento,
       },
-      { omitirVazios: true }
+      { omitirVazios: true, ...(preservarHtml ? { preservarHtml: true } : {}) }
     );
     return DOMPurify.sanitize(substituido, { ADD_ATTR: ['class'] });
   }, [

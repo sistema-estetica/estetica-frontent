@@ -96,4 +96,25 @@ describe("TermoVisualizacao", () => {
     expect(screen.getByText("Assinatura do responsável")).toBeInTheDocument();
     expect(screen.queryByText(/procedimento estético/)).not.toBeInTheDocument();
   });
+
+  it("preserva paragrafos HTML separados sem colapsar em bloco unico", async () => {
+    const html =
+      "<p>Primeiro paragrafo de [NOME DO PACIENTE].</p>\n<p><strong>SUBTITULO</strong></p>\n<p>Segundo paragrafo.</p>";
+    const { container } = montar({
+      titulo: "Termo multi",
+      conteudo: html,
+      pacienteCtx: { nome: "Ana" },
+    });
+    await waitFor(() => {
+      expect(screen.getByText("SUBTITULO")).toBeInTheDocument();
+    });
+    const paragrafos = [...container.querySelectorAll(".ql-editor p")].map(
+      (p) => p.textContent,
+    );
+    expect(paragrafos).toEqual([
+      "Primeiro paragrafo de Ana.",
+      "SUBTITULO",
+      "Segundo paragrafo.",
+    ]);
+  });
 });
