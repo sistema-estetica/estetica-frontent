@@ -205,4 +205,20 @@ describe("rede2 - TermoFolha modos", () => {
     const vis = render(<TermoFolha tituloError conteudo="" />).container;
     expect(vis.textContent).not.toContain("Título obrigatório");
   });
+
+  it("visualizacao preserva paragrafos HTML separados sem colapsar em bloco unico", () => {
+    const html =
+      "<p>Primeiro paragrafo de [NOME DO PACIENTE].</p>\n<p><strong>SUBTITULO</strong></p>\n<p>Segundo paragrafo.</p>";
+    const { container } = render(
+      <TermoFolha conteudo={html} pacienteCtx={{ nome: "Ana" }} />,
+    );
+    const paragrafos = [...container.querySelectorAll(".ql-editor p")].map(
+      (p) => p.textContent,
+    );
+    expect(paragrafos).toEqual([
+      "Primeiro paragrafo de Ana.",
+      "SUBTITULO",
+      "Segundo paragrafo.",
+    ]);
+  });
 });

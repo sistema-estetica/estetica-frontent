@@ -25,8 +25,10 @@ function juntarSegmentos(segmentos) {
 }
 
 function corpoSubstituido(entrada) {
+  const textoCru = entrada.conteudo == null ? '' : String(entrada.conteudo);
+  const preservarHtml = /<\/?(p|div|ul|ol|li|h[1-6]|br)\b/i.test(textoCru);
   return replaceTermVariables(
-    entrada.conteudo,
+    textoCru,
     {
       pac: entrada.pacienteCtx || {},
       clinica: entrada.clinicaCtx || {},
@@ -35,7 +37,7 @@ function corpoSubstituido(entrada) {
       nomeProcedimento: entrada.nomeProcedimento,
       procedimentos: entrada.procedimentos,
     },
-    { omitirVazios: true }
+    { omitirVazios: true, ...(preservarHtml ? { preservarHtml: true } : {}) }
   );
 }
 
