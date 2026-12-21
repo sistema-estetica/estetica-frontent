@@ -51,7 +51,7 @@ export function SolicitarAnamneseModal({
   const [expiraEm, setExpiraEm] = useState(null);
   const monitoradoRef = useRef(null);
   const gerarSeqRef = useRef(0);
-  const wasOpenRef = useRef(false);
+  const ultimaChaveGeradaRef = useRef(null);
   const gerandoRef = useRef(false);
 
   const onConcluidoRef = useRef(onConcluido);
@@ -215,19 +215,27 @@ export function SolicitarAnamneseModal({
 
   useEffect(() => {
     if (!open) {
-      wasOpenRef.current = false;
+      ultimaChaveGeradaRef.current = null;
       gerandoRef.current = false;
       monitoradoRef.current = null;
       return undefined;
     }
 
-    if (!wasOpenRef.current) {
-      wasOpenRef.current = true;
+    const chaveAtual = [
+      pacienteId || '',
+      canalCodigo || '',
+      telefonePaciente || '',
+      preenchimentoAnamneseId || '',
+      anamneseId || '',
+    ].join('|');
+
+    if (ultimaChaveGeradaRef.current !== chaveAtual) {
+      ultimaChaveGeradaRef.current = chaveAtual;
       iniciarGeracaoRef.current(false);
     }
 
     return undefined;
-  }, [open, pacienteId, canalCodigo, telefonePaciente, preenchimentoAnamneseId]);
+  }, [open, pacienteId, canalCodigo, telefonePaciente, preenchimentoAnamneseId, anamneseId]);
 
   if (!open) return null;
 
