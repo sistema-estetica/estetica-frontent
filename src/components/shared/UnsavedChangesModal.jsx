@@ -10,8 +10,13 @@ import { ViewportDialog } from './ViewportDialog.jsx';
  *   isOpen: boolean,
  *   onContinue: () => void,
  *   onDiscard: () => void,
- *   message?: string,
- * }} props
+ *   message?: React.ReactNode,
+ *   title?: string,
+ *   discardLabel?: string,
+ *   continueLabel?: string,
+ *   discardTone?: 'danger' | 'primary',
+ * }} props `continueLabel` é o botão que fecha sem fazer nada; `discardTone` é a cor do botão que confirma
+ *   (vermelho por padrão; `primary` para confirmação que não apaga nada).
  */
 export function UnsavedChangesModal({
   isOpen,
@@ -20,7 +25,13 @@ export function UnsavedChangesModal({
   message,
   title = 'Alterações não salvas',
   discardLabel = 'Sair sem salvar',
+  continueLabel = 'Continuar editando',
+  discardTone = 'danger',
 }) {
+  const discardClass =
+    discardTone === 'primary'
+      ? 'border-[#00a88e]/30 bg-[#00a88e]/10 text-[#00705f] hover:bg-[#00a88e]/20 focus-visible:ring-[#00a88e]/20'
+      : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100 focus-visible:ring-red-500/20';
   return (
     <ViewportDialog open={isOpen} onDismiss={onContinue} titleId="unsaved-modal-title">
       <div className="px-5 py-4">
@@ -40,7 +51,7 @@ export function UnsavedChangesModal({
           <button
             type="button"
             onClick={onDiscard}
-            className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-[13px] font-semibold text-red-700 transition-colors hover:bg-red-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-red-500/20"
+            className={`rounded-lg border px-4 py-2 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-4 ${discardClass}`}
           >
             {discardLabel}
           </button>
@@ -50,7 +61,7 @@ export function UnsavedChangesModal({
             onClick={onContinue}
             className="rounded-lg bg-[#00a88e] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#008f78] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#00a88e]/20"
           >
-            Continuar editando
+            {continueLabel}
           </button>
         </div>
       </div>

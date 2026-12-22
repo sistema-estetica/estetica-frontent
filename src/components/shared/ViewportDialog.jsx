@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock.js';
+import { ViewportDialogLayerContext } from './viewportDialogLayerContext.js';
 
 export const VIEWPORT_DIALOG_OPEN_EVENT = 'procedi:viewport-dialog-open';
 
@@ -42,6 +43,7 @@ export function ViewportDialog({
   dismissOnEscapeFromField = false,
   children,
 }) {
+  const zIndex = useContext(ViewportDialogLayerContext);
   const panelRef = useRef(null);
   const restoreFocusRef = useRef(null);
   const reduced = prefersReducedMotion();
@@ -146,7 +148,10 @@ export function ViewportDialog({
     : 'duration-[150ms] ease-in';
 
   return createPortal(
-    <div className="anamnese-sora fixed inset-0 z-[160] flex items-center justify-center p-4">
+    <div
+      className="anamnese-sora fixed inset-0 z-[160] flex items-center justify-center p-4"
+      style={zIndex != null ? { zIndex } : undefined}
+    >
       <div
         className={`${backdropCls} absolute inset-0 transition-opacity ${motion} ${duration} bg-slate-900/50 backdrop-blur-sm`}
         onClick={onDismiss}
