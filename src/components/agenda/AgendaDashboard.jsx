@@ -8,6 +8,7 @@ import { AgendaWeekSlotDetailModal } from './AgendaWeekSlotDetailModal.jsx';
 import NaoEncontrado from '../../rotas/NaoEncontrado.jsx';
 import { agendasApi } from '../../services/api.js';
 import { AgendaAdvanceConfirmModal } from './AgendaAdvanceConfirmModal.jsx';
+import { AgendaConfirmarStatusModal } from './AgendaConfirmarStatusModal.jsx';
 import { AgendaNovoChoiceModal } from './AgendaNovoChoiceModal.jsx';
 import { ModalEscolhaAssinatura } from '../assinaturas/ModalEscolhaAssinatura.jsx';
 import { SolicitarAnamneseModal } from '../anamnese/SolicitarAnamneseModal.jsx';
@@ -196,6 +197,10 @@ export function AgendaDashboard({
   const [listDaySummary, setListDaySummary] = React.useState(null);
   const [alvo, setAlvo] = React.useState({ id: null, row: null, erro: false, dia: null });
   const [advancePending, setAdvancePending] = React.useState(null);
+  // "Realizado" / "Não compareceu" esperando a confirmação: { acao, items, aberto }.
+  const [statusPendente, setStatusPendente] = React.useState(null);
+  const [gravandoStatus, setGravandoStatus] = React.useState(false);
+  const gravandoStatusRef = React.useRef(false);
   const [novoChoiceOpen, setNovoChoiceOpen] = React.useState(false);
   const [showEntrance, setShowEntrance] = React.useState(true);
   const [anamneseEscolhaOpen, setAnamneseEscolhaOpen] = React.useState(false);
@@ -256,6 +261,7 @@ export function AgendaDashboard({
           listDaySummary ||
           agendaIdAlvo ||
           advancePending ||
+          statusPendente?.aberto ||
           novoChoiceOpen,
       ),
     [
@@ -266,6 +272,7 @@ export function AgendaDashboard({
       listDaySummary,
       agendaIdAlvo,
       advancePending,
+      statusPendente?.aberto,
       novoChoiceOpen,
     ],
   );
@@ -417,14 +424,63 @@ export function AgendaDashboard({
 
   const batchRefresh = agenda.refreshDashboard;
 
+  // Os dois botões só abrem a pergunta; quem grava é o Confirmar dela.
+  const pedirConfirmacaoStatus = React.useCallback((acao, items) => {
+    if (gravandoStatusRef.current || !(items || []).some((item) => item?.agendaId)) return;
+    setStatusPendente({ acao, items, aberto: true });
+  }, []);
+
+  const fecharConfirmacaoStatus = React.useCallback(() => {
+    if (gravandoStatusRef.current) return;
+    setStatusPendente((atual) => (atual ? { ...atual, aberto: false } : atual));
+  }, []);
+
+  const confirmarStatusPendente = React.useCallback(async () => {
+    if (!statusPendente?.aberto || gravandoStatusRef.current) return;
+    const { acao, items } = statusPendente;
+    const naoCompareceu = acao === 'nao_compareceu';
+    const gravar = (agendaId, ...opts) =>
+      naoCompareceu
+        ? agenda.handleMarcarNaoCompareceu(agendaId, ...opts)
+        : agenda.handleAtualizarStatus(agendaId, 'realizado', ...opts);
+    gravandoStatusRef.current = true;
+    setGravandoStatus(true);
+    try {
+      if (items.length > 1) {
+        const batchOpts = { successToast: false, skipDashboardRefresh: true };
+        const result = await applyGroupActionAndRefresh(
+          items,
+          (item) => (item.agendaId ? gravar(item.agendaId, batchOpts) : Promise.resolve(false)),
+          batchRefresh,
+        );
+        if (result.allOk) {
+          toast.success(
+            naoCompareceu
+              ? `${items.length} agendamentos marcados como não compareceu`
+              : `${items.length} agendamentos marcados como realizados`,
+          );
+        } else if (result.partial) {
+          toast.error(
+            formatGroupActionResultMessage(result, { verb: naoCompareceu ? 'marcadas' : 'realizadas' }),
+          );
+        }
+      } else {
+        await gravar(items[0].agendaId);
+      }
+    } finally {
+      gravandoStatusRef.current = false;
+      setGravandoStatus(false);
+      setStatusPendente((atual) => (atual ? { ...atual, aberto: false } : atual));
+    }
+  }, [statusPendente, agenda, batchRefresh, toast]);
+
   const renderSlotActions = React.useCallback(
     (target, { closeOverlay } = {}) => {
       const items = resolveActionAppointments(target);
       const primary = items[0];
       if (!primary) return null;
-      const disabled = agenda.isNivel1 === true;
+      const disabled = agenda.isNivel1 === true || gravandoStatus;
       const isGroup = items.length > 1;
-      const batchOpts = { successToast: false, skipDashboardRefresh: true };
       // Consulta em andamento no agendamento/grupo: some Cancelar, Reagendar e "Não compareceu".
       const { emAndamento } = getConsultaEmAndamento(items, roleUserId);
 
@@ -432,38 +488,8 @@ export function AgendaDashboard({
         <AgendaSlotActions
           agenda={primary}
           disabled={disabled}
-          onMarcarRealizado={async () => {
-            if (isGroup) {
-              const result = await applyGroupActionAndRefresh(
-                items,
-                (item) =>
-                  item.agendaId
-                    ? agenda.handleAtualizarStatus(item.agendaId, 'realizado', batchOpts)
-                    : Promise.resolve(false),
-                batchRefresh,
-              );
-              if (result.allOk) toast.success(`${items.length} agendamentos marcados como realizados`);
-              else if (result.partial) toast.error(formatGroupActionResultMessage(result, { verb: 'realizadas' }));
-              return;
-            }
-            if (primary.agendaId) agenda.handleAtualizarStatus(primary.agendaId, 'realizado');
-          }}
-          onMarcarNaoCompareceu={async () => {
-            if (isGroup) {
-              const result = await applyGroupActionAndRefresh(
-                items,
-                (item) =>
-                  item.agendaId
-                    ? agenda.handleMarcarNaoCompareceu(item.agendaId, batchOpts)
-                    : Promise.resolve(false),
-                batchRefresh,
-              );
-              if (result.allOk) toast.success(`${items.length} agendamentos marcados como não compareceu`);
-              else if (result.partial) toast.error(formatGroupActionResultMessage(result, { verb: 'marcadas' }));
-              return;
-            }
-            if (primary.agendaId) agenda.handleMarcarNaoCompareceu(primary.agendaId);
-          }}
+          onMarcarRealizado={() => pedirConfirmacaoStatus('realizado', items)}
+          onMarcarNaoCompareceu={() => pedirConfirmacaoStatus('nao_compareceu', items)}
           onReagendar={emAndamento ? null : () => {
             closeOverlay?.();
             onSlotReagendar?.(items.length > 1 ? target : primary);
@@ -495,7 +521,18 @@ export function AgendaDashboard({
         />
       );
     },
-    [agenda, batchRefresh, canDeleteAgenda, onSlotCancelar, onSlotReagendar, toast, pedirAnamnese, roleUserId],
+    [
+      agenda,
+      batchRefresh,
+      canDeleteAgenda,
+      onSlotCancelar,
+      onSlotReagendar,
+      toast,
+      pedirAnamnese,
+      roleUserId,
+      gravandoStatus,
+      pedirConfirmacaoStatus,
+    ],
   );
 
   const handlePrimary = React.useCallback((target) => {
@@ -924,6 +961,15 @@ export function AgendaDashboard({
         onClose={() => setAdvancePending(null)}
         onConfirm={handleConfirmAdvance}
         isSubmitting={agenda.submittingReagendar}
+      />
+
+      <AgendaConfirmarStatusModal
+        open={Boolean(statusPendente?.aberto)}
+        acao={statusPendente?.acao}
+        items={statusPendente?.items}
+        gravando={gravandoStatus}
+        onConfirmar={confirmarStatusPendente}
+        onVoltar={fecharConfirmacaoStatus}
       />
 
       <AgendaNovoChoiceModal

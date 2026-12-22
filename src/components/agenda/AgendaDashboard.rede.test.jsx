@@ -117,6 +117,9 @@ vi.mock("../../contexts/useToast.js", () => ({ useToast: () => h.toast }));
 vi.mock("../../hooks/usePapel.js", () => ({ usePapel: () => h.papel.v }));
 
 const { AgendaDashboard } = await import("./AgendaDashboard.jsx");
+const { TRAVA_TOQUE_DUPLO_MS } = await import(
+  "./AgendaConfirmarStatusModal.jsx"
+);
 
 const apptA = {
   id: "a1",
@@ -704,6 +707,17 @@ describe("AgendaDashboard rede: botões de ação do slot", () => {
     });
   const chaveNc = () =>
     Object.keys(h.cap.acoes).find((k) => /compareceu/i.test(k));
+  // Realizado e Não compareceu só abrem a pergunta; quem grava é o confirmar dela (depois da trava de toque duplo).
+  const confirmarPergunta = async (rotulo) => {
+    await act(
+      () =>
+        new Promise((resolve) => setTimeout(resolve, TRAVA_TOQUE_DUPLO_MS + 40)),
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: rotulo }));
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  };
 
   it("um agendamento: realizado, não compareceu, WhatsApp e remover bloqueio chamam a agenda", async () => {
     const { a } = abrir();
@@ -713,11 +727,15 @@ describe("AgendaDashboard rede: botões de ação do slot", () => {
     await act(async () => {
       await h.cap.acoes.onMarcarRealizado();
     });
+    expect(a.handleAtualizarStatus).not.toHaveBeenCalled();
+    await confirmarPergunta("Marcar realizado");
     expect(a.handleAtualizarStatus).toHaveBeenCalledWith("a1", "realizado");
     expect(chaveNc()).toBeTruthy();
     await act(async () => {
       await h.cap.acoes[chaveNc()]();
     });
+    expect(a.handleMarcarNaoCompareceu).not.toHaveBeenCalled();
+    await confirmarPergunta("Marcar não compareceu");
     expect(a.handleMarcarNaoCompareceu).toHaveBeenCalledWith("a1");
     await act(async () => {
       await h.cap.acoes.onEnviarWhatsApp();
@@ -763,6 +781,8 @@ describe("AgendaDashboard rede: botões de ação do slot", () => {
     await act(async () => {
       await h.cap.acoes.onMarcarRealizado();
     });
+    expect(a.handleAtualizarStatus).not.toHaveBeenCalled();
+    await confirmarPergunta("Marcar realizado");
     expect(a.handleAtualizarStatus).toHaveBeenCalledWith("a1", "realizado", {
       successToast: false,
       skipDashboardRefresh: true,
@@ -777,6 +797,8 @@ describe("AgendaDashboard rede: botões de ação do slot", () => {
     await act(async () => {
       await h.cap.acoes[chaveNc()]();
     });
+    expect(a.handleMarcarNaoCompareceu).not.toHaveBeenCalled();
+    await confirmarPergunta("Marcar não compareceu");
     expect(a.handleMarcarNaoCompareceu).toHaveBeenCalledWith("a2", {
       successToast: false,
       skipDashboardRefresh: true,
