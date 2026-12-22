@@ -4,19 +4,37 @@ import { normalizeListaPlanos } from '../../utils/planejamentoNormalize.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 
+const SEM_PLANOS = [];
+
 export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chaveRebusca }) {
+  const pidAtual = String(pacienteId ?? '').trim();
   const [planos, setPlanos] = useState([]);
-  const [loading, setLoading] = useState(Boolean(enabled && String(pacienteId ?? '').trim()));
+  // De qual paciente é a lista em `planos`: na troca de paciente a lista do anterior não aparece.
+  const [dono, setDono] = useState(pidAtual);
+  const [loading, setLoading] = useState(Boolean(enabled && pidAtual));
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState('');
   const [mutating, setMutating] = useState(false);
 
   // Guarda de ordem: só o último pedido aplica resultado (troca de paciente também descarta).
   const pedidoRef = useRef(0);
+  const donoRef = useRef(pidAtual);
+  const pidAtualRef = useRef(pidAtual);
+  useEffect(() => {
+    pidAtualRef.current = pidAtual;
+  }, [pidAtual]);
 
   const refresh = useCallback(async (opts = {}) => {
-    const meu = ++pedidoRef.current;
     const pid = String(pacienteId ?? '').trim();
+    // Pedido de um paciente que já saiu da tela (gravação que terminou depois da troca): não mexe na lista.
+    if (pid !== pidAtualRef.current) return [];
+    const meu = ++pedidoRef.current;
+    if (donoRef.current !== pid) {
+      donoRef.current = pid;
+      setDono(pid);
+      setPlanos([]);
+      setHasLoaded(false);
+    }
     if (!enabled || !pid) {
       setPlanos([]);
       setError('');
@@ -189,11 +207,14 @@ export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chav
 
   const clearError = useCallback(() => setError(''), []);
 
+  // Até o pedido do paciente novo começar, o estado ainda é do anterior: mostra "carregando", não a lista dele.
+  const daLista = dono === pidAtual;
+
   return {
-    planos,
-    loading,
-    hasLoaded,
-    error,
+    planos: daLista ? planos : SEM_PLANOS,
+    loading: daLista ? loading : Boolean(enabled && pidAtual),
+    hasLoaded: daLista && hasLoaded,
+    error: daLista ? error : '',
     mutating,
     refresh,
     clearError,
