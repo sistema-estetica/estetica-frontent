@@ -64,8 +64,10 @@ const avulso = itemDto({
   id: ITEM_AVULSO,
   catalogoProcedimentoSaudeId: IDS.CATALOGO_2,
   procedimentoNome: 'Preenchimento labial',
-  observacaoExecucao: '1 ml no lábio superior',
 });
+
+/** A descrição que a pessoa digita no Procedimento é da consulta (AtendimentoDTO.observacaoExecucao), não do item. */
+const DESCRICAO = '1 ml no lábio superior';
 
 const doPlano = itemDto({
   id: ITEM_NOVO,
@@ -74,8 +76,8 @@ const doPlano = itemDto({
   planejamentoItemId: IDS.PLANO_ITEM_1,
 });
 
-async function naAbaDoPlano({ itens, fotos = [], marcacoesDoMapa = [] }) {
-  const estado = { dto: consultaDto({ itens, fotos }) };
+async function naAbaDoPlano({ itens, fotos = [], marcacoesDoMapa = [], observacaoExecucao = null }) {
+  const estado = { dto: consultaDto({ itens, fotos, observacaoExecucao }) };
   const srv = await montarApp({
     rotas: [
       ['POST', /^\/api\/v1\/atendimentos$/, () => estado.dto],
@@ -85,7 +87,12 @@ async function naAbaDoPlano({ itens, fotos = [], marcacoesDoMapa = [] }) {
           ? { mapaId: 'm-1', atendimentoItemId: ITEM_AVULSO, fotoGaleriaIdPorVista: {}, marcacoes: marcacoesDoMapa }
           : { status: 204, corpo: null })],
       ['PUT', /\/itens\/plano$/, () => {
-        estado.dto = consultaDto({ itens: [doPlano], fotos: fotos.map((f) => ({ ...f, atendimentoItemId: null })) });
+        // Como o servidor: os itens saem, as fotos ficam sem item e a descrição da consulta não é tocada.
+        estado.dto = consultaDto({
+          itens: [doPlano],
+          fotos: fotos.map((f) => ({ ...f, atendimentoItemId: null })),
+          observacaoExecucao,
+        });
         return estado.dto;
       }],
       ['GET', /^\/api\/v1\/planejamentos$/, () => [plano]],
@@ -115,6 +122,7 @@ describe('usar item do plano pede confirmação quando apaga algo da consulta (c
       itens: [avulso],
       fotos: [{ id: 'f-1', atendimentoItemId: ITEM_AVULSO, tipoFotoCodigo: 'ANTES', arquivoAtualizadoEm: null }],
       marcacoesDoMapa: [{ anguloFotoCodigo: 'frontal', tipoGeometria: 'ponto', vertices: [{ ordem: 1, posX: 0.5, posY: 0.5 }] }],
+      observacaoExecucao: DESCRICAO,
     });
 
     clicarBotao(/^Iniciar$/);
@@ -122,8 +130,9 @@ describe('usar item do plano pede confirmação quando apaga algo da consulta (c
 
     expect(screen.getByText('Usar item do plano?')).toBeTruthy();
     const lista = screen.getByTestId('usar-plano-perdas');
-    expect(lista.textContent).toContain('Preenchimento labial, com mapa de aplicação e descrição');
-    expect(screen.getByText('A foto já tirada continua na consulta.')).toBeTruthy();
+    // A descrição é da consulta: não aparece como apagada, e a pergunta diz que ela continua.
+    expect(lista.textContent).toBe('•Preenchimento labial, com mapa de aplicação');
+    expect(screen.getByText('A descrição e a foto já tirada continuam na consulta.')).toBeTruthy();
     expect(putsDoPlano(srv)).toHaveLength(0);
 
     // A tela dos planos também tem um "Voltar": o da pergunta é o de dentro da janela.
@@ -143,6 +152,11 @@ describe('usar item do plano pede confirmação quando apaga algo da consulta (c
     const put = putsDoPlano(srv);
     expect(put).toHaveLength(1);
     expect(put[0].body).toMatchObject({ planejamentoItemId: IDS.PLANO_ITEM_1 });
+    // A troca não apaga nem muda a descrição da consulta: se a tela a regrava, é com o mesmo texto.
+    const descricoesGravadas = srv.escritasConsulta
+      .filter((e) => e.body && Object.hasOwn(e.body, 'observacaoExecucao'))
+      .map((e) => e.body.observacaoExecucao);
+    expect(descricoesGravadas.every((texto) => texto === DESCRICAO)).toBe(true);
     await waitFor(() => expect(screen.queryByText('Usar item do plano?')).toBeNull());
     expect(screen.getByText('Procedimento "Toxina botulínica" selecionado para o atendimento.')).toBeTruthy();
   }, TIMEOUT);

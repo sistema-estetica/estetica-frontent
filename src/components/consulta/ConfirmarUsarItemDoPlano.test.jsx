@@ -4,7 +4,7 @@ import { ConfirmarUsarItemDoPlano } from './ConfirmarUsarItemDoPlano.jsx';
 
 vi.mock('../../services/api', () => ({ atendimentosApi: { buscarMapa: vi.fn() } }));
 
-const pedido = (fotos = 2) => ({
+const pedido = (fotos = 2, descricaoFica = false) => ({
   nomeDoPlano: 'Toxina botulínica',
   perdas: {
     linhas: [
@@ -12,6 +12,7 @@ const pedido = (fotos = 2) => ({
       { chave: 'linha-1', nome: 'Limpeza de pele', mesmoItemDoPlano: false, temMapa: false, temDescricao: false },
     ],
     fotos,
+    descricaoFica,
   },
 });
 
@@ -38,6 +39,13 @@ describe('ConfirmarUsarItemDoPlano', () => {
     expect(screen.getByText('A foto já tirada continua na consulta.')).toBeTruthy();
     rerender(<ConfirmarUsarItemDoPlano pedido={pedido(0)} onVoltar={vi.fn()} onConfirmar={vi.fn()} />);
     expect(screen.queryByText(/continua(m)? na consulta/)).toBeNull();
+  });
+
+  it('com descrição na consulta, avisa que ela continua junto das fotos', () => {
+    const { rerender } = render(<ConfirmarUsarItemDoPlano pedido={pedido(2, true)} onVoltar={vi.fn()} onConfirmar={vi.fn()} />);
+    expect(screen.getByText('A descrição e as 2 fotos já tiradas continuam na consulta.')).toBeTruthy();
+    rerender(<ConfirmarUsarItemDoPlano pedido={pedido(0, true)} onVoltar={vi.fn()} onConfirmar={vi.fn()} />);
+    expect(screen.getByText('A descrição já escrita continua na consulta.')).toBeTruthy();
   });
 
   it('"Voltar" e Esc só fecham; "Usar item do plano" confirma', () => {

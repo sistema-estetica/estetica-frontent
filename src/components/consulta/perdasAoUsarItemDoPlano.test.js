@@ -4,6 +4,7 @@ import {
   mapasDosItensDaConsulta,
   perdasAoUsarItemDoPlano,
   textoDaPerda,
+  textoDoQueFica,
 } from './perdasAoUsarItemDoPlano.js';
 
 vi.mock('../../services/api', () => ({ atendimentosApi: { buscarMapa: vi.fn() } }));
@@ -37,7 +38,7 @@ describe('perdasAoUsarItemDoPlano', () => {
     ).toBeNull();
   });
 
-  it('procedimento feito à mão sai: entra na lista com mapa, descrição e as fotos que ficam', () => {
+  it('procedimento com descrição antiga gravada no item: entra na lista com mapa, descrição e as fotos que ficam', () => {
     const consulta = {
       itens: [item('i-1', 1)],
       fotos: [
@@ -58,7 +59,42 @@ describe('perdasAoUsarItemDoPlano', () => {
         { chave: 'linha-0', nome: 'Preenchimento labial', mesmoItemDoPlano: false, temMapa: true, temDescricao: true },
       ],
       fotos: 2,
+      descricaoFica: false,
     });
+  });
+
+  it('descrição digitada na consulta não é do item: não entra na lista e a pergunta diz que ela continua', () => {
+    const perdas = perdasAoUsarItemDoPlano({
+      procedimentosSessao: [linha('i-1', 'LED Terapia Facial')],
+      consulta: {
+        observacaoExecucao: 'Aplicação sem intercorrências',
+        itens: [item('i-1', 1)],
+        fotos: [{ id: 'f-1', atendimentoItemId: 'i-1', tipoFotoCodigo: 'ANTES' }],
+      },
+      planejamentoItemId: PLANO_ITEM,
+      mapaPorItem: new Map([['i-1', true]]),
+      descricaoDaConsulta: 'Aplicação sem intercorrências',
+    });
+    expect(perdas.linhas.map(textoDaPerda)).toEqual(['LED Terapia Facial, com mapa de aplicação']);
+    expect(perdas.descricaoFica).toBe(true);
+    expect(textoDoQueFica(perdas)).toBe('A descrição e a foto já tirada continuam na consulta.');
+  });
+
+  it('descrição só com espaços não conta; só a descrição da consulta não pede confirmação', () => {
+    const base = {
+      procedimentosSessao: [linha('i-1', 'Limpeza de pele')],
+      consulta: { itens: [item('i-1', 1)], fotos: [] },
+      planejamentoItemId: PLANO_ITEM,
+    };
+    expect(perdasAoUsarItemDoPlano({ ...base, descricaoDaConsulta: '   ' }).descricaoFica).toBe(false);
+    expect(
+      perdasAoUsarItemDoPlano({
+        procedimentosSessao: [],
+        consulta: { itens: [], fotos: [] },
+        planejamentoItemId: PLANO_ITEM,
+        descricaoDaConsulta: 'texto',
+      }),
+    ).toBeNull();
   });
 
   it('procedimento sem mapa nem descrição também sai e é listado só pelo nome', () => {
@@ -164,6 +200,20 @@ describe('textoDaPerda', () => {
     expect(textoDaPerda({ ...base, mesmoItemDoPlano: true, temDescricao: true })).toBe('Descrição de Botox');
     expect(textoDaPerda({ ...base, mesmoItemDoPlano: true, temMapa: true, temDescricao: true })).toBe(
       'Mapa de aplicação e descrição de Botox',
+    );
+  });
+});
+
+describe('textoDoQueFica', () => {
+  it('junta a descrição e as fotos numa frase só; sem nada, não há frase', () => {
+    expect(textoDoQueFica(null)).toBeNull();
+    expect(textoDoQueFica({ fotos: 0, descricaoFica: false })).toBeNull();
+    expect(textoDoQueFica({ fotos: 1, descricaoFica: false })).toBe('A foto já tirada continua na consulta.');
+    expect(textoDoQueFica({ fotos: 3, descricaoFica: false })).toBe('As 3 fotos já tiradas continuam na consulta.');
+    expect(textoDoQueFica({ fotos: 0, descricaoFica: true })).toBe('A descrição já escrita continua na consulta.');
+    expect(textoDoQueFica({ fotos: 1, descricaoFica: true })).toBe('A descrição e a foto já tirada continuam na consulta.');
+    expect(textoDoQueFica({ fotos: 2, descricaoFica: true })).toBe(
+      'A descrição e as 2 fotos já tiradas continuam na consulta.',
     );
   });
 });

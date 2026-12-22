@@ -3920,6 +3920,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
             consulta: consultaDasFotos,
             planejamentoItemId,
             mapaPorItem: await mapasDosItensDaConsulta(consultaDasFotos),
+            // A descrição é da consulta, não do item: a troca não a apaga e a pergunta avisa que ela continua.
+            descricaoDaConsulta: journeyState.observacoesExecucao || consultaDasFotos?.observacaoExecucao || '',
           });
           if (perdas) {
             setConfirmacaoUsarPlano({ item, plano, nomeDoPlano: item.catalogoNome || 'Procedimento', perdas });
@@ -3936,6 +3938,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
       toast,
       aguardarMapaRascunho,
       journeyState.procedimentosSessao,
+      journeyState.observacoesExecucao,
       consultaDasFotos,
       usarItemDoPlano,
     ],

@@ -1,20 +1,20 @@
 import React from 'react';
 import { UnsavedChangesModal } from '../shared/UnsavedChangesModal.jsx';
-import { textoDaPerda } from './perdasAoUsarItemDoPlano.js';
+import { textoDaPerda, textoDoQueFica } from './perdasAoUsarItemDoPlano.js';
 
 /**
  * Card 19: pergunta antes de "Usar item do plano" trocar a sessão, com o que será apagado da consulta.
  * `pedido` nulo = fechado. Esc, toque fora e "Voltar" não mudam nada.
  *
  * @param {{
- *   pedido: { nomeDoPlano: string, perdas: { linhas: object[], fotos: number } } | null,
+ *   pedido: { nomeDoPlano: string, perdas: { linhas: object[], fotos: number, descricaoFica?: boolean } } | null,
  *   onVoltar: () => void,
  *   onConfirmar: () => void,
  * }} props
  */
 export function ConfirmarUsarItemDoPlano({ pedido, onVoltar, onConfirmar }) {
   const linhas = pedido?.perdas?.linhas ?? [];
-  const fotos = pedido?.perdas?.fotos ?? 0;
+  const oQueFica = textoDoQueFica(pedido?.perdas);
   return (
     <UnsavedChangesModal
       isOpen={Boolean(pedido)}
@@ -38,13 +38,7 @@ export function ConfirmarUsarItemDoPlano({ pedido, onVoltar, onConfirmar }) {
                 </span>
               ))}
             </span>
-            {fotos > 0 ? (
-              <span className="mt-2 block">
-                {fotos === 1
-                  ? 'A foto já tirada continua na consulta.'
-                  : `As ${fotos} fotos já tiradas continuam na consulta.`}
-              </span>
-            ) : null}
+            {oQueFica ? <span className="mt-2 block">{oQueFica}</span> : null}
           </>
         ) : undefined
       }

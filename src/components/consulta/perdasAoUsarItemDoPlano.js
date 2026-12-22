@@ -22,8 +22,12 @@ const ehFotoDoProcedimento = (f) => {
 
 /**
  * Card 19: "Usar item do plano" troca a sessão inteira pelo item do plano (PUT /itens/plano). No servidor, cada item
- * que sai é apagado com a descrição dele, o rascunho do mapa é apagado (`soltarMapasDosItens`) e as fotos ficam na
- * consulta, sem item (`soltarFotosDosItens`). Esta função lista o que a pessoa perde, para a tela perguntar antes.
+ * que sai é apagado, o rascunho do mapa é apagado (`soltarMapasDosItens`) e as fotos ficam na consulta, sem item
+ * (`soltarFotosDosItens`). Esta função lista o que a pessoa perde, para a tela perguntar antes.
+ *
+ * A descrição que a pessoa digita no Procedimento é da consulta (`tb_atendimento.observacao_execucao`), não do item:
+ * a troca não mexe nela, e a pergunta diz que ela continua (`descricaoFica`). A `temDescricao` de uma linha é a
+ * descrição antiga gravada no próprio item (`itens[].observacaoExecucao`), que a tela de hoje não escreve mais.
  *
  * Entra na lista: todo procedimento da consulta que não é o item do plano escolhido; e o próprio item do plano, se já
  * está na consulta com mapa ou descrição (a troca recria o item vazio). O marcador da agenda sem catálogo
@@ -34,11 +38,19 @@ const ehFotoDoProcedimento = (f) => {
  *   consulta: { itens?: object[], fotos?: object[] } | null,
  *   planejamentoItemId: string | null,
  *   mapaPorItem?: Map<string, boolean | null>,
+ *   descricaoDaConsulta?: string | null,
  * }} dados `mapaPorItem`: `true` com marcações, `false` sem mapa, `null`/ausente se não deu para saber.
- * @returns {{ linhas: Array<{ chave: string, nome: string, mesmoItemDoPlano: boolean, temMapa: boolean | null, temDescricao: boolean }>, fotos: number } | null}
+ *   `descricaoDaConsulta`: o texto da descrição da consulta, como está na tela.
+ * @returns {{ linhas: Array<{ chave: string, nome: string, mesmoItemDoPlano: boolean, temMapa: boolean | null, temDescricao: boolean }>, fotos: number, descricaoFica: boolean } | null}
  *   `null` se nada é apagado (a troca segue sem pergunta).
  */
-export function perdasAoUsarItemDoPlano({ procedimentosSessao, consulta, planejamentoItemId, mapaPorItem }) {
+export function perdasAoUsarItemDoPlano({
+  procedimentosSessao,
+  consulta,
+  planejamentoItemId,
+  mapaPorItem,
+  descricaoDaConsulta = null,
+}) {
   const sessao = Array.isArray(procedimentosSessao) ? procedimentosSessao : [];
   const itens = Array.isArray(consulta?.itens) ? [...consulta.itens].sort((a, b) => a.ordem - b.ordem) : [];
   const fotos = Array.isArray(consulta?.fotos) ? consulta.fotos : [];
@@ -81,7 +93,23 @@ export function perdasAoUsarItemDoPlano({ procedimentosSessao, consulta, planeja
       fotosQueFicam += fotos.filter((f) => idOuNulo(f?.atendimentoItemId) === itemId && ehFotoDoProcedimento(f)).length;
     }
   }
-  return linhas.length > 0 ? { linhas, fotos: fotosQueFicam } : null;
+  if (linhas.length === 0) return null;
+  return { linhas, fotos: fotosQueFicam, descricaoFica: String(descricaoDaConsulta ?? '').trim() !== '' };
+}
+
+/**
+ * Frase do que a troca não apaga: a descrição da consulta e as fotos já tiradas. `null` se não há nenhuma das duas.
+ * @param {{ fotos?: number, descricaoFica?: boolean } | null | undefined} perdas
+ * @returns {string | null}
+ */
+export function textoDoQueFica(perdas) {
+  const fotos = Math.max(0, Math.trunc(Number(perdas?.fotos) || 0));
+  const descricao = perdas?.descricaoFica === true;
+  if (descricao && fotos === 0) return 'A descrição já escrita continua na consulta.';
+  const dasFotos = fotos === 1 ? 'a foto já tirada' : `as ${fotos} fotos já tiradas`;
+  if (descricao) return `A descrição e ${dasFotos} continuam na consulta.`;
+  if (fotos === 1) return 'A foto já tirada continua na consulta.';
+  return fotos > 1 ? `As ${fotos} fotos já tiradas continuam na consulta.` : null;
 }
 
 /**
