@@ -112,14 +112,18 @@ export default function ProfissaoSelect({
 
   useEffect(() => {
     if (open === false) return undefined;
+    // Captura + stopPropagation: com a lista aberta, o Esc fecha só a lista
+    // e não chega ao ouvinte da janela que a contém (ex.: cadastro do paciente).
     const onKey = (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         close();
       }
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, { capture: true });
+    return () =>
+      document.removeEventListener("keydown", onKey, { capture: true });
   }, [open, close]);
 
   const isModalVariant = variant === "modal";
