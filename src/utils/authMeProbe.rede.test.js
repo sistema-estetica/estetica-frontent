@@ -4,6 +4,11 @@ vi.mock("../config/apiEnv.js", () => ({
   resolveApiUrl: (caminho) => `http://api.teste${caminho}`,
 }));
 
+vi.mock("../services/api.js", () => ({
+  authHeadersForFetch: vi.fn(async () => ({ Authorization: "Bearer tok-rede" })),
+  getOrgId: () => "",
+}));
+
 import { fetchAuthMeSnapshot, invalidateAuthMeCache } from "./authMeProbe.js";
 
 const ok = (corpo) => ({ status: 200, ok: true, json: async () => corpo });
@@ -20,8 +25,8 @@ describe("authMeProbe - rede", () => {
     vi.unstubAllGlobals();
   });
 
-  it("pedido: URL resolvida, GET, cookie e sem cache", async () => {
-    const buscar = vi.fn(async () => ok({}));
+  it("pedido: URL resolvida, GET, cookie, sem cache e Authorization Bearer", async () => {
+    const buscar = vi.fn(async () => ok({ nomeCompleto: "Maria" }));
     vi.stubGlobal("fetch", buscar);
     await fetchAuthMeSnapshot();
     expect(buscar).toHaveBeenCalledTimes(1);
@@ -30,11 +35,12 @@ describe("authMeProbe - rede", () => {
       method: "GET",
       credentials: "include",
       cache: "no-store",
+      headers: { Authorization: "Bearer tok-rede" },
     });
   });
 
   it("chamadas simultaneas dividem um unico pedido", async () => {
-    const buscar = vi.fn(async () => ok({ a: 1 }));
+    const buscar = vi.fn(async () => ok({ a: 1, nomeCompleto: "Maria" }));
     vi.stubGlobal("fetch", buscar);
     const [x, y] = await Promise.all([
       fetchAuthMeSnapshot(),
@@ -44,8 +50,8 @@ describe("authMeProbe - rede", () => {
     expect(x).toBe(y);
   });
 
-  it("vale por 5 s: 4999 ms reaproveita, 5000 ms pede de novo", async () => {
-    const buscar = vi.fn(async () => ok({}));
+  it("vale por 5 s quando nomeCompleto existe: 4999 ms reaproveita, 5000 ms pede de novo", async () => {
+    const buscar = vi.fn(async () => ok({ nomeCompleto: "Maria" }));
     vi.stubGlobal("fetch", buscar);
     await fetchAuthMeSnapshot();
     vi.setSystemTime(new Date("2026-03-05T12:00:04.999Z"));
@@ -56,8 +62,16 @@ describe("authMeProbe - rede", () => {
     expect(buscar).toHaveBeenCalledTimes(2);
   });
 
-  it("invalidar forca novo pedido", async () => {
+  it("sem nomeCompleto nao entra no cache TTL (defesa A2)", async () => {
     const buscar = vi.fn(async () => ok({}));
+    vi.stubGlobal("fetch", buscar);
+    await fetchAuthMeSnapshot();
+    await fetchAuthMeSnapshot();
+    expect(buscar).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalidar forca novo pedido", async () => {
+    const buscar = vi.fn(async () => ok({ nomeCompleto: "Maria" }));
     vi.stubGlobal("fetch", buscar);
     await fetchAuthMeSnapshot();
     invalidateAuthMeCache();

@@ -29,7 +29,99 @@ import { supabase } from '../lib/supabaseClient';
 import { updateServerTimeOffset } from '../utils/serverTime';
 import { limparPrefixoTecnicoErro } from '../utils/apiErrorFormat';
 
+const IS_TEST_MODE = import.meta.env?.MODE === 'test';
+const TOKEN_CACHE_MARGIN_MS = 60_000;
+const SHORT_GET_CACHE_TTL_MS = 30_000;
+
 let currentOrgId = '';
+let cachedToken = null;
+let cachedTokenExpiresAtMs = 0;
+
+/** @type {Map<string, { subscribers: number, promise: Promise<unknown> }>} */
+const getInflight = new Map();
+/** @type {Map<string, { data: unknown, expiresAt: number }>} */
+const shortGetCache = new Map();
+
+function clearCachedToken() {
+  cachedToken = null;
+  cachedTokenExpiresAtMs = 0;
+}
+
+function updateCachedTokenFromSession(session) {
+  if (IS_TEST_MODE) return;
+  const token = session?.access_token || null;
+  const expSec = Number(session?.expires_at || 0);
+  if (token && Number.isFinite(expSec) && expSec > 0) {
+    cachedToken = token;
+    cachedTokenExpiresAtMs = expSec * 1000;
+  } else {
+    clearCachedToken();
+  }
+}
+
+function cloneResponseData(value) {
+  if (value == null || typeof value !== 'object') return value;
+  try {
+    if (typeof structuredClone === 'function') return structuredClone(value);
+  } catch {
+    // fallback abaixo
+  }
+  try {
+    return JSON.parse(JSON.stringify(value));
+  } catch {
+    return value;
+  }
+}
+
+function isShortCacheableRoute(path) {
+  if (typeof path !== 'string') return false;
+  return (
+    path === '/api/v1/clinica/procedimentos' ||
+    /^\/api\/v1\/organizacoes\/[^/?#]+\/horarios$/.test(path)
+  );
+}
+
+function isShortCacheInvalidationTarget(path) {
+  if (typeof path !== 'string') return false;
+  return (
+    path === '/api/v1/clinica/procedimentos' ||
+    path.startsWith('/api/v1/clinica/procedimentos/') ||
+    /^\/api\/v1\/organizacoes\/[^/?#]+\/horarios(\/|$)/.test(path)
+  );
+}
+
+function invalidateShortGetCacheForPath(path) {
+  if (typeof path !== 'string') return;
+  if (path.startsWith('/api/v1/clinica/procedimentos')) {
+    for (const key of Array.from(shortGetCache.keys())) {
+      if (key.endsWith('|/api/v1/clinica/procedimentos')) shortGetCache.delete(key);
+    }
+    return;
+  }
+  const match = path.match(/^(\/api\/v1\/organizacoes\/[^/?#]+\/horarios)/);
+  if (match) {
+    const base = match[1];
+    for (const key of Array.from(shortGetCache.keys())) {
+      if (key.endsWith(`|${base}`)) shortGetCache.delete(key);
+    }
+  }
+}
+
+if (!IS_TEST_MODE && typeof supabase?.auth?.onAuthStateChange === 'function') {
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT' || !session?.access_token) {
+      clearCachedToken();
+    } else {
+      updateCachedTokenFromSession(session);
+    }
+  });
+}
+
+if (!IS_TEST_MODE && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('catalogo:changed', () => {
+    invalidateShortGetCacheForPath('/api/v1/clinica/procedimentos');
+  });
+}
 
 /**
  * Define a org atual para X-Org-Id. falsy / placeholder → '' (nunca reinjeta seed).
@@ -37,14 +129,19 @@ let currentOrgId = '';
  */
 export function setOrgId(id) {
   currentOrgId = sanitizeOrgId(id);
+  shortGetCache.clear();
 }
 export function getOrgId() {
   return currentOrgId;
 }
 
 export async function getFreshToken() {
+  if (!IS_TEST_MODE && cachedToken && Date.now() < cachedTokenExpiresAtMs - TOKEN_CACHE_MARGIN_MS) {
+    return cachedToken;
+  }
   try {
     const { data: { session } } = await supabase.auth.getSession();
+    updateCachedTokenFromSession(session);
     return session?.access_token || null;
   } catch {
     return null;
@@ -123,6 +220,7 @@ function logarFalhaRenovacao(error, tipo) {
 let renovacaoEmCurso = null;
 
 async function renovarAcesso(tokenUsado) {
+  clearCachedToken();
   if (tokenUsado) {
     // Chegou atrasado: outra requisição já renovou; só repete com o token atual.
     const atual = await getFreshToken();
@@ -132,7 +230,10 @@ async function renovarAcesso(tokenUsado) {
   try {
     const { data, error: erroSupabase } = await supabase.auth.refreshSession();
     const token = data?.session?.access_token;
-    if (!erroSupabase && token) return { tipo: 'ok', token };
+    if (!erroSupabase && token) {
+      updateCachedTokenFromSession(data.session);
+      return { tipo: 'ok', token };
+    }
     error = erroSupabase;
   } catch (e) {
     error = e;
@@ -174,6 +275,9 @@ function erroHttp(res, body, sessaoExpirada) {
 
 async function requestDelete(path, { needsOrg = true } = {}) {
   assertOrgForTenantRequest(needsOrg);
+  if (isShortCacheInvalidationTarget(path)) {
+    invalidateShortGetCacheForPath(path);
+  }
   const token = await getFreshToken();
   const headers = withAuthHeaders({}, token);
   if (needsOrg && currentOrgId) headers['X-Org-Id'] = currentOrgId;
@@ -363,51 +467,98 @@ export function getPacienteCreateErrorFeedback(err) {
 
 async function request(path, { needsOrg = true, ...fetchOpts } = {}) {
   assertOrgForTenantRequest(needsOrg);
-  const token = await getFreshToken();
-  const headers = withAuthHeaders({ 'Content-Type': 'application/json', ...fetchOpts.headers }, token);
-  if (needsOrg && currentOrgId) headers['X-Org-Id'] = currentOrgId;
+  const method = String(fetchOpts.method || 'GET').toUpperCase();
+  const isGet = method === 'GET';
+  const isMutation = method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE';
 
-  const url = path.startsWith('http') ? path : resolveApiUrl(path);
+  if (isMutation && isShortCacheInvalidationTarget(path)) {
+    invalidateShortGetCacheForPath(path);
+  }
 
-  let res = await fetch(url, {
-    ...fetchOpts,
-    headers,
-    credentials: 'omit',
-  });
-  let sessaoExpirada = false;
-  if (res.status === 401) {
-    if (fetchOpts.signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
+  const orgSnapshot = currentOrgId;
+  const cacheKey = `${needsOrg ? orgSnapshot : ''}|${path}`;
+  const canUseShortCache = isGet && !IS_TEST_MODE && isShortCacheableRoute(path);
+
+  if (canUseShortCache) {
+    const cached = shortGetCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      return cloneResponseData(cached.data);
     }
-    const renovacao = await attemptTokenRefresh(token);
-    if (renovacao.tipo === 'ok') {
+  }
+
+  const executeRequest = async () => {
+    const token = await getFreshToken();
+    const headers = withAuthHeaders({ 'Content-Type': 'application/json', ...fetchOpts.headers }, token);
+    if (needsOrg && orgSnapshot) headers['X-Org-Id'] = orgSnapshot;
+
+    const url = path.startsWith('http') ? path : resolveApiUrl(path);
+
+    let res = await fetch(url, {
+      ...fetchOpts,
+      headers,
+      credentials: 'omit',
+    });
+    let sessaoExpirada = false;
+    if (res.status === 401) {
       if (fetchOpts.signal?.aborted) {
         throw new DOMException('Aborted', 'AbortError');
       }
-      headers.Authorization = `Bearer ${renovacao.token}`;
-      res = await fetch(url, {
-        ...fetchOpts,
-        headers,
-        credentials: 'omit',
+      const renovacao = await attemptTokenRefresh(token);
+      if (renovacao.tipo === 'ok') {
+        if (fetchOpts.signal?.aborted) {
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        headers.Authorization = `Bearer ${renovacao.token}`;
+        res = await fetch(url, {
+          ...fetchOpts,
+          headers,
+          credentials: 'omit',
+        });
+      } else if (renovacao.tipo === 'definitiva') {
+        sessaoExpirada = true;
+      }
+    }
+
+    if (res.headers && res.headers.get('date')) {
+      updateServerTimeOffset(res.headers.get('date'));
+    }
+
+    if (res.status === 204) return null;
+    if (!res.ok) {
+      if (res.status === 401) {
+        console.warn(`[api] ${fetchOpts.method || 'GET'} ${url} retornou 401 fatal.`);
+      }
+      const body = await res.json().catch(() => ({}));
+      throw erroHttp(res, body, sessaoExpirada);
+    }
+    const data = await res.json();
+    if (canUseShortCache && currentOrgId === orgSnapshot) {
+      shortGetCache.set(cacheKey, {
+        data: cloneResponseData(data),
+        expiresAt: Date.now() + SHORT_GET_CACHE_TTL_MS,
       });
-    } else if (renovacao.tipo === 'definitiva') {
-      sessaoExpirada = true;
     }
+    return data;
+  };
+
+  // Dedupe in-flight somente para GET sem AbortSignal (defesa A1 contra contaminação de AbortController).
+  if (isGet && !fetchOpts.signal) {
+    const existing = getInflight.get(cacheKey);
+    if (existing) {
+      existing.subscribers += 1;
+      return existing.promise.then((res) => cloneResponseData(res));
+    }
+    const entry = { subscribers: 1, promise: null };
+    entry.promise = executeRequest().finally(() => {
+      if (getInflight.get(cacheKey) === entry) {
+        getInflight.delete(cacheKey);
+      }
+    });
+    getInflight.set(cacheKey, entry);
+    return entry.promise.then((res) => (entry.subscribers > 1 ? cloneResponseData(res) : res));
   }
 
-  if (res.headers && res.headers.get('date')) {
-    updateServerTimeOffset(res.headers.get('date'));
-  }
-
-  if (res.status === 204) return null;
-  if (!res.ok) {
-    if (res.status === 401) {
-      console.warn(`[api] ${fetchOpts.method || 'GET'} ${url} retornou 401 fatal.`);
-    }
-    const body = await res.json().catch(() => ({}));
-    throw erroHttp(res, body, sessaoExpirada);
-  }
-  return res.json();
+  return executeRequest();
 }
 
 /** POST multipart (FormData): não define Content-Type para o browser enviar boundary. */
@@ -682,6 +833,10 @@ function consultaInativos(opts) {
 }
 
 export const pacientesApi = {
+  /**
+   * KPIs consolidados da tela Pacientes + listas do PulseSidebar + agendamentos de hoje em 1 chamada.
+   */
+  kpis: () => request('/api/v1/pacientes/kpis'),
   /**
    * Lista paginada (Spring Page; se o backend devolver array, `normalizePacientesPage` ajusta).
    * Filtros aceitos: page, size, order, sort, statusPlano, anamneseDesatualizada, semRetorno,

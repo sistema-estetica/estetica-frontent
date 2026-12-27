@@ -10,6 +10,8 @@ const TTL_MS = 5000;
 const cache = {
   /** @type {string | null} */
   chave: null,
+  /** @type {typeof fetch | null} */
+  fetchFn: null,
   /** @type {Promise<AuthMeSnapshot> | null} */
   inFlight: null,
   /** @type {number} */
@@ -20,9 +22,19 @@ const cache = {
 
 export function invalidateAuthMeCache() {
   cache.chave = null;
+  cache.fetchFn = null;
   cache.inFlight = null;
   cache.expiresAt = 0;
   cache.snapshot = null;
+}
+
+function temNomeCompleto(payload) {
+  const nome =
+    payload?.nomeCompleto ??
+    payload?.nome_completo ??
+    payload?.user?.nomeCompleto ??
+    payload?.user?.nome_completo;
+  return Boolean(nome && String(nome).trim());
 }
 
 async function buscar(url, headers) {
@@ -37,39 +49,39 @@ async function buscar(url, headers) {
 }
 
 /**
- * Um único GET /api/auth/me por janela de TTL — BackendGate + useAuthState + StrictMode
- * compartilham o mesmo resultado (menos 401 repetidos no console quando não há sessão).
+ * Um único GET /api/auth/me por janela de TTL — BackendGate + useAuthState + AppRefactored + StrictMode
+ * compartilham o mesmo resultado (menos chamadas repetidas no boot).
  *
- * 401 aqui = sem cookie jwt (não logado ou sessão expirada). O DevTools pode mostrar
- * "ERR_ABORTED" junto em alguns casos; o ping do BackendGate ainda considera a API "online".
- * Se você está logado e vê 401 em /auth/me e em /api/v1/*, confira VITE_API_BASE_URL vazio em dev (proxy :5173).
+ * Só grava no cache TTL quando `data.ok && temNomeCompleto(data.payload)` para nunca prender o usuário
+ * em `postLoginGate = 'profile'` após `CompletarPerfil` (defesa A2).
  */
 export async function fetchAuthMeSnapshot() {
-  const headers = authHeadersForFetch({ needsOrg: false });
   const chave = String(getOrgId());
-  const mesmaOrg = cache.chave === chave;
+  const fetchAtual = globalThis.fetch;
+  const mesmoEscopo = cache.chave === chave && cache.fetchFn === fetchAtual;
 
-  if (mesmaOrg && cache.snapshot && Date.now() < cache.expiresAt) {
+  if (mesmoEscopo && cache.snapshot && Date.now() < cache.expiresAt) {
     return cache.snapshot;
   }
-  if (mesmaOrg && cache.inFlight) {
+  if (mesmoEscopo && cache.inFlight) {
     return cache.inFlight;
   }
 
   const url = resolveApiUrl(AUTH_ME_PATH);
   cache.chave = chave;
-  const voo = buscar(url, headers)
-    .then((data) => {
-      // só guarda se a org não mudou nem o cache foi invalidado durante o pedido
-      if (cache.chave === chave) {
-        cache.snapshot = data;
-        cache.expiresAt = Date.now() + TTL_MS;
-      }
-      return data;
-    })
-    .finally(() => {
-      cache.inFlight = null;
-    });
+  cache.fetchFn = fetchAtual;
+  const voo = (async () => {
+    const headers = await authHeadersForFetch({ needsOrg: false });
+    const data = await buscar(url, headers);
+    // só guarda se a org/fetch não mudou, o cache não foi invalidado e o perfil está completo
+    if (cache.chave === chave && cache.fetchFn === fetchAtual && data.ok && temNomeCompleto(data.payload)) {
+      cache.snapshot = data;
+      cache.expiresAt = Date.now() + TTL_MS;
+    }
+    return data;
+  })().finally(() => {
+    if (cache.inFlight === voo) cache.inFlight = null;
+  });
   cache.inFlight = voo;
   return voo;
 }

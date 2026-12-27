@@ -2967,6 +2967,7 @@ const METODOS = {
     "getFotoPerfilBlob",
     "inativar",
     "inativos",
+    "kpis",
     "list",
     "listInativos",
     "listarProcedimentosFeitosRaiz",
