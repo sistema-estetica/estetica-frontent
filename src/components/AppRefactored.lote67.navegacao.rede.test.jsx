@@ -183,12 +183,13 @@ describe("AppRefactored (rede) — telas e rotas", () => {
   );
 });
 
+// Atualizado na Onda 1 de performance (redução de leituras no boot: agendaAtiva/ativo sob demanda, KPIs consolidados, perfis batch, /me compartilhado).
 const PEGADA_LEITURAS = {
-  pacientes: "24:5dc326dc",
-  agenda: "23:697e5303",
-  notificacoes: "24:d3577e3c",
-  configuracoes: "24:f822392b",
-  "gestao-equipe": "28:d29a995",
-  auditoria: "25:68b825c",
-  consulta: "25:1a4b4a74",
+  pacientes: "20:5f508a4b",
+  agenda: "14:e1db8837",
+  notificacoes: "11:1ece9d54",
+  configuracoes: "11:8eddab83",
+  "gestao-equipe": "15:186a09dd",
+  auditoria: "12:ec403034",
+  consulta: "21:2e3bb563",
 };

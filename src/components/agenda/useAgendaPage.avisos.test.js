@@ -252,5 +252,43 @@ describe('agenda ao vivo pelo canal de avisos', () => {
       expect(result.current.loading).toBe(false);
       expect(result.current.appointments).toHaveLength(1);
     });
+
+    it('agendaAtiva=false adia cargas e avisos SSE até voltar para agendaAtiva=true', async () => {
+      const canal = criarAvisosFalsos();
+      state.buscarFaixa.mockResolvedValue([linha('a1')]);
+      const { result, rerender } = renderHook(
+        ({ agendaAtiva }) => useAgendaPage({ authEnabled: true, agendaAtiva }),
+        { initialProps: { agendaAtiva: false }, wrapper: canal.Wrapper },
+      );
+      await passar(1000);
+      expect(state.buscarFaixa).not.toHaveBeenCalled();
+      expect(state.byRange).not.toHaveBeenCalled();
+
+      // SSE enquanto inativo: marca stale sem disparar rede
+      canal.emitirAviso(AVISO.AGENDA.CRIADO, 'ag-1');
+      await passar(1000);
+      expect(state.buscarFaixa).not.toHaveBeenCalled();
+      expect(state.byRange).not.toHaveBeenCalled();
+
+      // Ao ativar a agenda: carrega o mês e hoje
+      rerender({ agendaAtiva: true });
+      await passar(1000);
+      expect(state.buscarFaixa).toHaveBeenCalledTimes(1);
+      expect(result.current.appointments).toHaveLength(1);
+
+      // Sai da agenda, recebe aviso SSE (marca stale) e volta → recarrega silenciosamente
+      state.buscarFaixa.mockClear();
+      state.buscarFaixa.mockResolvedValue([linha('a1'), linha('a2')]);
+      rerender({ agendaAtiva: false });
+      await passar(100);
+      canal.emitirAviso(AVISO.AGENDA.ALTERADO, 'ag-2');
+      await passar(1000);
+      expect(state.buscarFaixa).not.toHaveBeenCalled();
+
+      rerender({ agendaAtiva: true });
+      await passar(1000);
+      expect(state.buscarFaixa).toHaveBeenCalledTimes(1);
+      expect(result.current.appointments).toHaveLength(2);
+    });
   });
 });
