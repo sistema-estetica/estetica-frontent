@@ -150,6 +150,7 @@ describe("UsuarioCadastroModal (rede)", () => {
       expect(p.colaborador).toBe(pessoa);
       expect(p.modal).toBe(true);
       expect(p.isSelf).toBe(true);
+      expect(p.perfilJaCarregado).toBe(false);
       expect(p.canManageUsers).toBe(true);
       expect(p.onAlterarAcesso).toBe(aoAcesso);
       expect(p.onPerfilAtualizado).toBe(aoSalvar);
@@ -165,6 +166,7 @@ describe("UsuarioCadastroModal (rede)", () => {
         "onMediaAtualizada",
         "onPerfilAtualizado",
         "onSignatureOpenChange",
+        "perfilJaCarregado",
         "readOnly",
       ]);
       fireEvent.click(botao("falso acesso"));

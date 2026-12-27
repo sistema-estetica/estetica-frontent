@@ -35,7 +35,12 @@ function voltarNaBorda(e, area) {
  * os dados moram em PerfilProfissionalPanel.
  */
 export default function UsuarioCadastroModal(props) {
-  const { pessoa = null, isSelf = true, canManageUsers = false } = props;
+  const {
+    pessoa = null,
+    isSelf = true,
+    perfilJaCarregado = false,
+    canManageUsers = false,
+  } = props;
   const { onAlterarAcesso, onClose, onSaved, onMediaAtualizada } = props;
   const janelaRef = useRef(null);
   const idTitulo = useId();
@@ -170,6 +175,7 @@ export default function UsuarioCadastroModal(props) {
           <PerfilProfissionalPanel
             modal
             isSelf={isSelf}
+            perfilJaCarregado={perfilJaCarregado}
             colaborador={pessoa}
             canManageUsers={canManageUsers}
             onAlterarAcesso={onAlterarAcesso}

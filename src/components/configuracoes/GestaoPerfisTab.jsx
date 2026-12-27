@@ -322,7 +322,8 @@ const AvisoDaLista = ({ cor, tag = "p", atributos, children }) => {
   );
 };
 
-function CartaoFuncoes({ editor, busca, setBusca }) {
+function CartaoFuncoes({ editor }) {
+  const busca = editor.busca ?? "";
   return (
     <Cartao
       titulo="O que este perfil pode fazer"
@@ -357,7 +358,7 @@ function CartaoFuncoes({ editor, busca, setBusca }) {
           placeholder="Buscar função: cancelar, orçamento, senha…"
           className={`${CAMPO_TEXTO} h-11 pl-9 max-[767px]:min-h-[44px]`}
           value={busca}
-          onChange={(e) => setBusca(e.target.value)}
+          onChange={(e) => editor.mudarBusca(e.target.value)}
         />
       </label>
       {editor.semResultadoBusca ? (
@@ -625,14 +626,11 @@ export function GestaoPerfisTab(props) {
   const editor = useEditorPerfil(props);
   const gravando = editor.salvando;
   const excluirAberto = editor.modal === "excluir";
-  const [busca, setBusca] = useState("");
   const [zeroAberto, setZeroAberto] = useState(false);
   const refDesativar = useRef(null);
   const refZero = useRef(null);
   const refExcluir = useRef(null);
   const fecharZero = () => setZeroAberto(false);
-  // A caixa de busca é desta casca, o filtro das funções é do hook.
-  if (editor.busca !== busca) editor.mudarBusca(busca);
   useBodyScrollLock(Boolean(editor.desativar) || excluirAberto || zeroAberto);
   useFocoPreso(
     refDesativar,
@@ -707,7 +705,7 @@ export function GestaoPerfisTab(props) {
           >
             <CartaoNome editor={editor} />
             <CartaoAtendimento editor={editor} />
-            <CartaoFuncoes editor={editor} busca={busca} setBusca={setBusca} />
+            <CartaoFuncoes editor={editor} />
           </fieldset>
           <BarraSalvar editor={editor} podeEditar={canEdit} voltar={onBack} />
         </div>
