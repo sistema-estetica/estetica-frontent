@@ -135,4 +135,21 @@ describe("api.js pedidos reescritos", () => {
     resolver2();
     await Promise.all([p1, p2]);
   });
+
+  it("GET de entidade mutável (paciente) nao entra no dedupe in-flight", async () => {
+    let resolver1;
+    let resolver2;
+    vi.mocked(fetch)
+      .mockImplementationOnce(() => new Promise((res) => { resolver1 = () => res(resposta(200, { id: "p1", nome: "Antigo" })); }))
+      .mockImplementationOnce(() => new Promise((res) => { resolver2 = () => res(resposta(200, { id: "p1", nome: "Novo" })); }));
+    const p1 = pacientesApi.get("p1");
+    const p2 = pacientesApi.get("p1");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+    resolver1();
+    resolver2();
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1.nome).toBe("Antigo");
+    expect(r2.nome).toBe("Novo");
+  });
 });

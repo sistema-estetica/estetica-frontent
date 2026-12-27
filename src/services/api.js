@@ -81,6 +81,28 @@ function isShortCacheableRoute(path) {
   );
 }
 
+/**
+ * Dedupe in-flight apenas para leituras de boot/catálogo/resumo que não sofrem
+ * corrida de releitura entre abas (SSE `recarregar`, duas abas de plano/paciente/galeria).
+ */
+function isInflightDedupeRoute(path) {
+  if (typeof path !== 'string') return false;
+  const base = path.split(/[?#]/, 1)[0];
+  return (
+    base === '/api/auth/me' ||
+    base === '/api/v1/clinica/procedimentos' ||
+    /^\/api\/v1\/organizacoes\/[^/]+\/horarios$/.test(base) ||
+    base === '/api/v1/organizacoes/minhas' ||
+    base === '/api/v1/equipe' ||
+    base.startsWith('/api/v1/dimensoes/') ||
+    base === '/api/v1/permissoes' ||
+    base === '/api/v1/perfis-acesso' ||
+    base === '/api/v1/perfis-acesso/permissoes' ||
+    base === '/api/v1/pacientes/kpis' ||
+    base === '/api/v1/atendimentos/minhas'
+  );
+}
+
 function isShortCacheInvalidationTarget(path) {
   if (typeof path !== 'string') return false;
   return (
@@ -96,6 +118,9 @@ function invalidateShortGetCacheForPath(path) {
     for (const key of Array.from(shortGetCache.keys())) {
       if (key.endsWith('|/api/v1/clinica/procedimentos')) shortGetCache.delete(key);
     }
+    for (const key of Array.from(getInflight.keys())) {
+      if (key.endsWith('|/api/v1/clinica/procedimentos')) getInflight.delete(key);
+    }
     return;
   }
   const match = path.match(/^(\/api\/v1\/organizacoes\/[^/?#]+\/horarios)/);
@@ -103,6 +128,9 @@ function invalidateShortGetCacheForPath(path) {
     const base = match[1];
     for (const key of Array.from(shortGetCache.keys())) {
       if (key.endsWith(`|${base}`)) shortGetCache.delete(key);
+    }
+    for (const key of Array.from(getInflight.keys())) {
+      if (key.endsWith(`|${base}`)) getInflight.delete(key);
     }
   }
 }
@@ -541,8 +569,10 @@ async function request(path, { needsOrg = true, ...fetchOpts } = {}) {
     return data;
   };
 
-  // Dedupe in-flight somente para GET sem AbortSignal (defesa A1 contra contaminação de AbortController).
-  if (isGet && !fetchOpts.signal) {
+  // Dedupe in-flight somente para GET sem AbortSignal em rotas seguras (boot/catálogo/resumo).
+  // Rotas clínicas mutáveis (paciente, planejamento, galeria, atendimento, agenda) nunca são dedupadas
+  // para não devolver dados obsoletos em corridas de SSE `recarregar` ou duas abas.
+  if (isGet && !fetchOpts.signal && isInflightDedupeRoute(path)) {
     const existing = getInflight.get(cacheKey);
     if (existing) {
       existing.subscribers += 1;
