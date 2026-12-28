@@ -1,5 +1,5 @@
 import { vi, describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { CalendarDays, Users } from 'lucide-react';
 import { PageSlot } from "./PageSlot.jsx";
 import { GlobalHeader } from "./GlobalHeader.jsx";
@@ -152,5 +152,40 @@ describe('GlobalHeader com identidade', () => {
     render(<GlobalHeader activeView="pacientes" clinicaNome="Clínica Teste" />);
 
     expect(screen.queryByText('Harmonização Premium')).not.toBeInTheDocument();
+  });
+});
+
+describe('cabeçalho e imagens com endereço vencido', () => {
+  it('logo que falha avisa quem montou o cabeçalho, para buscar endereço novo', () => {
+    const onClinicaLogoErro = vi.fn();
+    render(
+      <GlobalHeader
+        activeView="agenda"
+        clinicaNome="Clínica Teste"
+        clinicaLogoUrl="https://r2/logo?a"
+        onClinicaLogoErro={onClinicaLogoErro}
+      />,
+    );
+
+    fireEvent.error(screen.getByAltText('Logo'));
+
+    expect(onClinicaLogoErro).toHaveBeenCalledTimes(1);
+  });
+
+  it('foto do perfil que falha avisa quem montou o cabeçalho', () => {
+    const onPerfilFotoErro = vi.fn();
+    render(
+      <GlobalHeader
+        activeView="agenda"
+        clinicaNome="Clínica Teste"
+        perfilNomeCompleto="Maria Souza"
+        perfilFotoUrl="https://r2/foto?a"
+        onPerfilFotoErro={onPerfilFotoErro}
+      />,
+    );
+
+    fireEvent.error(screen.getByRole('banner').querySelector('img[alt=""]'));
+
+    expect(onPerfilFotoErro).toHaveBeenCalledTimes(1);
   });
 });

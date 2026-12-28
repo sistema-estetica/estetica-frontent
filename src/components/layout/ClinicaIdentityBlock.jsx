@@ -1,5 +1,6 @@
 import React from 'react';
 import { Shield } from 'lucide-react';
+import { useImagemQueVence } from './useImagemQueVence.js';
 
 const OUTER_CLASSES = {
   'sidebar-desktop': {
@@ -28,7 +29,8 @@ const OUTER_CLASSES = {
  *   clinicaLogoResolved?: string,
  *   canSeeConfig?: boolean,
  *   onOpenClinicaSettings?: () => void,
- * }} props
+ *   onLogoErro?: () => void,
+ * }} props onLogoErro: a imagem do logo falhou (endereço vencido); quem monta busca um endereço novo.
  */
 export function ClinicaIdentityBlock({
   variant = 'sidebar-desktop',
@@ -36,9 +38,11 @@ export function ClinicaIdentityBlock({
   clinicaLogoResolved,
   canSeeConfig,
   onOpenClinicaSettings,
+  onLogoErro,
 }) {
   const isHeader = variant === 'header';
   const outer = OUTER_CLASSES[variant] || OUTER_CLASSES['sidebar-desktop'];
+  const logo = useImagemQueVence(clinicaLogoResolved, onLogoErro);
 
   const content = (
     <>
@@ -49,10 +53,12 @@ export function ClinicaIdentityBlock({
             : 'shrink-0 rounded-xl border border-white/30 bg-[#00a88e] p-2 shadow-sm'
         }
       >
-        {clinicaLogoResolved ? (
+        {logo.visivel ? (
           <img
             src={clinicaLogoResolved}
             alt="Logo"
+            onError={logo.onError}
+            onLoad={logo.onLoad}
             className={isHeader ? 'h-9 w-9 object-cover lg:h-10 lg:w-10' : 'h-10 w-10 rounded-xl object-cover'}
           />
         ) : (

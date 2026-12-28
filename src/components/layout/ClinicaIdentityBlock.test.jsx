@@ -100,4 +100,72 @@ describe('ClinicaIdentityBlock', () => {
 
     expect(screen.queryByText('Harmonização Premium')).not.toBeInTheDocument();
   });
+
+  describe('logo com endereço vencido', () => {
+    it('imagem que falha some, fica o ícone e pede endereço novo uma vez', () => {
+      const onLogoErro = vi.fn();
+      const { container } = render(
+        <ClinicaIdentityBlock tituloClinica="Clínica Teste" clinicaLogoResolved="https://r2/logo?a" onLogoErro={onLogoErro} />,
+      );
+
+      fireEvent.error(screen.getByAltText('Logo'));
+
+      expect(screen.queryByAltText('Logo')).not.toBeInTheDocument();
+      expect(container.querySelector('svg')).not.toBeNull();
+      expect(onLogoErro).toHaveBeenCalledTimes(1);
+    });
+
+    it('quando chega o endereço novo, a imagem volta', () => {
+      const { rerender } = render(
+        <ClinicaIdentityBlock tituloClinica="Clínica Teste" clinicaLogoResolved="https://r2/logo?a" onLogoErro={() => {}} />,
+      );
+      fireEvent.error(screen.getByAltText('Logo'));
+
+      rerender(
+        <ClinicaIdentityBlock tituloClinica="Clínica Teste" clinicaLogoResolved="https://r2/logo?b" onLogoErro={() => {}} />,
+      );
+
+      expect(screen.getByAltText('Logo')).toHaveAttribute('src', 'https://r2/logo?b');
+    });
+
+    it('se o endereço novo também falha, não pede outro (sem ficar em círculo)', () => {
+      const onLogoErro = vi.fn();
+      const { rerender } = render(
+        <ClinicaIdentityBlock tituloClinica="Clínica Teste" clinicaLogoResolved="https://r2/logo?a" onLogoErro={onLogoErro} />,
+      );
+      fireEvent.error(screen.getByAltText('Logo'));
+      rerender(
+        <ClinicaIdentityBlock tituloClinica="Clínica Teste" clinicaLogoResolved="https://r2/logo?b" onLogoErro={onLogoErro} />,
+      );
+
+      fireEvent.error(screen.getByAltText('Logo'));
+
+      expect(screen.queryByAltText('Logo')).not.toBeInTheDocument();
+      expect(onLogoErro).toHaveBeenCalledTimes(1);
+    });
+
+    it('depois de uma imagem carregar bem, um novo vencimento volta a pedir endereço', () => {
+      const onLogoErro = vi.fn();
+      const { rerender } = render(
+        <ClinicaIdentityBlock tituloClinica="Clínica Teste" clinicaLogoResolved="https://r2/logo?a" onLogoErro={onLogoErro} />,
+      );
+      fireEvent.error(screen.getByAltText('Logo'));
+      rerender(
+        <ClinicaIdentityBlock tituloClinica="Clínica Teste" clinicaLogoResolved="https://r2/logo?b" onLogoErro={onLogoErro} />,
+      );
+      fireEvent.load(screen.getByAltText('Logo'));
+
+      fireEvent.error(screen.getByAltText('Logo'));
+
+      expect(onLogoErro).toHaveBeenCalledTimes(2);
+    });
+
+    it('sem onLogoErro a imagem que falha só some, sem quebrar', () => {
+      render(<ClinicaIdentityBlock tituloClinica="Clínica Teste" clinicaLogoResolved="https://r2/logo?a" />);
+
+      fireEvent.error(screen.getByAltText('Logo'));
+
+      expect(screen.queryByAltText('Logo')).not.toBeInTheDocument();
+    });
+  });
 });

@@ -127,6 +127,14 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
   const [previa, setPrevia] = useState(null);
   const canvasRef = useRef(null);
 
+  // O endereço do logo é assinado e a tela o renova de tempos em tempos. Ele é lido na hora de carregar;
+  // a troca do endereço, sozinha, não recarrega as fotos nem refaz a prévia.
+  const logoUrlRef = useRef(clinica?.logoUrl);
+  useEffect(() => {
+    logoUrlRef.current = clinica?.logoUrl;
+  });
+  const temLogo = Boolean(clinica?.logoUrl);
+
   useEffect(() => {
     let vivo = true;
     const liberar = [];
@@ -140,7 +148,7 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
           return r.img;
         }),
       ),
-      carregarLogo(clinica?.logoUrl),
+      carregarLogo(temLogo ? logoUrlRef.current : null),
       carregarFontesDaMarca(),
     ])
       .then(([imgs, logo]) => {
@@ -153,7 +161,7 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
       vivo = false;
       liberar.forEach((fn) => fn());
     };
-  }, [fotos, pacienteId, clinica?.logoUrl, tentativa]);
+  }, [fotos, pacienteId, temLogo, tentativa]);
 
   useEffect(() => {
     if (!imagens) return;
