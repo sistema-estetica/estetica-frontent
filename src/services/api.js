@@ -28,6 +28,7 @@ import { sanitizeOrgId, resolveApiUrl, shouldAttachApiAuthToFetchUrl } from '../
 import { supabase } from '../lib/supabaseClient';
 import { updateServerTimeOffset } from '../utils/serverTime';
 import { limparPrefixoTecnicoErro } from '../utils/apiErrorFormat';
+import { notifyCacheOrgChanged } from './orgCacheBus.js';
 
 const IS_TEST_MODE = import.meta.env?.MODE === 'test';
 const TOKEN_CACHE_MARGIN_MS = 60_000;
@@ -158,6 +159,7 @@ if (!IS_TEST_MODE && typeof window !== 'undefined' && typeof window.addEventList
 export function setOrgId(id) {
   currentOrgId = sanitizeOrgId(id);
   shortGetCache.clear();
+  notifyCacheOrgChanged(currentOrgId);
 }
 export function getOrgId() {
   return currentOrgId;
@@ -1387,6 +1389,10 @@ export const orientacoesPublicasApi = {
 
 export const procedimentosApi = {
   byPaciente: (pid) => request(`/api/v1/procedimentos/paciente/${pid}`),
+  resumoByPaciente: (pid, limit = 3) =>
+    request(
+      `/api/v1/procedimentos/paciente/${encodeURIComponent(String(pid))}/resumo?limit=${encodeURIComponent(String(limit))}`,
+    ),
   create: (dados) => request('/api/v1/procedimentos', enviar('POST', dados)),
   iniciar: (dados) => request('/api/v1/procedimentos/iniciar', enviar('POST', dados)),
   /** Inicia vários procedimentos de uma vez. */
