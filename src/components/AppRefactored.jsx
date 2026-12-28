@@ -106,7 +106,7 @@ import {
   isImageFile,
 } from '../constants/fotosConsulta.js';
 import { clearTermosJornadaState } from '../utils/termoJornadaLista.js';
-import { registrarAgendaAvulsa, registrarRetornoFuturo } from '../utils/registrarAgendaAvulsa.js';
+import { registrarRetornoFuturo } from '../utils/registrarAgendaAvulsa.js';
 import { evaluateProximoRetornoStep5 } from '../utils/proximoRetornoStep5.js';
 
 import { UnsavedChangesModal } from './shared/UnsavedChangesModal';
@@ -4297,7 +4297,10 @@ function AppRefactoredInner({ onCanalAvisos }) {
         rawAgendaId && UUID_REGEX_PROC.test(String(rawAgendaId))
           ? String(rawAgendaId)
           : null;
-      if (!agendaIdValido) return null;
+      // Sem agenda só o retorno de um procedimento já feito: atendimento sem agendamento nunca gera agenda.
+      const retornoSemAgenda =
+        !agendaIdValido && Boolean(opts.retornoSemAgenda && opts.procedimentoFeitoOrigemId);
+      if (!agendaIdValido && !retornoSemAgenda) return null;
 
       const slot0 = journeyState.procedimentosSessao?.[0];
       const slot0Cat = slot0
@@ -4321,7 +4324,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
       const body = {
         pacienteId: paciente.id,
-        agendaId: agendaIdValido,
+        ...(agendaIdValido ? { agendaId: agendaIdValido } : {}),
         roleUserId,
         ...(catalogoId ? { catalogoProcedimentoSaudeId: catalogoId } : {}),
         ...(opts.isRetoque != null ? { isRetoque: Boolean(opts.isRetoque) } : {}),
@@ -4360,7 +4363,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
   );
 
   const iniciarProcedimentoRetorno = React.useCallback(
-    async (paciente, { isRetoque, procItem = null, procIndex = 0, sharedAgendaId = null, onAgendaCreated = null } = {}) => {
+    async (paciente, { isRetoque, procItem = null, procIndex = 0, sharedAgendaId = null } = {}) => {
       const existing = loteProcedimentosFeitosIds[procIndex];
       if (existing) return String(existing);
 
@@ -4386,28 +4389,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
         resolvePlanejamentoItemId,
       });
 
-      let currentAgendaId = sharedAgendaId || journeyState.agendaId || agendaPrincipalRetorno;
-
-      if (!currentAgendaId) {
-        const startTimeIso = journeyState.getAttendanceStartTime(consultaAtualServidor?.iniciadoEm);
-        const createdSlot = await registrarAgendaAvulsa({
-          journeyState,
-          paciente,
-          roleUserId,
-          novosIdsValidos: [],
-          attendanceStartTimeIso: startTimeIso,
-          planejamentoItemId: cleanPlanejamentoItemId,
-          fuso: fusoClinica,
-        }).catch((err) => {
-          console.warn('[iniciarProcedimentoRetorno] Erro ao registrar agenda avulsa:', err);
-          return null;
-        });
-        if (createdSlot?.id) {
-          currentAgendaId = String(createdSlot.id);
-          journeyState.setAgendaId(currentAgendaId);
-          onAgendaCreated?.(currentAgendaId);
-        }
-      }
+      // Retorno sem agendamento não cria agenda: o registro nasce ligado só ao procedimento de origem.
+      const currentAgendaId = sharedAgendaId || journeyState.agendaId || agendaPrincipalRetorno || null;
 
       const origemId =
         currentProc?.procedimentoFeitoOrigemId ||
@@ -4420,6 +4403,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
         isAvulso: itemIsAvulso,
         catalogoId,
         agendaId: currentAgendaId,
+        retornoSemAgenda: !currentAgendaId,
         planejamentoItemId: cleanPlanejamentoItemId,
         procedimentoFeitoOrigemId: origemId,
       });
@@ -4429,10 +4413,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
       getOrCreateProcedimentoFeitoId,
       journeyState,
       loteProcedimentosFeitosIds,
-      consultaAtualServidor?.iniciadoEm,
       resolvePlanejamentoItemId,
-      roleUserId,
-      fusoClinica,
     ],
   );
 
@@ -4572,7 +4553,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
           : [null];
 
         const listaPids = [];
-        let sharedAgendaId = journeyState.agendaId || agendaPrincipalRetorno || null;
+        const sharedAgendaId = journeyState.agendaId || agendaPrincipalRetorno || null;
         for (let i = 0; i < procs.length; i++) {
           const pItem = procs[i];
           const pid = await iniciarProcedimentoRetorno(paciente, {
@@ -4580,9 +4561,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
             procItem: pItem,
             procIndex: i,
             sharedAgendaId,
-            onAgendaCreated: (id) => {
-              sharedAgendaId = id;
-            },
           });
           if (pid) listaPids.push(pid);
         }
