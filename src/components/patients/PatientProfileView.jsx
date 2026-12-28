@@ -2770,7 +2770,7 @@ export function PatientProfileView({
                 toast={toast}
               />
               <OrientacaoRetificarModal
-                key={retificarOrientacaoModal?.id || 'fechado'}
+                key={retificarOrientacaoModal?.orientacaoEnvioId || 'fechado'}
                 open={Boolean(retificarOrientacaoModal)}
                 blocosIniciais={retificarOrientacaoModal?.snapshot?.blocos}
                 pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
