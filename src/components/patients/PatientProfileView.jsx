@@ -712,11 +712,15 @@ export function PatientProfileView({
         try {
           const bruto = await perfilClinicoApi.get(pacienteId);
           let resumoClinico = alertasClinicos?.resumo;
-          if (alertasClinicos?.isLoading === true) {
-            resumoClinico = await ouPadrao(
-              () => perfilClinicoApi.resumo(pacienteId),
-              resumoClinico,
-            );
+          // resumo ainda carregando ou que falhou na tela: busca de novo. Se falhar, não gera
+          // PDF sem as declarações da anamnese (ficha sem alergia ≠ paciente sem alergia).
+          if (alertasClinicos?.isLoading === true || alertasClinicos?.erro === true) {
+            try {
+              resumoClinico = await perfilClinicoApi.resumo(pacienteId);
+            } catch {
+              toast.error('Não foi possível carregar os alertas clínicos do paciente. PDF não gerado.');
+              return;
+            }
           }
           perfilClinico = perfilParaFicha(
             mapPerfilClinicoResponseToState(bruto),
@@ -792,7 +796,7 @@ export function PatientProfileView({
     selectedPatient, patient, hojeIso, fuso, orgId, toast, clinicaInfo,
     canSeeProntuario, canSeeDocumentos, canSeeGaleria,
     apiProcedures, ultimaVisitaCardDisplay, proximoRetornoKpiDisplay,
-    alertasClinicos?.resumo, alertasClinicos?.isLoading,
+    alertasClinicos?.resumo, alertasClinicos?.isLoading, alertasClinicos?.erro,
   ]);
 
   const applyProfilePhoto = useCallback(
@@ -1520,9 +1524,11 @@ export function PatientProfileView({
 
 
   const { alertasAnamnese, alertasPerfil } = alertasClinicos;
+  const alertasSemResposta = alertasClinicos.erro === true;
   useEffect(() => {
     const pacienteId = selectedPatient?.id;
-    if (!pacienteId) return;
+    // busca com falha: a lista vazia não é resposta, não sobrescreve o que o paciente já tem
+    if (!pacienteId || alertasSemResposta) return;
     mergePatientById?.(pacienteId, (prev) => ({
       ...prev,
       alertasClinicosAtivos: [
@@ -1530,7 +1536,7 @@ export function PatientProfileView({
         ...alertasAnamnese.map((a) => ({ titulo: a.titulo, valor: a.valor, origem: 'anamnese' })),
       ],
     }));
-  }, [alertasPerfil, alertasAnamnese, selectedPatient?.id, mergePatientById]);
+  }, [alertasPerfil, alertasAnamnese, alertasSemResposta, selectedPatient?.id, mergePatientById]);
 
   const displayNotes = useMemo(() => {
     const fromApi = (apiNotes || []).map((n) => ({
@@ -2869,6 +2875,8 @@ export function PatientProfileView({
               <AlertasClinicosPanel
                 variant="sidebar"
                 isLoading={alertasClinicos.isLoading}
+                erro={alertasClinicos.erro}
+                onTentarNovamente={alertasClinicos.recarregar}
                 temAnamneseVigente={alertasClinicos.temAnamneseVigente}
                 vigenteEm={alertasClinicos.vigenteEm}
                 vigenteAssinada={alertasClinicos.vigenteAssinada}

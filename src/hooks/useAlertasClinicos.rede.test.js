@@ -178,7 +178,7 @@ describe("useAlertasClinicos rede - hook", () => {
     expect(result.current.isLoading).toBe(true);
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(Object.keys(result.current).sort()).toEqual(
-      [...Object.keys(mapResumoToLegacy(null)), "isLoading"].sort(),
+      [...Object.keys(mapResumoToLegacy(null)), "isLoading", "erro", "recarregar"].sort(),
     );
     expect(perfilClinicoApi.resumo).toHaveBeenCalledWith("p1");
     expect(result.current.temAnamneseVigente).toBe(true);

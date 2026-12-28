@@ -6043,6 +6043,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
                 variant="hub"
                 resumo={alertasClinicosConsulta.resumo}
                 isLoading={alertasClinicosConsulta.isLoading}
+                erro={alertasClinicosConsulta.erro}
+                onTentarNovamente={alertasClinicosConsulta.recarregar}
                 onSolicitarAnamnese={
                   consultaDeOutroPaciente
                     ? () => toast.error(AVISO_CONSULTA_DE_OUTRO_PACIENTE)

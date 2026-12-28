@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { perfilClinicoApi } from '../services/api';
 import { useChaveDeAviso } from './useChaveDeAviso.js';
 import { PREFIXO_AVISO } from '../services/avisos/tiposAviso.js';
@@ -125,19 +125,24 @@ export function clearResumoClinicoCache(pacienteId) {
 /**
  * Fonte única da faixa clínica: GET /resumo-clinico (só o declarado no vigente).
  * Utiliza cache SWR em memória para exibição instantânea (0ms) sem travar a interface.
+ *
+ * `erro` = a busca falhou e não há resumo deste paciente para mostrar. Nesse caso o resumo
+ * devolvido é o vazio, mas NÃO quer dizer "sem alergia": a tela tem de avisar a falha.
  */
 export function useAlertasClinicos(pacienteId, { refreshKey } = {}) {
-  const cached = pacienteId ? resumoClinicoCache.get(String(pacienteId)) : null;
+  const chaveAtual = pacienteId ? String(pacienteId) : '';
+  const cached = chaveAtual ? resumoClinicoCache.get(chaveAtual) : null;
   // o estado guarda de quem e o resumo: trocar de paciente nao herda o do anterior
-  const [estado, setEstado] = useState({ chave: String(pacienteId ?? ''), dto: cached ?? null });
+  const [estado, setEstado] = useState({ chave: chaveAtual, dto: cached ?? null, falhou: false });
   const [isLoading, setIsLoading] = useState(Boolean(pacienteId && !cached));
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     const chave = pacienteId ? String(pacienteId) : '';
     const guardado = resumoClinicoCache.get(chave);
     const reaproveita = Boolean(guardado) && !refreshKey;
     // cache e fim de carga valem ja nesta passada, sem esperar a rede
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (reaproveita) setEstado({ chave, dto: guardado });
+    if (reaproveita) setEstado({ chave, dto: guardado, falhou: false });
     setIsLoading(Boolean(chave) && !reaproveita);
     if (!chave) return undefined;
 
@@ -147,10 +152,17 @@ export function useAlertasClinicos(pacienteId, { refreshKey } = {}) {
       .then((dto) => {
         if (!ativo) return;
         resumoClinicoCache.set(chave, dto);
-        setEstado({ chave, dto });
+        setEstado({ chave, dto, falhou: false });
       })
       .catch(() => {
-        if (ativo && !guardado) setEstado({ chave, dto: null });
+        if (!ativo) return;
+        // falhou: fica o ultimo resumo conhecido DESTE paciente; sem ele, marca a falha
+        // (resumo vazio aqui e "nao sei", nunca "paciente sem alergia")
+        setEstado((anterior) => {
+          if (anterior.chave === chave && anterior.dto) return anterior;
+          const conhecido = resumoClinicoCache.get(chave) ?? null;
+          return { chave, dto: conhecido, falhou: !conhecido };
+        });
       })
       .finally(() => {
         if (ativo) setIsLoading(false);
@@ -158,7 +170,7 @@ export function useAlertasClinicos(pacienteId, { refreshKey } = {}) {
     return () => {
       ativo = false;
     };
-  }, [pacienteId, refreshKey]);
+  }, [pacienteId, refreshKey, tentativa]);
 
   // paciente respondeu ou assinou (aviso ao vivo): rebusca em silencio, sem piscar "carregando"
   const chaveAviso = useChaveDeAviso(PREFIXO_AVISO.ANAMNESE);
@@ -170,7 +182,7 @@ export function useAlertasClinicos(pacienteId, { refreshKey } = {}) {
       .then((dto) => {
         if (!ativo) return;
         resumoClinicoCache.set(String(pacienteId), dto);
-        setEstado({ chave: String(pacienteId), dto });
+        setEstado({ chave: String(pacienteId), dto, falhou: false });
       })
       .catch(() => {}); // falhou: fica o que ja esta na tela
     return () => {
@@ -178,8 +190,14 @@ export function useAlertasClinicos(pacienteId, { refreshKey } = {}) {
     };
   }, [chaveAviso, pacienteId]);
 
-  const resumoRaw = estado?.chave === (pacienteId ? String(pacienteId) : '') ? estado.dto : null;
-  const mapped = useMemo(() => mapResumoToLegacy(resumoRaw), [resumoRaw]);
+  const recarregar = useCallback(() => setTentativa((n) => n + 1), []);
 
-  return { ...mapped, isLoading };
+  const doPaciente = estado?.chave === chaveAtual;
+  const resumoRaw = doPaciente ? estado.dto : null;
+  const mapped = useMemo(() => mapResumoToLegacy(resumoRaw), [resumoRaw]);
+  // estado de outro paciente = a resposta deste ainda nao chegou: e carga, nao "vazio"
+  const carregando = isLoading || (Boolean(chaveAtual) && !doPaciente);
+  const erro = Boolean(chaveAtual) && doPaciente && estado.falhou === true && !carregando;
+
+  return { ...mapped, isLoading: carregando, erro, recarregar };
 }
