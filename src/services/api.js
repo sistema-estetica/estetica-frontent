@@ -770,10 +770,12 @@ export const pacientesGaleriaApi = {
 
     // URL presigned R2/S3: fetch limpo, sem headers de auth, sem cookie.
     // X-Amz-SignedHeaders=host — qualquer header extra quebra a assinatura e dispara CORS.
+    // cache 'no-store': a miniatura (<img> comum, sem crossorigin) deixa guardada no navegador uma resposta sem
+    // Access-Control-Allow-Origin; reaproveitá-la aqui faz o fetch falhar com erro de CORS no console.
     const isPresignedExternal =
       (raw.startsWith('https://') || raw.startsWith('http://')) && raw.includes('X-Amz-Signature');
     if (isPresignedExternal) {
-      const direto = fetch(raw, { method: 'GET', credentials: 'omit' }).then((res) => {
+      const direto = fetch(raw, { method: 'GET', credentials: 'omit', cache: 'no-store' }).then((res) => {
         if (!res.ok) {
           const err = new Error(`[HTTP ${res.status}]`);
           err.status = res.status;
