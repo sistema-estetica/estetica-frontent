@@ -471,10 +471,19 @@ export function AnamneseTab({
     }
     setSalvando(true);
     try {
-      await anamneseApi.editPaciente(pacienteId, editandoId, roleUserId, {
-        respostas: linhas,
-        observacoes: observacoesEdicao,
-      });
+      const salvo = await anamneseApi.editPaciente(
+        pacienteId,
+        editandoId,
+        roleUserId,
+        { respostas: linhas, observacoes: observacoesEdicao },
+      );
+      // O detalhe guardado é o de antes do salvar: a próxima edição tem de partir do que ficou gravado.
+      // Sem o detalhe na resposta, a entrada sai e o efeito do detalhe rebusca no servidor.
+      setDetalhes(({ [editandoId]: _antigo, ...resto }) =>
+        Array.isArray(salvo?.respostas)
+          ? { ...resto, [editandoId]: salvo }
+          : resto,
+      );
       toast.success("Anamnese atualizada com sucesso!");
       sairDaEdicao(true);
     } catch (e) {
@@ -614,8 +623,9 @@ export function AnamneseTab({
         pacienteTelefone={pacienteTelefone}
         anamneseId={idDoTemplate(detalhe, atual)}
         onModificar={
-          !atual.preenchidoPorPaciente && fichas[atual.id]
-            ? () => iniciarEdicao(atual.id, detalhe)
+          // Só com o detalhe do servidor em mãos: a linha da lista não traz as respostas.
+          !atual.preenchidoPorPaciente && fichas[atual.id] && detalhes[atual.id]
+            ? () => iniciarEdicao(atual.id, detalhes[atual.id])
             : undefined
         }
       />
