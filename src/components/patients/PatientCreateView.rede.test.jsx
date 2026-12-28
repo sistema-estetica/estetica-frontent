@@ -108,24 +108,29 @@ describe("rede: cadastro restrito (nivel 1), modal", () => {
     expect(screen.getByRole("dialog").parentElement.style.zIndex).toBe("210");
   });
 
-  it("fecha pelo fundo, pelo X, pelo botao de voltar e por Escape", () => {
+  it("fecha pelo X, pelo botao de voltar e por Escape; o fundo nao fecha", () => {
     const fechar = vi.fn();
     render(<PatientCreateView rota={{}} variant="modal" onClose={fechar} />);
+    // o fundo deixou de ser botao: so o X se chama "Fechar"
     const fecharBtns = screen.getAllByRole("button", { name: "Fechar" });
-    expect(fecharBtns).toHaveLength(2);
-    fecharBtns.forEach((b) => fireEvent.click(b));
-    expect(fechar).toHaveBeenCalledTimes(2);
+    expect(fecharBtns).toHaveLength(1);
+    fireEvent.click(
+      document.querySelector('[role="presentation"] > [aria-hidden="true"]'),
+    );
+    expect(fechar).not.toHaveBeenCalled();
+    fireEvent.click(fecharBtns[0]);
+    expect(fechar).toHaveBeenCalledTimes(1);
     fireEvent.click(
       screen.getByRole("button", { name: "Voltar para a Lista" }),
     );
     fireEvent.click(
       screen.getByRole("button", { name: "Voltar para Pacientes" }),
     );
-    expect(fechar).toHaveBeenCalledTimes(4);
+    expect(fechar).toHaveBeenCalledTimes(3);
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(fechar).toHaveBeenCalledTimes(5);
+    expect(fechar).toHaveBeenCalledTimes(4);
     fireEvent.keyDown(document, { key: "Enter" });
-    expect(fechar).toHaveBeenCalledTimes(5);
+    expect(fechar).toHaveBeenCalledTimes(4);
   });
 
   it("clicar dentro do dialogo nao fecha e o mousedown nao sobe", () => {

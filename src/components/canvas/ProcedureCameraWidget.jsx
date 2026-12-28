@@ -211,7 +211,11 @@ function JanelaDaCamera({
   const escolhida = referencias.find((r) => r.id === escolhidaId) || referencias[0] || null;
   return (
     <div className={FUNDO_MODAL}>
-      <div className="absolute inset-0 bg-black/60" onMouseDown={fechar} />
+      {/* Com foto tirada e ainda não confirmada, o toque no fundo não fecha (fechar descartaria a foto). */}
+      <div
+        className="absolute inset-0 bg-black/60"
+        onMouseDown={previaUrl ? undefined : fechar}
+      />
       <div className={CARTAO_MODAL}>
         <CabecalhoModal
           trocarCamera={trocarCamera}

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Plus, Sparkles, X } from 'lucide-react';
+import { UnsavedChangesModal } from '../shared/UnsavedChangesModal.jsx';
+import { ViewportDialogLayerContext } from '../shared/viewportDialogLayerContext.js';
 
 function clonarBlocos(blocos) {
   if (!Array.isArray(blocos) || blocos.length === 0) {
@@ -25,20 +27,41 @@ export function OrientacaoRetificarModal({
 }) {
   const [blocosOverride, setBlocosOverride] = useState(null);
   const [novosTextos, setNovosTextos] = useState({});
+  const [confirmarSaida, setConfirmarSaida] = useState(false);
 
   const blocos = blocosOverride ?? clonarBlocos(blocosIniciais);
 
+  /** Algo mudado: tópico adicionado/removido ou texto digitado ainda não adicionado. */
+  const temAlteracao =
+    blocosOverride != null || Object.values(novosTextos).some((t) => String(t || '').trim() !== '');
+
   const handleFechar = () => {
+    setConfirmarSaida(false);
     setBlocosOverride(null);
     setNovosTextos({});
     onClose?.();
+  };
+
+  /** Esc, X e Cancelar: com algo mudado pergunta antes; sem mudança fecha direto. */
+  const pedirFechar = () => {
+    if (temAlteracao) {
+      setConfirmarSaida(true);
+      return;
+    }
+    handleFechar();
   };
 
   useEffect(() => {
     if (!open) return undefined;
     const handleKey = (e) => {
       if (e.key === 'Escape' && !salvando) {
+        // com a pergunta aberta, o Esc é dela (continua editando)
+        if (confirmarSaida) return;
         e.preventDefault();
+        if (temAlteracao) {
+          setConfirmarSaida(true);
+          return;
+        }
         setBlocosOverride(null);
         setNovosTextos({});
         onClose?.();
@@ -46,7 +69,7 @@ export function OrientacaoRetificarModal({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, salvando, onClose]);
+  }, [open, salvando, onClose, temAlteracao, confirmarSaida]);
 
   if (!open) return null;
 
@@ -86,14 +109,9 @@ export function OrientacaoRetificarModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="orientacao-retificar-modal-title"
-      onClick={() => {
-        if (!salvando) handleFechar();
-      }}
     >
-      <div
-        className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      {/* o fundo não fecha: toque fora não pode jogar fora o que foi digitado */}
+      <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#00a88e]">
@@ -114,7 +132,7 @@ export function OrientacaoRetificarModal({
           </div>
           <button
             type="button"
-            onClick={handleFechar}
+            onClick={pedirFechar}
             disabled={salvando}
             aria-label="Fechar retificação"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
@@ -194,7 +212,7 @@ export function OrientacaoRetificarModal({
         <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50/70 px-6 py-3.5">
           <button
             type="button"
-            onClick={handleFechar}
+            onClick={pedirFechar}
             disabled={salvando}
             className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-[13px] font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50"
           >
@@ -211,6 +229,16 @@ export function OrientacaoRetificarModal({
           </button>
         </div>
       </div>
+      {/* a pergunta abre acima desta janela (z-365) */}
+      <ViewportDialogLayerContext.Provider value={380}>
+        <UnsavedChangesModal
+          isOpen={confirmarSaida}
+          title="Sair sem salvar?"
+          message="As mudanças feitas nas orientações serão perdidas."
+          onContinue={() => setConfirmarSaida(false)}
+          onDiscard={handleFechar}
+        />
+      </ViewportDialogLayerContext.Provider>
     </div>
   );
 }

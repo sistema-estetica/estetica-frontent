@@ -22,6 +22,9 @@ import { PatientForm } from './PatientForm.jsx';
 import { usePapel } from '../../hooks/usePapel';
 import { parseDataCalendario } from '../../utils/datasClinica.js';
 import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
+import { UnsavedChangesModal } from '../shared/UnsavedChangesModal.jsx';
+import { ViewportDialogLayerContext } from '../shared/viewportDialogLayerContext.js';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock.js';
 
 export function PatientCreateView({
   rota,
@@ -60,26 +63,37 @@ export function PatientCreateView({
     }
   };
 
-  useEffect(() => {
-    if (!isModal) return undefined;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [isModal]);
+  useBodyScrollLock(isModal);
+
+  // Sair (Esc, X, Cancelar, Voltar): com algo digitado pergunta antes; vazio fecha direto.
+  const [confirmarSaida, setConfirmarSaida] = useState(false);
+  const temAlgoDigitadoRef = useRef(false);
+  const confirmarSaidaRef = useRef(false);
+  confirmarSaidaRef.current = confirmarSaida;
+  const pedirFechar = useCallback(() => {
+    if (temAlgoDigitadoRef.current) {
+      setConfirmarSaida(true);
+      return;
+    }
+    handleClose();
+  }, [handleClose]);
 
   useEffect(() => {
     if (!isModal) return undefined;
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        handleClose();
+        // com a pergunta aberta, Esc só fecha a pergunta (continua editando)
+        if (confirmarSaidaRef.current) {
+          setConfirmarSaida(false);
+          return;
+        }
+        pedirFechar();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [isModal, handleClose]);
+  }, [isModal, pedirFechar]);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState(false);
@@ -115,6 +129,15 @@ export function PatientCreateView({
   const fotoBlobUrlRef = useRef(null);
   const [fotoPerfilFile, setFotoPerfilFile] = useState(null);
   const [fotoPerfilPreview, setFotoPerfilPreview] = useState(null);
+
+  temAlgoDigitadoRef.current =
+    !sucesso &&
+    (Boolean(fotoPerfilPreview) ||
+      [
+        nome, dataNascimentoDisplay, sexo, estadoCivilId, profissaoId, cpf, rg, telefoneNumero, email,
+        cep, enderecoRua, enderecoNumero, enderecoComplemento, enderecoBairro, enderecoCidade, enderecoEstado,
+        instagram, tiktok, nomeMae, nomePai, indicacao,
+      ].some((v) => String(v ?? '').trim() !== ''));
 
   useEffect(() => {
     return () => {
@@ -329,18 +352,30 @@ export function PatientCreateView({
     </div>
   );
 
+  // a pergunta abre uma camada acima da janela do cadastro
+  const perguntaSaida = (
+    <ViewportDialogLayerContext.Provider value={zIndex + 10}>
+      <UnsavedChangesModal
+        isOpen={confirmarSaida}
+        title="Sair sem salvar?"
+        message="O que você preencheu neste cadastro será perdido."
+        onContinue={() => setConfirmarSaida(false)}
+        onDiscard={() => {
+          setConfirmarSaida(false);
+          handleClose();
+        }}
+      />
+    </ViewportDialogLayerContext.Provider>
+  );
+
   const renderModalShell = (body) => (
     <div
       className="fixed inset-0 flex items-center justify-center p-4"
       style={{ zIndex }}
       role="presentation"
     >
-      <button
-        type="button"
-        className="absolute inset-0 bg-black/60"
-        onClick={handleClose}
-        aria-label="Fechar"
-      />
+      {/* o fundo não fecha: toque fora não pode jogar fora o que foi digitado */}
+      <div className="absolute inset-0 bg-black/60" aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
@@ -362,7 +397,7 @@ export function PatientCreateView({
           </div>
           <button
             type="button"
-            onClick={handleClose}
+            onClick={pedirFechar}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
             aria-label="Fechar"
           >
@@ -373,6 +408,7 @@ export function PatientCreateView({
           {body}
         </div>
       </div>
+      {perguntaSaida}
     </div>
   );
 
@@ -479,7 +515,7 @@ export function PatientCreateView({
       onFotoChange={handleFotoChange}
       showPhotoUpload
       onSubmit={handleSalvar}
-      onCancel={handleClose}
+      onCancel={pedirFechar}
       salvando={salvando}
       cpfInputId="patient-create-cpf"
     />
@@ -494,7 +530,7 @@ export function PatientCreateView({
       <div className="flex items-center justify-between">
         <button
           type="button"
-          onClick={handleClose}
+          onClick={pedirFechar}
           className="inline-flex items-center gap-2 text-[14px] font-bold text-[#00a88e] transition-all hover:text-[#00967f]"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={2.5} /> Voltar para Pacientes
@@ -512,6 +548,7 @@ export function PatientCreateView({
       </div>
 
       {formInner}
+      {perguntaSaida}
     </div>
   );
 }

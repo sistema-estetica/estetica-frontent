@@ -1997,6 +1997,9 @@ describe("lateral: avisos, notas e alertas", () => {
     await abrirLateral({ notas: NOTAS_LAT });
     const botoes = screen.getAllByRole("button", { name: "Excluir nota" });
     fireEvent.click(botoes[0]);
+    // a lixeira pergunta antes; só o "Excluir" da pergunta apaga
+    expect(api.notasApi.remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
     await espera(100);
     confere("lat|excluir nota", {
       quantos: botoes.length,
@@ -2009,6 +2012,7 @@ describe("lateral: avisos, notas e alertas", () => {
     await abrirLateral({ notas: NOTAS_LAT });
     api.notasApi.remove.mockRejectedValue(new Error("falha excluir"));
     fireEvent.click(screen.getAllByRole("button", { name: "Excluir nota" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
     await espera(100);
     confere("lat|excluir falha", { toasts: toast.error.mock.calls });
   });

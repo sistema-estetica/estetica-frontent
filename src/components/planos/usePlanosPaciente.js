@@ -5,6 +5,7 @@ import { normalizeListaPlanos } from '../../utils/planejamentoNormalize.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 
+const SEM_PLANOS = [];
 const planosDrawerCache = new Map();
 const chavePlanosCache = (pid) => `${getCacheOrgId()}|${String(pid ?? '')}`;
 
@@ -24,23 +25,37 @@ export function clearPlanosPacienteCache(pacienteId) {
 }
 
 export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chaveRebusca, swr = false }) {
-  const pidInicial = String(pacienteId ?? '').trim();
-  const cachedInicial =
-    swr && enabled && pidInicial ? planosDrawerCache.get(chavePlanosCache(pidInicial)) : undefined;
-  const [planos, setPlanos] = useState(() => (Array.isArray(cachedInicial) ? cachedInicial : []));
-  const [loading, setLoading] = useState(() =>
-    Boolean(enabled && pidInicial && !(swr && Array.isArray(cachedInicial))),
-  );
-  const [hasLoaded, setHasLoaded] = useState(() => Boolean(swr && Array.isArray(cachedInicial)));
+  const pidAtual = String(pacienteId ?? '').trim();
+  const cachedAtual =
+    swr && enabled && pidAtual ? planosDrawerCache.get(chavePlanosCache(pidAtual)) : undefined;
+  const temCacheAtual = Array.isArray(cachedAtual);
+  const [planos, setPlanos] = useState(() => (temCacheAtual ? cachedAtual : []));
+  // De qual paciente é a lista em `planos`: na troca de paciente a lista do anterior não aparece.
+  const [dono, setDono] = useState(pidAtual);
+  const [loading, setLoading] = useState(() => Boolean(enabled && pidAtual && !temCacheAtual));
+  const [hasLoaded, setHasLoaded] = useState(() => temCacheAtual);
   const [error, setError] = useState('');
   const [mutating, setMutating] = useState(false);
 
   // Guarda de ordem: só o último pedido aplica resultado (troca de paciente também descarta).
   const pedidoRef = useRef(0);
+  const donoRef = useRef(pidAtual);
+  const pidAtualRef = useRef(pidAtual);
+  useEffect(() => {
+    pidAtualRef.current = pidAtual;
+  }, [pidAtual]);
 
   const refresh = useCallback(async (opts = {}) => {
-    const meu = ++pedidoRef.current;
     const pid = String(pacienteId ?? '').trim();
+    // Pedido de um paciente que já saiu da tela (gravação que terminou depois da troca): não mexe na lista.
+    if (pid !== pidAtualRef.current) return [];
+    const meu = ++pedidoRef.current;
+    if (donoRef.current !== pid) {
+      donoRef.current = pid;
+      setDono(pid);
+      setPlanos([]);
+      setHasLoaded(false);
+    }
     if (!enabled || !pid) {
       setPlanos([]);
       setError('');
@@ -82,6 +97,8 @@ export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chav
     if (swr && enabled && pid) {
       const guardado = planosDrawerCache.get(chavePlanosCache(pid));
       if (Array.isArray(guardado)) {
+        donoRef.current = pid;
+        setDono(pid);
         setPlanos(guardado);
         setError('');
         setLoading(false);
@@ -230,11 +247,14 @@ export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chav
 
   const clearError = useCallback(() => setError(''), []);
 
+  // Até o pedido do paciente novo começar, o estado ainda é do anterior: mostra "carregando", não a lista dele.
+  const daLista = dono === pidAtual;
+
   return {
-    planos,
-    loading,
-    hasLoaded,
-    error,
+    planos: daLista ? planos : temCacheAtual ? cachedAtual : SEM_PLANOS,
+    loading: daLista ? loading : temCacheAtual ? false : Boolean(enabled && pidAtual),
+    hasLoaded: daLista ? hasLoaded : temCacheAtual,
+    error: daLista ? error : '',
     mutating,
     refresh,
     clearError,
