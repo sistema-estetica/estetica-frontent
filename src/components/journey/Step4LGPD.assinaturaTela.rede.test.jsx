@@ -122,6 +122,72 @@ describe("SignatureFullscreenModal: desenho", () => {
     expect(onConfirm.mock.calls).toEqual([["data:img"]]);
   });
 
+  const ponteiroDe = (canvas) => (tipo, pointerType, pointerId, x, y) =>
+    fireEvent(
+      canvas,
+      new PointerEvent(tipo, { bubbles: true, pointerType, pointerId, clientX: x, clientY: y }),
+    );
+
+  it("caneta e palma: só a caneta assina; a palma não risca nem encerra o traço", () => {
+    const { canvasRef } = montar();
+    const evento = ponteiroDe(canvasRef.current);
+
+    evento("pointerdown", "pen", 7, 10, 10);
+    chamadas.length = 0;
+    evento("pointerdown", "touch", 3, 90, 90); // palma pousa
+    evento("pointermove", "touch", 3, 92, 95); // e se mexe
+    expect(chamadas).toEqual([]);
+    evento("pointerup", "touch", 3, 92, 95); // soltar a palma não encerra a caneta
+    evento("pointermove", "pen", 7, 40, 40);
+    expect(chamadas).toEqual([["lineTo", 40, 40], ["stroke"]]);
+
+    chamadas.length = 0;
+    evento("pointerup", "pen", 7, 40, 40);
+    evento("pointerdown", "touch", 3, 90, 90); // nesta janela, depois da caneta, o toque não assina
+    evento("pointermove", "touch", 3, 95, 95);
+    expect(chamadas).toEqual([]);
+  });
+
+  it("palma pousada antes: a caneta assume o traço e a palma não entra na assinatura", () => {
+    const { canvasRef } = montar();
+    const evento = ponteiroDe(canvasRef.current);
+
+    evento("pointerdown", "touch", 3, 90, 90); // a mão chega primeiro
+    evento("pointerdown", "pen", 7, 10, 10);
+    chamadas.length = 0;
+    evento("pointermove", "touch", 3, 95, 95);
+    expect(chamadas).toEqual([]);
+    evento("pointermove", "pen", 7, 40, 40);
+    expect(chamadas).toEqual([["lineTo", 40, 40], ["stroke"]]);
+  });
+
+  it("a marca da caneta vale só nesta janela: Limpar ou abrir de novo devolvem o dedo", () => {
+    const { canvasRef, rerender, hasStrokeRef, onConfirm } = montar();
+    const props = { title: "T", onClose: noop, canvasRef, hasStrokeRef, onConfirm };
+    const evento = (...a) => ponteiroDe(canvasRef.current)(...a);
+    const dedoRisca = () => {
+      chamadas.length = 0;
+      evento("pointerdown", "touch", 3, 20, 20);
+      evento("pointermove", "touch", 3, 30, 30);
+      evento("pointerup", "touch", 3, 30, 30);
+      return chamadas.some((c) => c[0] === "lineTo");
+    };
+
+    evento("pointerdown", "pen", 7, 10, 10);
+    evento("pointerup", "pen", 7, 10, 10);
+    expect(dedoRisca()).toBe(false);
+
+    fireEvent.click(limpar());
+    expect(dedoRisca()).toBe(true);
+
+    evento("pointerdown", "pen", 7, 10, 10);
+    evento("pointerup", "pen", 7, 10, 10);
+    expect(dedoRisca()).toBe(false);
+    rerender(<SignatureFullscreenModal {...props} open={false} />);
+    rerender(<SignatureFullscreenModal {...props} open />);
+    expect(dedoRisca()).toBe(true); // o paciente seguinte assina com o dedo
+  });
+
   it("limpar apaga o traço e desliga a confirmação", () => {
     const { canvasRef, hasStrokeRef, onConfirm } = montar();
     ponteiro(canvasRef.current, "pointerdown");
