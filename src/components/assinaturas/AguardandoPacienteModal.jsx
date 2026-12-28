@@ -304,6 +304,20 @@ export function AguardandoPacienteModal({
           {isQr && sessaoData.urlPublica ? (
             <QRCodeSVG value={sessaoData.urlPublica} size={180} className="rounded-lg" />
           ) : null}
+          {isQr && sessaoData.urlPublica && sessaoData.otpCode ? (
+            <div className="flex flex-col items-center gap-1 text-center">
+              <p className="text-sm text-slate-600">Código de verificação</p>
+              <p
+                data-testid="codigo-qr-termo"
+                className="font-mono text-3xl font-bold tracking-[0.25em] text-slate-900"
+              >
+                {sessaoData.otpCode}
+              </p>
+              <p className="text-xs text-slate-500">
+                O paciente digita este código no celular, depois de ler o QR Code.
+              </p>
+            </div>
+          ) : null}
           {isWhatsApp && sessaoData.urlPublica ? (
             <>
               <p className="text-sm font-semibold text-emerald-700">Link gerado com sucesso!</p>
