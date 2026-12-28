@@ -823,6 +823,83 @@ it("o modal de inativação exige a senha e pode ser cancelado", async () => {
   expect(semTexto("Inativar colaborador?")).not.toBeInTheDocument();
   expect(botao("Inativar colaborador")).toBeInTheDocument();
 });
+it("inativado mostra Readmitir no lugar do Inativar, e só para quem pode", () => {
+  const inativo = { ...pessoa, ativo: false };
+  const tela = render(
+    <EquipePessoaView
+      {...props}
+      pessoa={inativo}
+      canDeleteUsers
+      onReadmitir={vi.fn()}
+    />,
+  );
+  expect(botao("Readmitir")).toBeInTheDocument();
+  expect(semBotao("Inativar colaborador")).not.toBeInTheDocument();
+  tela.unmount();
+  // sem a permissão de inativar não há Readmitir
+  const semPermissao = render(
+    <EquipePessoaView {...props} pessoa={inativo} onReadmitir={vi.fn()} />,
+  );
+  expect(semBotao("Readmitir")).not.toBeInTheDocument();
+  semPermissao.unmount();
+  // quem está ativo não tem Readmitir
+  render(<EquipePessoaView {...props} canDeleteUsers onReadmitir={vi.fn()} />);
+  expect(semBotao("Readmitir")).not.toBeInTheDocument();
+});
+it("ex-Dono inativado só mostra Readmitir para outro Dono", () => {
+  const exDono = { ...pessoa, ativo: false, perfilAcessoCodigo: "DONO" };
+  const base = {
+    ...props,
+    pessoa: exDono,
+    perfil: dono,
+    canDeleteUsers: true,
+    onReadmitir: vi.fn(),
+  };
+  const tela = render(<EquipePessoaView {...base} />);
+  expect(semBotao("Readmitir")).not.toBeInTheDocument();
+  tela.unmount();
+  render(<EquipePessoaView {...base} viewerIsDono />);
+  expect(botao("Readmitir")).toBeInTheDocument();
+});
+it("o modal de readmissão exige a senha, readmite e fecha; se falhar, fica aberto", async () => {
+  falsa.sessao.mockResolvedValue({
+    data: { session: { user: { email: "eu@clinica.test" } } },
+  });
+  const onReadmitir = vi.fn(async () => false);
+  const inativo = { ...pessoa, ativo: false };
+  render(
+    <EquipePessoaView
+      {...props}
+      pessoa={inativo}
+      canDeleteUsers
+      onReadmitir={onReadmitir}
+    />,
+  );
+  clicar(botao("Readmitir"));
+  expect(await acharTexto("Readmitir colaborador?")).toBeInTheDocument();
+  clicar(botao(/Readmitir Bruno/));
+  expect(
+    await acharTexto("Informe sua senha para confirmar a readmissão."),
+  ).toBeInTheDocument();
+  expect(onReadmitir).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Sua senha *"), {
+    target: { value: "segredo" },
+  });
+  clicar(botao(/Readmitir Bruno/));
+  await waitFor(() =>
+    expect(onReadmitir).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "member" }),
+    ),
+  );
+  // a gravação falhou: o modal continua aberto
+  expect(texto("Readmitir colaborador?")).toBeInTheDocument();
+  onReadmitir.mockResolvedValue(true);
+  clicar(botao(/Readmitir Bruno/));
+  await waitFor(() =>
+    expect(semTexto("Readmitir colaborador?")).not.toBeInTheDocument(),
+  );
+  expect(onReadmitir).toHaveBeenCalledTimes(2);
+});
 it("a aba Acesso é uma coluna só, com Cargo e Perfil e sem cartões laterais redundantes", () => {
   montar();
   irParaAcesso();

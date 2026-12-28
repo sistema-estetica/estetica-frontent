@@ -1,5 +1,5 @@
 // Dados da lista de equipe: as cargas, as funções de cada perfil, a agenda, o modo "só o próprio
-// usuário" e as gravações (acesso, desativar, opções de agenda do Dono).
+// usuário" e as gravações (acesso, desativar, readmitir, opções de agenda do Dono).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { agendasApi, equipeApi, perfilApi } from "../../services/api";
 import {
@@ -304,6 +304,35 @@ export function useEquipeDados({
     }
   };
 
+  // Readmitir quem foi inativado: volta com o cargo e o perfil que tinha. Devolve se deu certo.
+  const handleReactivate = async (pessoa) => {
+    if (!canDeleteUsers || !pessoa?.id || pessoa.ativo !== false) return false;
+    const nome = pessoa.nomeCompleto || pessoa.usuarioNome || "A pessoa";
+    try {
+      const res = await fetch(
+        resolveApiUrl(`/api/v1/equipe/${pessoa.id}/reativar`),
+        {
+          method: "POST",
+          headers: await fetchHeaders(),
+          credentials: "include",
+        },
+      );
+      if (!res.ok) {
+        const corpo = await res.json().catch(() => ({}));
+        throw new Error(
+          corpo.message || corpo.detail || "Erro ao readmitir na equipe.",
+        );
+      }
+      toast.success(`${nome} voltou para a equipe.`);
+      await loadData();
+      onEquipeInvalidate?.();
+      return true;
+    } catch (err) {
+      toast.error(err?.message || "Erro ao readmitir na equipe.");
+      return false;
+    }
+  };
+
   // O Dono logado (as opções de agenda dele ficam na faixa do perfil Dono).
   const donoLogado =
     usuarios.find(
@@ -382,6 +411,7 @@ export function useEquipeDados({
     tentarNovamente,
     saveAccess,
     handleDeactivate,
+    handleReactivate,
     donoLogado,
     savingOwnerAgenda,
     ownerAgendaError,

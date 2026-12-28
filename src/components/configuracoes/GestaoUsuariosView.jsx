@@ -461,6 +461,9 @@ export function GestaoUsuariosView({
         onDesativar={(alvo) =>
           dados.handleDeactivate(alvo?.id ? alvo : pessoaDaFicha)
         }
+        onReadmitir={(alvo) =>
+          dados.handleReactivate(alvo?.id ? alvo : pessoaDaFicha)
+        }
         onEquipeInvalidate={() => {
           recarregarContextoOrg?.();
           onEquipeInvalidate?.();

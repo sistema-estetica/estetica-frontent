@@ -75,6 +75,7 @@ export const ACOES_MAP = {
   CRIAR_PROFISSIONAL: { label: "Criou profissional", cor: "green" },
   EDITAR_PROFISSIONAL: { label: "Editou profissional", cor: "blue" },
   DESATIVAR_PROFISSIONAL: { label: "Desativou profissional", cor: "red" },
+  REATIVAR_PROFISSIONAL: { label: "Readmitiu profissional", cor: "green" },
   CRIAR_USUARIO: { label: "Criou login", cor: "green" },
   EDITAR_USUARIO: { label: "Editou login", cor: "blue" },
   DESATIVAR_USUARIO: { label: "Desativou login", cor: "red" },

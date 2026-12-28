@@ -488,6 +488,59 @@ describe("useEquipeDados: gravações", () => {
     });
   });
 
+  describe("handleReactivate", () => {
+    const INATIVA = { ...ANA, ativo: false };
+
+    it("usa POST na rota de reativar, avisa e recarrega", async () => {
+      const r = montar();
+      await carregado(r);
+      let deuCerto;
+      await act(async () => {
+        deuCerto = await r.result.current.handleReactivate(INATIVA);
+      });
+      const post = chamadas.find((c) => c.opcoes.method === "POST");
+      expect(post.url.endsWith("/api/v1/equipe/ru-2/reativar")).toBe(true);
+      expect(deuCerto).toBe(true);
+      expect(r.args.toast.success).toHaveBeenCalledWith(
+        "ana voltou para a equipe.",
+      );
+      expect(naRota(ROTAS.equipe)).toHaveLength(2);
+      expect(r.args.onEquipeInvalidate).toHaveBeenCalledTimes(1);
+    });
+
+    it("recusa da API: mostra a mensagem do servidor e devolve falso", async () => {
+      const r = montar();
+      await carregado(r);
+      globalThis.fetch.mockImplementationOnce(async () =>
+        resposta({ detail: "detalhe", message: "mensagem" }, false),
+      );
+      let deuCerto;
+      await act(async () => {
+        deuCerto = await r.result.current.handleReactivate(INATIVA);
+      });
+      expect(deuCerto).toBe(false);
+      expect(r.args.toast.error).toHaveBeenCalledWith("mensagem");
+      expect(r.args.onEquipeInvalidate).not.toHaveBeenCalled();
+    });
+
+    it("não chama a API para quem está ativo nem sem permissão", async () => {
+      const r = montar();
+      await carregado(r);
+      const antes = chamadas.length;
+      await act(async () => {
+        await r.result.current.handleReactivate(ANA);
+      });
+      expect(chamadas).toHaveLength(antes);
+      const s = montar({ canDeleteUsers: false });
+      await carregado(s);
+      const depois = chamadas.length;
+      await act(async () => {
+        await s.result.current.handleReactivate(INATIVA);
+      });
+      expect(chamadas).toHaveLength(depois);
+    });
+  });
+
   describe("changeOwnerAgenda", () => {
     const DONO = {
       id: "ru-1",

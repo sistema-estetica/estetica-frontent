@@ -163,6 +163,7 @@ export default function EquipePessoaView({
   hideBreadcrumb,
   backLabel = "Gestão de Equipe",
   onDesativar,
+  onReadmitir,
   onBack,
   onEquipeInvalidate,
   // gravações e escolhas da pessoa
@@ -259,12 +260,14 @@ export default function EquipePessoaView({
   const [showAtribuirPerfil, setShowAtribuirPerfil] = useState(false);
   const [showCadastro, setShowCadastro] = useState(false);
   const [showInativar, setShowInativar] = useState(false);
+  const [showReadmitir, setShowReadmitir] = useState(false);
   // Outra pessoa ou outra clínica: os modais abertos da pessoa anterior se fecham.
   const [escopoVisto, setEscopoVisto] = useState(escopo);
   if (escopoVisto !== escopo) {
     setEscopoVisto(escopo);
     setShowCadastro(false);
     setShowInativar(false);
+    setShowReadmitir(false);
     setShowAtribuirPerfil(false);
   }
 
@@ -424,6 +427,10 @@ export default function EquipePessoaView({
         monthDone={monthDone}
         onAbrirCadastro={() => setShowCadastro(true)}
         onAbrirInativar={() => setShowInativar(true)}
+        onAbrirReadmitir={() => setShowReadmitir(true)}
+        podeReadmitir={Boolean(
+          canDeleteUsers && onReadmitir && (!owner || viewerIsDono),
+        )}
         onBack={onBack}
         onNavigateAgenda={onNavigateAgenda}
         setShowAtribuirPerfil={setShowAtribuirPerfil}
@@ -464,6 +471,7 @@ export default function EquipePessoaView({
         confirmarAtribuirPerfil={confirmarAtribuirPerfil}
         irParaAba={irParaAba}
         onDesativar={onDesativar}
+        onReadmitir={onReadmitir}
         perfisAcesso={perfisAcesso}
         permissionsByProfile={permissionsByProfile}
         permissoes={permissoes}
@@ -473,11 +481,13 @@ export default function EquipePessoaView({
         setShowAvailability={setShowAvailability}
         setShowCadastro={setShowCadastro}
         setShowInativar={setShowInativar}
+        setShowReadmitir={setShowReadmitir}
         setTab={setTab}
         showAtribuirPerfil={showAtribuirPerfil}
         showAvailability={showAvailability}
         showCadastro={showCadastro}
         showInativar={showInativar}
+        showReadmitir={showReadmitir}
       />
     </div>
   );

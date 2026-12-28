@@ -228,6 +228,8 @@ export default function EquipePessoaCabecalho({
   onAbrirCadastro,
   onNavigateAgenda,
   onAbrirInativar,
+  onAbrirReadmitir,
+  podeReadmitir,
   setShowAtribuirPerfil,
   agendaComAviso,
   today,
@@ -343,6 +345,16 @@ export default function EquipePessoaCabecalho({
               >
                 <Icone name="cal" />
                 Agendar com {first}
+              </button>
+            )}
+            {podeReadmitir && !isSelf && !ativo && (
+              <button
+                type="button"
+                className={BOTAO_PRIMARIO}
+                onClick={onAbrirReadmitir}
+              >
+                <Icone name="uplus" />
+                Readmitir
               </button>
             )}
             {canDeleteUsers && !owner && ativo && (

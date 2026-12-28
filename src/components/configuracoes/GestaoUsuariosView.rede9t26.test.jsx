@@ -72,7 +72,7 @@ const FLAGS = [
 ];
 let pai;
 const ESPERADO =
-  "97fd13388590d980d05ba0525a3ef988e18e28ee108f01cdffd89153f99f241f";
+  "ac1fa2f712732dec3f0e2a2950c67c62f215b8ff845f2c3098e0f0ef6dbdbbef";
 
 beforeEach(() => {
   window.localStorage.clear();

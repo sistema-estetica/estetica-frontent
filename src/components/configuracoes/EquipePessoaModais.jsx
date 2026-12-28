@@ -1,4 +1,4 @@
-// Modais da ficha da pessoa: sair sem salvar, inativar colaborador (com conferência de senha),
+// Modais da ficha da pessoa: sair sem salvar, inativar e readmitir colaborador (com conferência de senha),
 // decisão ao salvar função personalizada, funções que dependem de outra, e a montagem do
 // cadastro, da atribuição de perfil e do horário. O Esc e a trava de rolagem dos modais de
 // acesso moram aqui, num lugar só.
@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, Loader2, X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { AtribuirPerfilModal } from "./AtribuirPerfilModal";
+import { conferirSenha } from "./conferirSenhaAtual";
 import { useFocoPreso } from "./useFocoPreso";
 import DisponibilidadeProfissionalModal from "./DisponibilidadeProfissionalModal";
 import UsuarioCadastroModal from "./UsuarioCadastroModal";
@@ -213,6 +214,127 @@ function InativarColaboradorModal({ pessoa, first, onClose, onDesativar }) {
             Desativar {first}
           </button>
         </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Readmitir: pede a senha de quem readmite, como o inativar; a pessoa volta com o cargo e o perfil de antes. */
+function ReadmitirColaboradorModal({ pessoa, first, onClose, onReadmitir }) {
+  const [senha, setSenha] = useState("");
+  const [erroSenha, setErroSenha] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const fechar = () => {
+    if (!enviando) onClose();
+  };
+
+  const confirmar = async () => {
+    if (!senha) {
+      setErroSenha("Informe sua senha para confirmar a readmissão.");
+      return;
+    }
+    setEnviando(true);
+    setErroSenha("");
+    try {
+      // Mesma regra do inativar: só a senha errada barra; sem como conferir, segue.
+      if ((await conferirSenha(senha)) === "errada") {
+        setErroSenha("Senha incorreta. Verifique e tente novamente.");
+        return;
+      }
+      if (await onReadmitir?.(pessoa)) onClose();
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return createPortal(
+    <div className={FUNDO_MODAL} onMouseDown={fecharPeloFundo(fechar)}>
+      <div
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-[460px] overflow-auto rounded-[18px] bg-white text-app-ink shadow-[0_24px_60px_rgba(15,23,42,0.25)]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="readmitir-modal-title"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <h3 id="readmitir-modal-title" className="m-0 text-base font-bold">
+            Readmitir colaborador?
+          </h3>
+          <button
+            type="button"
+            className="grid size-9 place-items-center rounded-[10px] border-0 bg-transparent text-slate-500 hover:bg-slate-100"
+            aria-label="Fechar"
+            disabled={enviando}
+            onClick={fechar}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            confirmar();
+          }}
+        >
+          <div className="grid gap-3 px-5 py-4">
+            <p className="m-0 text-sm text-slate-600">
+              {first} volta a entrar no sistema com o cargo e o perfil de acesso
+              que tinha. Os dois podem ser ajustados depois, na ficha.
+            </p>
+            <div>
+              <label
+                htmlFor="readmitir-colaborador-senha"
+                className="mb-1 block text-sm font-semibold"
+              >
+                Sua senha *
+              </label>
+              <input
+                id="readmitir-colaborador-senha"
+                type="password"
+                autoComplete="current-password"
+                className={`h-11 ${CAMPO_INATIVAR}`}
+                placeholder="Digite sua senha de acesso"
+                value={senha}
+                disabled={enviando}
+                onChange={(e) => {
+                  setSenha(e.target.value);
+                  setErroSenha("");
+                }}
+              />
+              {erroSenha && (
+                <div
+                  className="mt-2 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] leading-normal text-red-700"
+                  role="alert"
+                >
+                  {erroSenha}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className={RODAPE_MODAL}>
+            <button
+              type="button"
+              className="h-10 rounded-[10px] border border-slate-200 bg-white px-4 text-base font-bold text-app-ink max-sm:grow"
+              disabled={enviando}
+              onClick={fechar}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="h-10 rounded-[10px] border border-app-accent bg-app-accent px-4 text-base font-bold text-white max-sm:grow"
+              disabled={enviando}
+            >
+              {enviando && (
+                <Loader2
+                  className="mr-1 inline h-4 w-4 animate-spin"
+                  aria-hidden="true"
+                />
+              )}
+              Readmitir {first}
+            </button>
+          </div>
+        </form>
       </div>
     </div>,
     document.body,
@@ -508,6 +630,9 @@ export default function EquipePessoaModais({
   showInativar,
   setShowInativar,
   onDesativar,
+  showReadmitir,
+  setShowReadmitir,
+  onReadmitir,
   showAvailability,
   setShowAvailability,
   refreshAvailability,
@@ -568,6 +693,14 @@ export default function EquipePessoaModais({
           first={first}
           onClose={() => setShowInativar(false)}
           onDesativar={onDesativar}
+        />
+      )}
+      {showReadmitir && (
+        <ReadmitirColaboradorModal
+          pessoa={pessoa}
+          first={first}
+          onClose={() => setShowReadmitir(false)}
+          onReadmitir={onReadmitir}
         />
       )}
       {showAvailability && (
