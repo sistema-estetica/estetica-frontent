@@ -90,6 +90,9 @@ describe("AnamnesePage: caminho ate a assinatura", () => {
       await screen.findByRole("button", { name: "responder" }),
     );
     await userEvent.click(botao("Não desejo preencher"));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sim, não desejo preencher" }),
+    );
     const erro = /solicitação ativa/;
     expect(await screen.findByText(erro)).toBeInTheDocument();
     await userEvent.click(botao(/Continuar para assinatura/));
