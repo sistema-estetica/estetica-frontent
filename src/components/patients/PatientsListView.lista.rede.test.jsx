@@ -11,6 +11,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PatientsListView } from "./PatientsListView.jsx";
+import { resetPreviewProcedimentosCache } from "./previewProcedimentosCache.js";
 
 const papel = vi.hoisted(() => ({
   isNivel1: false,
@@ -24,7 +25,7 @@ const h = vi.hoisted(() => ({
   props: {},
   cards: [],
   toasts: [],
-  api: { byPaciente: null, listPaciente: null },
+  api: { byPaciente: null, resumoByPaciente: null, listPaciente: null },
   calls: [],
   getRail: [],
 }));
@@ -77,6 +78,12 @@ vi.mock("../../services/api", () => ({
     byPaciente: (...a) => (
       h.calls.push(["byPaciente", ...a]),
       h.api.byPaciente ? h.api.byPaciente(...a) : Promise.resolve([])
+    ),
+    resumoByPaciente: (...a) => (
+      h.calls.push(["resumoByPaciente", ...a]),
+      h.api.resumoByPaciente
+        ? h.api.resumoByPaciente(...a)
+        : Promise.reject(Object.assign(new Error("Not Found"), { status: 404 }))
     ),
   },
 }));
@@ -236,7 +243,9 @@ beforeEach(() => {
   h.calls = [];
   h.getRail = [];
   h.api.byPaciente = null;
+  h.api.resumoByPaciente = null;
   h.api.listPaciente = null;
+  resetPreviewProcedimentosCache();
   Object.assign(papel, {
     isNivel1: false,
     canSeeProntuario: true,
@@ -590,11 +599,11 @@ describe("PatientsListView", () => {
       ]);
     });
 
-    it("a rota com resumoId abre dois diálogos (celular e gaveta), troca Pulse por Strip e trava a rolagem", async () => {
+    it("a rota com resumoId abre um único diálogo responsivo, troca Pulse por Strip e trava a rolagem", async () => {
       const { unmount } = render(<PatientsListView {...abrir("p1")} />);
       await esperar();
       const dialogs = screen.getAllByRole("dialog");
-      expect(dialogs).toHaveLength(2);
+      expect(dialogs).toHaveLength(1);
       dialogs.forEach((d) => {
         expect(d.getAttribute("aria-label")).toBe("Resumo do paciente");
         expect(d.getAttribute("aria-modal")).toBe("true");
@@ -603,7 +612,7 @@ describe("PatientsListView", () => {
         screen
           .getAllByRole("heading", { name: "Maria Souza" })
           .map((e) => e.id),
-      ).toEqual(["", "patient-detail-title"]);
+      ).toEqual(["patient-detail-title"]);
       expect(h.props.Pulse).toBeUndefined();
       expect(h.props.Strip).toBeTruthy();
       expect(document.body.style.overflow).toBe("hidden");
@@ -626,7 +635,7 @@ describe("PatientsListView", () => {
     it('resumoId de paciente só em "patients" (fora da página da lista) abre', async () => {
       render(<PatientsListView {...abrir("p2")} />);
       await esperar();
-      expect(screen.getAllByRole("dialog")).toHaveLength(2);
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
     });
 
     it("paciente vindo da sidebar e fora da lista abre pela semente e fecha ao fechar", () => {
@@ -642,8 +651,8 @@ describe("PatientsListView", () => {
       rerender(
         <PatientsListView {...p} rota={{ query: { resumoId: "p9" } }} />,
       );
-      expect(screen.getAllByRole("dialog")).toHaveLength(2);
-      expect(screen.getAllByText("Ze")).toHaveLength(2);
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      expect(screen.getAllByText("Ze")).toHaveLength(1);
       fireEvent.click(screen.getAllByLabelText("Fechar painel")[0]);
       expect(screen.queryByRole("dialog")).toBeNull();
     });
@@ -653,7 +662,7 @@ describe("PatientsListView", () => {
       await esperar();
       expect(h.props.Rail).toBeUndefined();
       expect(screen.queryByText("Agendamento de Hoje")).toBeNull();
-      expect(screen.getAllByTitle("Ver Perfil")).toHaveLength(2);
+      expect(screen.getAllByTitle("Ver Perfil")).toHaveLength(1);
     });
   });
 
@@ -704,12 +713,12 @@ describe("PatientsListView", () => {
     });
   });
 
-  describe("procedimentos da prévia (procedimentosApi.byPaciente)", () => {
+  describe("procedimentos da prévia (resumoByPaciente + fallback byPaciente)", () => {
     const casos = [
       [
         "array",
         () => Promise.resolve([{ id: "x1", procedimentoNome: "A1" }]),
-        ["A1", "A1"],
+        ["A1"],
         0,
         0,
       ],
@@ -719,26 +728,26 @@ describe("PatientsListView", () => {
           Promise.resolve({ content: [{ id: "x2", procedimentoNome: "A2" }] }),
         [],
         0,
-        2,
+        1,
       ],
       [
         "{data}",
         () => Promise.resolve({ data: [{ id: "x3", procedimentoNome: "A3" }] }),
         [],
         0,
-        2,
+        1,
       ],
-      ["null", () => Promise.resolve(null), [], 0, 2],
-      ["erro", () => Promise.reject(new Error("falha")), [], 0, 2],
-      ["pendente", () => new Promise(() => {}), [], 2, 0],
+      ["null", () => Promise.resolve(null), [], 0, 1],
+      ["erro", () => Promise.reject(new Error("falha")), [], 0, 1],
+      ["pendente", () => new Promise(() => {}), [], 1, 0],
     ];
     it.each(casos)(
-      "resposta %s",
+      "fallback resposta %s",
       async (_n, resp, nomes, carregando, vazio) => {
         h.api.byPaciente = resp;
         render(<PatientsListView {...abrir("p1")} />);
         expect(screen.queryAllByText("Carregando procedimentos…")).toHaveLength(
-          2,
+          1,
         );
         await esperar();
         expect(h.cards.map((c) => c.procedureName)).toEqual(nomes);
@@ -749,23 +758,81 @@ describe("PatientsListView", () => {
           screen.queryAllByText("Nenhum procedimento registrado"),
         ).toHaveLength(vazio);
         expect(h.calls).toEqual([
+          ["resumoByPaciente", "p1", 3],
           ["byPaciente", "p1"],
-          ["listPaciente", "p1"],
         ]);
       },
     );
 
-    it("sem permissão de prontuário o aviso limitado aparece nos dois painéis", async () => {
+    it("resumoByPaciente feliz mostra top 3 + totalRaizes real (92) e ativa SWR na reabertura", async () => {
+      h.api.resumoByPaciente = () =>
+        Promise.resolve({
+          itens: [
+            { id: "r1", procedimentoNome: "Botox 1" },
+            { id: "r2", procedimentoNome: "Botox 2" },
+            { id: "r3", procedimentoNome: "Botox 3" },
+            { id: "ret3", procedimentoNome: "Retorno 3", procedimentoFeitoOrigemId: "r3" },
+          ],
+          totalRaizes: 92,
+        });
+      const p = abrir("p1");
+      const { rerender } = render(<PatientsListView {...p} />);
+      await esperar();
+      expect(h.cards.map((c) => c.procedureName)).toEqual([
+        "Botox 1",
+        "Botox 2",
+        "Botox 3",
+      ]);
+      expect(
+        screen.getByText("Ver mais no prontuário (92 procedimentos)"),
+      ).toBeTruthy();
+      expect(h.calls).toEqual([["resumoByPaciente", "p1", 3]]);
+      // Reabertura usa SWR (0ms sem spinner) e revalida silenciosamente no fundo
+      h.api.resumoByPaciente = () => new Promise(() => {});
+      rerender(<PatientsListView {...p} rota={{ query: {} }} />);
+      rerender(<PatientsListView {...p} rota={{ query: { resumoId: "p1" } }} />);
+      expect(screen.queryAllByText("Carregando procedimentos…")).toHaveLength(0);
+      expect(
+        screen.getByText("Ver mais no prontuário (92 procedimentos)"),
+      ).toBeTruthy();
+    });
+
+    it("404 no /resumo ativa circuit-breaker e não repete /resumo no próximo clique; 403 nunca cai no fallback", async () => {
+      h.api.byPaciente = () =>
+        Promise.resolve([{ id: "fb1", procedimentoNome: "Fallback" }]);
+      const p = abrir("p1");
+      const { rerender } = render(<PatientsListView {...p} />);
+      await esperar();
+      rerender(<PatientsListView {...p} rota={{ query: { resumoId: "p3" } }} />);
+      await esperar();
+      expect(h.calls).toEqual([
+        ["resumoByPaciente", "p1", 3],
+        ["byPaciente", "p1"],
+        ["byPaciente", "p3"],
+      ]);
+      // 403 no /resumo nunca chama byPaciente
+      resetPreviewProcedimentosCache();
+      h.calls.length = 0;
+      h.api.resumoByPaciente = () =>
+        Promise.reject(Object.assign(new Error("Forbidden"), { status: 403 }));
+      rerender(<PatientsListView {...p} rota={{ query: { resumoId: "p1" } }} />);
+      await esperar();
+      expect(h.calls).toEqual([["resumoByPaciente", "p1", 3]]);
+      expect(screen.getAllByText("Nenhum procedimento registrado")).toHaveLength(1);
+    });
+
+    it("sem permissão de prontuário mostra aviso limitado e NÃO dispara nenhum fetch de procedimentos", async () => {
       papel.canSeeProntuario = false;
       render(<PatientsListView {...abrir("p1")} />);
       await esperar();
-      expect(screen.getAllByText("Visualização Limitada")).toHaveLength(2);
+      expect(screen.getAllByText("Visualização Limitada")).toHaveLength(1);
       expect(h.cards).toHaveLength(0);
+      expect(h.calls).toEqual([]);
     });
 
     it("trocar de paciente busca de novo; fechar não busca; resposta atrasada do anterior é ignorada", async () => {
       const pend = {};
-      h.api.byPaciente = (id) =>
+      h.api.resumoByPaciente = (id) =>
         new Promise((res) => {
           pend[id] = res;
         });
@@ -775,11 +842,17 @@ describe("PatientsListView", () => {
         <PatientsListView {...p} rota={{ query: { resumoId: "p3" } }} />,
       );
       await act(async () => {
-        pend.p3([{ id: "x3", procedimentoNome: "DoP3" }]);
+        pend.p3({
+          itens: [{ id: "x3", procedimentoNome: "DoP3" }],
+          totalRaizes: 1,
+        });
         await new Promise((r) => setTimeout(r, 10));
       });
       await act(async () => {
-        pend.p1([{ id: "x1", procedimentoNome: "DoP1" }]);
+        pend.p1({
+          itens: [{ id: "x1", procedimentoNome: "DoP1" }],
+          totalRaizes: 1,
+        });
         await new Promise((r) => setTimeout(r, 10));
       });
       expect([...new Set(h.cards.map((c) => c.procedureName))]).toEqual([
@@ -787,15 +860,14 @@ describe("PatientsListView", () => {
       ]);
       rerender(<PatientsListView {...p} rota={{ query: {} }} />);
       expect(h.calls).toEqual([
-        ["byPaciente", "p1"],
-        ["listPaciente", "p1"],
-        ["byPaciente", "p3"],
-        ["listPaciente", "p3"],
+        ["resumoByPaciente", "p1", 3],
+        ["resumoByPaciente", "p3", 3],
       ]);
+      // p1 nunca resolveu em sucesso (foi descartado), então reabrir p1 mostra carregando
       rerender(
         <PatientsListView {...p} rota={{ query: { resumoId: "p1" } }} />,
       );
-      expect(screen.getAllByText("Carregando procedimentos…")).toHaveLength(2);
+      expect(screen.getAllByText("Carregando procedimentos…")).toHaveLength(1);
     });
 
     it("a prévia recebe as props do paciente, de início e de carregamento", async () => {
@@ -806,7 +878,7 @@ describe("PatientsListView", () => {
       const p = abrir("p1");
       render(<PatientsListView {...p} />);
       await esperar();
-      fireEvent.click(screen.getAllByTitle("Ver Perfil")[1]);
+      fireEvent.click(screen.getAllByTitle("Ver Perfil")[0]);
       expect(reg).toContainEqual(["capture", "111"]);
       expect(reg).toContainEqual(["irPara", "/pacientes/p1"]);
       expect(h.cards.at(-1)).toMatchObject({
@@ -818,37 +890,20 @@ describe("PatientsListView", () => {
   });
 
   describe("Iniciar Atendimento na prévia da lista", () => {
-    it("fica desabilitado enquanto a lista de anamneses carrega e libera depois (sucesso ou erro)", async () => {
-      let resolver;
-      h.api.listPaciente = () =>
-        new Promise((r) => {
-          resolver = r;
-        });
-      const { unmount } = render(<PatientsListView {...abrir("p1")} />);
-      expect(
-        screen.getAllByTitle("Iniciar Atendimento").map((b) => b.disabled),
-      ).toEqual([true, true]);
-      await act(async () => {
-        resolver([]);
-        await new Promise((r) => setTimeout(r, 10));
-      });
-      expect(
-        screen.getAllByTitle("Iniciar Atendimento").map((b) => b.disabled),
-      ).toEqual([false, false]);
-      unmount();
-      h.api.listPaciente = () => Promise.reject(new Error("x"));
+    it("fica habilitado imediatamente sem chamar anamneseApi.listPaciente", async () => {
       render(<PatientsListView {...abrir("p1")} />);
-      await esperar();
       expect(
         screen.getAllByTitle("Iniciar Atendimento").map((b) => b.disabled),
-      ).toEqual([false, false]);
+      ).toEqual([false]);
+      await esperar();
+      expect(h.calls.some(([fn]) => fn === "listPaciente")).toBe(false);
     });
 
     it("com a anamnese liberada o clique manda o paciente da lista e opções vazias", async () => {
       const p = abrir("p1");
       render(<PatientsListView {...p} />);
       await esperar();
-      fireEvent.click(screen.getAllByTitle("Iniciar Atendimento")[1]);
+      fireEvent.click(screen.getAllByTitle("Iniciar Atendimento")[0]);
       expect(so("onStartAttendance")).toEqual([
         [
           "onStartAttendance",
@@ -1093,7 +1148,7 @@ describe("PatientsListView", () => {
       render(<Pagina entradas={entradasPadrao} />);
       await escolher(A);
       expect(h.props.Rail.appointment.agendaId).toBe("a1");
-      expect(screen.getAllByText("Agendamento de Hoje")).toHaveLength(2);
+      expect(screen.getAllByText("Agendamento de Hoje")).toHaveLength(1);
       expect(h.props.Rail.actions).toEqual({
         primary: "iniciar",
         secondary: ["anamnese", "whatsapp", "reagendar", "cancelar"],
@@ -1196,7 +1251,7 @@ describe("PatientsListView", () => {
       h.props.Rail = undefined;
       fireEvent.click(screen.getByText("Maria Souza"));
       await esperar();
-      expect(screen.getAllByRole("dialog")).toHaveLength(2);
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
       expect(h.props.Rail).toBeUndefined();
       await escolher(A);
       expect(h.props.Rail.appointment.agendaId).toBe("a1");

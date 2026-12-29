@@ -191,16 +191,20 @@ const ESPERADO = {
     cab: [],
     botoes: ["Tentar de novo", "Sair"],
   },
+  // Atualizado na Onda 1: com o fix em authMeProbe.js (não cacheia 500 de teste anterior nem respostas sem nomeCompleto),
+  // GET /api/auth/me → 502 aciona legitimamente o BackendGate ("Não foi possível alcançar o servidor").
   "me 502": {
     caminho: "/pacientes",
-    sessao: ["activeView", "procedi_last_activity"],
+    sessao: ["activeView"],
     local: {},
-    texto: "1:158b3b40",
-    curto: "Nenhuma clínica selecionada.Tentar de novoSair",
-    cauda: "Nenhuma clínica selecionada.Tentar de novoSair",
+    texto: "1:5d7e10d8",
+    curto:
+      "Não foi possível alcançar o servidorConfira sua conexão com a internet, se o endereço da API no deploy está correto (variável VITE_API_BASE_URL no Netlify) e se",
+    cauda:
+      "ável VITE_API_BASE_URL no Netlify) e se o backend está publicado.Próxima tentativa automática em alguns segundos. Você também pode tentar agora.Tentar novamente",
     escritas: [],
-    cab: [],
-    botoes: ["Tentar de novo", "Sair"],
+    cab: ["Não foi possível alcançar o servidor"],
+    botoes: ["Tentar novamente"],
   },
   "me nome_completo": {
     caminho: "/pacientes",

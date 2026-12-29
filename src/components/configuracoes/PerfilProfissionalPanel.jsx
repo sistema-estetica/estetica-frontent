@@ -133,7 +133,12 @@ function CabecalhoCard({ icone, fundo, titulo, corTitulo, children }) {
  * }} props
  */
 export function PerfilProfissionalPanel(props) {
-  const { readOnly = false, modal = false, isSelf = true } = props;
+  const {
+    readOnly = false,
+    modal = false,
+    isSelf = true,
+    perfilJaCarregado = false,
+  } = props;
   const { colaborador = null, canManageUsers = false } = props;
   const { onAlterarAcesso = null, onCancel } = props;
   const { onPerfilAtualizado, onMediaAtualizada } = props;
@@ -245,11 +250,12 @@ export function PerfilProfissionalPanel(props) {
     setPerfilAcessoNome(m.perfilAcessoNome);
   }, []);
 
-  // Colaborador (não é o próprio): dados do pai, sem rede. Senão, GET do próprio perfil.
+  // Colaborador (não é o próprio) ou próprio perfil já carregado pelo pai: dados do pai, sem rede.
+  // Senão, GET do próprio perfil.
   const loadPerfil = useCallback(
     async ({ silent = false } = {}) => {
       const colab = viva.current.colaborador;
-      if (!isSelf && colab) {
+      if ((!isSelf || perfilJaCarregado) && colab) {
         applyPerfilData(mapPerfilFromDto(colab));
         setLoadError("");
         setLoading(false);
@@ -273,7 +279,7 @@ export function PerfilProfissionalPanel(props) {
         if (!silent) setLoading(false);
       }
     },
-    [isSelf, chave, applyPerfilData],
+    [isSelf, perfilJaCarregado, chave, applyPerfilData],
   );
 
   const loadAssinaturaPadrao = useCallback(async () => {

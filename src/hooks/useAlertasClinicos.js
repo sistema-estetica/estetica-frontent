@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { perfilClinicoApi } from '../services/api';
+import { getCacheOrgId, onCacheOrgChanged } from '../services/orgCacheBus.js';
 import { useChaveDeAviso } from './useChaveDeAviso.js';
 import { PREFIXO_AVISO } from '../services/avisos/tiposAviso.js';
 
@@ -116,24 +117,37 @@ export function mapResumoToLegacy(resumo) {
   };
 }
 const resumoClinicoCache = new Map();
+const chaveResumoCache = (pacienteId) => `${getCacheOrgId()}|${String(pacienteId ?? '')}`;
+
+onCacheOrgChanged(() => {
+  resumoClinicoCache.clear();
+});
 
 export function clearResumoClinicoCache(pacienteId) {
-  if (pacienteId) resumoClinicoCache.delete(String(pacienteId));
-  else resumoClinicoCache.clear();
+  if (pacienteId) {
+    const sufixo = `|${String(pacienteId)}`;
+    for (const k of Array.from(resumoClinicoCache.keys())) {
+      if (k.endsWith(sufixo)) resumoClinicoCache.delete(k);
+    }
+  } else {
+    resumoClinicoCache.clear();
+  }
 }
 
 /**
  * Fonte única da faixa clínica: GET /resumo-clinico (só o declarado no vigente).
- * Utiliza cache SWR em memória para exibição instantânea (0ms) sem travar a interface.
+ * Utiliza cache SWR em memória (escopado por organização) para exibição instantânea (0ms).
  */
 export function useAlertasClinicos(pacienteId, { refreshKey } = {}) {
-  const cached = pacienteId ? resumoClinicoCache.get(String(pacienteId)) : null;
+  const pid = pacienteId ? String(pacienteId) : '';
+  const cached = pid ? resumoClinicoCache.get(chaveResumoCache(pid)) : null;
   // o estado guarda de quem e o resumo: trocar de paciente nao herda o do anterior
-  const [estado, setEstado] = useState({ chave: String(pacienteId ?? ''), dto: cached ?? null });
-  const [isLoading, setIsLoading] = useState(Boolean(pacienteId && !cached));
+  const [estado, setEstado] = useState({ chave: pid, dto: cached ?? null });
+  const [isLoading, setIsLoading] = useState(Boolean(pid && !cached));
   useEffect(() => {
     const chave = pacienteId ? String(pacienteId) : '';
-    const guardado = resumoClinicoCache.get(chave);
+    const cacheKey = chave ? chaveResumoCache(chave) : '';
+    const guardado = cacheKey ? resumoClinicoCache.get(cacheKey) : null;
     const reaproveita = Boolean(guardado) && !refreshKey;
     // cache e fim de carga valem ja nesta passada, sem esperar a rede
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -146,7 +160,7 @@ export function useAlertasClinicos(pacienteId, { refreshKey } = {}) {
     buscar()
       .then((dto) => {
         if (!ativo) return;
-        resumoClinicoCache.set(chave, dto);
+        resumoClinicoCache.set(cacheKey, dto);
         setEstado({ chave, dto });
       })
       .catch(() => {
@@ -165,11 +179,12 @@ export function useAlertasClinicos(pacienteId, { refreshKey } = {}) {
   useEffect(() => {
     if (!chaveAviso || !pacienteId) return undefined;
     let ativo = true;
+    const cacheKey = chaveResumoCache(pacienteId);
     perfilClinicoApi
       .resumo(pacienteId)
       .then((dto) => {
         if (!ativo) return;
-        resumoClinicoCache.set(String(pacienteId), dto);
+        resumoClinicoCache.set(cacheKey, dto);
         setEstado({ chave: String(pacienteId), dto });
       })
       .catch(() => {}); // falhou: fica o que ja esta na tela

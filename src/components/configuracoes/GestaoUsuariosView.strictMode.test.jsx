@@ -105,13 +105,21 @@ beforeEach(() => {
   window.localStorage.clear();
   mocks.byRange.mockResolvedValue([]);
   fetchMock = vi.fn(async (url) => {
-    const caminho = Object.keys(respostas).find((c) => String(url).endsWith(c));
+    const u = String(url);
+    if (u.endsWith("/api/v1/perfis-acesso/permissoes")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ "p-dono": [1], "p-cli": [1] }),
+      };
+    }
+    const caminho = Object.keys(respostas).find((c) => u.endsWith(c));
     const corpo = caminho
       ? respostas[caminho]
-      : /\/permissoes$/.test(String(url))
+      : /\/permissoes$/.test(u)
         ? [1]
         : [];
-    return { ok: true, json: async () => corpo };
+    return { ok: true, status: 200, json: async () => corpo };
   });
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -138,33 +146,25 @@ describe("GestaoUsuariosView em StrictMode", () => {
     for (const caminho of Object.keys(respostas)) {
       expect(chamadasA(caminho), caminho).toHaveLength(1);
     }
-    // as funções de cada perfil também saem uma vez por perfil
-    // essas chamadas saem depois da equipe aparecer: espera chegarem, depois reconfere o "exatamente 1"
+    // as funções de todos os perfis saem em 1 única chamada batch
     await waitFor(() => {
       expect(
-        chamadasA("/api/v1/perfis-acesso/p-dono/permissoes").length,
-      ).toBeGreaterThan(0);
-      expect(
-        chamadasA("/api/v1/perfis-acesso/p-cli/permissoes").length,
+        chamadasA("/api/v1/perfis-acesso/permissoes").length,
       ).toBeGreaterThan(0);
     });
+    expect(chamadasA("/api/v1/perfis-acesso/permissoes")).toHaveLength(1);
     expect(chamadasA("/api/v1/perfis-acesso/p-dono/permissoes")).toHaveLength(
-      1,
+      0,
     );
-    expect(chamadasA("/api/v1/perfis-acesso/p-cli/permissoes")).toHaveLength(1);
+    expect(chamadasA("/api/v1/perfis-acesso/p-cli/permissoes")).toHaveLength(0);
   });
 
   it("a barra de perfis e os cartões montam no StrictMode e, depois de esperar as cargas, cada chamada saiu uma vez", async () => {
     montar();
-    // espera as cargas chegarem antes de contar (as funções por perfil saem depois da equipe)
+    // espera as cargas chegarem antes de contar (as funções por perfil saem em lote depois da equipe)
     await waitFor(() => {
       expect(screen.getByTestId("trilho-perfis")).toBeInTheDocument();
-      expect(
-        chamadasA("/api/v1/perfis-acesso/p-dono/permissoes"),
-      ).not.toHaveLength(0);
-      expect(
-        chamadasA("/api/v1/perfis-acesso/p-cli/permissoes"),
-      ).not.toHaveLength(0);
+      expect(chamadasA("/api/v1/perfis-acesso/permissoes")).not.toHaveLength(0);
     });
     expect(
       within(screen.getByTestId("kpis")).getAllByTestId("kpi"),
@@ -182,8 +182,7 @@ describe("GestaoUsuariosView em StrictMode", () => {
     ).toHaveLength(3);
     for (const caminho of [
       ...Object.keys(respostas),
-      "/api/v1/perfis-acesso/p-dono/permissoes",
-      "/api/v1/perfis-acesso/p-cli/permissoes",
+      "/api/v1/perfis-acesso/permissoes",
     ]) {
       expect(chamadasA(caminho), caminho).toHaveLength(1);
     }

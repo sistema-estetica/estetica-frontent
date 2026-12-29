@@ -151,6 +151,7 @@ describe("Meu Perfil: props repassadas à ficha", () => {
     const p = await montar({ id: "u-9", nomeCompleto: "Ana" });
     expect(p).toMatchObject({
       isSelf: true,
+      perfilJaCarregado: true,
       orgId: "org-a",
       fuso: "America/Sao_Paulo",
       hojeIso: "2026-10-08",

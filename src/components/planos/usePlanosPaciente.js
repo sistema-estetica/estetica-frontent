@@ -1,18 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { planejamentosApi, getApiErrorDetail } from '../../services/api.js';
+import { getCacheOrgId, onCacheOrgChanged } from '../../services/orgCacheBus.js';
 import { normalizeListaPlanos } from '../../utils/planejamentoNormalize.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 
 const SEM_PLANOS = [];
+const planosDrawerCache = new Map();
+const chavePlanosCache = (pid) => `${getCacheOrgId()}|${String(pid ?? '')}`;
 
-export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chaveRebusca }) {
+onCacheOrgChanged(() => {
+  planosDrawerCache.clear();
+});
+
+export function clearPlanosPacienteCache(pacienteId) {
+  if (pacienteId != null && String(pacienteId).trim()) {
+    const sufixo = `|${String(pacienteId).trim()}`;
+    for (const k of Array.from(planosDrawerCache.keys())) {
+      if (k.endsWith(sufixo)) planosDrawerCache.delete(k);
+    }
+  } else {
+    planosDrawerCache.clear();
+  }
+}
+
+export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chaveRebusca, swr = false }) {
   const pidAtual = String(pacienteId ?? '').trim();
-  const [planos, setPlanos] = useState([]);
+  const cachedAtual =
+    swr && enabled && pidAtual ? planosDrawerCache.get(chavePlanosCache(pidAtual)) : undefined;
+  const temCacheAtual = Array.isArray(cachedAtual);
+  const [planos, setPlanos] = useState(() => (temCacheAtual ? cachedAtual : []));
   // De qual paciente é a lista em `planos`: na troca de paciente a lista do anterior não aparece.
   const [dono, setDono] = useState(pidAtual);
-  const [loading, setLoading] = useState(Boolean(enabled && pidAtual));
-  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loading, setLoading] = useState(() => Boolean(enabled && pidAtual && !temCacheAtual));
+  const [hasLoaded, setHasLoaded] = useState(() => temCacheAtual);
   const [error, setError] = useState('');
   const [mutating, setMutating] = useState(false);
 
@@ -41,6 +62,7 @@ export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chav
       setLoading(false);
       return;
     }
+    const cacheKey = swr ? chavePlanosCache(pid) : '';
     const isSilent = Boolean(opts?.silent);
     if (!isSilent) {
       setLoading(true);
@@ -49,7 +71,10 @@ export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chav
     try {
       const data = await planejamentosApi.listarPorPaciente(pid);
       const normalized = normalizeListaPlanos(data);
-      if (meu === pedidoRef.current) setPlanos(normalized);
+      if (meu === pedidoRef.current) {
+        if (swr && cacheKey) planosDrawerCache.set(cacheKey, normalized);
+        setPlanos(normalized);
+      }
       return normalized;
     } catch (e) {
       // Releitura silenciosa que falha deixa a lista atual na tela.
@@ -64,12 +89,27 @@ export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chav
         setHasLoaded(true);
       }
     }
-  }, [pacienteId, enabled]);
+  }, [pacienteId, enabled, swr]);
 
   const chave = chaveRebusca ?? 0;
   useEffect(() => {
+    const pid = String(pacienteId ?? '').trim();
+    if (swr && enabled && pid) {
+      const guardado = planosDrawerCache.get(chavePlanosCache(pid));
+      if (Array.isArray(guardado)) {
+        donoRef.current = pid;
+        setDono(pid);
+        setPlanos(guardado);
+        setError('');
+        setLoading(false);
+        setHasLoaded(true);
+        refresh({ silent: true });
+        return;
+      }
+      setPlanos([]);
+    }
     refresh();
-  }, [refresh, chave]);
+  }, [refresh, chave, swr, enabled, pacienteId]);
 
   // Quem passa chaveRebusca já relê no "recarregar" por conta própria.
   const temChave = chaveRebusca !== undefined;
@@ -211,9 +251,9 @@ export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chav
   const daLista = dono === pidAtual;
 
   return {
-    planos: daLista ? planos : SEM_PLANOS,
-    loading: daLista ? loading : Boolean(enabled && pidAtual),
-    hasLoaded: daLista && hasLoaded,
+    planos: daLista ? planos : temCacheAtual ? cachedAtual : SEM_PLANOS,
+    loading: daLista ? loading : temCacheAtual ? false : Boolean(enabled && pidAtual),
+    hasLoaded: daLista ? hasLoaded : temCacheAtual,
     error: daLista ? error : '',
     mutating,
     refresh,

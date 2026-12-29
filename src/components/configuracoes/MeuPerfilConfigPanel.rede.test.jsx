@@ -252,6 +252,7 @@ describe("MeuPerfilConfigPanel rede: props do filho", () => {
         "isSelf",
         "pessoa",
         "perfil",
+        "perfilJaCarregado",
         "orgId",
         "fuso",
         "hojeIso",

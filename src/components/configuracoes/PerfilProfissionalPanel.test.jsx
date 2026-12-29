@@ -279,4 +279,39 @@ describe("PerfilProfissionalPanel", () => {
     expect(api.ler).toHaveBeenCalledTimes(1);
     expect(api.lerAssinatura).toHaveBeenCalledTimes(1);
   });
+
+  it("com isSelf e perfilJaCarregado=true hidrata direto do colaborador e busca apenas a assinatura", async () => {
+    render(
+      <PerfilProfissionalPanel
+        modal
+        isSelf
+        perfilJaCarregado
+        colaborador={PERFIL}
+      />,
+    );
+
+    expect(await aguardarCampo("Nome completo")).toHaveValue("Maria Souza");
+    expect(campo("Telefone / WhatsApp")).toHaveValue("(11) 98888-7777");
+    expect(campo("CPF")).toHaveValue("529.982.247-25");
+    expect(api.ler).not.toHaveBeenCalled();
+    expect(api.lerAssinatura).toHaveBeenCalledTimes(1);
+  });
+
+  it("com isSelf e perfilJaCarregado ausente ainda busca perfilApi.buscar mesmo recebendo colaborador", async () => {
+    const profissionalParcial = {
+      id: "role-1",
+      nomeCompleto: "Nome Incompleto",
+    };
+    render(
+      <PerfilProfissionalPanel
+        modal
+        isSelf
+        colaborador={profissionalParcial}
+      />,
+    );
+
+    expect(await aguardarCampo("Nome completo")).toHaveValue("Maria Souza");
+    expect(api.ler).toHaveBeenCalledTimes(1);
+    expect(api.lerAssinatura).toHaveBeenCalledTimes(1);
+  });
 });

@@ -231,9 +231,11 @@ export function procedimentosQueFicamAoTrocarPaciente(ids, planoItemPorCatalogo)
   return lista.filter((id) => !mapa[String(id)]);
 }
 
-export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPatientSync } = {}) {
+export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva = true, onAgendaPatientSync } = {}) {
   const { orgId, roleUserId } = useOrg();
   const orgIdStr = String(orgId || '');
+  const orgIdStrRef = useRef(orgIdStr);
+  orgIdStrRef.current = orgIdStr;
   const { bumpRevision } = useDisponibilidadeRevision();
   const papelDaSessao = usePapel();
   const isNivel1 = papelDaSessao.isNivel1;
@@ -284,6 +286,9 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
   const [slotsOcupadosLoading, setSlotsOcupadosLoading] = useState(false);
   const [submittingReagendar, setSubmittingReagendar] = useState(false);
   const [bloqueioModalOpen, setBloqueioModalOpen] = useState(false);
+  const deveCarregarAgenda = authEnabled && (agendaAtiva || Boolean(modalMode) || bloqueioModalOpen);
+  const monthStaleRef = useRef(false);
+  const monthLoadedKeyRef = useRef('');
   const [bloqueioForm, setBloqueioForm] = useState(() => defaultBloqueioForm(todayIso));
   const [bloqueioFormErrors, setBloqueioFormErrors] = useState({});
   const [submittingBloqueio, setSubmittingBloqueio] = useState(false);
@@ -357,6 +362,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
       setClinicaHorarios([]);
       return undefined;
     }
+    if (!deveCarregarAgenda) return undefined;
     let cancelled = false;
     (async () => {
       try {
@@ -369,7 +375,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
     return () => {
       cancelled = true;
     };
-  }, [authEnabled, orgIdStr]);
+  }, [authEnabled, deveCarregarAgenda, orgIdStr]);
 
   useEffect(() => {
     feriadosMountedRef.current = true;
@@ -499,7 +505,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
   }, [modalMode, roleUserId]);
 
   useEffect(() => {
-    if (!authEnabled) return undefined;
+    if (!deveCarregarAgenda) return undefined;
     let cancelled = false;
     equipeFetchedRef.current = false;
     setEquipeList([]);
@@ -522,7 +528,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
     return () => {
       cancelled = true;
     };
-  }, [orgIdStr, authEnabled]);
+  }, [orgIdStr, deveCarregarAgenda]);
 
   const ensureEquipeLoaded = useCallback(async () => {
     if (!authEnabled) return;
@@ -560,6 +566,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
   );
 
   useEffect(() => {
+    if (!deveCarregarAgenda) return;
     if (!Array.isArray(appointments) || appointments.length === 0) return;
     const idsUnicos = [...new Set(appointments.map((a) => a.roleUserId).filter(Boolean))];
     const idsNovos = idsUnicos.filter((id) => !disponibilidades[id]);
@@ -586,7 +593,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
     return () => {
       alive = false;
     };
-  }, [appointments, disponibilidades]);
+  }, [deveCarregarAgenda, appointments, disponibilidades]);
 
   /** `{ silencioso: true }`: sem loading e, em erro, mantém os dados da tela (recarga disparada por aviso). */
   const runMonthLoad = useCallback(
@@ -615,6 +622,8 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
         const rows = await fetchDashboardAppointmentsForRange(start, end, {});
         if (gen !== monthLoadGenRef.current) return;
         setAppointments(rows);
+        monthLoadedKeyRef.current = `${orgIdStrRef.current}|${monthKey(targetMonth)}`;
+        monthStaleRef.current = false;
       } catch (e) {
         if (isAbortError(e)) return;
         if (gen !== monthLoadGenRef.current || silencioso) return;
@@ -664,24 +673,35 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
       setHojeSessionCount(0);
       return undefined;
     }
+    if (!deveCarregarAgenda) return undefined;
     refreshHojeSessionCount();
     return () => {
       hojeLoadAbortRef.current?.abort();
     };
-  }, [authEnabled, refreshHojeSessionCount]);
+  }, [authEnabled, deveCarregarAgenda, refreshHojeSessionCount]);
 
   useEffect(() => {
     if (!authEnabled) {
+      monthLoadedKeyRef.current = '';
+      monthStaleRef.current = false;
       setAppointments([]);
       setLoading(false);
       setError('');
       return undefined;
     }
-    runMonthLoad(monthDate);
+    if (!deveCarregarAgenda || !monthDate) return undefined;
+    const chaveMes = `${orgIdStr}|${monthKey(monthDate)}`;
+    const jaCarregouMes = monthLoadedKeyRef.current === chaveMes;
+    if (jaCarregouMes && !monthStaleRef.current) {
+      return undefined;
+    }
+    const silencioso = jaCarregouMes && monthStaleRef.current;
+    monthStaleRef.current = false;
+    runMonthLoad(monthDate, silencioso ? { silencioso: true } : undefined);
     return () => {
       monthLoadAbortRef.current?.abort();
     };
-  }, [authEnabled, monthDate, runMonthLoad]);
+  }, [authEnabled, deveCarregarAgenda, orgIdStr, monthDate, runMonthLoad]);
 
   const verAgendaDeTodos = canSeeAgendaMulti;
   const dispCacheKey = useCallback((roleId, md) => {
@@ -1700,7 +1720,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
   );
 
   useEffect(() => {
-    if (!authEnabled || viewMode !== 'semana') {
+    if (!authEnabled || !deveCarregarAgenda || viewMode !== 'semana') {
       if (!authEnabled) setWeekGridAppointments([]);
       return;
     }
@@ -1717,7 +1737,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
     return () => {
       cancelled = true;
     };
-  }, [authEnabled, viewMode, weekStartIso, weekEndIso]);
+  }, [authEnabled, deveCarregarAgenda, viewMode, weekStartIso, weekEndIso]);
 
   const refreshWeekGrid = useCallback(async (opts) => {
     if (!authEnabled || viewMode !== 'semana' || !weekStartIso) return;
@@ -1748,12 +1768,19 @@ export function useAgendaPage({ patients = [], authEnabled = false, onAgendaPati
   const recarregarPorAviso = useCallback((msg) => {
     const aviso = msg?.aviso;
     const registroId = String(aviso?.registroId || '').trim();
+    if (!agendaAtiva && !modalMode && !bloqueioModalOpen) {
+      monthStaleRef.current = true;
+      if (aviso?.tipo === AVISO.AGENDA.DISPONIBILIDADE_ALTERADA && registroId) {
+        invalidateDisponibilidade({ scope: 'role', roleUserId: registroId });
+      }
+      return undefined;
+    }
     const recarregar = refreshDashboard({ silencioso: true });
     if (aviso?.tipo === AVISO.AGENDA.DISPONIBILIDADE_ALTERADA && registroId) {
       return recarregar.then(() => invalidateDisponibilidade({ scope: 'role', roleUserId: registroId }));
     }
     return recarregar;
-  }, [refreshDashboard, invalidateDisponibilidade]);
+  }, [agendaAtiva, modalMode, bloqueioModalOpen, refreshDashboard, invalidateDisponibilidade]);
   useAviso(PREFIXO_AVISO.AGENDA, recarregarPorAviso, { debounceMs: 400 });
 
   const handleCancelar = useCallback(

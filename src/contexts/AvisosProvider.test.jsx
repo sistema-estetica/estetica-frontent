@@ -97,23 +97,23 @@ describe('AvisosProvider', () => {
     vi.useRealTimers();
   });
 
-  it('todo conectado do leitor emite um recarregar (o primeiro e as reconexões)', async () => {
+  it('primeiro conectado não emite recarregar; reconexão após queda emite recarregar', async () => {
     const servidor = criarServidorFalso();
     const { onBusca } = montar({ servidor });
     await passar();
     expect(onBusca).toHaveBeenCalledTimes(1);
     servidor.ultima().enviar(sse.conectado('1'));
     await passar();
-    expect(onBusca).toHaveBeenCalledTimes(2);
+    expect(onBusca).toHaveBeenCalledTimes(1);
 
     servidor.ultima().fechar();
     await passar(1000);
     servidor.ultima().enviar(sse.conectado('1'));
     await passar();
-    expect(onBusca).toHaveBeenCalledTimes(3);
+    expect(onBusca).toHaveBeenCalledTimes(2);
   });
 
-  it('despacha {tipo:"conectado", primeiro} a cada conexão, separado do recarregar', async () => {
+  it('despacha {tipo:"conectado", primeiro} a cada conexão, emitindo recarregar só na reconexão', async () => {
     const servidor = criarServidorFalso();
     const { onMensagem } = montar({ servidor });
     await passar();
@@ -129,7 +129,7 @@ describe('AvisosProvider', () => {
       { tipo: 'conectado', primeiro: false },
     ]);
     const recarregares = onMensagem.mock.calls.map(([m]) => m).filter((m) => m.tipo === 'recarregar');
-    expect(recarregares).toHaveLength(2);
+    expect(recarregares).toHaveLength(1);
   });
 
   it('repassa {tipo:"pendencia-liberada", atendimentoId} aos inscritos e o useAviso não dispara por ela', async () => {
@@ -145,7 +145,7 @@ describe('AvisosProvider', () => {
     expect(onBusca).toHaveBeenCalledTimes(buscas);
   });
 
-  it('aviso confirmado entre a busca inicial e o primeiro conectado aparece na tela', async () => {
+  it('primeiro conectado não rebusca, mas reconexão após queda traz o dado novo para a tela', async () => {
     const servidor = criarServidorFalso();
     const { banco } = montar({ servidor });
     await passar();
@@ -153,10 +153,15 @@ describe('AvisosProvider', () => {
     banco.valor = 'v2';
     servidor.ultima().enviar(sse.conectado('7'));
     await passar();
+    expect(screen.getByTestId('valor')).toHaveTextContent('v1');
+    servidor.ultima().fechar();
+    await passar(1000);
+    servidor.ultima().enviar(sse.conectado('8'));
+    await passar();
     expect(screen.getByTestId('valor')).toHaveTextContent('v2');
   });
 
-  it('troca de clínica fecha e reabre o leitor sem remontar os filhos e mostra o dado novo', async () => {
+  it('troca de clínica fecha e reabre o leitor sem remontar os filhos e recebe avisos da nova clínica', async () => {
     const servidor = criarServidorFalso();
     const { banco, onMontar, atualizar } = montar({ servidor });
     await passar();
@@ -173,7 +178,7 @@ describe('AvisosProvider', () => {
     expect(onMontar).toHaveBeenCalledTimes(1);
 
     banco.valor = 'clinica-2';
-    servidor.ultima().enviar(sse.conectado('3'));
+    servidor.ultima().enviar(sse.conectado('3') + sse.aviso('4', 'AGENDA.CRIADO', 'a1'));
     await passar();
     expect(screen.getByTestId('valor')).toHaveTextContent('clinica-2');
   });
