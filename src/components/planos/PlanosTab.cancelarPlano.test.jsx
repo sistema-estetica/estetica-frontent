@@ -30,6 +30,11 @@ vi.mock('./PlanoVisitasTimeline.jsx', () => ({
   PlanoVisitasTimeline: () => <div data-testid="timeline-mock" />,
 }));
 
+// "Agora" do teste. A contagem do modal lê o relógio de verdade (hojeDaClinica → Date.now()),
+// não o hook mockado abaixo; por isso o relógio é fixado no beforeEach, senão as sessões de
+// 25/12 e 28/12 deixam de ser "futuras" quando o calendário passa por elas.
+const AGORA_DO_TESTE = '2026-12-20T15:00:00Z';
+
 vi.mock('../hooks/useAgoraDaClinica.js', () => ({
   useAgoraDaClinica: () => ({
     fuso: 'America/Sao_Paulo',
@@ -89,7 +94,9 @@ async function esperar() {
 describe('PlanosTab · botão visível Cancelar plano', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.useRealTimers();
+    // Só o Date é fixado; setTimeout continua real (esperar() depende dele).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(AGORA_DO_TESTE));
     planejamentosApi.listarPorPaciente.mockResolvedValue([planoAtivo, planoConcluido]);
     planejamentosApi.detalhe.mockImplementation((id) =>
       Promise.resolve(id === planoConcluido.id ? planoConcluido : planoAtivo),
@@ -97,7 +104,10 @@ describe('PlanosTab · botão visível Cancelar plano', () => {
     planejamentosApi.alterarStatus.mockResolvedValue({ ...planoAtivo, statusCodigo: 'encerrado' });
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   it('Perfil: exibe botão visível apenas para plano ativo, sem menu ⋮, e não colapsa card ao clicar', async () => {
     render(
