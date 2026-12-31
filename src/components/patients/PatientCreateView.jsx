@@ -4,7 +4,6 @@ import {
   normalizeCpf,
   normalizeRgForApi,
   validateRgField,
-  isCpfIncomplete,
   calculateAgeFromISODate,
   sanitizeBirthDateDigits,
   formatBirthDigitsBR,
@@ -323,14 +322,37 @@ export function PatientCreateView({
     }
   };
 
-  const clearError = (field) => setErrors((prev) => ({ ...prev, [field]: false }));
+  const clearError = (field) => {
+    setErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    if (field === 'cpf') {
+      setCpfErrorText('');
+    }
+  };
+
+  const handleCpfChange = (nextCpf) => {
+    setCpf(nextCpf);
+    clearError('cpf');
+  };
 
   const handleCpfBlur = () => {
-    if (isCpfIncomplete(cpf)) {
-      setErrors((prev) => ({ ...prev, cpf: true }));
-      setCpfErrorText('O CPF deve conter 11 dígitos.');
-      toast.error('O CPF deve conter 11 dígitos.');
+    if (normalizeCpf(cpf).length === 0) {
+      clearError('cpf');
+      setCpfErrorText('');
+      return;
     }
+    const res = validateCpfField(cpf);
+    if (!res.ok) {
+      setErrors((prev) => ({ ...prev, cpf: true }));
+      setCpfErrorText(res.message);
+      return;
+    }
+    clearError('cpf');
+    setCpfErrorText('');
   };
 
   const handleTelefoneCountryChange = (code) => {
@@ -492,7 +514,7 @@ export function PatientCreateView({
       onSexoChange={setSexo}
       onEstadoCivilChange={setEstadoCivilId}
       onProfissaoIdChange={setProfissaoId}
-      onCpfChange={setCpf}
+      onCpfChange={handleCpfChange}
       onCpfBlur={handleCpfBlur}
       onRgChange={setRg}
       onTelefoneCountryChange={handleTelefoneCountryChange}

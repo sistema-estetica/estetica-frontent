@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizarPedidoTermo } from './pedidoDoTermo.js';
+import { normalizarPedidoTermo, sanitizarEnderecoClinica } from './pedidoDoTermo.js';
 
 describe('pedidoDoTermo — adaptador único das 3 origens', () => {
   it('normaliza DocumentoAssinadoPacienteDTO + perfilInfo.nomeCompleto mantendo dados de assinatura e selfie', () => {
@@ -125,5 +125,40 @@ describe('pedidoDoTermo — adaptador único das 3 origens', () => {
     expect(res.situacao).toBe('Recusado pelo paciente');
     expect(res.assinaturaPacienteBruta).toBe('');
     expect(res.recusadoEm).toMatch(/25\/11\/2026/);
+  });
+
+  it('sanitizarEnderecoClinica rejeita strings degeneradas só-UF/traço e preserva endereço real', () => {
+    expect(sanitizarEnderecoClinica('— /DF')).toBe('');
+    expect(sanitizarEnderecoClinica('/DF')).toBe('');
+    expect(sanitizarEnderecoClinica(', DF')).toBe('');
+    expect(sanitizarEnderecoClinica(' - /sp ')).toBe('');
+    expect(sanitizarEnderecoClinica('—')).toBe('');
+    expect(sanitizarEnderecoClinica('Rua A, 10 - Brasília/DF')).toBe('Rua A, 10 - Brasília/DF');
+  });
+
+  it('normalizarPedidoTermo sanitiza clinicaCtx.endereco degenerado e preserva endereço válido', () => {
+    for (const degenerado of ['— /DF', '/DF', ', DF']) {
+      const res = normalizarPedidoTermo({
+        titulo: 'Termo',
+        conteudo: '<p>Texto</p>',
+        clinicaCtx: { nome: 'Clínica Sol', endereco: degenerado },
+      });
+      expect(res.clinicaCtx.endereco).toBe('');
+    }
+
+    const resValido = normalizarPedidoTermo({
+      titulo: 'Termo',
+      conteudo: '<p>Texto</p>',
+      clinicaCtx: { nome: 'Clínica Sol', endereco: 'Rua A, 10 - Brasília/DF' },
+    });
+    expect(resValido.clinicaCtx.endereco).toBe('Rua A, 10 - Brasília/DF');
+
+    const resFallback = normalizarPedidoTermo({
+      titulo: 'Termo',
+      conteudo: '<p>Texto</p>',
+      clinicaCtx: { nome: 'Clínica Sol', endereco: '— /DF' },
+      sessao: { clinicaEndereco: 'Rua A, 10 - Brasília/DF' },
+    });
+    expect(resFallback.clinicaCtx.endereco).toBe('Rua A, 10 - Brasília/DF');
   });
 });

@@ -5634,11 +5634,11 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
       {/* Main Content */}
       <main
-        className={`flex flex-1 flex-col h-full min-h-0 ${isJornadaView || isConsultaView
-          ? 'overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-0'
-          : isAgendaView
-            ? 'overflow-hidden max-lg:overflow-y-auto pb-[var(--bottom-nav-h)]'
-            : `overflow-y-auto pb-[var(--bottom-nav-h)]`
+        className={`flex flex-1 min-w-0 flex-col h-full min-h-0 overflow-hidden ${isJornadaView
+          ? 'pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-0'
+          : isConsultaView
+            ? ''
+            : 'pb-[var(--bottom-nav-h)]'
           }`}
       >
         {/* F7: aviso de alterações que não entraram; no topo do shell, em qualquer tela (consulta, pacientes, perfil). */}
@@ -6698,26 +6698,32 @@ function AppRefactoredInner({ onCanalAvisos }) {
               }
             />
             <div
-              className={`w-full mx-auto ${activeView === 'gestao-equipe' || activeView === 'auditoria' ? 'max-w-none bg-[#f8fafc]' : activeView === 'configuracoes'
-                ? 'px-3 pt-2 pb-3 sm:px-6 sm:pt-3 sm:pb-6 md:px-8 md:pt-4 md:pb-8 max-w-[1100px] md:max-w-none lg:max-w-[min(100%,1380px)] xl:max-w-[min(100%,1600px)] 2xl:max-w-[min(100%,1800px)] 3xl:max-w-[min(100%,1960px)] 4xl:max-w-[min(100%,2200px)]'
-                : isAgendaView
-                  ? 'flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-1 pb-3 sm:px-5 sm:pt-2 sm:pb-4 md:px-6 lg:px-6 lg:py-2 xl:px-8 max-w-[1100px] md:max-w-none lg:max-w-[min(100%,1420px)] xl:max-w-[min(100%,1680px)] 2xl:max-w-[min(100%,1720px)] 3xl:max-w-[min(100%,1880px)] 4xl:max-w-[min(100%,2080px)]'
-                  : activeView === 'pacientes'
-                    ? 'px-3 pt-1 pb-6 sm:px-5 sm:pt-2 sm:pb-8 md:px-6 md:pt-2 md:pb-8 lg:px-8 lg:pt-3 lg:pb-10 xl:px-10 max-w-[1100px] md:max-w-none lg:max-w-[min(100%,1420px)] xl:max-w-[min(100%,1680px)] 2xl:max-w-[min(100%,1920px)] 3xl:max-w-[min(100%,2080px)] 4xl:max-w-[min(100%,2320px)] flex flex-col'
-                    : 'p-3 sm:p-6 md:p-8 max-w-[1600px] 3xl:max-w-[2000px]'
+              className={`flex-1 min-h-0 ${isAgendaView
+                ? 'flex flex-col overflow-hidden max-lg:overflow-y-auto'
+                : 'overflow-y-auto [scrollbar-gutter:stable]'
                 }`}
             >
               <div
-                className={
-                  isAgendaView
-                    ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-3 sm:p-4 lg:p-3'
+                className={`w-full mx-auto ${activeView === 'gestao-equipe' || activeView === 'auditoria' ? 'max-w-none bg-[#f8fafc]' : activeView === 'configuracoes'
+                  ? 'px-3 pt-2 pb-3 sm:px-6 sm:pt-3 sm:pb-6 md:px-8 md:pt-4 md:pb-8 max-w-[1100px] md:max-w-none lg:max-w-[min(100%,1380px)] xl:max-w-[min(100%,1600px)] 2xl:max-w-[min(100%,1800px)] 3xl:max-w-[min(100%,1960px)] 4xl:max-w-[min(100%,2200px)]'
+                  : isAgendaView
+                    ? 'flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-1 pb-3 sm:px-5 sm:pt-2 sm:pb-4 md:px-6 lg:px-6 lg:py-2 xl:px-8 max-w-[1100px] md:max-w-none lg:max-w-[min(100%,1420px)] xl:max-w-[min(100%,1680px)] 2xl:max-w-[min(100%,1720px)] 3xl:max-w-[min(100%,1880px)] 4xl:max-w-[min(100%,2080px)]'
                     : activeView === 'pacientes'
-                      ? 'flex flex-col p-4 sm:p-5 md:p-6 lg:p-8 pb-6 sm:pb-8'
-                      : (activeView === 'gestao-equipe' || activeView === 'auditoria') ? 'procedi-equipe-content' : activeView === 'configuracoes'
-                        ? 'rounded-[20px] border border-app-border bg-white px-4 pt-3 pb-5 shadow-app-card sm:px-6 sm:pt-4 sm:pb-6 md:px-8 md:pt-5 md:pb-8'
-                        : 'rounded-[20px] border border-app-border bg-white p-4 pb-5 shadow-app-card sm:p-8 sm:pb-6'
-                }
+                      ? 'px-2 pt-1 pb-6 sm:px-6 sm:pt-2 sm:pb-8 md:px-6 md:pt-2 md:pb-8 lg:px-8 lg:pt-3 lg:pb-10 xl:px-10 max-w-[1100px] md:max-w-none lg:max-w-[min(100%,1420px)] xl:max-w-[min(100%,1680px)] 2xl:max-w-[min(100%,1920px)] 3xl:max-w-[min(100%,2080px)] 4xl:max-w-[min(100%,2320px)] flex flex-col'
+                      : 'p-3 sm:p-6 md:p-8 max-w-[1600px] 3xl:max-w-[2000px]'
+                  }`}
               >
+                <div
+                  className={
+                    isAgendaView
+                      ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-3 sm:p-4 lg:p-3'
+                      : activeView === 'pacientes'
+                        ? 'flex flex-col p-2.5 sm:p-6 lg:p-8 pb-6 sm:pb-8'
+                        : (activeView === 'gestao-equipe' || activeView === 'auditoria') ? 'procedi-equipe-content' : activeView === 'configuracoes'
+                          ? 'rounded-[20px] border border-app-border bg-white px-4 pt-3 pb-5 shadow-app-card sm:px-6 sm:pt-4 sm:pb-6 md:px-8 md:pt-5 md:pb-8'
+                          : 'rounded-[20px] border border-app-border bg-white p-4 pb-5 shadow-app-card sm:p-8 sm:pb-6'
+                  }
+                >
 
                 {activeView === 'pacientes' && (
                   <RoleGuard requiredPermission={PERMISSOES.PACIENTE_VER} minLevel="NIVEL_1" showError>
@@ -6894,6 +6900,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     Visao nao encontrada.
                   </div>
                 )}
+                </div>
               </div>
             </div>
           </>

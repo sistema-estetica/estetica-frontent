@@ -1520,6 +1520,7 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
           setAnamneseSolicitacao((curr) => (curr ? { ...curr, escolha: undefined } : null));
           setAnamneseEscolhaOpen(true);
         }}
+        onEnvioCancelado={handleModalEnvioExpirado}
         onEnvioGerado={handleModalEnvioGerado}
         onEnvioExpirado={handleModalEnvioExpirado}
         onConcluido={handleModalConcluido}

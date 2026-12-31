@@ -4,7 +4,7 @@ import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
 import { AtalhoConsultaBusca } from './AtalhoConsultaBusca.jsx';
 
 const BOTAO =
-  'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-ink-200 bg-white px-3 text-[13px] font-medium text-ink-700 transition-colors hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-vivid-teal-500/40';
+  'inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-ink-200 bg-white px-2.5 text-[13px] font-medium text-ink-700 transition-colors hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-vivid-teal-500/40 2xl:gap-2 2xl:px-3';
 
 /** Tempo desde o início, em minutos ou horas e minutos. */
 function tempoDeConsulta(iniciadoEm, agoraMs) {
@@ -19,7 +19,7 @@ function Rotulo({ consulta, agoraMs }) {
   return (
     <>
       <Stethoscope className="h-4 w-4 shrink-0 text-[#00a88e]" strokeWidth={2.25} aria-hidden />
-      <span className="hidden max-w-[9rem] truncate xl:inline">{consulta.pacienteNome || 'Paciente'}</span>
+      <span className="hidden max-w-[6.5rem] truncate xl:inline 2xl:max-w-[9rem]">{consulta.pacienteNome || 'Paciente'}</span>
       <span className="tabular-nums text-ink-500">{tempoDeConsulta(consulta.iniciadoEm, agoraMs)}</span>
     </>
   );

@@ -412,7 +412,7 @@ function FaixaHub({ resumo, isLoading, onSolicitarAnamnese }) {
       className={`overflow-hidden rounded-[11px] border bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] ${FAIXA_CONTAINER[estado]}`}
     >
       <div
-        className="flex items-stretch gap-0.5 overflow-x-auto py-[5px] pl-1.5 pr-[5px] [scrollbar-width:thin]"
+        className="flex flex-wrap items-center gap-x-1 gap-y-1.5 px-2 py-1.5"
         role="group"
         aria-label="Resumo clínico do paciente"
       >
@@ -424,7 +424,7 @@ function FaixaHub({ resumo, isLoading, onSolicitarAnamnese }) {
             <React.Fragment key={n.k}>
               {idx > 0 ? (
                 <span
-                  className="my-3.5 w-px shrink-0 bg-[#e2e8f0]"
+                  className="hidden h-6 w-px shrink-0 bg-[#e2e8f0] xl:block"
                   aria-hidden
                 />
               ) : null}
@@ -435,7 +435,7 @@ function FaixaHub({ resumo, isLoading, onSolicitarAnamnese }) {
                 onClick={() => abrirNatureza(idx)}
                 className={`relative flex min-h-12 shrink-0 items-center gap-2.5 rounded-[9px] border border-transparent px-3 py-[9px] text-left ${FAIXA_CELL[n.k]} ${FAIXA_TRANSITION} hover:border-[#dbe3ec] hover:bg-slate-100 hover:[&_.faixa-chev]:translate-y-px hover:[&_.faixa-chev]:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 aria-expanded:border-[#cfd9e4] aria-expanded:bg-[#eef2f7] aria-expanded:shadow-[inset_0_1px_2px_rgba(15,23,42,0.05)] aria-expanded:[&_.faixa-chev]:rotate-180 aria-expanded:[&_.faixa-chev]:opacity-100 ${count === 0 ? "opacity-50" : ""} ${
                   risk
-                    ? "before:absolute before:left-3 before:right-3 before:top-[-5px] before:h-[3px] before:rounded-b-[3px] before:bg-current before:content-['']"
+                    ? "before:absolute before:left-3 before:right-3 before:top-0 before:h-[3px] before:rounded-b-[3px] before:bg-current before:content-['']"
                     : ""
                 }`}
               >
@@ -455,7 +455,7 @@ function FaixaHub({ resumo, isLoading, onSolicitarAnamnese }) {
             </React.Fragment>
           );
         })}
-        <div className="ml-auto flex shrink-0 items-center gap-[9px] pl-3">
+        <div className="ml-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-2">
           <span
             className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-[11px] py-1.5 text-[11.5px] font-semibold ${
               criticosCount > 0

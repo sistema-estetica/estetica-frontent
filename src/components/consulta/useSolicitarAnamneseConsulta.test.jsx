@@ -27,7 +27,16 @@ vi.mock('../anamnese/SolicitarAnamneseModal.jsx', () => ({
     return (
       <div data-testid="solicitar">
         <button type="button" onClick={props.onClose}>X</button>
-        <button type="button" onClick={props.onCancelar}>Cancelar</button>
+        <button type="button" onClick={props.onCancelar}>Trocar método</button>
+        <button
+          type="button"
+          onClick={() => {
+            props.onEnvioCancelado?.();
+            props.onClose?.();
+          }}
+        >
+          Cancelar
+        </button>
         <button type="button" onClick={() => props.onEnvioGerado({ envioId: 'env1', expiraEm: null })}>Gerado</button>
         <button type="button" onClick={props.onEnvioExpirado}>Expirado</button>
         <button type="button" onClick={props.onConcluido}>Concluido</button>
@@ -128,14 +137,25 @@ describe('useSolicitarAnamneseConsulta', () => {
     expect(onEnvioLimpo).toHaveBeenCalledTimes(1);
   });
 
-  it('Cancelar volta para a escolha e chama onEnvioLimpo', async () => {
+  it('Trocar método volta para a escolha e chama onEnvioLimpo', async () => {
+    const { user, onEnvioLimpo, onRespondido } = setup();
+    await user.click(screen.getByRole('button', { name: 'Abrir' }));
+    await user.click(screen.getByRole('button', { name: 'QR' }));
+    await user.click(screen.getByRole('button', { name: 'Trocar método' }));
+    expect(onEnvioLimpo).toHaveBeenCalledTimes(1);
+    expect(onRespondido).not.toHaveBeenCalled();
+    expect(screen.getByTestId('escolha')).toBeInTheDocument();
+    expect(screen.queryByTestId('solicitar')).not.toBeInTheDocument();
+  });
+
+  it('Cancelar fecha o fluxo (sem voltar à escolha) e chama onEnvioLimpo', async () => {
     const { user, onEnvioLimpo, onRespondido } = setup();
     await user.click(screen.getByRole('button', { name: 'Abrir' }));
     await user.click(screen.getByRole('button', { name: 'QR' }));
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(onEnvioLimpo).toHaveBeenCalledTimes(1);
     expect(onRespondido).not.toHaveBeenCalled();
-    expect(screen.getByTestId('escolha')).toBeInTheDocument();
+    expect(screen.queryByTestId('escolha')).not.toBeInTheDocument();
     expect(screen.queryByTestId('solicitar')).not.toBeInTheDocument();
   });
 

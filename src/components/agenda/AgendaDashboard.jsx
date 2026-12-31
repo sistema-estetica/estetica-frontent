@@ -999,6 +999,7 @@ export function AgendaDashboard({
           setAnamneseSolicitacao((curr) => (curr ? { ...curr, escolha: undefined } : null));
           setAnamneseEscolhaOpen(true);
         }}
+        onEnvioCancelado={() => {}}
         onConcluido={() => setAnamneseSolicitacao(null)}
       />
     </div>

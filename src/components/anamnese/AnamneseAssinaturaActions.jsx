@@ -382,6 +382,14 @@ export function AnamneseAssinaturaActions({
 
         }}
 
+        onEnvioCancelado={() => {
+
+          setProcessandoResposta(false);
+
+          onDocumentoRefresh?.();
+
+        }}
+
         onEnvioGerado={() => {
 
           onDocumentoRefresh?.();

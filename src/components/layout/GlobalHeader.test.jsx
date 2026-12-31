@@ -1,8 +1,9 @@
 import { vi, describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import { CalendarDays, Users } from 'lucide-react';
+import { CalendarDays, Settings, Users } from 'lucide-react';
 import { PageSlot } from "./PageSlot.jsx";
 import { GlobalHeader } from "./GlobalHeader.jsx";
+import { AtalhoConsulta } from "./AtalhoConsulta.jsx";
 
 // Quem usa pode agendar, cadastrar, configurar e ver notificações; não é nível 1.
 vi.mock('../../hooks/usePapel', () => {
@@ -116,13 +117,49 @@ describe('GlobalHeader com identidade', () => {
     expect(screen.getByText('MS')).toHaveClass('h-8', 'w-8', 'lg:h-10', 'lg:w-10', 'shrink-0');
   });
 
-  it('Agendamento: só o ícone abaixo de 1280px, com aria-label e title', () => {
+  it('Agendamento: compacto em xl (só ícone abaixo de 2xl), com aria-label e title', () => {
     render(<GlobalHeader activeView="pacientes" clinicaNome="Clínica Teste" />);
 
     const botao = screen.getByRole('button', { name: 'Agendamento' });
     expect(botao).toHaveAttribute('title', 'Agendamento');
-    expect(botao).toHaveClass('h-10', 'w-10', 'xl:w-auto', 'shrink-0');
-    expect(within(botao).getByText('Agendamento')).toHaveClass('hidden', 'xl:inline');
+    expect(botao).toHaveClass('h-10', 'w-10', '2xl:w-auto', '2xl:px-3.5', 'shrink-0');
+    expect(within(botao).getByText('Agendamento')).toHaveClass('hidden', '2xl:inline');
+  });
+
+  it('1280px (xl): AtalhoConsulta ativo + PageSlot Configurações + UsuarioIdentityCard protegido com shrink-0', () => {
+    render(
+      <GlobalHeader
+        activeView="configuracoes"
+        clinicaNome="Clínica Estética Premium"
+        perfilNomeCompleto="Dra. Camila Martins"
+        pageSlot={<PageSlot icon={Settings} title="Configurações" />}
+        atalhoConsulta={
+          <AtalhoConsulta
+            minhas={[{ id: 'c-1', pacienteNome: 'Maria Aparecida Souza', status: 'aberto', iniciadoEm: new Date().toISOString() }]}
+            onEntrar={vi.fn()}
+            onEscolherPaciente={vi.fn()}
+          />
+        }
+      />
+    );
+
+    const banner = screen.getByRole('banner');
+    expect(banner).toHaveClass('lg:px-5', 'xl:px-6', '2xl:px-8');
+
+    const slot = screen.getByTestId('global-header-page-slot');
+    expect(slot).toHaveTextContent('Configurações');
+    expect(slot).toHaveClass('shrink-0');
+    expect(slot.parentElement).toHaveClass('hidden', 'min-w-0', 'shrink-0', 'xl:flex');
+
+    const atalhoWrap = banner.querySelector('[data-atalho-consulta]');
+    expect(atalhoWrap).toHaveClass('shrink-0');
+    expect(within(atalhoWrap).getByText('Maria Aparecida Souza')).toHaveClass('max-w-[6.5rem]', '2xl:max-w-[9rem]');
+
+    const btnNovoPaciente = screen.getByRole('button', { name: 'Novo Paciente' });
+    expect(btnNovoPaciente).toHaveClass('px-2.5', '2xl:px-3.5', 'shrink-0');
+
+    const perfilBtn = screen.getByRole('button', { name: 'Abrir perfil do profissional' });
+    expect(perfilBtn.parentElement).toHaveClass('shrink-0');
   });
 
   it('botões e sino não encolhem; o grupo da direita pode encolher', () => {
