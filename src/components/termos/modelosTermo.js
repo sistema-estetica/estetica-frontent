@@ -15,12 +15,12 @@ export const MODELOS_TERMO = [
     intro: "basica",
     corpo: `TERMO DE CONSENTIMENTO LIVRE E ESCLARECIDO — TOXINA BOTULÍNICA
 
-Eu, [NOME DO PACIENTE], portador(a) do CPF [CPF DO PACIENTE], declaro ter sido informado(a) e bem orientado(a) pelo(a) Dr.(a) [NOME DO PROFISSIONAL] sobre a ação da Toxina Botulínica do tipo A (que remove o relaxamento dos músculos), suas indicações e contraindicações, e que o efeito da mesma inicia-se cerca de 48 a 72 horas após a aplicação, e tem efeito máximo em torno de 15 dias após a aplicação. A indicação do tratamento com a Toxina Botulínica é preconizada para o relaxamento do músculo e diminuição da contração excessiva, e a mesma é transitória, geralmente por um período de 1 a 3 meses. Esse período depende de diferentes fatores associados ao paciente, à sua musculatura, ao tipo da patologia, bem como outros elementos.
+Eu, [NOME DO PACIENTE], portador(a) do CPF [CPF DO PACIENTE], declaro ter sido informado(a) e bem orientado(a) pelo(a) Dr.(a) [NOME DO PROFISSIONAL] sobre a ação da Toxina Botulínica do tipo A (que promove o relaxamento dos músculos), suas indicações e contraindicações, e que o efeito da mesma inicia-se cerca de 48 a 72 horas após a aplicação, e tem efeito máximo em torno de 15 dias após a aplicação. A indicação do tratamento com a Toxina Botulínica é preconizada para o relaxamento do músculo e diminuição da contração excessiva, e a mesma é transitória, geralmente por um período de 1 a 3 meses. Esse período depende de diferentes fatores associados ao paciente, à sua musculatura, ao tipo da patologia, bem como outros elementos.
 
 Os efeitos indesejáveis são raros e temporários e dependem, dentre outros fatores, da musculatura de cada paciente e da região aplicada, podendo ocasionar:
 - Equimoses ou hematomas (manchamento no local da aplicação, transitório de 5 a 7 dias) e sangramento e/ou dor durante a injeção;
 - Reação alérgica na pele, hipersensibilidade e/ou dor no local aplicado por horas ou dias, a depender da região aplicada;
-- Sensação de franqueza ao mastigar e/ou diminuição na amplitude do sorriso;
+- Sensação de fraqueza ao mastigar e/ou diminuição na amplitude do sorriso;
 - Diminuição na largura da face em pacientes com os músculos masseteres e/ou temporais hipertrofiados;
 - Assimetria;
 - Queda das pálpebras e/ou sobrancelhas (ptose), e/ou sensação de pálpebras inchadas;
@@ -51,7 +51,7 @@ Os efeitos indesejáveis são raros e temporários e dependem, dentre outros fat
 - Inflamação, que vai diminuindo entre 48 e 72 horas, sendo mínima a partir da primeira semana;
 - Reação alérgica na pele, hipersensibilidade e/ou dor no local aplicado por horas ou dias, a depender da região aplicada;
 - O implante de biomaterial reabsorvível pode reabsorver de forma prematura;
-- Formação de nódulos e/ou fibrocimento na região de aplicação;
+- Formação de nódulos e/ou fibrose na região de aplicação;
 - Possível assimetria;
 - Em caso de preenchimento de papilas, possível isquemia e hematoma.
 
@@ -83,3 +83,64 @@ Autorizo a divulgação de fotos, imagens e vídeos dos procedimentos realizados
 Profissional: [NOME DO PROFISSIONAL]`,
   },
 ];
+
+function escaparTextoHtml(texto) {
+  return texto
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function formatarLinhaHtml(linha) {
+  return escaparTextoHtml(linha.replace(/ {2,}/g, " · "));
+}
+
+export function normalizarEspacosHtml(html) {
+  if (html == null || html === "") return "";
+  return String(html).replace(/&nbsp;/gi, " ").replace(/\u00A0/g, " ");
+}
+
+export function corpoModeloParaHtml(texto) {
+  if (!texto || !String(texto).trim()) return "";
+  const linhas = String(texto).replace(/\r\n?/g, "\n").split("\n");
+  const blocos = [];
+  let itensLista = [];
+  let primeiraNaoVazia = true;
+
+  const fecharLista = () => {
+    if (itensLista.length > 0) {
+      blocos.push(
+        `<ul>${itensLista.map((item) => `<li>${item}</li>`).join("")}</ul>`,
+      );
+      itensLista = [];
+    }
+  };
+
+  for (const linhaBruta of linhas) {
+    const l = linhaBruta.trim();
+    if (!l) {
+      fecharLista();
+      continue;
+    }
+    if (l.startsWith("- ")) {
+      primeiraNaoVazia = false;
+      itensLista.push(formatarLinhaHtml(l.slice(2).trim()));
+      continue;
+    }
+    fecharLista();
+    const formatada = formatarLinhaHtml(l);
+    if (
+      primeiraNaoVazia &&
+      /[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(l) &&
+      l === l.toUpperCase()
+    ) {
+      blocos.push(`<p><strong>${formatada}</strong></p>`);
+    } else {
+      blocos.push(`<p>${formatada}</p>`);
+    }
+    primeiraNaoVazia = false;
+  }
+
+  fecharLista();
+  return blocos.join("");
+}

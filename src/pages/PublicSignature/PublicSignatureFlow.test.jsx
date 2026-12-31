@@ -4,13 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 import { PublicSignatureFlow } from './PublicSignatureFlow.jsx';
+import { MODELOS_TERMO, corpoModeloParaHtml } from '../../components/termos/modelosTermo.js';
 
 vi.mock('../../config/apiEnv', () => ({
   resolveApiUrl: (path) => path,
-}));
-
-vi.mock('../../utils/replaceTermVariables', () => ({
-  replaceTermVariables: (c) => c,
 }));
 
 vi.mock('../../utils/pdfGenerator', () => ({
@@ -153,6 +150,49 @@ describe('PublicSignatureFlow — recusa', () => {
     expect(confirmar).toBeDisabled();
     await userEvent.type(input, '56');
     expect(confirmar).not.toBeDisabled();
+  });
+
+  it('preserva parágrafos e numeração 1.–4. do HTML do LGPD sem virar <li>/• e normaliza &nbsp;', async () => {
+    const htmlLgpd = corpoModeloParaHtml(MODELOS_TERMO[0].corpo).replace(
+      '1. O que é coletado',
+      '1.&nbsp;O que é coletado',
+    );
+    fetch.mockImplementation((url) => {
+      if (String(url).includes('/status')) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              status: 'PENDENTE',
+              precisaOtp: false,
+              otpValidado: true,
+              titulo: MODELOS_TERMO[0].titulo,
+              conteudoSnapshot: htmlLgpd,
+              pacienteNome: 'Maria Silva',
+              pacienteCpf: '12345678901',
+            }),
+        });
+      }
+      return Promise.resolve({ ok: false, json: () => Promise.resolve({}) });
+    });
+
+    const { container } = render(<PublicSignatureFlow />);
+    expect(await screen.findByText('1. O que é coletado')).toBeInTheDocument();
+    expect(screen.getByText('2. Para que serve')).toBeInTheDocument();
+    expect(screen.getByText('3. Onde fica')).toBeInTheDocument();
+    expect(screen.getByText('4. O que posso pedir')).toBeInTheDocument();
+
+    const paragrafos = [...container.querySelectorAll('.ql-editor p')].map(
+      (p) => p.textContent,
+    );
+    expect(paragrafos).toContain('1. O que é coletado');
+    expect(paragrafos).toContain('2. Para que serve');
+    expect(paragrafos).toContain('3. Onde fica');
+    expect(paragrafos).toContain('4. O que posso pedir');
+    expect(paragrafos.some((t) => t.includes('Maria Silva'))).toBe(true);
+    expect(paragrafos.some((t) => t.includes('\u00A0'))).toBe(false);
+    expect(container.querySelectorAll('.ql-editor li')).toHaveLength(0);
+    expect(container.querySelector('.ql-editor').textContent).not.toContain('•');
   });
 });
 
