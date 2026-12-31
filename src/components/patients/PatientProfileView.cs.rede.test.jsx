@@ -426,7 +426,8 @@ function prepararAnamnese({
   api.anamneseApi.getFicha.mockImplementation(async () => ficha);
   api.anamneseApi.editPaciente = vi
     .fn()
-    .mockImplementation(edicao || (async () => ({})));
+    // O PUT devolve o detalhe gravado, como o servidor (AnamneseService.editarAnamnese).
+    .mockImplementation(edicao || (async () => detalhe));
 }
 const lugar = () =>
   `${ctx.roteador.state.location.pathname}|${ctx.roteador.state.historyAction}`;
