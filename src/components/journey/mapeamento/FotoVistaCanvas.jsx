@@ -18,6 +18,7 @@ import {
 } from '../../../utils/mapeamentoCoords.js';
 
 import { simplifyCurveRDP, distance } from '../../../utils/geometry.js';
+import { ehCaneta, ehToque } from '../../../utils/canetaETouch.js';
 
 import { PontoQuantidadeModal } from './PontoQuantidadeModal.jsx';
 import { PontoMarcadorPopover } from './PontoMarcadorPopover.jsx';
@@ -140,6 +141,12 @@ export function FotoVistaCanvasCore({
   const capturaIdRef = useRef(null);
   const pontoPendenteRef = useRef(null); // { coords, pointerId } do ponto aguardando soltar o dedo
   const liveVerticesRef = useRef([]); // Guarda os vértices sem depender do ciclo do React
+  // Depois que a caneta aparece neste mapa, só ela desenha aqui (a palma apoiada chega como toque).
+  const canetaVistaRef = useRef(false);
+  // Caneta encostada: a palma (muitas vezes dois pontos de contato) não pode virar pinça da foto.
+  const canetaEmContatoRef = useRef(false);
+  const toquesEmContatoRef = useRef(new Set());
+  const [pincaBloqueada, setPincaBloqueada] = useState(false);
   const [liveVertices, setLiveVertices] = useState([]); // Apenas para re-render visual
 
   // Overlay Historico
@@ -248,6 +255,32 @@ export function FotoVistaCanvasCore({
     try { el.releasePointerCapture(capturaIdRef.current); } catch { /* sem captura */ }
   };
 
+  const ehToquePalma = (e) => canetaVistaRef.current && ehToque(e);
+
+  // Descarta só o que ESTE ponteiro começou (a palma cancelada pelo tablet não apaga o traço da caneta).
+  const descartarDoPonteiro = (e) => {
+    if (pontoPendenteRef.current?.pointerId === e.pointerId) pontoPendenteRef.current = null;
+    if (isDrawing.current && e.pointerId === capturaIdRef.current) descartarTraco(e.currentTarget);
+  };
+
+  const notarContato = (e) => {
+    if (ehCaneta(e)) {
+      canetaEmContatoRef.current = true;
+      setPincaBloqueada(true);
+    } else if (e.pointerType === 'touch') {
+      // Toque primário = não havia outro toque na tela: o que sobrou na conta é resto.
+      if (e.isPrimary) toquesEmContatoRef.current.clear();
+      toquesEmContatoRef.current.add(e.pointerId);
+    }
+  };
+
+  // A pinça só volta quando a caneta e a mão saíram: enquanto a palma fica pousada entre um traço e outro, a foto não se mexe.
+  const notarSaida = (e) => {
+    if (ehCaneta(e)) canetaEmContatoRef.current = false;
+    else toquesEmContatoRef.current.delete(e.pointerId);
+    if (!canetaEmContatoRef.current && toquesEmContatoRef.current.size === 0) setPincaBloqueada(false);
+  };
+
   const handlePointerDown = (e) => {
     if (readOnly) {
       if (onRequestFullscreen) onRequestFullscreen();
@@ -262,6 +295,17 @@ export function FotoVistaCanvasCore({
     if (pontoSelecionado) {
       setPontoSelecionado(null);
       return;
+    }
+
+    // Caneta: só ela desenha. A palma apoiada chega como toque e não pode virar "2º dedo".
+    if (ehCaneta(e)) canetaVistaRef.current = true;
+    notarContato(e);
+    if (ehToquePalma(e)) return;
+    if (ehCaneta(e)) {
+      // Palma que pousou antes da caneta: o que ela começou é descartado e a caneta assume.
+      pontoPendenteRef.current = null;
+      if (isDrawing.current) descartarTraco(e.currentTarget);
+      dedosAtivosRef.current.clear();
     }
 
     dedosAtivosRef.current.add(e.pointerId);
@@ -308,7 +352,11 @@ export function FotoVistaCanvasCore({
 
   const handlePointerMove = (e) => {
     if (readOnly) return;
+    // Caneta que só paira sobre a foto já conta: a palma costuma pousar antes de a ponta encostar.
+    if (ehCaneta(e)) canetaVistaRef.current = true;
     if (!isDrawing.current || modo !== 'traco') return;
+    // Só o ponteiro que começou o traço o continua (a palma se mexendo não entra no desenho).
+    if (e.pointerId !== capturaIdRef.current) return;
 
     const coords = clickToPercent(e.clientX, e.clientY, containerRef.current, imgRef.current);
     if (!coords) return;
@@ -329,13 +377,24 @@ export function FotoVistaCanvasCore({
 
   const handlePointerCancel = (e) => {
     dedosAtivosRef.current.delete(e.pointerId);
-    pontoPendenteRef.current = null;
-    if (isDrawing.current) descartarTraco(e.currentTarget);
+    notarSaida(e);
+    descartarDoPonteiro(e);
+  };
+
+  // No modo ponto a caneta não é capturada: se ela sai da foto ainda encostada, o "soltar" não chega aqui.
+  const handlePointerLeave = (e) => {
+    if (ehCaneta(e)) notarSaida(e);
   };
 
   const handlePointerUpOrCancel = (e) => {
     dedosAtivosRef.current.delete(e.pointerId);
+    notarSaida(e);
     if (readOnly) return;
+    // Palma que pousou antes de a caneta aparecer e agora soltou: o que ela começou não é gravado.
+    if (ehToquePalma(e)) {
+      descartarDoPonteiro(e);
+      return;
+    }
     // "Registrar dose" desligado: marca só o local, sem dose e sem abrir a janela da dose.
     const semDose = configMarcacao?.registrarDose === false;
 
@@ -363,9 +422,11 @@ export function FotoVistaCanvasCore({
     }
 
     if (!isDrawing.current || modo !== 'traco') return;
+    // Outro ponteiro soltando (a palma) não encerra o traço de quem está desenhando.
+    if (e.pointerId !== capturaIdRef.current) return;
 
     isDrawing.current = false;
-    e.currentTarget.releasePointerCapture(e.pointerId);
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* sem captura */ }
 
     const finalVertices = liveVerticesRef.current;
     // Se tiver arrastado o suficiente
@@ -637,6 +698,7 @@ export function FotoVistaCanvasCore({
               ref={effectiveTransformRef}
               // a lib 4.0.3 só confere activationKeys no mouse; no toque só vale 'excluded'
               panning={{ activationKeys: [' '], excluded: canMark ? ['mapa-area-desenho'] : [] }}
+              pinch={{ disabled: pincaBloqueada }}
               doubleClick={{ disabled: true }}
               wheel={{ disabled: Boolean(previewMode || !fillViewport), step: 0.05, smoothStep: 0.01 }}
               minScale={1}
@@ -661,6 +723,7 @@ export function FotoVistaCanvasCore({
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUpOrCancel}
                     onPointerCancel={handlePointerCancel}
+                    onPointerLeave={handlePointerLeave}
                     role="presentation"
                   >
                     {readOnly && onRequestFullscreen ? (
