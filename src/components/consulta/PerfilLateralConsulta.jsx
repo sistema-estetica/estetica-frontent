@@ -56,63 +56,58 @@ export function PerfilLateralConsulta({
   const idPainel = 'consulta-perfil-lateral';
 
   return (
-    <div
-      className="flex min-h-0 min-w-0 flex-1 max-sm:flex-col"
-      data-testid="consulta-com-perfil-lateral"
-    >
-      <div className="relative flex min-h-0 min-w-0 flex-1">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+    <div className="relative flex min-h-0 min-w-0 flex-1" data-testid="consulta-com-perfil-lateral">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
 
-        <aside
-          id={idPainel}
-          aria-label="Perfil do paciente"
-          aria-hidden={!aberto}
-          inert={!aberto}
-          data-aberto={String(aberto)}
-          className={`z-30 flex-col overflow-hidden border-app-border bg-[#f8fbfb] max-sm:absolute max-sm:inset-0 sm:border-l sm:max-lg:absolute sm:max-lg:inset-0 lg:relative lg:flex lg:shrink-0 lg:transition-[width] lg:duration-200 lg:ease-out motion-reduce:transition-none ${
-            aberto ? `flex ${LARGURA_PAINEL}` : 'max-lg:hidden lg:w-0 lg:border-l-0'
-          }`}
-        >
-          <div className={`flex min-h-0 w-full flex-1 flex-col ${LARGURA_PAINEL}`}>
-            <div className="flex shrink-0 items-center gap-2 border-b border-app-border bg-white px-4 py-3">
-              <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800">
-                Perfil do paciente
-              </p>
-              <button
-                type="button"
-                onClick={() => setAberto(false)}
-                aria-label="Recolher o perfil do paciente"
-                title="Recolher"
-                className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-              >
-                <X className="h-5 w-5" aria-hidden />
-              </button>
-            </div>
-            {/* Container do perfil: hero e indicadores quebram pela largura do painel (variante painel-sm). */}
-            <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-3 [container-name:perfil-painel] [container-type:inline-size] [-webkit-overflow-scrolling:touch]">
-              {bloqueadoMotivo ? (
-                <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[13px] font-medium text-amber-800">
-                  {bloqueadoMotivo}
-                </p>
-              ) : jaAbriu && paciente ? (
-                <PatientProfileView
-                  {...perfilProps}
-                  selectedPatient={paciente}
-                  embutido
-                  abaEmbutida={aba}
-                  onAbaEmbutidaChange={setAba}
-                  planosSomenteLeitura={planosSomenteLeitura}
-                  avisoPlanosSomenteLeitura={avisoPlanosSomenteLeitura}
-                />
-              ) : null}
-            </div>
+      <aside
+        id={idPainel}
+        aria-label="Perfil do paciente"
+        aria-hidden={!aberto}
+        inert={!aberto}
+        data-aberto={String(aberto)}
+        className={`z-30 flex-col overflow-hidden border-l border-app-border bg-[#f8fbfb] max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:right-14 sm:max-lg:right-[76px] lg:relative lg:flex lg:shrink-0 lg:transition-[width] lg:duration-200 lg:ease-out motion-reduce:transition-none ${
+          aberto ? `flex ${LARGURA_PAINEL}` : 'max-lg:hidden lg:w-0 lg:border-l-0'
+        }`}
+      >
+        <div className={`flex min-h-0 w-full flex-1 flex-col ${LARGURA_PAINEL}`}>
+          <div className="flex shrink-0 items-center gap-2 border-b border-app-border bg-white px-4 py-3">
+            <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800">
+              Perfil do paciente
+            </p>
+            <button
+              type="button"
+              onClick={() => setAberto(false)}
+              aria-label="Recolher o perfil do paciente"
+              title="Recolher"
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            >
+              <X className="h-5 w-5" aria-hidden />
+            </button>
           </div>
-        </aside>
-      </div>
+          {/* Container do perfil: hero e indicadores quebram pela largura do painel (variante painel-sm). */}
+          <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-3 [container-name:perfil-painel] [container-type:inline-size] [-webkit-overflow-scrolling:touch]">
+            {bloqueadoMotivo ? (
+              <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[13px] font-medium text-amber-800">
+                {bloqueadoMotivo}
+              </p>
+            ) : jaAbriu && paciente ? (
+              <PatientProfileView
+                {...perfilProps}
+                selectedPatient={paciente}
+                embutido
+                abaEmbutida={aba}
+                onAbaEmbutidaChange={setAba}
+                planosSomenteLeitura={planosSomenteLeitura}
+                avisoPlanosSomenteLeitura={avisoPlanosSomenteLeitura}
+              />
+            ) : null}
+          </div>
+        </div>
+      </aside>
 
       <nav
         aria-label="Atalhos do perfil do paciente"
-        className="z-30 flex shrink-0 items-center gap-1 border-app-border bg-white max-sm:order-last max-sm:h-14 max-sm:w-full max-sm:flex-row max-sm:justify-around max-sm:overflow-x-auto max-sm:border-t max-sm:px-1.5 max-sm:py-1 sm:w-[76px] sm:flex-col sm:overflow-y-auto sm:border-l sm:px-1 sm:py-2"
+        className="z-30 flex w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto border-l border-app-border bg-white px-1 py-2 sm:w-[76px]"
       >
         <button
           type="button"
@@ -121,14 +116,14 @@ export function PerfilLateralConsulta({
           aria-controls={idPainel}
           title={aberto ? 'Recolher o perfil do paciente' : 'Abrir o perfil do paciente'}
           aria-label={aberto ? 'Recolher o perfil do paciente' : 'Abrir o perfil do paciente'}
-          className={`flex min-h-[52px] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold max-sm:min-h-[44px] max-sm:w-auto max-sm:flex-1 ${
+          className={`flex min-h-[52px] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold ${
             aberto ? 'bg-[#e6f7f4] text-[#007F6B]' : 'text-slate-700 hover:bg-slate-100'
           }`}
         >
           {aberto ? <ChevronRight className="h-5 w-5" aria-hidden /> : <PanelRight className="h-5 w-5" aria-hidden />}
           {aberto ? 'Fechar' : 'Perfil'}
         </button>
-        <span className="my-1 h-px w-8 bg-app-border max-sm:hidden" aria-hidden />
+        <span className="my-1 h-px w-8 bg-app-border" aria-hidden />
         {abasVisiveis.map(({ key, rotulo, titulo, icon }) => {
           const Icone = icon;
           const ativa = aberto && aba === key;
@@ -140,7 +135,7 @@ export function PerfilLateralConsulta({
               aria-pressed={ativa}
               title={titulo}
               aria-label={titulo}
-              className={`flex min-h-[52px] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] px-0.5 text-center text-[10.5px] font-semibold leading-tight max-sm:min-h-[44px] max-sm:w-auto max-sm:flex-1 ${
+              className={`flex min-h-[52px] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] px-0.5 text-center text-[10.5px] font-semibold leading-tight ${
                 ativa ? 'bg-[#e6f7f4] text-[#007F6B]' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
               }`}
             >

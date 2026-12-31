@@ -116,43 +116,19 @@ describe("perfil do paciente na lateral da consulta", () => {
     expect(screen.queryByTestId("perfil-mock")).not.toBeInTheDocument();
   });
 
-  it("mobile (max-sm): barra de atalhos vira bottom bar no fluxo e aside cobre apenas o sub-container da consulta", () => {
+  it("mantém a barra de atalhos na lateral direita também no mobile (w-14 sm:w-[76px])", () => {
     montar();
     const raiz = screen.getByTestId("consulta-com-perfil-lateral");
     const aside = screen.getByLabelText("Perfil do paciente", { selector: "aside" });
     const nav = screen.getByRole("navigation", { name: "Atalhos do perfil do paciente" });
-    const consulta = screen.getByTestId("consulta");
 
-    expect(raiz.className).toContain("max-sm:flex-col");
-
-    // sub-container relativo envolve o conteúdo da consulta e o aside (nunca o GlobalHeader)
-    const subContainer = aside.parentElement;
-    expect(subContainer).not.toBe(raiz);
-    expect(subContainer.className).toContain("relative");
-    expect(subContainer.contains(consulta)).toBe(true);
-    expect(subContainer.contains(nav)).toBe(false);
-    expect(aside.className).toContain("max-sm:absolute");
-    expect(aside.className).toContain("max-sm:inset-0");
-
-    // nav no fluxo como barra inferior no mobile e trilho lateral a partir de sm
-    expect(nav.className).not.toContain("fixed");
-    expect(nav.className).toContain("max-sm:order-last");
-    expect(nav.className).toContain("max-sm:h-14");
-    expect(nav.className).toContain("max-sm:w-full");
-    expect(nav.className).toContain("max-sm:flex-row");
-    expect(nav.className).toContain("max-sm:border-t");
+    expect(raiz.className).not.toContain("max-sm:flex-col");
+    expect(aside.className).toContain("max-lg:right-14");
+    expect(aside.className).toContain("sm:max-lg:right-[76px]");
+    expect(nav.className).toContain("w-14");
+    expect(nav.className).toContain("flex-col");
+    expect(nav.className).toContain("border-l");
     expect(nav.className).toContain("sm:w-[76px]");
-    expect(nav.className).toContain("sm:flex-col");
-    expect(nav.className).toContain("sm:border-l");
-
-    const separador = nav.querySelector("span[aria-hidden]");
-    expect(separador.className).toContain("max-sm:hidden");
-
-    const botoesNav = nav.querySelectorAll("button");
-    expect(botoesNav.length).toBeGreaterThan(1);
-    botoesNav.forEach((btn) => {
-      expect(btn.className).toContain("max-sm:min-h-[44px]");
-      expect(btn.className).toContain("max-sm:flex-1");
-    });
+    expect(nav.className).not.toContain("max-sm:order-last");
   });
 });

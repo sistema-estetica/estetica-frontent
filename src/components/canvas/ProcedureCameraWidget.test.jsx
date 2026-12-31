@@ -11,14 +11,14 @@ describe('ProcedureCameraWidget', () => {
     expect(container.querySelector('input[type="file"]')).toBeNull();
   });
 
-  it('posiciona o FAB abaixo do painel lateral (z-[25]) sem sobrepor a barra direita nem a bottom bar mobile', () => {
+  it('posiciona o FAB abaixo do painel lateral (z-[25]) e ao lado da barra direita no mobile e desktop', () => {
     render(<ProcedureCameraWidget visible openPhotoModal={() => {}} />);
     const botao = screen.getByRole('button', { name: 'Tirar foto durante o procedimento' });
     const flutuante = botao.parentElement;
 
     expect(flutuante.className).toContain('z-[25]');
-    expect(flutuante.className).toContain('bottom-[72px]');
-    expect(flutuante.className).toContain('sm:bottom-6');
+    expect(flutuante.className).toContain('bottom-6');
+    expect(flutuante.className).toContain('right-[72px]');
     expect(flutuante.className).toContain('sm:right-[92px]');
     expect(flutuante.className).not.toContain('z-[55]');
     expect(flutuante.className).not.toContain('top-1/2');
