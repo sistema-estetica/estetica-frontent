@@ -24,3 +24,5 @@
   VITE_API_BASE_URL = "https://api-staging-529230664257.southamerica-east1.run.app"
   VITE_SUPABASE_URL = "https://yjkbubqtfxjxokafafde.supabase.co"
   VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Hs8zkcFu1CX-RirD_DJ5Lg_cqfQF7Bs"
+  # Chave publica por natureza (vai no pacote do navegador): o verificador de segredos barrava so por ela.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_SUPABASE_PUBLISHABLE_KEY"
