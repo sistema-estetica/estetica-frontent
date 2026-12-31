@@ -96,6 +96,9 @@ describe("AnamnesePage recusa e envio", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Não desejo preencher" }),
     );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sim, não desejo preencher" }),
+    );
     await waitFor(() =>
       expect(
         fetch.mock.calls.some((chamada) =>

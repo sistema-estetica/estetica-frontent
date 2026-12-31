@@ -272,6 +272,27 @@ function apagarRascunhosDeOutros(preenchimentoIdAtual) {
   }
 }
 
+// Recusar encerra o pedido no servidor e apaga o que foi digitado: nunca com um toque só.
+// O botão de voltar vem primeiro para um toque repetido no mesmo lugar não confirmar a recusa.
+function ConfirmacaoDaRecusa({ modoConfirmacao, ocupado, aoVoltar, aoConfirmar }) {
+  const titulo = modoConfirmacao ? 'Tem certeza de que não concorda?' : 'Tem certeza de que não deseja preencher?';
+  const consequencia = modoConfirmacao
+    ? 'A ficha preenchida na clínica será cancelada e a entrevista terá de ser refeita. Se for só um dado errado, avise a recepção.'
+    : 'O pedido será encerrado e o que você já respondeu será apagado. Para preencher depois, a clínica terá de enviar um novo pedido.';
+  return (
+    <div role="alertdialog" aria-labelledby="recusa-titulo" aria-describedby="recusa-texto" className={`${ESTILO.alerta} flex select-none flex-col gap-3`}>
+      <p id="recusa-titulo" className="text-[15px] font-bold">{titulo}</p>
+      <p id="recusa-texto">{consequencia}</p>
+      <button type="button" autoFocus disabled={ocupado} onClick={aoVoltar} className={`${ESTILO.principal} disabled:opacity-70`}>
+        {modoConfirmacao ? 'Voltar e conferir a ficha' : 'Voltar e continuar preenchendo'}
+      </button>
+      <button type="button" disabled={ocupado} onClick={aoConfirmar} className={`${ESTILO.secundario} bg-white`}>
+        {modoConfirmacao ? 'Sim, não concordo' : 'Sim, não desejo preencher'}
+      </button>
+    </div>
+  );
+}
+
 export function AnamnesePage() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const clinicSlug = params.get('clinic');
@@ -283,6 +304,7 @@ export function AnamnesePage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [respostas, setRespostas] = useState({});
   const [aceiteTermo, setAceiteTermo] = useState(false);
+  const [confirmandoRecusa, setConfirmandoRecusa] = useState(false);
   const quadroRef = useRef(null);
   // Desmarcar a declaração fecha o quadro: a assinatura some junto com o canvas desmontado.
   const marcarDeclaracao = (marcado) => {
@@ -395,6 +417,7 @@ export function AnamnesePage() {
       setErrorMsg(err.message);
     } finally {
       setLoading(false);
+      setConfirmandoRecusa(false);
     }
   };
 
@@ -537,17 +560,28 @@ export function AnamnesePage() {
             fuso={fusoPublico}
           />
         )}
-        <button
-          type="button"
-          disabled={loading || semDocumento}
-          onClick={handleGoToSignature}
-          className={`${ESTILO.principal} mt-2 disabled:opacity-70`}
-        >
-          {loading ? <div className={ESTILO.girando} /> : <>Confirmar e assinar</>}
-        </button>
-        <button type="button" disabled={loading} onClick={handleRecusar} className={ESTILO.secundario}>
-          Não concordo com estas informações
-        </button>
+        {confirmandoRecusa ? (
+          <ConfirmacaoDaRecusa
+            modoConfirmacao
+            ocupado={loading}
+            aoVoltar={() => setConfirmandoRecusa(false)}
+            aoConfirmar={handleRecusar}
+          />
+        ) : (
+          <>
+            <button
+              type="button"
+              disabled={loading || semDocumento}
+              onClick={handleGoToSignature}
+              className={`${ESTILO.principal} mt-2 disabled:opacity-70`}
+            >
+              {loading ? <div className={ESTILO.girando} /> : <>Confirmar e assinar</>}
+            </button>
+            <button type="button" disabled={loading} onClick={() => setConfirmandoRecusa(true)} className={ESTILO.secundario}>
+              Não concordo com estas informações
+            </button>
+          </>
+        )}
       </div>
       </Moldura>
     );
@@ -591,17 +625,27 @@ export function AnamnesePage() {
             </div>
           </section>
         ))}
-        <button
-          type="button"
-          onClick={handleGoToSignature}
-          disabled={loading || hydrationStatus === 'failed'}
-          className={`${ESTILO.principal} mt-4 disabled:opacity-70`}
-        >
-          Continuar para assinatura
-        </button>
-        <button type="button" disabled={loading} onClick={handleRecusar} className={ESTILO.secundario}>
-          Não desejo preencher
-        </button>
+        {confirmandoRecusa ? (
+          <ConfirmacaoDaRecusa
+            ocupado={loading}
+            aoVoltar={() => setConfirmandoRecusa(false)}
+            aoConfirmar={handleRecusar}
+          />
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={handleGoToSignature}
+              disabled={loading || hydrationStatus === 'failed'}
+              className={`${ESTILO.principal} mt-4 disabled:opacity-70`}
+            >
+              Continuar para assinatura
+            </button>
+            <button type="button" disabled={loading} onClick={() => setConfirmandoRecusa(true)} className={ESTILO.secundario}>
+              Não desejo preencher
+            </button>
+          </>
+        )}
       </div>
       </Moldura>
     );
