@@ -68,7 +68,7 @@ export function GlobalHeader({
   const temSlot = Boolean(pageSlot);
 
   const searchSlot = isPacientesView ? (
-    <div className="relative hidden min-w-[12rem] max-w-md flex-1 lg:block">
+    <div className="relative hidden min-w-[8.5rem] max-w-md flex-1 lg:block xl:min-w-[9.5rem] 2xl:min-w-[12rem]">
       <Search
         className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94a3b8]"
         strokeWidth={2.25}
@@ -85,7 +85,7 @@ export function GlobalHeader({
       />
     </div>
   ) : (
-    <div className="hidden min-w-[12rem] max-w-md flex-1 lg:block">
+    <div className="hidden min-w-[8.5rem] max-w-md flex-1 lg:block xl:min-w-[9.5rem] 2xl:min-w-[12rem]">
       <PacienteSearchInput
         value=""
         onChange={(_id, patient) => {
@@ -97,9 +97,9 @@ export function GlobalHeader({
   );
 
   return (
-    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center border-b border-app-border bg-white/95 px-4 backdrop-blur-sm lg:h-auto lg:py-2.5 sm:px-6 lg:px-8">
-      <div className="flex w-full items-center gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3 lg:flex-initial">
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center border-b border-app-border bg-white/95 px-4 backdrop-blur-sm sm:px-6 lg:h-auto lg:px-5 lg:py-2.5 xl:px-6 2xl:px-8">
+      <div className="flex w-full items-center gap-2.5 2xl:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 lg:flex-initial 2xl:gap-3">
           <ClinicaIdentityBlock
             variant="header"
             tituloClinica={tituloClinica}
@@ -110,7 +110,7 @@ export function GlobalHeader({
           {temSlot && (
             <>
               <div className="hidden h-4 w-px shrink-0 bg-[#e2e8f0] xl:block" aria-hidden="true" />
-              <div className="hidden min-w-0 items-center xl:flex">{pageSlot}</div>
+              <div className="hidden min-w-0 shrink-0 items-center xl:flex">{pageSlot}</div>
             </>
           )}
         </div>
@@ -124,10 +124,10 @@ export function GlobalHeader({
               onClick={onAgendamento}
               aria-label="Agendamento"
               title="Agendamento"
-              className="hidden h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-ink-200 bg-white px-3 text-[13px] font-medium text-ink-700 transition-colors hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-vivid-teal-500/40 lg:inline-flex xl:w-auto"
+              className="hidden h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-ink-200 bg-white text-[13px] font-medium text-ink-700 transition-colors hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-vivid-teal-500/40 lg:inline-flex 2xl:w-auto 2xl:px-3.5"
             >
               <CalendarPlus className="h-4 w-4 shrink-0" strokeWidth={2.25} aria-hidden />
-              <span className="hidden xl:inline">Agendamento</span>
+              <span className="hidden 2xl:inline">Agendamento</span>
             </button>
           ) : null}
 
@@ -135,7 +135,7 @@ export function GlobalHeader({
             <button
               type="button"
               onClick={onNovoPaciente}
-              className="hidden h-10 shrink-0 items-center gap-2 rounded-xl bg-[#00a88e] px-3 text-[13px] font-medium text-white transition-colors hover:bg-teal-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-vivid-teal-500/40 lg:inline-flex"
+              className="hidden h-10 shrink-0 items-center gap-2 rounded-xl bg-[#00a88e] px-2.5 text-[13px] font-medium text-white transition-colors hover:bg-teal-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-vivid-teal-500/40 lg:inline-flex 2xl:px-3.5"
             >
               <Plus className="h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden />
               Novo Paciente
@@ -160,15 +160,17 @@ export function GlobalHeader({
             </div>
           ) : null}
 
-          <UsuarioIdentityCard
-            variant="header"
-            displayName={displayName}
-            shortName={shortName}
-            perfilFotoResolved={perfilFotoResolved}
-            roleLabel={roleLabel}
-            canSeeConfig={canSeeConfig}
-            onOpenPerfilSettings={onOpenPerfilSettings}
-          />
+          <div className="shrink-0">
+            <UsuarioIdentityCard
+              variant="header"
+              displayName={displayName}
+              shortName={shortName}
+              perfilFotoResolved={perfilFotoResolved}
+              roleLabel={roleLabel}
+              canSeeConfig={canSeeConfig}
+              onOpenPerfilSettings={onOpenPerfilSettings}
+            />
+          </div>
         </div>
       </div>
     </header>
