@@ -243,7 +243,7 @@ function PatientListCard({ patient, selected, onSelect, getPatientInitials }) {
 
 function AlertasClinicosDrawerBlock({ patient, patientId }) {
   const [expanded, setExpanded] = useState(false);
-  const { alertasPerfil, alertasAnamnese, resumo, isLoading } = useAlertasClinicos(
+  const { alertasPerfil, alertasAnamnese, resumo, isLoading, erro, recarregar } = useAlertasClinicos(
     patientId || patient?.id,
   );
 
@@ -293,7 +293,27 @@ function AlertasClinicosDrawerBlock({ patient, patientId }) {
 
   const hasAlertas = uniqueAlergias.length > 0 || uniqueRiscos.length > 0;
 
+  // a busca falhou: avisar. Nunca cair em "sem restrições ou alergias anotadas".
+  // O que já está no cadastro do paciente continua aparecendo embaixo do aviso.
+  const avisoErro = erro ? (
+    <div
+      role="alert"
+      className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-[12px] font-medium text-[#92400e]"
+    >
+      <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+      <span>Não foi possível verificar os alertas clínicos. Não quer dizer que não há alergia.</span>
+      <button
+        type="button"
+        onClick={recarregar}
+        className="ml-auto shrink-0 rounded-md border border-amber-600 bg-white px-2 py-0.5 text-[11px] font-bold text-[#92400e] hover:bg-amber-100"
+      >
+        Tentar de novo
+      </button>
+    </div>
+  ) : null;
+
   if (!hasAlertas) {
+    if (avisoErro) return avisoErro;
     if (!resumo?.temVigente && !alergiasPatient && !riscoPatient) {
       return (
         <div className="flex items-center gap-2 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-2 text-[12px] font-medium text-slate-600">
@@ -312,7 +332,7 @@ function AlertasClinicosDrawerBlock({ patient, patientId }) {
 
   const isCritical = uniqueAlergias.length > 0;
 
-  return (
+  const bloco = (
     <div
       className={`rounded-2xl border transition-all ${
         isCritical
@@ -426,6 +446,14 @@ function AlertasClinicosDrawerBlock({ patient, patientId }) {
           )}
         </div>
       )}
+    </div>
+  );
+
+  if (!avisoErro) return bloco;
+  return (
+    <div className="space-y-2">
+      {avisoErro}
+      {bloco}
     </div>
   );
 }

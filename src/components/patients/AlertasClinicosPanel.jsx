@@ -249,7 +249,11 @@ function RodapeDetalhe({ familiar, historico }) {
   );
 }
 
-function FaixaHub({ resumo, isLoading, onSolicitarAnamnese }) {
+const ERRO_ALERTAS_TITULO = "Não foi possível carregar os alertas clínicos.";
+const ERRO_ALERTAS_TEXTO =
+  "Isso não quer dizer que o paciente não tem alergia. Tente de novo antes de qualquer procedimento.";
+
+function FaixaHub({ resumo, isLoading, erro, onTentarNovamente, onSolicitarAnamnese }) {
   const [openIndex, setOpenIndex] = useState(-1);
   const [allOpen, setAllOpen] = useState(false);
   const { fuso } = useFusoClinica();
@@ -361,6 +365,37 @@ function FaixaHub({ resumo, isLoading, onSolicitarAnamnese }) {
             aria-hidden
           />
           Carregando alertas…
+        </div>
+      </div>
+    );
+  }
+
+  // a busca falhou: avisar. Nunca cair em "nenhuma anamnese" (ausência de dado ≠ ausência de risco).
+  if (erro) {
+    return (
+      <div
+        role="alert"
+        className="overflow-hidden rounded-[11px] border border-amber-300 bg-amber-50 shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
+      >
+        <div className="flex items-center gap-[11px] px-[17px] py-[15px] text-[13px] font-medium text-[#92400e]">
+          <AlertTriangle
+            className="h-[17px] w-[17px] shrink-0"
+            strokeWidth={2}
+            aria-hidden
+          />
+          <span>
+            <b className="font-semibold">{ERRO_ALERTAS_TITULO}</b>{" "}
+            {ERRO_ALERTAS_TEXTO}
+          </span>
+          {typeof onTentarNovamente === "function" ? (
+            <button
+              type="button"
+              onClick={onTentarNovamente}
+              className={`ml-auto min-h-[38px] whitespace-nowrap rounded-lg border border-amber-600 bg-white px-3.5 text-xs font-semibold text-[#92400e] hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${FAIXA_TRANSITION}`}
+            >
+              Tentar de novo
+            </button>
+          ) : null}
         </div>
       </div>
     );
@@ -546,6 +581,8 @@ function CartaoPerfilSidebar({
   onVerTodos,
   onVerFicha,
   onSolicitarAnamnese,
+  erro,
+  onTentarNovamente,
 }) {
   const { fuso } = useFusoClinica();
   const grupos = buildGroupedChips(alertasPerfil || [], alertasAnamnese || []);
@@ -560,6 +597,34 @@ function CartaoPerfilSidebar({
           aria-hidden
         />
         Carregando alertas…
+      </div>
+    );
+  }
+
+  // a busca falhou: avisar. Nunca cair em "nenhuma anamnese assinada".
+  if (erro) {
+    return (
+      <div className="space-y-2" role="alert">
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[12px] text-[#92400e]">
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0"
+            strokeWidth={2}
+            aria-hidden
+          />
+          <span>
+            <b className="font-semibold">{ERRO_ALERTAS_TITULO}</b>{" "}
+            {ERRO_ALERTAS_TEXTO}
+          </span>
+        </div>
+        {typeof onTentarNovamente === "function" ? (
+          <button
+            type="button"
+            onClick={onTentarNovamente}
+            className={`min-h-[38px] w-full whitespace-nowrap rounded-lg border border-amber-600 bg-white px-3.5 text-xs font-semibold text-[#92400e] hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${FAIXA_TRANSITION}`}
+          >
+            Tentar de novo
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -684,6 +749,8 @@ export function AlertasClinicosPanel({
   vigenteAssinada = false,
   resumo = null,
   onSolicitarAnamnese,
+  erro = false,
+  onTentarNovamente,
   onVerTodos,
   onVerFicha,
   pendenteAssinatura = false,
@@ -711,6 +778,8 @@ export function AlertasClinicosPanel({
         onVerTodos={onVerTodos}
         onVerFicha={onVerFicha}
         onSolicitarAnamnese={onSolicitarAnamnese}
+        erro={erro}
+        onTentarNovamente={onTentarNovamente}
       />
     );
   }
@@ -736,6 +805,8 @@ export function AlertasClinicosPanel({
     <FaixaHub
       resumo={hubResumo}
       isLoading={isLoading}
+      erro={erro}
+      onTentarNovamente={onTentarNovamente}
       onSolicitarAnamnese={onSolicitarAnamnese}
     />
   );

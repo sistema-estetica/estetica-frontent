@@ -14,7 +14,7 @@ import {
 } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider, useNavigate } from "react-router";
 import { flushSync } from "react-dom";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -2578,6 +2578,61 @@ const CASOS_RESPOSTAS = {
   "nao e lista": "texto",
   "sem respostas": undefined,
 };
+
+// card "Erro ao carregar mostra o paciente como sem alergia"
+describe("PDF da ficha: alertas clínicos que não carregaram", () => {
+  const COM_FALHA = {
+    alertasPerfil: [],
+    alertasAnamnese: [],
+    alertasAlergia: [],
+    resumo: null,
+    isLoading: false,
+    erro: true,
+  };
+
+  afterEach(() => {
+    delete api.perfilClinicoApi.resumo;
+  });
+
+  it("busca o resumo de novo e, se falhar, não gera o PDF", async () => {
+    api.perfilClinicoApi.resumo = vi
+      .fn()
+      .mockRejectedValue(new Error("falha resumo"));
+    const arg = await gerarPdf({ cpf: "1" }, () => {
+      alertas.atual = { ...COM_FALHA };
+    });
+    expect(api.perfilClinicoApi.resumo).toHaveBeenCalledWith("p1");
+    expect(arg).toBeNull();
+    expect(toast.error).toHaveBeenCalledWith(
+      "Não foi possível carregar os alertas clínicos do paciente. PDF não gerado.",
+    );
+  });
+
+  it("busca o resumo de novo e, dando certo, o PDF leva as declarações", async () => {
+    api.perfilClinicoApi.resumo = vi.fn().mockResolvedValue({
+      temVigente: true,
+      declaracoesCriticas: ["Alergia a dipirona"],
+    });
+    const arg = await gerarPdf({ cpf: "1" }, () => {
+      alertas.atual = { ...COM_FALHA };
+    });
+    expect(arg).not.toBeNull();
+    expect(JSON.stringify(arg.perfilClinico)).toContain("Alergia a dipirona");
+  });
+
+  it("resumo que carregou na tela não é buscado de novo", async () => {
+    api.perfilClinicoApi.resumo = vi.fn();
+    const arg = await gerarPdf({ cpf: "1" }, () => {
+      alertas.atual = {
+        ...COM_FALHA,
+        erro: false,
+        resumo: { declaracoesCriticas: ["Alergia a dipirona"] },
+      };
+    });
+    expect(api.perfilClinicoApi.resumo).not.toHaveBeenCalled();
+    expect(JSON.stringify(arg.perfilClinico)).toContain("Alergia a dipirona");
+  });
+});
 
 describe("PDF da ficha: estética vinda da anamnese", () => {
   it.each(Object.keys(CASOS_RESPOSTAS))("%s", async (nome) => {
