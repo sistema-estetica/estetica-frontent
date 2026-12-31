@@ -142,51 +142,60 @@ function PatientListCard({ patient, selected, onSelect, getPatientInitials }) {
   ].filter(Boolean);
 
   const hasLastVisitDate = lastProcDate !== '—' && lastProcDate !== '-';
+  const hasMobileBadges = visibleStatuses.length > 0 || clinical;
 
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`flex w-full min-w-0 items-center gap-3 rounded-xl border-0 px-4 py-3 text-left shadow-none transition-colors duration-100 sm:min-h-[72px] sm:gap-4 sm:px-5 sm:py-3.5 md:gap-5 md:min-h-[76px] lg:min-h-[80px] lg:gap-3 lg:px-4 lg:py-3 ${
+      className={`flex w-full min-w-0 flex-col gap-2 rounded-xl border-0 px-3 py-3 text-left shadow-none transition-colors duration-100 sm:min-h-[72px] sm:flex-row sm:items-center sm:gap-4 sm:px-4 sm:py-3.5 md:gap-5 md:min-h-[76px] lg:min-h-[80px] lg:gap-3 lg:px-4 lg:py-3 ${
         selected
           ? 'bg-emerald-50/70 ring-2 ring-inset ring-[#00a88e]/35 hover:bg-emerald-50/70'
           : 'bg-white hover:bg-slate-50'
       }`}
     >
-      <PatientAvatar
-        patient={patient}
-        getPatientInitials={getPatientInitials}
-        className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-app-border bg-[#e6f7f5] sm:h-12 sm:w-12"
-        initialsClassName="text-[12px] font-bold sm:text-[14px]"
-        spinnerClassName="h-4 w-4 sm:h-5 sm:w-5"
-      />
-      <div className="min-w-0 flex-1 overflow-hidden">
-        <p
-          className="min-w-0 w-full truncate text-[14px] font-semibold leading-snug text-[#0f172a] sm:text-[15px] md:text-[16px]"
-          title={patient.nome}
-        >
-          {patient.nome}
-        </p>
-        {mutedInfoParts.length > 0 || hasLastVisitDate ? (
-          <p className="mt-1 text-[13px] text-[#64748b] sm:mt-1.5 sm:text-[14px] md:text-[15px]">
-            {mutedInfoParts.map((part, idx) => (
-              <React.Fragment key={`muted-${patient.id}-${idx}`}>
-                {idx > 0 ? ' · ' : ''}
-                {part}
-              </React.Fragment>
-            ))}
-            {hasLastVisitDate ? (
-              <>
-                {mutedInfoParts.length > 0 ? ' · ' : ''}
-                Última visita ·{' '}
-                <span className="font-semibold text-[#00a88e]">{lastProcDate}</span>
-              </>
-            ) : null}
+      <div className="flex w-full min-w-0 items-center gap-3 sm:flex-1 sm:gap-4 md:gap-5 lg:gap-3">
+        <PatientAvatar
+          patient={patient}
+          getPatientInitials={getPatientInitials}
+          className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-app-border bg-[#e6f7f5] sm:h-12 sm:w-12"
+          initialsClassName="text-[12px] font-bold sm:text-[14px]"
+          spinnerClassName="h-4 w-4 sm:h-5 sm:w-5"
+        />
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <p
+            className="min-w-0 w-full truncate text-[14px] font-semibold leading-snug text-[#0f172a] sm:text-[15px] md:text-[16px]"
+            title={patient.nome}
+          >
+            {patient.nome}
           </p>
-        ) : null}
+          {mutedInfoParts.length > 0 || hasLastVisitDate ? (
+            <p className="mt-1 text-[13px] text-[#64748b] sm:mt-1.5 sm:text-[14px] md:text-[15px]">
+              {mutedInfoParts.map((part, idx) => (
+                <React.Fragment key={`muted-${patient.id}-${idx}`}>
+                  {idx > 0 ? ' · ' : ''}
+                  {part}
+                </React.Fragment>
+              ))}
+              {hasLastVisitDate ? (
+                <>
+                  {mutedInfoParts.length > 0 ? ' · ' : ''}
+                  Última visita ·{' '}
+                  <span className="font-semibold text-[#00a88e]">{lastProcDate}</span>
+                </>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+      <div
+        className={
+          hasMobileBadges
+            ? 'flex w-full flex-wrap items-center gap-2 pl-[52px] sm:ml-auto sm:w-auto sm:shrink-0 sm:flex-nowrap sm:gap-2.5 sm:pl-0'
+            : 'hidden xl:ml-auto xl:flex xl:shrink-0 xl:items-center xl:gap-2.5'
+        }
+      >
         {/* Ícones de status (ordem por importância, definida em patientListStatusConfig) */}
         {visibleStatuses.length > 0 ? (
           <div className="flex items-center gap-1 sm:gap-1.5">
@@ -1536,6 +1545,7 @@ export function PatientsListView({
           setAnamneseSolicitacao((curr) => (curr ? { ...curr, escolha: undefined } : null));
           setAnamneseEscolhaOpen(true);
         }}
+        onEnvioCancelado={() => {}}
         onConcluido={() => setAnamneseSolicitacao(null)}
       />
     </div>

@@ -534,7 +534,7 @@ export function PatientForm({
         </>
       ) : null}
 
-      {(Object.keys(errors).length > 0 || erroBanner) && (
+      {(Object.values(errors).some(Boolean) || erroBanner) && (
         <div
           className={
             modal
@@ -548,7 +548,7 @@ export function PatientForm({
           />
           <span>
             {erroBanner ||
-              (Object.keys(errors).length > 0
+              (Object.values(errors).some(Boolean)
                 ? "Por favor, preencha todos os campos obrigatórios (*)."
                 : "")}
           </span>
