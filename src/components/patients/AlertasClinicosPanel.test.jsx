@@ -200,4 +200,28 @@ describe('AlertasClinicosPanel (hub)', () => {
     rerender(<AlertasClinicosPanel key="fotos" variant="hub" resumo={resumoCritico} />);
     expect(screen.getByRole('button', { name: /Ver tudo/i })).toHaveAttribute('aria-expanded', 'false');
   });
+
+  it('faixa hub quebra linha sem overflow-x forçado, mantém indicador superior sem corte e esconde divisores abaixo de xl', () => {
+    renderHub({ resumo: resumoCritico });
+
+    const grupo = screen.getByRole('group', { name: 'Resumo clínico do paciente' });
+    expect(grupo.className).toContain('flex-wrap');
+    expect(grupo.className).not.toContain('overflow-x-auto');
+
+    const botaoRisco = screen.getByRole('button', { name: /4 Alergia alimentar/i });
+    expect(botaoRisco.className).toContain('before:top-0');
+    expect(botaoRisco.className).not.toContain('before:top-[-5px]');
+
+    const divisores = grupo.querySelectorAll('span[aria-hidden].w-px');
+    expect(divisores.length).toBe(4);
+    divisores.forEach((div) => {
+      expect(div.className).toContain('hidden');
+      expect(div.className).toContain('xl:block');
+      expect(div.className).toContain('h-6');
+    });
+
+    const blocoDireito = screen.getByRole('button', { name: /Ver tudo/i }).parentElement;
+    expect(blocoDireito.className).toContain('flex-wrap');
+    expect(blocoDireito.className).not.toContain('shrink-0');
+  });
 });

@@ -3,7 +3,7 @@ import { Camera, X, SwitchCamera } from 'lucide-react';
 import { BarraDeGuias, GradeDaCamera } from './GuiasDaCamera.jsx';
 import { useFotosDeReferencia, usePreferenciasDaCamera } from './useGuiasDaCamera.js';
 const FLUTUANTE =
-  'fixed right-4 top-1/2 z-[55] flex -translate-y-1/2 flex-col items-end gap-3 md:right-6';
+  'fixed bottom-[72px] right-4 z-[25] flex flex-col items-end gap-3 sm:bottom-6 sm:right-[92px]';
 const MOLDURA_MINIATURA =
   'w-14 h-14 rounded-2xl overflow-hidden border border-app-border bg-white shadow-sm';
 const DISPARADOR =
