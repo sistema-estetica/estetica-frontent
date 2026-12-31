@@ -16,9 +16,16 @@ function clonarBlocos(blocos) {
 /**
  * Modal de retificação de orientações pós-procedimento.
  * Gera nova versão imutável (`POST /api/v1/orientacoes-envios`) preservando o histórico anterior.
+ *
+ * Fechada, a janela não guarda nada: cada abertura começa do texto do envio que a abriu,
+ * e não do que foi editado na correção anterior (de outro envio).
  */
-export function OrientacaoRetificarModal({
-  open,
+export function OrientacaoRetificarModal({ open, ...props }) {
+  if (!open) return null;
+  return <OrientacaoRetificarConteudo {...props} />;
+}
+
+function OrientacaoRetificarConteudo({
   blocosIniciais,
   pacienteNome = '',
   salvando = false,
@@ -52,7 +59,6 @@ export function OrientacaoRetificarModal({
   };
 
   useEffect(() => {
-    if (!open) return undefined;
     const handleKey = (e) => {
       if (e.key === 'Escape' && !salvando) {
         // com a pergunta aberta, o Esc é dela (continua editando)
@@ -69,9 +75,7 @@ export function OrientacaoRetificarModal({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, salvando, onClose, temAlteracao, confirmarSaida]);
-
-  if (!open) return null;
+  }, [salvando, onClose, temAlteracao, confirmarSaida]);
 
   const totalTopicos = blocos.reduce((acc, b) => acc + b.itens.length, 0);
 

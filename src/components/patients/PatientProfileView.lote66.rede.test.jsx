@@ -113,6 +113,7 @@ vi.mock("../../utils/patientProfileDerivedDates.js", async (importOriginal) => {
 vi.mock("../planos/PlanosTab.jsx", () => ({
   PlanosTab: (p) => {
     filhos.planos.push(Object.keys(p).sort());
+    filhos.ultimoPlanos = p;
     return <div data-testid="planos-tab-mock" />;
   },
 }));
@@ -977,4 +978,47 @@ describe("ficha · sem relato de acompanhamento (modal removido)", () => {
       expect(caminhoAtual()).toBe(`/pacientes/p1${aba}`);
     },
   );
+});
+
+describe("ficha · retificar orientações", () => {
+  const envio = (id, texto) => ({
+    orientacaoEnvioId: `envio-${id}`,
+    atendimentoId: `at-${id}`,
+    procedimentoFeitoIds: [`pf-${id}`],
+    snapshot: { blocos: [{ procedimentoNome: "Toxina", itens: [texto] }] },
+  });
+  const abrirRetificacao = (e) =>
+    act(() => filhos.ultimoPlanos.onRetificarOrientacao(e));
+
+  it("depois de gerar a nova versão de um envio, outro envio abre com o próprio texto e grava o próprio texto", async () => {
+    await abrir();
+    abrirRetificacao(envio("a", "Texto do envio A"));
+    fireEvent.change(screen.getByPlaceholderText(/Adicionar novo cuidado/i), {
+      target: { value: "Cuidado novo do A" },
+    });
+    fireEvent.click(botao("Adicionar"));
+    fireEvent.click(botao("Gerar nova versão"));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: /Retificar orientações/ }),
+      ).toBeNull(),
+    );
+    expect(api.orientacoesEnvioApi.criar).toHaveBeenCalledTimes(1);
+
+    abrirRetificacao(envio("b", "Texto do envio B"));
+    expect(screen.getByText("Texto do envio B")).toBeInTheDocument();
+    expect(screen.queryByText("Texto do envio A")).toBeNull();
+    expect(screen.queryByText("Cuidado novo do A")).toBeNull();
+
+    fireEvent.click(botao("Gerar nova versão"));
+    await waitFor(() =>
+      expect(api.orientacoesEnvioApi.criar).toHaveBeenCalledTimes(2),
+    );
+    expect(api.orientacoesEnvioApi.criar).toHaveBeenLastCalledWith({
+      pacienteId: "p1",
+      atendimentoId: "at-b",
+      procedimentoFeitoIds: ["pf-b"],
+      blocos: [{ procedimentoNome: "Toxina", itens: ["Texto do envio B"] }],
+    });
+  });
 });
