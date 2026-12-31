@@ -250,7 +250,7 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     assertSemAgendaAvulsaDuplicada(srv);
   }, TIMEOUT);
 
-  it('Retorno Avulso (sem agenda prévia) com foto de resultado cria 1 avulsa e envia agendaId na foto', async () => {
+  it('Retorno sem agendamento com foto de resultado NÃO cria agenda: iniciar e foto vão sem agendaId, ligados à origem', async () => {
     prepararMidia();
     const enviadas = [];
     const retornoAvulsoDto = consultaDto({
@@ -298,12 +298,17 @@ describe('B-60: troca de paciente A → B pela Agenda preserva agendaId no Retor
     clicarBotao(/^Concluir Retorno$/);
     await assentarMuito(6);
 
-    const avulsas = srv.escritas.filter((e) => e.method === 'POST' && AGENDAS_POST.test(e.path));
-    expect(avulsas).toHaveLength(1);
+    // Regra: atendimento sem agendamento nunca gera agenda (nem POST nem PATCH em /agendas).
+    const naAgenda = srv.escritas.filter((e) => /^\/api\/v1\/agendas(\/|\?|$)/.test(e.path));
+    expect(naAgenda).toEqual([]);
     const iniciar = srv.escritas.filter((e) => e.method === 'POST' && PROC_INICIAR.test(e.path));
     expect(iniciar).toHaveLength(1);
+    expect(iniciar[0].body).not.toHaveProperty('agendaId');
+    expect(iniciar[0].body.procedimentoFeitoOrigemId).toBe(PF_ORIGEM_B);
+    const finalizar = srv.escritas.filter((e) => e.method === 'PATCH' && PROC_FINALIZAR.test(e.path));
+    expect(finalizar).toHaveLength(1);
     expect(enviadas).toHaveLength(1);
-    expect(enviadas[0].agendaId).toBe(iniciar[0].body.agendaId);
+    expect(enviadas[0].agendaId).toBeNull();
   }, TIMEOUT);
 
   it('troca manual fora de consulta (A → B na lista de pacientes) continua limpando rascunho anterior', async () => {

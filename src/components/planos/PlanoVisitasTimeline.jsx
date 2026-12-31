@@ -774,6 +774,37 @@ export function PlanoVisitasTimeline({
         }
       }
 
+      // Retorno feito sem agendamento não tem linha na agenda (atendimento sem agendamento nunca gera agenda):
+      // a visita nasce do próprio registro do retorno, no dia em que ele foi feito.
+      pfsValidos.forEach((pf) => {
+        if (!pfEhRetorno(pf) || pf.agendaId || pf.agenda?.id) return;
+        const pfPlanItemId = pf.planejamentoItemId
+          ? String(pf.planejamentoItemId).replace(/_retorno$/, '').trim()
+          : null;
+        const pfId = String(pf.id || pf.procedimentoFeitoId || '').trim();
+        if (!pfId || pfPlanItemId !== basePlanejamentoItemId) return;
+        const dia = pf.criadoEm ? diaDoInstante(pf.criadoEm, fuso) : null;
+        if (!dia) return;
+        const jaRepresentado = sessoesRetorno.some(
+          (s) =>
+            String(s?.procedimentoFeitoId || '').trim() === pfId ||
+            (s?.isSynthetic && String(s.dataAgendamento || '').slice(0, 10) === dia),
+        );
+        if (jaRepresentado) return;
+        sessoesRetorno = [
+          ...sessoesRetorno,
+          {
+            atendimentoId: pf.atendimentoId || null,
+            dataAgendamento: dia,
+            horaInicio: null,
+            statusCodigo: 'realizado',
+            procedimentoFeitoId: pfId,
+            procedimentoFeitoOrigemId: pf.procedimentoFeitoOrigemId || null,
+            isSynthetic: true,
+          },
+        ];
+      });
+
       sessoesRetorno.forEach((sessaoRetorno, sIdx) => {
         const isRetornoRealizado =
           String(sessaoRetorno?.statusCodigo).toLowerCase() === 'realizado' ||
