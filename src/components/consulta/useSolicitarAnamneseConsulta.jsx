@@ -81,6 +81,7 @@ export function useSolicitarAnamneseConsulta({
           setEscolhaOpen(true);
           onEnvioLimpo?.();
         }}
+        onEnvioCancelado={() => onEnvioLimpo?.()}
         onEnvioGerado={(data) => onEnvioGerado?.(data)}
         onEnvioExpirado={() => onEnvioLimpo?.()}
         onConcluido={concluir}

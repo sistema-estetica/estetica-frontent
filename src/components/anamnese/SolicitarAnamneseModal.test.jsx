@@ -1,9 +1,9 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { SolicitarAnamneseModal } from './SolicitarAnamneseModal.jsx';
-import { montarUrlWhatsAppAnamnese } from './solicitarAnamneseEnvio.js';
+import { montarMensagemWhatsAppAnamnese, montarUrlWhatsAppAnamnese } from './solicitarAnamneseEnvio.js';
 import { criarAvisosFalsos } from '../../test/avisosFalsos.jsx';
 import { AVISO } from '../../services/avisos/tiposAviso.js';
 
@@ -140,22 +140,255 @@ describe('SolicitarAnamneseModal', () => {
     });
   });
 
-  it('Cancelar chama cancelar com envioId e depois onCancelar', async () => {
+  it('Cancelar chama cancelar com envioId, onEnvioCancelado e onClose (sem onCancelar)', async () => {
     const onCancelar = vi.fn();
+    const onEnvioCancelado = vi.fn();
+    const onClose = vi.fn();
     const user = userEvent.setup();
     render(
       <SolicitarAnamneseModal
         open
         escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
         payload={{ pacienteId: 'pac-1', telefonePaciente: '11999999999', pacienteNome: 'Marina' }}
-        onClose={() => {}}
+        onClose={onClose}
         onCancelar={onCancelar}
+        onEnvioCancelado={onEnvioCancelado}
       />,
     );
     await screen.findByText('Aguardando paciente');
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(anamneseEnvioApi.cancelar).toHaveBeenCalledWith('e1'));
+    expect(onEnvioCancelado).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onCancelar).not.toHaveBeenCalled();
+  });
+
+  it('Trocar método chama cancelar com envioId e depois onCancelar (sem onEnvioCancelado/onClose)', async () => {
+    const onCancelar = vi.fn();
+    const onEnvioCancelado = vi.fn();
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <SolicitarAnamneseModal
+        open
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
+        payload={{ pacienteId: 'pac-1', telefonePaciente: '11999999999', pacienteNome: 'Marina' }}
+        onClose={onClose}
+        onCancelar={onCancelar}
+        onEnvioCancelado={onEnvioCancelado}
+      />,
+    );
+    await screen.findByText('Aguardando paciente');
+    await user.click(screen.getByRole('button', { name: 'Trocar método' }));
+    await waitFor(() => expect(anamneseEnvioApi.cancelar).toHaveBeenCalledWith('e1'));
     expect(onCancelar).toHaveBeenCalledTimes(1);
+    expect(onEnvioCancelado).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('erro no cancelar exibe mensagem e reabilita os botões', async () => {
+    anamneseEnvioApi.cancelar.mockRejectedValueOnce(new Error('Envio já respondido'));
+    const onCancelar = vi.fn();
+    const onEnvioCancelado = vi.fn();
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <SolicitarAnamneseModal
+        open
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
+        payload={{ pacienteId: 'pac-1', telefonePaciente: '11999999999', pacienteNome: 'Marina' }}
+        onClose={onClose}
+        onCancelar={onCancelar}
+        onEnvioCancelado={onEnvioCancelado}
+      />,
+    );
+    await screen.findByText('Aguardando paciente');
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    await screen.findByText('Envio já respondido');
+    expect(onEnvioCancelado).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onCancelar).not.toHaveBeenCalled();
+
+    const btnCancelar = screen.getByRole('button', { name: 'Cancelar' });
+    const btnTrocar = screen.getByRole('button', { name: 'Trocar método' });
+    const btnNovo = screen.getByRole('button', { name: 'Gerar novo link' });
+    const btnCopiar = screen.getByRole('button', { name: 'Copiar link' });
+    expect(btnCancelar).toBeEnabled();
+    expect(btnTrocar).toBeEnabled();
+    expect(btnNovo).toBeEnabled();
+    expect(btnCopiar).toBeEnabled();
+
+    // Segunda tentativa após erro volta a funcionar
+    anamneseEnvioApi.cancelar.mockResolvedValueOnce(undefined);
+    await user.click(btnCancelar);
+    await waitFor(() => expect(onEnvioCancelado).toHaveBeenCalledTimes(1));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Copiar link copia urlPublica e mostra "Link copiado!" por 2s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+
+    render(
+      <SolicitarAnamneseModal
+        open
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
+        payload={{ pacienteId: 'pac-1', telefonePaciente: '11999999999', pacienteNome: 'Marina' }}
+        onClose={() => {}}
+      />,
+    );
+    await screen.findByText('Aguardando paciente');
+
+    await user.click(screen.getByRole('button', { name: 'Copiar link' }));
+    expect(writeText).toHaveBeenCalledWith('https://app.procedi.com/anamnese?clinic=demo');
+    expect(await screen.findByRole('button', { name: 'Link copiado!' })).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2100);
+    });
+    expect(screen.getByRole('button', { name: 'Copiar link' })).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('Copiar link trata rejeição do clipboard sem UnhandledPromiseRejection e exibe feedback', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Permissão negada'));
+
+    render(
+      <SolicitarAnamneseModal
+        open
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
+        payload={{ pacienteId: 'pac-1', telefonePaciente: '11999999999', pacienteNome: 'Marina' }}
+        onClose={() => {}}
+      />,
+    );
+    await screen.findByText('Aguardando paciente');
+
+    await user.click(screen.getByRole('button', { name: 'Copiar link' }));
+    expect(writeText).toHaveBeenCalledWith('https://app.procedi.com/anamnese?clinic=demo');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Não foi possível copiar o link/i);
+    expect(screen.getByRole('button', { name: 'Copiar link' })).toBeInTheDocument();
+  });
+
+  it('fechamento durante gerar() em voo descarta resposta e não dispara onEnvioGerado', async () => {
+    let resolverGerar;
+    anamneseEnvioApi.gerar.mockImplementationOnce(
+      () => new Promise((resolve) => {
+        resolverGerar = resolve;
+      }),
+    );
+    const onEnvioGerado = vi.fn();
+    const payload = { pacienteId: 'pac-1', telefonePaciente: '11999999999', pacienteNome: 'Marina' };
+    const { rerender } = render(
+      <SolicitarAnamneseModal
+        open
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
+        payload={payload}
+        onClose={() => {}}
+        onEnvioGerado={onEnvioGerado}
+      />,
+    );
+
+    await waitFor(() => expect(anamneseEnvioApi.gerar).toHaveBeenCalledTimes(1));
+
+    rerender(
+      <SolicitarAnamneseModal
+        open={false}
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
+        payload={payload}
+        onClose={() => {}}
+        onEnvioGerado={onEnvioGerado}
+      />,
+    );
+
+    resolverGerar({
+      envioId: 'e-late',
+      urlPublica: 'https://app.procedi.com/anamnese?clinic=demo',
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(onEnvioGerado).not.toHaveBeenCalled();
+    expect(anamneseEnvioApi.status).not.toHaveBeenCalled();
+  });
+
+  it('unmount durante gerar() em voo descarta resposta e não dispara onEnvioGerado', async () => {
+    let resolverGerar;
+    anamneseEnvioApi.gerar.mockImplementationOnce(
+      () => new Promise((resolve) => {
+        resolverGerar = resolve;
+      }),
+    );
+    const onEnvioGerado = vi.fn();
+    const { unmount } = render(
+      <SolicitarAnamneseModal
+        open
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
+        payload={{ pacienteId: 'pac-1', telefonePaciente: '11999999999', pacienteNome: 'Marina' }}
+        onClose={() => {}}
+        onEnvioGerado={onEnvioGerado}
+      />,
+    );
+
+    await waitFor(() => expect(anamneseEnvioApi.gerar).toHaveBeenCalledTimes(1));
+    unmount();
+
+    resolverGerar({
+      envioId: 'e-unmount',
+      urlPublica: 'https://app.procedi.com/anamnese?clinic=demo',
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(onEnvioGerado).not.toHaveBeenCalled();
+    expect(anamneseEnvioApi.status).not.toHaveBeenCalled();
+  });
+
+  it('fechamento durante timer de CONCLUIDO cancela disparo tardio de onConcluido', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onConcluido = vi.fn();
+    const canal = criarAvisosFalsos();
+    anamneseApi.getPaciente.mockResolvedValue({ status: 'Finalizada' });
+
+    const payload = {
+      pacienteId: 'pac-1',
+      telefonePaciente: '11999999999',
+      pacienteNome: 'Marina',
+      preenchimentoAnamneseId: 'pre-1',
+    };
+    const { rerender } = render(
+      <SolicitarAnamneseModal
+        open
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
+        payload={payload}
+        onClose={() => {}}
+        onConcluido={onConcluido}
+      />,
+      { wrapper: canal.Wrapper },
+    );
+
+    await screen.findByText('Aguardando paciente');
+    await waitFor(() => expect(anamneseEnvioApi.status).toHaveBeenCalledTimes(1));
+    anamneseEnvioApi.status.mockResolvedValue({ status: 'CONCLUIDO' });
+    canal.emitirAviso(AVISO.ANAMNESE.ENVIO_ALTERADO, 'e1');
+    await vi.advanceTimersByTimeAsync(300);
+    await screen.findByText('Anamnese recebida!');
+
+    rerender(
+      <SolicitarAnamneseModal
+        open={false}
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_REMOTO', canalCodigo: 'WHATSAPP' }}
+        payload={payload}
+        onClose={() => {}}
+        onConcluido={onConcluido}
+      />,
+    );
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(onConcluido).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('Tentar outro método após erro não chama cancelar', async () => {
@@ -422,6 +655,25 @@ describe('SolicitarAnamneseModal', () => {
     expect(anamneseEnvioApi.gerar).toHaveBeenLastCalledWith(
       expect.objectContaining({ pacienteId: 'pac-1', anamneseId: 'ficha-b' }),
     );
+  });
+});
+
+describe('montarMensagemWhatsAppAnamnese', () => {
+  it('monta a mensagem reutilizada pelo link do WhatsApp com e sem otpCode', () => {
+    const sem = montarMensagemWhatsAppAnamnese({
+      pacienteNome: 'Marina',
+      urlPublica: 'https://app/a',
+    });
+    expect(sem).toContain('Olá Marina');
+    expect(sem).toContain('https://app/a');
+    expect(sem).not.toContain('Código de confirmação');
+
+    const com = montarMensagemWhatsAppAnamnese({
+      pacienteNome: 'Marina',
+      urlPublica: 'https://app/a',
+      otpCode: '654321',
+    });
+    expect(com).toContain('https://app/a\nCódigo de confirmação: 654321\n\nPor favor');
   });
 });
 
