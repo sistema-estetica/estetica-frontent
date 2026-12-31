@@ -1,12 +1,16 @@
 import React from 'react';
 import { displayInitials } from './identityDisplay';
+import { useImagemQueVence } from './useImagemQueVence.js';
 
-export function UsuarioAvatarInner({ perfilFotoResolved, displayName }) {
-  if (perfilFotoResolved) {
+export function UsuarioAvatarInner({ perfilFotoResolved, displayName, onFotoErro }) {
+  const foto = useImagemQueVence(perfilFotoResolved, onFotoErro);
+  if (foto.visivel) {
     return (
       <img
         src={perfilFotoResolved}
         alt=""
+        onError={foto.onError}
+        onLoad={foto.onLoad}
         className="h-full w-full object-cover"
       />
     );
@@ -40,7 +44,8 @@ const OUTER_CLASSES = {
  *   roleLabel: string,
  *   canSeeConfig?: boolean,
  *   onOpenPerfilSettings?: () => void,
- * }} props
+ *   onFotoErro?: () => void,
+ * }} props onFotoErro: a foto falhou (endereço vencido); quem monta busca um endereço novo.
  */
 export function UsuarioIdentityCard({
   variant = 'sidebar',
@@ -50,6 +55,7 @@ export function UsuarioIdentityCard({
   roleLabel,
   canSeeConfig,
   onOpenPerfilSettings,
+  onFotoErro,
 }) {
   const isHeader = variant === 'header';
   const outer = OUTER_CLASSES[variant] || OUTER_CLASSES.sidebar;
@@ -63,7 +69,7 @@ export function UsuarioIdentityCard({
             : 'relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#00a88e] text-sm font-bold text-white'
         }
       >
-        <UsuarioAvatarInner perfilFotoResolved={perfilFotoResolved} displayName={displayName} />
+        <UsuarioAvatarInner perfilFotoResolved={perfilFotoResolved} displayName={displayName} onFotoErro={onFotoErro} />
       </div>
       <div className={isHeader ? 'hidden min-w-0 max-w-[140px] min-[1440px]:block' : 'min-w-0 flex-1'}>
         <h2

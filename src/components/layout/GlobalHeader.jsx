@@ -27,6 +27,8 @@ import { resolveIdentity } from './identityDisplay';
  *   perfilFotoUrl?: string,
  *   onOpenClinicaSettings?: () => void,
  *   onOpenPerfilSettings?: () => void,
+ *   onClinicaLogoErro?: () => void,
+ *   onPerfilFotoErro?: () => void,
  *   atalhoConsulta?: React.ReactNode,
  * }} props
  */
@@ -48,6 +50,8 @@ export function GlobalHeader({
   perfilFotoUrl,
   onOpenClinicaSettings,
   onOpenPerfilSettings,
+  onClinicaLogoErro,
+  onPerfilFotoErro,
   atalhoConsulta = null,
 }) {
   const { canCreatePacientes, canWriteAgenda, isNivel1, canSeeConfig, canSeeNotificacoes } = usePapelExibicao();
@@ -106,6 +110,7 @@ export function GlobalHeader({
             clinicaLogoResolved={clinicaLogoResolved}
             canSeeConfig={canSeeConfig}
             onOpenClinicaSettings={onOpenClinicaSettings}
+            onLogoErro={onClinicaLogoErro}
           />
           {temSlot && (
             <>
@@ -169,6 +174,7 @@ export function GlobalHeader({
               roleLabel={roleLabel}
               canSeeConfig={canSeeConfig}
               onOpenPerfilSettings={onOpenPerfilSettings}
+              onFotoErro={onPerfilFotoErro}
             />
           </div>
         </div>

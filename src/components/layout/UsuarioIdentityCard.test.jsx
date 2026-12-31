@@ -127,3 +127,36 @@ describe('UsuarioIdentityCard para quem não vê Configurações', () => {
     expect(abrir).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('foto com endereço vencido', () => {
+  it('imagem que falha some, ficam as iniciais e pede endereço novo uma vez', () => {
+    const onFotoErro = vi.fn();
+    const { container } = render(
+      <UsuarioIdentityCard
+        displayName="Maria Souza"
+        roleLabel="Usuário"
+        perfilFotoResolved="https://r2/foto?a"
+        onFotoErro={onFotoErro}
+      />,
+    );
+
+    fireEvent.error(container.querySelector('img'));
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText('MS')).toBeInTheDocument();
+    expect(onFotoErro).toHaveBeenCalledTimes(1);
+  });
+
+  it('quando chega o endereço novo, a foto volta', () => {
+    const { container, rerender } = render(
+      <UsuarioIdentityCard displayName="Maria Souza" roleLabel="Usuário" perfilFotoResolved="https://r2/foto?a" />,
+    );
+    fireEvent.error(container.querySelector('img'));
+
+    rerender(
+      <UsuarioIdentityCard displayName="Maria Souza" roleLabel="Usuário" perfilFotoResolved="https://r2/foto?b" />,
+    );
+
+    expect(container.querySelector('img')).toHaveAttribute('src', 'https://r2/foto?b');
+  });
+});

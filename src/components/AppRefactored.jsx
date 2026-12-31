@@ -97,6 +97,7 @@ import { ehFotoReferenciaAvaliacao, formatGaleriaLegendaForUpload, GALERIA_CATEG
 import { isRealUuid, itemIdByCatalogoFromAttendanceOptions } from '../utils/planejamentoDraftUtils.js';
 import { normalizeListaPlanos, enriquecerPlanosComCatalogo } from '../utils/planejamentoNormalize.js';
 import { useProcedimentosOptions } from '../hooks/useProcedimentosOptions.js';
+import { useRenovarEnderecoAssinado } from '../hooks/useRenovarEnderecoAssinado.js';
 import { pickSessaoAtiva, pickSessaoRetornoAtiva } from '../utils/planejamentoSessoes.js';
 import { hojeDaClinica } from '../utils/datasClinica.js';
 import { convertToWebP, mapSettledComConcorrencia } from '../utils/imageUtils.js';
@@ -2609,6 +2610,29 @@ function AppRefactoredInner({ onCanalAvisos }) {
     void recarregarClinicaInfo();
     return () => { recarregarClinicaGenerationRef.current += 1; };
   }, [recarregarClinicaInfo]);
+
+  /** Só o endereço da foto do perfil, que é assinado e vence: renova sem mexer no resto do perfil. */
+  const recarregarFotoPerfil = React.useCallback(async () => {
+    if (!authSessionReady) return;
+    try {
+      const perfilRes = await fetch(resolveApiUrl('/api/v1/perfil'), {
+        credentials: 'include',
+        headers: { ...(await authHeadersForFetch({ needsOrg: false })) },
+      });
+      if (!perfilRes.ok) return;
+      const p = await perfilRes.json().catch(() => ({}));
+      const fotoUrl = String(p?.fotoUrl ?? p?.foto_url ?? '').trim();
+      if (!fotoUrl) return;
+      // Sem foto no estado = saiu da conta no meio do pedido: não repõe nada.
+      setPerfilInfo((prev) => (prev.fotoUrl && prev.fotoUrl !== fotoUrl ? { ...prev, fotoUrl } : prev));
+    } catch {
+      /* ignore */
+    }
+  }, [authSessionReady]);
+
+  // Logo e foto chegam com endereço assinado que vence: renova pouco antes do prazo.
+  useRenovarEnderecoAssinado(clinicaInfo.logoUrl, recarregarClinicaInfo);
+  useRenovarEnderecoAssinado(perfilInfo.fotoUrl, recarregarFotoPerfil);
 
   const handleDisponibilidadeInvalidate = React.useCallback((options) => {
     if (options?.scope === 'all') void recarregarClinicaInfo();
@@ -6665,6 +6689,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
               perfilFotoUrl={perfilInfo.fotoUrl}
               onOpenClinicaSettings={onOpenClinicaSettings}
               onOpenPerfilSettings={onOpenPerfilSettings}
+              onClinicaLogoErro={recarregarClinicaInfo}
+              onPerfilFotoErro={recarregarFotoPerfil}
               atalhoConsulta={
                 canStartAtendimento && minhasCarregadas && !previaAtiva ? (
                   <AtalhoConsulta

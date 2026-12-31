@@ -111,16 +111,31 @@ export function carregarImagemDeBlob(blob) {
   });
 }
 
-/** Logo da clínica para o canvas; null se não der para usar sem sujar o canvas (fica o círculo com as iniciais). */
-export function carregarLogo(src) {
-  if (!src) return Promise.resolve(null);
+function imagemOuNada(src) {
   return new Promise((resolve) => {
     const img = new Image();
-    if (!/^(data|blob):/.test(src)) img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+/**
+ * Logo da clínica para o canvas; null se não der para usar sem sujar o canvas (fica o círculo com as iniciais).
+ * O cabeçalho mostra o mesmo endereço num <img> comum e o navegador guarda essa resposta sem a liberação de
+ * CORS. Pedir a imagem "com CORS" reaproveitaria a cópia guardada e falharia; por isso o logo é baixado à
+ * parte (sem usar o que está guardado) e desenhado a partir do arquivo baixado.
+ */
+export function carregarLogo(src) {
+  if (!src) return Promise.resolve(null);
+  if (/^(data|blob):/.test(src)) return imagemOuNada(src);
+  return fetch(src, { cache: 'no-store' })
+    .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(`[HTTP ${res.status}]`))))
+    .then((blob) => {
+      const url = URL.createObjectURL(blob);
+      return imagemOuNada(url).finally(() => URL.revokeObjectURL(url));
+    })
+    .catch(() => null);
 }
 
 function retanguloArredondado(ctx, x, y, w, h, r) {

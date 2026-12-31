@@ -59,6 +59,14 @@ describe('pacientesGaleriaApi.fetchArquivoBlob com reserva', () => {
     expect(fetchMock.mock.calls[0][1].credentials).toBe('omit');
   });
 
+  it('pede a foto ao R2 sem reaproveitar a cópia guardada pelo navegador', async () => {
+    // A miniatura (<img> comum) deixa guardada uma resposta sem a liberação de CORS;
+    // reaproveitá-la faz o navegador recusar o download e escrever erro de CORS no console.
+    fetchMock.mockResolvedValue(blobOk('r2'));
+    await pacientesGaleriaApi.fetchArquivoBlob(PRESIGNED, { reserva: RESERVA });
+    expect(fetchMock.mock.calls[0][1].cache).toBe('no-store');
+  });
+
   it('link expirado (403) → reserva', async () => {
     fetchMock
       .mockResolvedValueOnce({ ok: false, status: 403, headers: new Headers() })
