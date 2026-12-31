@@ -15,3 +15,10 @@
 # A folha e as fontes ainda saem de fora da clinica, entao a regra ficou larga.
 # Quando der, a regra passa a citar so os servidores que o sistema usa.
     Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+
+# Só na branch staging: as telas de teste falam com o servidor e o login de teste.
+# Os valores são públicos (vão no pacote do navegador). Esta branch nunca entra na main.
+[context.staging.environment]
+  VITE_API_BASE_URL = "https://api-staging-529230664257.southamerica-east1.run.app"
+  VITE_SUPABASE_URL = "https://yjkbubqtfxjxokafafde.supabase.co"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Hs8zkcFu1CX-RirD_DJ5Lg_cqfQF7Bs"
