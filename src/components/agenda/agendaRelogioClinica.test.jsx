@@ -123,4 +123,114 @@ describe('relógio da agenda no fuso da clínica', () => {
       expect(formatCountdown('11:00', null)).toBe('');
     });
   });
+
+  describe('WeekTimeGrid layout e régua', () => {
+    const weekDayIsos = [
+      '2026-09-27',
+      '2026-09-28',
+      '2026-09-29',
+      '2026-09-30',
+      '2026-10-01',
+      '2026-10-02',
+      '2026-10-03',
+    ];
+
+    beforeEach(() => {
+      if (!Element.prototype.scrollTo) {
+        Element.prototype.scrollTo = () => {};
+      }
+    });
+
+    it('coloca 2 eventos consecutivos de 15 min em lanes distintos (colCount = 2) com folga vertical de 2px', () => {
+      vi.setSystemTime(new Date('2026-10-01T15:00:00Z'));
+      org.fusoHorario = 'America/Sao_Paulo';
+
+      render(
+        <WeekTimeGrid
+          weekDayIsos={weekDayIsos}
+          todayIso="2026-10-01"
+          appointments={[
+            {
+              id: 'ev-15-a',
+              data: '2026-10-01',
+              horaInicio: '09:00',
+              duracaoMin: 15,
+              pacienteNome: 'Ana Curta',
+              status: 'confirmado',
+            },
+            {
+              id: 'ev-15-b',
+              data: '2026-10-01',
+              horaInicio: '09:15',
+              duracaoMin: 15,
+              pacienteNome: 'Bruno Curto',
+              status: 'confirmado',
+            },
+          ]}
+        />,
+      );
+
+      const [btnA] = screen.getAllByRole('button', { name: /Ana Curta/ });
+      const [btnB] = screen.getAllByRole('button', { name: /Bruno Curto/ });
+
+      expect(btnA.style.width).toBe('calc(50% - 6px)');
+      expect(btnB.style.width).toBe('calc(50% - 6px)');
+      expect(btnA.style.left).toBe('calc(0% + 3px)');
+      expect(btnB.style.left).toBe('calc(50% + 3px)');
+      expect(btnA.style.height).toBe('46px');
+      expect(btnB.style.height).toBe('46px');
+    });
+
+    it('oculta visualmente o rótulo da régua apenas quando showNowRuler é true e |m - nowMinutes| <= 12', () => {
+      // 14:00 em Brasília (17:00 UTC).
+      vi.setSystemTime(new Date('2026-10-01T17:00:00Z'));
+      org.fusoHorario = 'America/Sao_Paulo';
+
+      const { rerender } = render(
+        <WeekTimeGrid
+          weekDayIsos={weekDayIsos}
+          appointments={[]}
+          todayIso="2026-10-01"
+        />,
+      );
+
+      // Desktop (tem todayIso) + mobile card de 2026-10-01 ocultam "14:00";
+      // os outros 2 cards mobile (30/09 e 02/10) têm showNowRuler === false e mantêm visível.
+      const labels14 = screen.getAllByText('14:00');
+      expect(labels14.length).toBeGreaterThanOrEqual(2);
+      expect(labels14.filter((el) => el.classList.contains('opacity-0'))).toHaveLength(2);
+      expect(labels14.filter((el) => !el.classList.contains('opacity-0'))).toHaveLength(labels14.length - 2);
+
+      // Rótulos vizinhos fora da faixa de 12 min continuam visíveis em todas as réguas.
+      expect(screen.getAllByText('13:30').every((el) => !el.classList.contains('opacity-0'))).toBe(true);
+      expect(screen.getAllByText('14:30').every((el) => !el.classList.contains('opacity-0'))).toBe(true);
+
+      // Quando todayIso não pertence à semana exibida (showNowRuler === false), nenhum rótulo é ocultado.
+      rerender(
+        <WeekTimeGrid
+          weekDayIsos={weekDayIsos}
+          appointments={[]}
+          todayIso="2026-10-15"
+        />,
+      );
+      expect(screen.getAllByText('14:00').every((el) => !el.classList.contains('opacity-0'))).toBe(true);
+      expect(screen.getAllByText('08:00').every((el) => !el.classList.contains('opacity-0'))).toBe(true);
+    });
+
+    it('não oculta nenhum rótulo da régua quando fuso horário não está carregado (nowTopRuler = 0, show = false)', () => {
+      vi.setSystemTime(new Date('2026-10-01T17:00:00Z'));
+      org.fusoHorario = null;
+
+      render(
+        <WeekTimeGrid
+          weekDayIsos={weekDayIsos}
+          appointments={[]}
+          todayIso="2026-10-01"
+        />,
+      );
+
+      expect(screen.getAllByText('08:00').every((el) => !el.classList.contains('opacity-0'))).toBe(true);
+      expect(screen.getAllByText('14:00').every((el) => !el.classList.contains('opacity-0'))).toBe(true);
+    });
+  });
 });

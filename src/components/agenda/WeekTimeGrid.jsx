@@ -85,7 +85,7 @@ function maxConcurrent(events) {
   const pts = [];
   for (const e of events) {
     pts.push({ t: e.start, d: 1 });
-    pts.push({ t: e.end, d: -1 });
+    pts.push({ t: e.visualEnd, d: -1 });
   }
   pts.sort((a, b) => a.t - b.t || a.d - b.d);
   let c = 0;
@@ -104,7 +104,7 @@ function buildOverlapComponents(indices, items) {
     for (let b = a + 1; b < n; b += 1) {
       const A = items[indices[a]];
       const B = items[indices[b]];
-      if (A.end > B.start && B.end > A.start) {
+      if (A.visualEnd > B.start && B.visualEnd > A.start) {
         adj[a].push(b);
         adj[b].push(a);
       }
@@ -144,10 +144,11 @@ function layoutDayColumn(dayAppointments, startMin = DEFAULT_START_MIN, endMin =
     .filter((e) => e.end > startMin && e.start < endMin + SLOT_MIN)
     .map((e) => ({
       ...e,
+      visualEnd: Math.max(e.end, e.start + SLOT_MIN),
       startC: Math.max(e.start, startMin),
       endC: Math.min(e.end, endMin + SLOT_MIN),
     }))
-    .sort((a, b) => a.start - b.start || b.end - a.end);
+    .sort((a, b) => a.start - b.start || b.visualEnd - a.visualEnd);
 
   const n = items.length;
   const layouts = new Map();
@@ -162,10 +163,10 @@ function layoutDayColumn(dayAppointments, startMin = DEFAULT_START_MIN, endMin =
   for (const compIdx of components) {
     const comp = compIdx.map((i) => items[i]);
     const M = maxConcurrent(comp);
-    const sorted = [...comp].sort((a, b) => a.start - b.start || b.end - a.end);
+    const sorted = [...comp].sort((a, b) => a.start - b.start || b.visualEnd - a.visualEnd);
     const placed = [];
     for (const ev of sorted) {
-      const active = placed.filter((p) => p.end > ev.start && p.start < ev.end);
+      const active = placed.filter((p) => p.visualEnd > ev.start && p.start < ev.visualEnd);
       const used = new Set(active.map((p) => p.lane));
       let lane = 0;
       while (lane < M && used.has(lane)) lane += 1;
@@ -220,7 +221,8 @@ function eventBlockStyle(appt, layout, startMin = DEFAULT_START_MIN) {
   const start = timeToMinutes(appt.horaInicio);
   const dur = Number(appt.duracaoMin) || 45;
   const top = Math.max(0, ((start - startMin) / SLOT_MIN) * SLOT_HEIGHT);
-  const height = Math.max(SLOT_HEIGHT, (dur / SLOT_MIN) * SLOT_HEIGHT);
+  const rawHeight = (dur / SLOT_MIN) * SLOT_HEIGHT;
+  const height = Math.max(SLOT_HEIGHT - 2, rawHeight - 2);
   const lane = layout?.lane ?? 0;
   const colCount = Math.max(1, layout?.colCount ?? 1);
   const widthPct = 100 / colCount;
@@ -531,15 +533,18 @@ export function WeekTimeGrid({
         className="sticky left-0 z-[3] w-14 shrink-0 border-r border-[#E8E8E8] bg-white relative"
         style={{ minHeight: gridHeight }}
       >
-        {slots.map((m) => (
-          <div
-            key={m}
-            className="box-border flex items-start justify-end border-b border-[#E8E8E8] pr-1 pt-0.5 text-[11px] font-semibold text-[#888888]"
-            style={{ height: SLOT_HEIGHT, borderBottomWidth: 0.5 }}
-          >
-            {formatSlotLabel(m)}
-          </div>
-        ))}
+        {slots.map((m) => {
+          const hideLabel = showNowRuler && Math.abs(m - nowMinutes) <= 12;
+          return (
+            <div
+              key={m}
+              className="box-border flex items-start justify-end border-b border-[#E8E8E8] pr-1 pt-0.5 text-[11px] font-semibold text-[#888888]"
+              style={{ height: SLOT_HEIGHT, borderBottomWidth: 0.5 }}
+            >
+              <span className={hideLabel ? 'opacity-0' : undefined}>{formatSlotLabel(m)}</span>
+            </div>
+          );
+        })}
         {showNowRuler ? (
           <div
             className="pointer-events-none absolute left-0 right-0 z-[8]"

@@ -65,11 +65,16 @@ export function getTimelineBlockColorClass(statusBucket) {
 
 export function getHeroIndicator(appointments) {
   let totalMin = 0;
+  let realizadosCount = 0;
   for (const item of appointments || []) {
-    if (!isActiveSlot(item)) continue;
-    totalMin += Number(item.duracaoMin) || 30;
+    if (isActiveSlot(item)) {
+      totalMin += Number(item.duracaoMin) || 30;
+    }
+    if (item?.tipo !== 'bloqueio' && getAppointmentStatusBucket(item) === 'realizado') {
+      realizadosCount += 1;
+    }
   }
-  if (totalMin <= 0) return 'Dia livre';
+  if (totalMin <= 0) return realizadosCount > 0 ? 'Concluído' : 'Dia livre';
   const hours = Math.round((totalMin / 60) * 10) / 10;
   if (hours < 1) return `${totalMin}min prev.`;
   const label = Number.isInteger(hours) ? String(hours) : String(hours).replace('.', ',');
