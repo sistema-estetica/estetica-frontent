@@ -81,7 +81,7 @@ function PassoCodigo({ otp, aoDigitar, validando, erroOtp, aoConfirmar }) {
   return (
     <section className={ESTILO.cartao}>
       <h2 className="text-xl font-bold text-slate-800">Confirme o código</h2>
-      <p className="mt-2 text-sm text-slate-500">Digite o código de 6 dígitos enviado para o seu celular.</p>
+      <p className="mt-2 text-sm text-slate-500">Digite o código de 6 dígitos informado pela clínica.</p>
       <input
         value={otp}
         inputMode="numeric"
