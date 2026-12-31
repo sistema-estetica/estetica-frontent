@@ -23,7 +23,7 @@ import { GaleriaComparar } from './GaleriaComparar.jsx';
 import { GaleriaExportar } from './GaleriaExportar.jsx';
 
 const PILULA =
-  'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold transition-colors toque:min-h-[44px]';
+  'inline-flex min-h-[40px] items-center rounded-full border font-semibold transition-colors toque:min-h-[44px]';
 const PILULA_OFF = 'border-[#e2e8f0] bg-white text-[#334155] hover:bg-[#f8fafc]';
 const PILULA_ON = 'border-[#00a88e] bg-[#e6f7f5] text-[#0f766e]';
 
@@ -84,8 +84,9 @@ function useEncaixeNaAba(aberto, ancoraRef, menuRef, ligado = true) {
  * Menu curto em pílula (Origem, Tipo, Plano, Período): mostra a escolha atual; fecha ao tocar fora ou com Esc.
  * No celular os menus ficam em duas colunas iguais; a lista se encaixa na aba (useEncaixeNaAba).
  */
-function MenuPilula({ id, icone, rotulo, rotuloCurto, ativo, opcoes, valor, onEscolher, className = '' }) {
+function MenuPilula({ id, icone, rotulo, rotuloCurto, ativo, opcoes, valor, onEscolher, className = '', noPainel = false }) {
   const Icone = icone;
+  const q = (janela, painel) => (noPainel ? painel : janela);
   const [aberto, setAberto] = useState(false);
   const ref = useRef(null);
   const menuRef = useRef(null);
@@ -99,15 +100,18 @@ function MenuPilula({ id, icone, rotulo, rotuloCurto, ativo, opcoes, valor, onEs
         aria-haspopup="listbox"
         aria-expanded={aberto}
         onClick={() => setAberto((v) => !v)}
-        className={`${PILULA} max-w-[260px] max-sm:w-full max-sm:max-w-full max-sm:justify-between max-sm:gap-1 max-sm:px-3 max-sm:text-[12.5px] ${ativo ? PILULA_ON : PILULA_OFF}`}
+        className={`${PILULA} ${q(
+          'gap-1.5 px-3.5 text-[13px] max-w-[260px] max-sm:w-full max-sm:max-w-full max-sm:justify-between max-sm:gap-1 max-sm:px-3 max-sm:text-[12.5px]',
+          'w-full max-w-full justify-between gap-1 px-2.5 text-[12px] painel-sm:w-auto painel-sm:max-w-[260px] painel-sm:justify-start painel-sm:gap-1.5 painel-sm:px-3.5 painel-sm:text-[13px]',
+        )} ${ativo ? PILULA_ON : PILULA_OFF}`}
       >
-        <Icone className="h-4 w-4 shrink-0 max-sm:hidden" strokeWidth={2.25} aria-hidden />
-        <span className={`truncate ${rotuloCurto ? 'max-sm:hidden' : ''}`}>{rotulo}</span>
-        {rotuloCurto && <span className="truncate sm:hidden">{rotuloCurto}</span>}
+        <Icone className={`h-4 w-4 shrink-0 ${q('max-sm:hidden', 'hidden painel-sm:block')}`} strokeWidth={2.25} aria-hidden />
+        <span className={`truncate ${rotuloCurto ? q('max-sm:hidden', 'hidden painel-sm:inline') : ''}`}>{rotulo}</span>
+        {rotuloCurto && <span className={`truncate ${q('sm:hidden', 'painel-sm:hidden')}`}>{rotuloCurto}</span>}
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {aberto && (
-        <div ref={menuRef} style={encaixe} role="listbox" aria-labelledby={id} className={`absolute left-0 z-30 mt-1.5 max-h-[60vh] w-max min-w-[220px] max-w-[min(340px,90vw)] overflow-y-auto rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-xl`}>
+        <div ref={menuRef} style={encaixe} role="listbox" aria-labelledby={id} className={`absolute left-0 z-30 mt-1.5 max-h-[60vh] w-max ${q('min-w-[220px]', 'min-w-[180px]')} max-w-[min(340px,90vw)] overflow-y-auto rounded-2xl border border-[#e2e8f0] bg-white p-1.5 shadow-xl`}>
           {opcoes.map((o) => (
             <button
               key={o.id}
@@ -138,14 +142,15 @@ function MenuPilula({ id, icone, rotulo, rotuloCurto, ativo, opcoes, valor, onEs
  * Procedimentos num menu só, com marcação de vários: a barra fica do mesmo tamanho com 2 ou com 20 procedimentos.
  * Lista com cor e contagem (mais fotos primeiro); busca a partir de 7; no celular abre como folha de baixo.
  */
-function MenuProcedimentos({ procs, escolhidos, onAlternar, onLimpar }) {
+function MenuProcedimentos({ procs, escolhidos, onAlternar, onLimpar, noPainel = false }) {
+  const q = (janela, painel) => (noPainel ? painel : janela);
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState('');
   const ref = useRef(null);
   const menuRef = useRef(null);
-  // no celular a lista é uma folha presa embaixo; do tablet para cima é um menu que se encaixa na aba
+  // no celular a lista é uma folha presa embaixo; no painel lateral ou do tablet para cima é um menu que se encaixa na aba
   const menuFlutuante = typeof window !== 'undefined' && !!window.matchMedia?.('(min-width: 640px)')?.matches;
-  const encaixe = useEncaixeNaAba(aberto, ref, menuRef, menuFlutuante);
+  const encaixe = useEncaixeNaAba(aberto, ref, menuRef, noPainel || menuFlutuante);
   const fechar = () => {
     setAberto(false);
     setBusca('');
@@ -156,25 +161,37 @@ function MenuProcedimentos({ procs, escolhidos, onAlternar, onLimpar }) {
   const termo = busca.trim().toLocaleLowerCase('pt-BR');
   const visiveis = termo ? procs.filter((p) => p.nome.toLocaleLowerCase('pt-BR').includes(termo)) : procs;
   return (
-    <div className="relative min-w-0 max-sm:col-span-2" ref={ref}>
+    <div className={`relative min-w-0 ${q('max-sm:col-span-2', 'col-span-2 painel-sm:col-span-1')}`} ref={ref}>
       <button
         type="button"
         id="galeria-procedimentos"
         aria-haspopup="listbox"
         aria-expanded={aberto}
         onClick={() => (aberto ? fechar() : setAberto(true))}
-        className={`${PILULA} max-w-[280px] max-sm:w-full max-sm:max-w-full max-sm:justify-between max-sm:gap-1 max-sm:px-3 max-sm:text-[12.5px] ${n ? PILULA_ON : PILULA_OFF}`}
+        className={`${PILULA} ${q(
+          'gap-1.5 px-3.5 text-[13px] max-w-[280px] max-sm:w-full max-sm:max-w-full max-sm:justify-between max-sm:gap-1 max-sm:px-3 max-sm:text-[12.5px]',
+          'w-full max-w-full justify-between gap-1 px-2.5 text-[12px] painel-sm:w-auto painel-sm:max-w-[280px] painel-sm:justify-start painel-sm:gap-1.5 painel-sm:px-3.5 painel-sm:text-[13px]',
+        )} ${n ? PILULA_ON : PILULA_OFF}`}
       >
-        <Syringe className="h-4 w-4 shrink-0 max-sm:hidden" strokeWidth={2.25} aria-hidden />
+        <Syringe className={`h-4 w-4 shrink-0 ${q('max-sm:hidden', 'hidden painel-sm:block')}`} strokeWidth={2.25} aria-hidden />
         <span className="truncate">{rotulo}</span>
         {n > 1 && <span className="rounded-full bg-[#00a88e] px-1.5 text-[11px] font-bold leading-[18px] text-white">{n}</span>}
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${aberto ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {aberto && (
         <>
-          <div className="fixed inset-0 z-30 bg-[#0f172a]/40 motion-safe:animate-[galeria-surge_160ms_ease-out] sm:hidden" aria-hidden onClick={fechar} />
-          <div ref={menuRef} style={encaixe} className="z-40 bg-white p-2 shadow-xl max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-[20px] max-sm:px-3 max-sm:pb-[max(20px,env(safe-area-inset-bottom))] max-sm:pt-3 max-sm:motion-safe:animate-[galeria-sobe_220ms_ease-out] sm:absolute sm:left-0 sm:mt-1.5 sm:w-[320px] sm:rounded-2xl sm:border sm:border-[#e2e8f0]">
-            <p className="mb-2 px-1 text-[16px] font-bold text-[#0f172a] sm:hidden">Procedimentos</p>
+          {!noPainel && (
+            <div className="fixed inset-0 z-30 bg-[#0f172a]/40 motion-safe:animate-[galeria-surge_160ms_ease-out] sm:hidden" aria-hidden onClick={fechar} />
+          )}
+          <div
+            ref={menuRef}
+            style={encaixe}
+            className={`z-40 bg-white p-2 shadow-xl ${q(
+              'max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-[20px] max-sm:px-3 max-sm:pb-[max(20px,env(safe-area-inset-bottom))] max-sm:pt-3 max-sm:motion-safe:animate-[galeria-sobe_220ms_ease-out] sm:absolute sm:left-0 sm:mt-1.5 sm:w-[320px] sm:rounded-2xl sm:border sm:border-[#e2e8f0]',
+              'absolute left-0 mt-1.5 w-full rounded-2xl border border-[#e2e8f0] painel-sm:w-[320px]',
+            )}`}
+          >
+            {!noPainel && <p className="mb-2 px-1 text-[16px] font-bold text-[#0f172a] sm:hidden">Procedimentos</p>}
             {procs.length > 6 && (
               <label className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#e2e8f0] px-3 focus-within:border-[#00a88e]">
                 <Search className="h-4 w-4 shrink-0 text-[#94a3b8]" aria-hidden />
@@ -220,9 +237,11 @@ function MenuProcedimentos({ procs, escolhidos, onAlternar, onLimpar }) {
                     Limpar
                   </button>
                 )}
-                <button type="button" onClick={fechar} className="min-h-[44px] rounded-full bg-[#00a88e] px-5 text-[14px] font-bold text-white sm:hidden">
-                  Pronto
-                </button>
+                {!noPainel && (
+                  <button type="button" onClick={fechar} className="min-h-[44px] rounded-full bg-[#00a88e] px-5 text-[14px] font-bold text-white sm:hidden">
+                    Pronto
+                  </button>
+                )}
               </span>
             </div>
           </div>
@@ -242,9 +261,10 @@ const Pontos = ({ cores }) => (
  * Aba Galeria do perfil do paciente: todas as fotos, por dia, com filtros sempre à vista, o visualizador de mapa
  * que o sistema já usa (PlanoFotoLightbox), comparação e download com a marca d'água fixa (clínica + Esteli).
  * @param {{ pacienteId: string, nomePaciente: string, itens: object[], fuso: string, hojeIso: string,
- *   carregando?: boolean, clinica: { nome: string, logoUrl?: string }, planos?: object[] }} props
+ *   carregando?: boolean, clinica: { nome: string, logoUrl?: string }, planos?: object[], noPainel?: boolean }} props
  */
-export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, carregando = false, clinica, planos: planosProp }) {
+export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, carregando = false, clinica, planos: planosProp, noPainel = false }) {
+  const q = (janela, painel) => (noPainel ? painel : janela);
   const [filtros, setFiltros] = useState(FILTROS_GALERIA_INICIAIS);
   const [selecionando, setSelecionando] = useState(false);
   const [selecao, setSelecao] = useState([]);
@@ -315,7 +335,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
     return (
       <div className="animate-pulse space-y-3" aria-busy="true">
         <div className="h-9 w-2/3 rounded-lg bg-slate-100" />
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className={`grid grid-cols-2 gap-2 ${q('sm:grid-cols-4', 'painel-sm:grid-cols-4')}`}>
           {[0, 1, 2, 3].map((i) => <div key={i} className="aspect-square rounded-xl bg-slate-100" />)}
         </div>
       </div>
@@ -391,8 +411,18 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
 
   return (
     <div className="space-y-4" data-testid="galeria-aba">
-      <div className="space-y-2.5 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-2.5 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-        <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2">
+      <div
+        className={`space-y-2.5 ${q(
+          'rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-2.5 max-sm:border-0 max-sm:bg-transparent max-sm:p-0',
+          'painel-sm:rounded-2xl painel-sm:border painel-sm:border-[#e2e8f0] painel-sm:bg-[#f8fafc] painel-sm:p-2.5',
+        )}`}
+      >
+        <div
+          className={q(
+            'flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2',
+            'grid grid-cols-2 items-center gap-2 painel-sm:flex painel-sm:flex-wrap',
+          )}
+        >
           <MenuPilula
             id="galeria-origem"
             icone={Layers}
@@ -401,6 +431,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
             opcoes={origens}
             valor={filtros.origem}
             onEscolher={(v) => mudar('origem', v)}
+            noPainel={noPainel}
           />
           <MenuPilula
             id="galeria-tipo"
@@ -410,6 +441,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
             opcoes={tipos}
             valor={filtros.tipo || 'todos'}
             onEscolher={(v) => mudar('tipo', v === 'todos' ? null : v)}
+            noPainel={noPainel}
           />
           {procs.length > 0 && (
             <MenuProcedimentos
@@ -417,6 +449,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
               escolhidos={filtros.procedimentos}
               onAlternar={alternarProcedimento}
               onLimpar={() => mudar('procedimentos', [])}
+              noPainel={noPainel}
             />
           )}
           <MenuPilula
@@ -428,6 +461,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
             opcoes={opcoesPlano}
             valor={filtros.plano}
             onEscolher={(v) => mudar('plano', v)}
+            noPainel={noPainel}
           />
           <MenuPilula
             id="galeria-periodo"
@@ -438,12 +472,13 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
             opcoes={PERIODOS_GALERIA}
             valor={filtros.periodo}
             onEscolher={(v) => mudar('periodo', v)}
+            noPainel={noPainel}
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2.5">
-          <div className="ml-auto flex items-center gap-1.5 max-sm:w-full max-sm:pl-1">
-            <span className="text-[12px] font-medium text-[#64748b] max-sm:text-[13px]" aria-live="polite">
+          <div className={`ml-auto flex items-center gap-1.5 ${q('max-sm:w-full max-sm:pl-1', 'w-full pl-1 painel-sm:w-auto painel-sm:pl-0')}`}>
+            <span className={`font-medium text-[#64748b] ${q('text-[12px] max-sm:text-[13px]', 'text-[13px] painel-sm:text-[12px]')}`} aria-live="polite">
               {lista.length} {lista.length === 1 ? 'foto' : 'fotos'}
             </span>
             {nFiltros > 0 && (
@@ -500,19 +535,24 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
             <span className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Comparações sugeridas</span>
             <span className="text-[12px] text-[#94a3b8]">o antes e depois mais recente de cada procedimento</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
+          <div
+            className={q(
+              'grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]',
+              'grid grid-cols-1 gap-2 painel-sm:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]',
+            )}
+          >
             {pares.map(({ antes, depois, procedimento }) => (
               <button
                 key={`${antes.id}-${depois.id}`}
                 type="button"
                 onClick={() => abrirComparacao(antes, depois)}
-                className="flex min-h-[44px] min-w-0 items-center gap-2.5 rounded-xl border border-[#e2e8f0] bg-white p-1.5 pr-3 text-left transition-colors hover:border-[#00a88e]/50 hover:bg-[#f8fafc] max-sm:flex-col max-sm:items-stretch max-sm:gap-1.5 max-sm:pr-1.5"
+                className={`flex min-h-[44px] min-w-0 items-center gap-2.5 rounded-xl border border-[#e2e8f0] bg-white p-1.5 pr-3 text-left transition-colors hover:border-[#00a88e]/50 hover:bg-[#f8fafc] ${q('max-sm:flex-col max-sm:items-stretch max-sm:gap-1.5 max-sm:pr-1.5', '')}`}
               >
-                <span className="flex shrink-0 overflow-hidden rounded-lg max-sm:[&>span]:h-24 max-sm:[&>span]:flex-1">
+                <span className={`flex shrink-0 overflow-hidden rounded-lg ${q('max-sm:[&>span]:h-24 max-sm:[&>span]:flex-1', '')}`}>
                   <span className="block h-12 w-10"><FotoGaleria foto={antes} pacienteId={pacienteId} marcacoes={false} /></span>
                   <span className="block h-12 w-10 border-l-2 border-white"><FotoGaleria foto={depois} pacienteId={pacienteId} marcacoes={false} /></span>
                 </span>
-                <span className="min-w-0 max-sm:px-1 max-sm:pb-0.5">
+                <span className={`min-w-0 ${q('max-sm:px-1 max-sm:pb-0.5', '')}`}>
                   <span className="block truncate text-[13px] font-semibold text-[#0f172a]">{procedimento}</span>
                   <span className="block whitespace-nowrap text-[12px] text-[#64748b]">
                     {formatarDataCalendario(antes.dia, 'diaMes')} → {formatarDataCalendario(depois.dia, 'diaMes')}
@@ -535,7 +575,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
               <h4 className="text-[14px] font-bold text-[#0f172a]">{formatarDataCalendario(g.dia)}</h4>
               {g.origens.length > 0 && <span className="text-[13px] font-medium text-[#64748b]">{g.origens.join(' · ')}</span>}
-              <span className="flex basis-full flex-wrap items-center gap-1.5 sm:basis-auto">
+              <span className={`flex basis-full flex-wrap items-center gap-1.5 ${q('sm:basis-auto', 'painel-sm:basis-auto')}`}>
                 {g.procedimentos.map((n) => (
                   <button
                     key={n}
@@ -563,7 +603,12 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
                 {g.temSemPlano && <span className="text-[12px] font-semibold text-[#94a3b8]">Sem plano</span>}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+            <div
+              className={q(
+                'grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6',
+                'grid grid-cols-2 gap-2 painel-sm:grid-cols-3',
+              )}
+            >
               {g.fotos.map((f) => {
                 const ordem = selecionando ? selecao.indexOf(f.id) : -1;
                 const nPontos = f.mapaOverlay?.marcacoes?.length || 0;
