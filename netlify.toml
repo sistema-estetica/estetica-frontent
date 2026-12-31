@@ -11,6 +11,8 @@
   for = "/*"
   [headers.values]
     Cache-Control = "no-cache, no-store, must-revalidate"
+    # Staging: buscadores nao indexam o ambiente de teste.
+    X-Robots-Tag = "noindex, nofollow"
 # Estilo em linha continua permitido, e chamadas https nao ficam presas a um dominio.
 # A folha e as fontes ainda saem de fora da clinica, entao a regra ficou larga.
 # Quando der, a regra passa a citar so os servidores que o sistema usa.
