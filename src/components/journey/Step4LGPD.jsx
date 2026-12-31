@@ -61,6 +61,7 @@ import {
   procedimentosSemTermoExigido,
 } from "../../utils/termoResolucao";
 import {
+  alternarTermoNaFila,
   idsAssinadosNestaJornada,
   linhasDropdownTermos,
   mesclarFilaExigida,
@@ -403,6 +404,7 @@ export function Step3Termos({
   );
   const [consentimentosAguardando, setConsentimentosAguardando] = useState([]);
   const focoAplicadoRef = useRef(null);
+  const termosLidosAbertosRef = useRef(new Set());
   const [autoSignatureApplied, setAutoSignatureApplied] = useState(false);
   const assinaturaProfRecenteRef = useRef("");
   const preparandoSessaoRef = useRef(false);
@@ -412,7 +414,42 @@ export function Step3Termos({
   const { fuso } = useFusoClinica();
   const { opcoes: opcoesMetodosAssinatura } = useMetodosAssinatura();
 
+  const limparTermoAberto = useCallback(() => {
+    setTermoSelecionadoId(null);
+    setTermoSelecionado(null);
+    setProfissionalAssinaturaDataUrl("");
+    setTermoAssinaturaDataUrl("");
+    setAutoSignatureApplied(false);
+    setProfAssinaturaTimestamp(null);
+    setPatAssinaturaTimestamp(null);
+    setAssinaturaPersistida(false);
+    setBackendAssinaturaId(null);
+    setMetodoEscolhido(null);
+    setSessaoExternaPayload(null);
+    setPacienteRecusou(false);
+    setShowConfirmRecusa(false);
+    if (typeof setTermoAssinado === "function") setTermoAssinado(false);
+    onTermoChange?.(null);
+  }, [
+    onTermoChange,
+    setProfissionalAssinaturaDataUrl,
+    setTermoAssinaturaDataUrl,
+    setTermoAssinado,
+  ]);
+  const limparTermoAbertoRef = useRef(limparTermoAberto);
+  limparTermoAbertoRef.current = limparTermoAberto;
+
+  const pacienteIdAnteriorRef = useRef(pacienteId);
   useEffect(() => {
+    const trocouPaciente = pacienteIdAnteriorRef.current !== pacienteId;
+    pacienteIdAnteriorRef.current = pacienteId;
+    if (trocouPaciente) {
+      limparTermoAbertoRef.current();
+      setTermoMenuOpen(false);
+      setTermoSearch("");
+      focoAplicadoRef.current = null;
+      termosLidosAbertosRef.current.clear();
+    }
     setMetodoEscolhido(null);
     setSessaoExternaPayload(null);
     setEscolhaAberta(false);
@@ -901,7 +938,6 @@ export function Step3Termos({
 
   // Grava o estado dos termos no servidor uma vez por ação (escolher termo / mudar pendentes).
   const [gravarTick, setGravarTick] = useState(0);
-  const termosLidosAbertosRef = useRef(new Set());
   const gravarEstadoTermosRef = useRef(gravarEstadoTermos);
   gravarEstadoTermosRef.current = gravarEstadoTermos;
   useEffect(() => {
@@ -1009,14 +1045,24 @@ export function Step3Termos({
 
   useEffect(() => {
     if (!termoMenuOpen) return undefined;
-    const handler = (e) => {
+    const handleMouseDown = (e) => {
       if (termoMenuRef.current && !termoMenuRef.current.contains(e.target)) {
         setTermoMenuOpen(false);
         setTermoSearch("");
       }
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setTermoMenuOpen(false);
+        setTermoSearch("");
+      }
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [termoMenuOpen]);
   useEffect(() => {
     if (termoMenuOpen) {
@@ -1075,8 +1121,13 @@ export function Step3Termos({
     [termosDropdownListados, idsFilaExigidaAtual],
   );
 
+  const idsPendentesSet = useMemo(
+    () => new Set(termosPendentesFila),
+    [termosPendentesFila],
+  );
+
   const abrirTermoParaAssinatura = useCallback(
-    (id) => {
+    (id, { manterMenuAberto = false } = {}) => {
       if (id == null || id === "") return;
       if (idsAssinadosJornada.has(String(id))) return;
       const idAberto = String(id);
@@ -1086,9 +1137,12 @@ export function Step3Termos({
         ) ?? null;
       setTermoSelecionadoId(idAberto);
       setTermoSelecionado(termo);
-      setTermoMenuOpen(false);
+      if (!manterMenuAberto) {
+        setTermoMenuOpen(false);
+      }
       setProfissionalAssinaturaDataUrl("");
       setTermoAssinaturaDataUrl("");
+      setAutoSignatureApplied(false);
       setProfAssinaturaTimestamp(null);
       setPatAssinaturaTimestamp(null);
       setAssinaturaPersistida(false);
@@ -1119,6 +1173,63 @@ export function Step3Termos({
       setTermoAssinado,
       idsAssinadosJornada,
       termosDaConsulta,
+    ],
+  );
+
+  const handleToggleTermoDropdown = useCallback(
+    (rawId) => {
+      const id = rawId != null ? String(rawId) : "";
+      if (!id || idsAssinadosJornada.has(id)) return;
+
+      const ehObrigatorio = idsFilaExigidaAtual.has(id);
+      if (ehObrigatorio) {
+        const { pendentes, adicionado } = alternarTermoNaFila(
+          termosPendentesFila,
+          id,
+          idsFilaExigidaAtual,
+        );
+        if (adicionado) {
+          setTermosPendentesIds(pendentes);
+          setGravarTick((n) => n + 1);
+        }
+        if (String(termoSelecionadoId ?? "") !== id) {
+          abrirTermoParaAssinatura(id, { manterMenuAberto: true });
+        }
+        return;
+      }
+
+      const { pendentes, adicionado, removido } = alternarTermoNaFila(
+        termosPendentesFila,
+        id,
+        idsFilaExigidaAtual,
+      );
+      setTermosPendentesIds(pendentes);
+      setGravarTick((n) => n + 1);
+
+      if (adicionado) {
+        if (!termoSelecionadoId) {
+          abrirTermoParaAssinatura(id, { manterMenuAberto: true });
+        }
+        return;
+      }
+
+      if (removido && String(termoSelecionadoId ?? "") === id) {
+        const proximo = pendentes[0] || null;
+        if (proximo) {
+          abrirTermoParaAssinatura(proximo, { manterMenuAberto: true });
+        } else {
+          limparTermoAberto();
+        }
+      }
+    },
+    [
+      idsAssinadosJornada,
+      idsFilaExigidaAtual,
+      termosPendentesFila,
+      setTermosPendentesIds,
+      termoSelecionadoId,
+      abrirTermoParaAssinatura,
+      limparTermoAberto,
     ],
   );
 
@@ -1692,6 +1803,7 @@ export function Step3Termos({
           <>
             <button
               type="button"
+              aria-expanded={termoMenuOpen}
               onClick={() => setTermoMenuOpen((o) => !o)}
               className={`flex w-full items-center gap-3 rounded-xl border-2 px-4 py-3.5 transition-all duration-150 ${
                 termoMenuOpen
@@ -1762,22 +1874,66 @@ export function Step3Termos({
                     </div>
                   ) : (
                     linhasDropdown.map((linha) => {
+                      const ehObrigatorio = idsFilaExigidaAtual.has(linha.id);
+                      const naFila =
+                        ehObrigatorio || idsPendentesSet.has(linha.id);
+                      const estaAberto =
+                        termoSelecionadoId != null &&
+                        String(termoSelecionadoId) === String(linha.id);
                       return (
                         <button
                           type="button"
+                          role="checkbox"
+                          aria-checked={naFila}
                           key={linha.id}
-                          onClick={() => abrirTermoParaAssinatura(linha.id)}
-                          className="flex w-full items-start gap-3 border-b border-[#f8fafc] px-3 py-2.5 text-left last:border-0 hover:bg-[#f8fafc]"
+                          onClick={() => handleToggleTermoDropdown(linha.id)}
+                          className={`flex w-full items-start gap-3 border-b px-3 py-2.5 text-left transition-colors last:border-b-0 ${
+                            estaAberto
+                              ? "border-teal-300 bg-teal-50/70"
+                              : naFila
+                                ? "border-[#f1f5f9] bg-[#f8fafc] hover:bg-teal-50/40"
+                                : "border-[#f8fafc] bg-white hover:bg-[#f8fafc]"
+                          }`}
                         >
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[14px] font-semibold text-[#0f172a]">
-                              {linha.titulo}
-                            </p>
-                            {linha.selo === "OBRIGATORIO" ? (
-                              <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
-                                Obrigatório
-                              </span>
+                          <span
+                            aria-hidden="true"
+                            className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                              naFila
+                                ? ehObrigatorio
+                                  ? "border-[#00a88e]/70 bg-[#00a88e]/80 text-white"
+                                  : "border-[#00a88e] bg-[#00a88e] text-white"
+                                : "border-[#cbd5e1] bg-white"
+                            }`}
+                          >
+                            {naFila ? (
+                              <Check
+                                className="h-3 w-3"
+                                strokeWidth={3}
+                                aria-hidden
+                              />
                             ) : null}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="text-[14px] font-semibold text-[#0f172a]">
+                                {linha.titulo}
+                              </p>
+                              {estaAberto ? (
+                                <span className="rounded-full bg-[#00a88e]/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#007a68]">
+                                  Aberto
+                                </span>
+                              ) : null}
+                              {linha.selo === "OBRIGATORIO" ? (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                                  <Lock
+                                    className="h-2.5 w-2.5"
+                                    strokeWidth={2.5}
+                                    aria-hidden
+                                  />
+                                  Obrigatório
+                                </span>
+                              ) : null}
+                            </div>
                             <p className="mt-0.5 line-clamp-1 text-[12px] text-[#64748b]">
                               {linha.preview}
                             </p>
@@ -1786,6 +1942,21 @@ export function Step3Termos({
                       );
                     })
                   )}
+                </div>
+                <div className="flex items-center justify-between border-t border-[#f1f5f9] bg-[#f8fafc] px-3 py-2">
+                  <span className="text-[12px] text-[#64748b]">
+                    {termosPendentesFila.length} selecionado(s)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTermoMenuOpen(false);
+                      setTermoSearch("");
+                    }}
+                    className="rounded-lg bg-[#00a88e] px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#00967f]"
+                  >
+                    Concluir seleção
+                  </button>
                 </div>
               </div>
             ) : null}

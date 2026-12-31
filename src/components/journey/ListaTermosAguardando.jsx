@@ -6,7 +6,7 @@ const ESTILO = {
   lista: "mb-6 space-y-3",
   cabecalho: "text-[14px] font-bold text-[#0f172a]",
   cartao:
-    "rounded-xl border border-[#e2e8f0] bg-white px-4 py-3 shadow-sm transition-all",
+    "rounded-xl border border-[#e2e8f0] bg-white px-4 py-3 shadow-sm transition-all cursor-pointer hover:border-[#00a88e]/60 hover:bg-[#f8fbfb]",
   linha: "flex items-center justify-between gap-4",
   texto: "min-w-0",
   nomeLinha: "flex flex-wrap items-center gap-1.5",
@@ -28,13 +28,23 @@ function CartaoTermo({ titulo, obrigatorio, aberto, aoAbrir }) {
   const acao = aberto ? (
     <span className={ESTILO.avisoAberto}>Aberto abaixo</span>
   ) : (
-    <button type="button" onClick={aoAbrir} className={ESTILO.acao}>
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        aoAbrir();
+      }}
+      className={ESTILO.acao}
+    >
       Ler e Assinar
     </button>
   );
 
   return (
-    <div className={aberto ? ESTILO.cartaoAberto : ESTILO.cartao}>
+    <div
+      className={aberto ? ESTILO.cartaoAberto : ESTILO.cartao}
+      onClick={aberto ? undefined : aoAbrir}
+    >
       <div className={ESTILO.linha}>
         <div className={ESTILO.texto}>
           <div className={ESTILO.nomeLinha}>
