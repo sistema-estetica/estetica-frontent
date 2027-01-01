@@ -1,4 +1,4 @@
-import { AlertTriangle, FlaskConical, HeartPulse, Pill, UtensilsCrossed } from 'lucide-react';
+import { AlertTriangle, FlaskConical, HeartPulse, Pill, UtensilsCrossed, Wind } from 'lucide-react';
 
 // Classes sempre literais: o Tailwind so gera o CSS do que aparece escrito por inteiro no codigo.
 const CAIXA = {
@@ -15,6 +15,7 @@ export const SECAO_STYLE = {
   alergiasPrincipioAtivo: estilo('purple', FlaskConical),
   antecedentes: estilo('red', HeartPulse),
   alergias: estilo('amber', UtensilsCrossed),
+  alergiasOutras: estilo('amber', Wind),
   medicamentos: estilo('blue', Pill),
 };
 
@@ -60,6 +61,7 @@ export const FAIXA_CONTAINER = {
 /** Número + cor da célula por natureza. */
 export const FAIXA_CELL = {
   ali: 'text-[#b45309]',
+  out: 'text-[#b45309]',
   pa: 'text-[#6d28d9]',
   med: 'text-[#1d4ed8]',
   ant: 'text-[#e11d48]',
@@ -68,6 +70,7 @@ export const FAIXA_CELL = {
 
 export const FAIXA_GROUP_NAME = {
   ali: 'text-[#b45309]',
+  out: 'text-[#b45309]',
   pa: 'text-[#6d28d9]',
   med: 'text-[#1d4ed8]',
   ant: 'text-[#e11d48]',

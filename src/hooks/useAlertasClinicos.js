@@ -3,6 +3,7 @@ import { perfilClinicoApi } from '../services/api';
 import { getCacheOrgId, onCacheOrgChanged } from '../services/orgCacheBus.js';
 import { useChaveDeAviso } from './useChaveDeAviso.js';
 import { PREFIXO_AVISO } from '../services/avisos/tiposAviso.js';
+import { ROTULO_ALERGIA_OUTRAS, nomeComReacoes, separarAlergias } from '../utils/alergias.js';
 
 export const EMPTY_RESUMO = Object.freeze({
   temVigente: false,
@@ -25,7 +26,7 @@ function asList(value) {
 
 function valorItem(item) {
   if (!item?.nome) return '';
-  const parts = [item.nome];
+  const parts = [nomeComReacoes(item)];
   if (item.dose) parts.push(item.dose);
   if (item.frequencia) parts.push(item.frequencia);
   if (item.observacao) parts.push(item.observacao);
@@ -71,8 +72,10 @@ function chipsPerfil(lista, secao, titulo, keyPrefix) {
  */
 export function mapResumoToLegacy(resumo) {
   const r = normalizeResumo(resumo);
+  const { alimentares, outras } = separarAlergias(r.alergiasAlimentares);
   const alertasPerfil = [
-    ...chipsPerfil(r.alergiasAlimentares, 'alergias', 'Alergia alimentar', 'perfil-alergia'),
+    ...chipsPerfil(alimentares, 'alergias', 'Alergia alimentar', 'perfil-alergia'),
+    ...chipsPerfil(outras, 'alergiasOutras', ROTULO_ALERGIA_OUTRAS, 'perfil-alergia-outra'),
     ...chipsPerfil(r.alergiasPrincipioAtivo, 'alergiasPrincipioAtivo', 'Alergia a princípio ativo', 'perfil-pa'),
     ...chipsPerfil(r.medicamentosEmUso, 'medicamentos', 'Medicamento em uso', 'perfil-med'),
     ...chipsPerfil(r.condicoesSaude, 'antecedentes', 'Antecedente', 'perfil-ant'),

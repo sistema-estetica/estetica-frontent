@@ -1,16 +1,18 @@
+import { ROTULO_ALERGIA_OUTRAS } from '../../utils/alergias.js';
 import { ANAMNESE_STYLE, SECAO_STYLE } from './alertaSeveridadeStyle.js';
 
 // Ordem de exibição dos grupos de alerta: [seção, rótulo].
 // Rótulos = os da faixa do atendimento (AlertasClinicosPanel, FaixaHub), para o mesmo dado ter o mesmo nome.
 const GRUPOS_FIXOS = [
   ['alergias', 'Alergia alimentar'],
+  ['alergiasOutras', ROTULO_ALERGIA_OUTRAS],
   ['alergiasPrincipioAtivo', 'Alergia a princípio ativo'],
   ['medicamentos', 'Medicamento em uso'],
   ['antecedentes', 'Condição de saúde'],
 ];
 
 /**
- * Agrupa os alertas clínicos por categoria (alergia alimentar, princípio ativo,
+ * Agrupa os alertas clínicos por categoria (alergia alimentar, ambiental e outras, princípio ativo,
  * medicamento, antecedente, anamnese). Usado na sidebar do perfil e no modal
  * "Todos os alertas clínicos". Grupos sem itens ficam de fora.
  */

@@ -12,6 +12,7 @@ import {
   splitSeguro,
   tracoSeVazio,
 } from "./pdfLeiaute";
+import { nomeComReacoes, separarAlergias } from "../alergias.js";
 
 const RODAPE_SIGILO =
   "Documento sigiloso. O titular pode pedir cópia, correção ou portabilidade, conforme a lei de proteção de dados.";
@@ -70,6 +71,16 @@ function listaOuTraco(valor) {
     : [];
   if (typeof valor === "string" && valor.trim()) return valor.trim();
   return itens.length ? itens.join(", ") : "—";
+}
+
+/** Alergia a medicamento com as reações; havendo reação, ";" separa um medicamento do outro. */
+function medicamentosasOuTraco(valor) {
+  if (!Array.isArray(valor)) return listaOuTraco(valor);
+  const itens = valor
+    .map((item) => (item?.reacoes?.length ? nomeComReacoes(item) : nomeDeItem(item)).trim())
+    .filter(Boolean);
+  const temReacao = valor.some((item) => item?.reacoes?.length);
+  return itens.length ? itens.join(temReacao ? "; " : ", ") : "—";
 }
 
 function campo(rotulo, valor) {
@@ -522,15 +533,21 @@ export function desenharFicha(doc, pedido) {
       Array.isArray(perfil.alergias) && perfil.alergias.length
         ? perfil.alergias
         : perfil.alergiasAlimentares;
+    const { alimentares, outras } = Array.isArray(alergiasGerais)
+      ? separarAlergias(alergiasGerais)
+      : { alimentares: alergiasGerais, outras: [] };
     desenharPares(
       [
-        campo("ALERGIAS ALIMENTARES", listaOuTraco(alergiasGerais)),
+        campo("ALERGIAS ALIMENTARES", listaOuTraco(alimentares)),
         campo(
           "ALERGIAS MEDICAMENTOSAS",
-          listaOuTraco(
+          medicamentosasOuTraco(
             perfil.alergiasMedicamentosas || perfil.alergiasPrincipioAtivo,
           ),
         ),
+        ...(outras.length
+          ? [campo("ALERGIAS AMBIENTAIS E OUTRAS", listaOuTraco(outras))]
+          : []),
         campo("MEDICAMENTOS EM USO", listaOuTraco(perfil.medicamentosEmUso)),
         campo(
           "ANTECEDENTES",
