@@ -180,6 +180,7 @@ import {
 import { AlteracoesNaoEntraram } from './consulta/AlteracoesNaoEntraram.jsx';
 import { useTermosConsulta } from './hooks/useTermosConsulta.js';
 import { useEnvioFotosConsulta } from './hooks/useEnvioFotosConsulta.js';
+import { useAnotacaoFotoProcedimento } from './hooks/useAnotacaoFotoProcedimento.js';
 import { useMapaRascunhoAutosave } from './hooks/useMapaRascunhoAutosave.js';
 import {
   consultaFechada,
@@ -1910,26 +1911,12 @@ function AppRefactoredInner({ onCanalAvisos }) {
     },
     [fotoRemovida, cameraState],
   );
-  /**
-   * F1: o editor chama `await onAnnotatedCaptureSaved({ index, blob, newUrl })`. A foto na lista só é trocada depois
-   * de o servidor aceitar o arquivo (`{ estado: 'salva', arquivoAtualizadoEm }`) ou de a anotação ficar pendente
-   * (`{ estado: 'pendente' }`); se o PUT falhar, a Promise rejeita e nada muda na lista (o editor avisa).
-   */
-  const salvarFotoProcedimentoAnotada = React.useCallback(
-    async ({ index, newUrl, blob }) => {
-      const r = await fotoAnotada(cameraState.procedureCapturedPhotos[index], blob, 'procedimento');
-      cameraState.replaceProcedureCapturedPhotoAt(index, {
-        url: newUrl,
-        blob,
-        meta: r?.arquivoAtualizadoEm ? { arquivoAtualizadoEm: r.arquivoAtualizadoEm } : undefined,
-      });
-      journeyState.setImageSrc(newUrl);
-      journeyState.setPaths([]);
-      return r;
-    },
-    [fotoAnotada, cameraState, journeyState],
-  );
-
+  const { salvar: salvarFotoProcedimentoAnotada, carregarMapas: carregarMapasDasFotos } = useAnotacaoFotoProcedimento({
+    cameraState,
+    journeyState,
+    fotoAnotada,
+    toast,
+  });
 
   /** F1: URL de reserva do arquivo no servidor para o editor carregar a foto (`?v=` pela versão que a foto conhece). */
   const urlArquivoReservaDaFoto = React.useCallback(
@@ -2427,17 +2414,18 @@ function AppRefactoredInner({ onCanalAvisos }) {
   }, [cameraState.evaluationCapturedPhotos, fotosAvaliacaoPlano]);
 
   const openProcedurePhotoAnnotation = React.useCallback(
-    (idx) => {
+    async (idx) => {
       const list = cameraState.procedureCapturedPhotos || [];
       const ph = list[idx];
       if (!ph?.url) return;
+      if (!(await carregarMapasDasFotos())) return;
       setPhotoAnnotationScope('procedure');
       setPhotoAnnotationIndex(idx);
       journeyState.setImageSrc(ph.url);
       journeyState.setPaths([]);
       journeyState.setEvaluationAnnotatedPhotoUrl(null);
     },
-    [cameraState.procedureCapturedPhotos, journeyState]
+    [cameraState.procedureCapturedPhotos, journeyState, carregarMapasDasFotos]
   );
 
   const openEvaluationPhotoAnnotationFromSummary = React.useCallback(
