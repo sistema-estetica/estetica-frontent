@@ -32,6 +32,7 @@ import {
   textoObservacaoExecucao,
   textosDaAvaliacao,
 } from '../consulta/consultaServidor.js';
+import { copiarTexto } from '../../utils/copiarTexto.js';
 
 function encontrarIndiceLinhaItemNovo(sessao, dados) {
   if (!Array.isArray(sessao) || sessao.length === 0) return -1;
@@ -1875,33 +1876,10 @@ export function useAtendimentoServidor({
   }, [consultaNaoEntraram, gravarNaoEntraram]);
 
   /** F7: copia `textoParaCopiar` para a área de transferência. `true` se copiou, `false` se não foi possível. */
-  const copiarAlteracoesNaoEntraram = useCallback(async () => {
-    const texto = alteracoesNaoEntraram?.textoParaCopiar ?? '';
-    if (!texto) return false;
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(texto);
-        return true;
-      }
-    } catch {
-      /* cai para o plano B */
-    }
-    try {
-      if (typeof document === 'undefined' || typeof document.execCommand !== 'function') return false;
-      const area = document.createElement('textarea');
-      area.value = texto;
-      area.setAttribute('readonly', '');
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.appendChild(area);
-      area.select();
-      const ok = document.execCommand('copy');
-      document.body.removeChild(area);
-      return ok === true;
-    } catch {
-      return false;
-    }
-  }, [alteracoesNaoEntraram]);
+  const copiarAlteracoesNaoEntraram = useCallback(
+    () => copiarTexto(alteracoesNaoEntraram?.textoParaCopiar ?? ''),
+    [alteracoesNaoEntraram],
+  );
 
   /** NDg: "usar item do plano" troca os itens no servidor; o espelho espera a resposta para não enviar a troca. */
   const substituirPeloPlano = useCallback(async (pedido) => {

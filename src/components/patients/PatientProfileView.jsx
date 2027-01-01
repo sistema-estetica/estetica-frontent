@@ -133,6 +133,7 @@ import { AbasDoPerfil } from './AbasDoPerfil.jsx';
 import { GaleriaTab } from './galeria/GaleriaTab.jsx';
 import { DynamicQuestion } from '../anamnese/DynamicQuestion.jsx';
 import { mapGetToState as mapPerfilClinicoResponseToState } from '../../hooks/usePerfilClinico';
+import { AVISO_WHATSAPP_BLOQUEADO, reservarWhatsApp } from '../../utils/whatsapp.js';
 
 function msOuZero(iso) {
   const ms = instanteMs(iso);
@@ -1205,6 +1206,7 @@ export function PatientProfileView({
       if (gerandoLegadoInFlightRef.current.has(procId)) return;
       gerandoLegadoInFlightRef.current.add(procId);
       setGerandoLegadoProcId(procId);
+      const aba = reservarWhatsApp();
       try {
         const criado = await orientacoesEnvioApi.criar({
           pacienteId: pacienteIdAlvo,
@@ -1213,12 +1215,16 @@ export function PatientProfileView({
           blocos: blocosLegado,
         });
         toast.success('Link de orientações gerado com sucesso.');
-        await carregarOrientacoesEnvios(pacienteIdAlvo);
-        if (criado?.urlWhatsApp) {
-          window.open(criado.urlWhatsApp, '_blank', 'noopener,noreferrer');
-          handleMarcarEnviadoOrientacao(criado);
+        if (!criado?.urlWhatsApp) {
+          aba.desistir();
+          toast.error('O paciente está sem um telefone válido. Confira no cadastro.');
         }
+        const abriu = Boolean(criado?.urlWhatsApp) && aba.abrir(criado.urlWhatsApp);
+        if (criado?.urlWhatsApp && !abriu) toast.error(AVISO_WHATSAPP_BLOQUEADO);
+        await carregarOrientacoesEnvios(pacienteIdAlvo);
+        if (abriu) handleMarcarEnviadoOrientacao(criado);
       } catch (e) {
+        aba.desistir();
         toast.error(getApiErrorDetail(e) || 'Não foi possível gerar o link de orientações.');
       } finally {
         gerandoLegadoInFlightRef.current.delete(procId);

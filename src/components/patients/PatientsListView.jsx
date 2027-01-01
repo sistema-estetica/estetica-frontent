@@ -75,6 +75,7 @@ import { ModalEscolhaAssinatura } from '../assinaturas/ModalEscolhaAssinatura.js
 import { SolicitarAnamneseModal } from '../anamnese/SolicitarAnamneseModal.jsx';
 import { useToast } from '../../contexts/useToast.js';
 import { caminhos } from '../../rotas/caminhos.js';
+import { linkWhatsApp, numeroWhatsApp } from '../../utils/telefoneWhatsApp.js';
 
 function samePatientForSlot(patient, appointment) {
   if (!patient || !appointment) return false;
@@ -602,10 +603,7 @@ export function PatientPreviewPanel({
     onStartAttendance(selectedPatient, previewAgendaSlot ? opcoesDoSlotDaPrevia() : {});
   };
 
-  const rawPhone = String(selectedPatient?.telefone || '').replace(/\D/g, '');
-  const waUrl = rawPhone
-    ? `https://wa.me/55${rawPhone.startsWith('55') ? rawPhone.slice(2) : rawPhone}`
-    : null;
+  const waUrl = numeroWhatsApp(selectedPatient?.telefone) ? linkWhatsApp(selectedPatient.telefone) : null;
 
   const idadeLabel =
     selectedPatient?.idade != null ? `${selectedPatient.idade} anos` : null;

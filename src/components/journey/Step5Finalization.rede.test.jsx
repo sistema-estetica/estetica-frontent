@@ -961,7 +961,7 @@ describe("Step5Finalization — rede: WhatsApp", () => {
     ...extra,
   });
   const clicar = (props) => {
-    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const open = vi.spyOn(window, "open").mockImplementation(() => ({}));
     render(<Step5Finalization {...props} />);
     fireEvent.click(
       screen.getByRole("button", { name: "Enviar por WhatsApp" }),
@@ -974,9 +974,8 @@ describe("Step5Finalization — rede: WhatsApp", () => {
   it("um item: abre wa.me com 55 + dígitos, saudação, título e só as marcadas não vazias", () => {
     const open = clicar(marcadas());
     expect(open).toHaveBeenCalledTimes(1);
-    const [url, alvo, feat] = open.mock.calls[0];
+    const [url, alvo] = open.mock.calls[0];
     expect(alvo).toBe("_blank");
-    expect(feat).toBe("noopener,noreferrer");
     expect(url.startsWith("https://wa.me/5511999990000?text=")).toBe(true);
     expect(texto(open)).toBe(
       "Olá, Ana!\nOrientações pós — Toxina\n\n• Evite sol",

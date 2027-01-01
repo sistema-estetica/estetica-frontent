@@ -9,6 +9,7 @@ import { formatCargoLabel } from "./gestaoUsuariosUtils";
 import { profileType } from "./equipePrototypeUtils";
 import PrototypeIcon from "./PrototypeIcon";
 import { TABS, initials, status } from "./equipePessoaDados";
+import { numeroWhatsApp } from "../../utils/telefoneWhatsApp.js";
 
 // Cada peça fixa a própria fonte/entrelinha: não herda nada de ancestral da ficha.
 const TEXTO_BASE = "text-sm leading-[1.45] text-app-ink";
@@ -238,7 +239,7 @@ export default function EquipePessoaCabecalho({
   const dono = owner || profileType(perfil) === "dono";
   const modelo = !dono && perfil?.id != null && profileType(perfil) === "tpl";
   const telefone = String(pessoa.telefone || "").trim();
-  const digitos = telefone.replace(/\D/g, "");
+  const digitos = numeroWhatsApp(telefone);
   const desde = formatarDataCalendario(diaDe(pessoa.criadoEm, fuso), "curta");
   const aniversario = formatarDataCalendario(
     diaDe(pessoa.dataNascimento, fuso),

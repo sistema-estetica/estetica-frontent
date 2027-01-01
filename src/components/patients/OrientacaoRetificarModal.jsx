@@ -73,7 +73,12 @@ export function OrientacaoRetificarModal({
 
   if (!open) return null;
 
-  const totalTopicos = blocos.reduce((acc, b) => acc + b.itens.length, 0);
+  /** O que está digitado no campo também vale, mesmo sem tocar em "Adicionar". */
+  const comDigitado = blocos.map((b, idx) => {
+    const texto = String(novosTextos[idx] || '').trim();
+    return texto ? { ...b, itens: [...b.itens, texto] } : b;
+  });
+  const totalTopicos = comDigitado.reduce((acc, b) => acc + b.itens.length, 0);
 
   const handleAdicionar = (bIdx) => {
     const texto = String(novosTextos[bIdx] || '').trim();
@@ -93,7 +98,7 @@ export function OrientacaoRetificarModal({
   };
 
   const handleSalvar = () => {
-    const payload = blocos
+    const payload = comDigitado
       .map((b) => ({
         procedimentoNome: b.procedimentoNome,
         itens: b.itens.map((x) => x.trim()).filter(Boolean),

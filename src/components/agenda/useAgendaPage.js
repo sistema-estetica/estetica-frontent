@@ -38,7 +38,7 @@ import { ehProcedimentoRetorno, nomeProcedimentoRaiz } from './retornoOrigemUtil
 import { mapBackendPatient } from '../../utils/patientMapping';
 import { resolveAnamneseDesatualizada } from '../../utils/patientAnamneseAlerts.js';
 import { useProcedimentosOptions } from '../../hooks/useProcedimentosOptions';
-import { abrirWhatsApp } from '../../utils/whatsapp.js';
+import { AVISO_WHATSAPP_BLOQUEADO, abrirWhatsApp, reservarWhatsApp } from '../../utils/whatsapp.js';
 import { usePapel } from '../../hooks/usePapel';
 import {
   buildCalendarCells,
@@ -2305,19 +2305,35 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     ],
   );
 
+  const whatsAppBloqueadoRef = useRef(new Map());
   const handleEnviarWhatsApp = useCallback(
     async (agendaId, tipoEnvio = 'confirmacao_24h') => {
       if (!agendaId) return false;
+      // link gerado há pouco e bloqueado pelo navegador: abre direto neste toque
+      const chave = `${agendaId}:${tipoEnvio}`;
+      const bloqueado = whatsAppBloqueadoRef.current.get(chave);
+      whatsAppBloqueadoRef.current.delete(chave);
+      if (bloqueado && Date.now() - bloqueado.em < 2 * 60_000 && abrirWhatsApp(bloqueado.url)) {
+        toastSuccess('Link WhatsApp aberto');
+        return true;
+      }
+      const aba = reservarWhatsApp();
       try {
         const res = await confirmacaoApi.gerar({ agendaId, tipoEnvio });
-        if (res?.urlWhatsApp) {
-          abrirWhatsApp(res.urlWhatsApp);
-          toastSuccess('Link WhatsApp aberto');
-          return true;
+        if (!res?.urlWhatsApp) {
+          aba.desistir();
+          toastError('Resposta sem link do WhatsApp');
+          return false;
         }
-        toastError('Resposta sem link do WhatsApp');
-        return false;
+        if (!aba.abrir(res.urlWhatsApp)) {
+          whatsAppBloqueadoRef.current.set(chave, { url: res.urlWhatsApp, em: Date.now() });
+          toastError(AVISO_WHATSAPP_BLOQUEADO);
+          return false;
+        }
+        toastSuccess('Link WhatsApp aberto');
+        return true;
       } catch (e) {
+        aba.desistir();
         toastError(e?.body?.message || formatAgendamentoApiError(e) || 'Erro ao gerar link WhatsApp');
         return false;
       }

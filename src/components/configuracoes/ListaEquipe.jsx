@@ -20,6 +20,7 @@ import {
   nomeDaPessoa,
   realizadosNoMes,
 } from "./filtrosEquipe";
+import { numeroWhatsApp } from "../../utils/telefoneWhatsApp.js";
 
 // Fonte e cor que a raiz antiga repassava a todos os filhos (14px, entrelinha 1.45).
 const TEXTO_BASE = "text-[14px] leading-[1.45] text-app-ink";
@@ -84,14 +85,6 @@ const alternarValor = (setter, valor) =>
     prev.includes(valor) ? prev.filter((x) => x !== valor) : [...prev, valor],
   );
 
-const soDigitos = (u) =>
-  String(u.telefone ?? u.telefoneCelular ?? "").replace(/\D/g, "");
-// wa.me pede o DDI: número de até 11 dígitos é nacional.
-const numeroWhatsapp = (u) => {
-  const d = soDigitos(u);
-  if (!d) return "";
-  return d.length <= 11 ? `55${d}` : d;
-};
 
 function CartaoKpi({ cartao, rotulo, valor, ligado, dica, entrada, onClick }) {
   return (
@@ -267,7 +260,7 @@ function LinhaPessoa({
     .map((a) => a.horaInicio ?? a.horario)
     .filter(Boolean)
     .sort()[0];
-  const whatsapp = numeroWhatsapp(u);
+  const whatsapp = numeroWhatsApp(u.telefone ?? u.telefoneCelular);
   const semPerfil = u.ativo !== false && !u.perfilAcessoId;
   const atende = Boolean(u.apareceNaAgenda);
 

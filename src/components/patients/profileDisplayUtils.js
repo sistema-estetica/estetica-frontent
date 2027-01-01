@@ -45,14 +45,6 @@ export function formatCityUf(patient) {
   return '—';
 }
 
-export function phoneDigitsForWa(telefone) {
-  const digits = String(telefone ?? '').replace(/\D/g, '');
-  if (!digits) return '';
-  if (digits.length >= 12 && digits.startsWith('55')) return digits;
-  if (digits.length >= 10) return `55${digits}`;
-  return digits;
-}
-
 export function displayField(val, emptyLabel = 'Não informado') {
   const s = val != null ? String(val).trim() : '';
   return s || emptyLabel;

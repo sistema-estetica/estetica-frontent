@@ -1,3 +1,5 @@
+import { linkWhatsApp } from '../../utils/telefoneWhatsApp.js';
+
 export function montarMensagemWhatsAppAnamnese({ pacienteNome, urlPublica, otpCode } = {}) {
   const nome = pacienteNome || 'Paciente';
   const linhaCodigo = otpCode ? `\nCódigo de confirmação: ${otpCode}` : '';
@@ -5,8 +7,5 @@ export function montarMensagemWhatsAppAnamnese({ pacienteNome, urlPublica, otpCo
 }
 
 export function montarUrlWhatsAppAnamnese({ telefonePaciente, pacienteNome, urlPublica, otpCode }) {
-  const phone = (telefonePaciente || '').replace(/\D/g, '');
-  const finalPhone = phone.startsWith('55') ? phone : `55${phone}`;
-  const text = montarMensagemWhatsAppAnamnese({ pacienteNome, urlPublica, otpCode });
-  return `https://wa.me/${finalPhone}?text=${encodeURIComponent(text)}`;
+  return linkWhatsApp(telefonePaciente, montarMensagemWhatsAppAnamnese({ pacienteNome, urlPublica, otpCode }));
 }
