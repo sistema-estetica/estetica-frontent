@@ -228,6 +228,7 @@ export default function EquipePessoaCabecalho({
   onAbrirCadastro,
   onNavigateAgenda,
   onAbrirInativar,
+  onAbrirSenha,
   setShowAtribuirPerfil,
   agendaComAviso,
   today,
@@ -321,6 +322,16 @@ export default function EquipePessoaCabecalho({
               >
                 <Icone name="pen" />
                 Cadastro
+              </button>
+            )}
+            {isSelf && (
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                onClick={onAbrirSenha}
+              >
+                <Icone name="lock" />
+                Alterar senha
               </button>
             )}
             {digitos && (

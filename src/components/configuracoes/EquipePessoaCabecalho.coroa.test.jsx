@@ -4,7 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import EquipePessoaCabecalho from "./EquipePessoaCabecalho";
 
-const montar = (dono) =>
+const montar = (dono, isSelf = false) =>
   render(
     <StrictMode>
       <EquipePessoaCabecalho
@@ -18,7 +18,7 @@ const montar = (dono) =>
         first="Bruno"
         owner={dono}
         perfil={null}
-        isSelf={false}
+        isSelf={isSelf}
         fuso="America/Sao_Paulo"
         hideBreadcrumb
         onBack={vi.fn()}
@@ -48,5 +48,15 @@ describe("EquipePessoaCabecalho: coroa do Dono", () => {
   it("nao Dono: sem coroa", () => {
     montar(false);
     expect(screen.queryByTestId("ficha-coroa")).toBeNull();
+  });
+});
+
+describe("EquipePessoaCabecalho: alterar senha", () => {
+  it("só aparece na própria ficha", () => {
+    const { unmount } = montar(false);
+    expect(screen.queryByRole("button", { name: "Alterar senha" })).toBeNull();
+    unmount();
+    montar(false, true);
+    expect(screen.getByRole("button", { name: "Alterar senha" })).toBeVisible();
   });
 });
