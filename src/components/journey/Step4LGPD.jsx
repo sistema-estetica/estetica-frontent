@@ -74,7 +74,6 @@ import {
   GALERIA_CATEGORIA_LABELS,
 } from "../../utils/pacienteGaleria.js";
 import { PhotoCarouselLane } from "./PhotoCarouselLane.jsx";
-import { chaveFotoLegenda } from "./chaveFotoLegenda.js";
 import { criarItemProcedimentoSessao } from "../../utils/procedimentoSessaoFactory.js";
 import { PlanoFotoLightbox } from "../planos/PlanoFotoLightbox.jsx";
 import { GaleriaMapaThumb } from "../patients/galeria/GaleriaMapaThumb.jsx";
@@ -2473,6 +2472,8 @@ export function Step4Procedimento({
   fotosAvaliacao = [],
   onProcedureFotoCategoriaSync = () => {},
   onProcedureAnnotatePhoto,
+  /** (indice, texto) => void: a legenda mora na foto (`meta.legendaTexto`) e o envio a grava no servidor. */
+  onProcedureLegendaFoto = () => {},
   mapaState = null,
   roleUserId = null,
   procedimentoFeitoId = null,
@@ -3330,8 +3331,6 @@ export function Step4Procedimento({
     await handleAdicionarItemDoPlano(item);
   }, [modalDecisaoPlano, handleAdicionarItemDoPlano, setModalDecisaoPlano]);
 
-  /** Legenda por foto; chave = `ph.url` (estável ao remover; índice não é). */
-  const [legendas, setLegendas] = React.useState({});
   const [fotoCategoria, setFotoCategoria] = React.useState(
     GALERIA_CATEGORIA.ANTES,
   );
@@ -3384,35 +3383,6 @@ export function Step4Procedimento({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [laneMenuOpen]);
-
-  React.useEffect(() => {
-    // F5: mesma chave do PhotoCarouselLane (calculada por faixa de categoria, com o índice original).
-    const todas = procedureCapturedPhotos || [];
-    const faixas = { antes: [], pos_imediato: [], mapa: [], produto_etiqueta: [] };
-    todas.forEach((photo, originalIndex) => {
-      const faixa = classificarFaixaStep4(photo.meta?.categoria);
-      faixas[faixa].push({ photo, originalIndex });
-    });
-    const urls = new Set();
-    Object.values(faixas).forEach((faixa) => {
-      const lista = faixa.map((it) => it.photo);
-      faixa.forEach(({ photo, originalIndex }) => {
-        const k = chaveFotoLegenda(photo, lista, originalIndex);
-        if (k) urls.add(k);
-      });
-    });
-    setLegendas((prev) => {
-      const next = { ...prev };
-      let changed = false;
-      Object.keys(next).forEach((u) => {
-        if (!urls.has(u)) {
-          delete next[u];
-          changed = true;
-        }
-      });
-      return changed ? next : prev;
-    });
-  }, [procedureCapturedPhotos]);
 
   const photos = procedureCapturedPhotos || [];
 
@@ -3925,8 +3895,7 @@ export function Step4Procedimento({
         title={GALERIA_CATEGORIA_LABELS.antes}
         category={GALERIA_CATEGORIA.ANTES}
         items={groupedPhotos.antes}
-        legendas={legendas}
-        setLegendas={setLegendas}
+        onLegenda={onProcedureLegendaFoto}
         onUpload={handleLaneUploadClick}
         onRemove={onProcedureRemovePhoto}
         onAnnotate={
@@ -3944,8 +3913,6 @@ export function Step4Procedimento({
           title="Mapa de Aplicação (Legado)"
           category={GALERIA_CATEGORIA.MAPA}
           items={groupedPhotos.mapa}
-          legendas={legendas}
-          setLegendas={setLegendas}
           onRemove={onProcedureRemovePhoto}
           onAnnotate={
             execucaoBloqueadaPorTermos ||
@@ -4009,8 +3976,7 @@ export function Step4Procedimento({
           title={GALERIA_CATEGORIA_LABELS.pos_imediato}
           category={GALERIA_CATEGORIA.POS_IMEDIATO}
           items={groupedPhotos.pos_imediato}
-          legendas={legendas}
-          setLegendas={setLegendas}
+          onLegenda={onProcedureLegendaFoto}
           onUpload={handleLaneUploadClick}
           onRemove={onProcedureRemovePhoto}
           onAnnotate={
@@ -4027,8 +3993,7 @@ export function Step4Procedimento({
           title={GALERIA_CATEGORIA_LABELS.produto_etiqueta}
           category={GALERIA_CATEGORIA.PRODUTO_ETIQUETA}
           items={groupedPhotos.produto_etiqueta}
-          legendas={legendas}
-          setLegendas={setLegendas}
+          onLegenda={onProcedureLegendaFoto}
           onUpload={handleLaneUploadClick}
           onRemove={onProcedureRemovePhoto}
           onAnnotate={

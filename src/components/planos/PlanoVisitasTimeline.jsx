@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { GaleriaArquivoImage } from '../patients/GaleriaArquivoImage.jsx';
 import { GaleriaMapaThumb } from '../patients/galeria/GaleriaMapaThumb.jsx';
-import { GALERIA_CATEGORIA_LABELS } from '../../utils/pacienteGaleria.js';
+import { GALERIA_CATEGORIA_LABELS, legendaParaAgrupar } from '../../utils/pacienteGaleria.js';
 import { GALERIA_CATEGORIA_BADGE_CLASS } from '../patients/galeria/galeriaUiConstants.js';
 import { formatValorBrl } from '../../utils/planejamentoDraftUtils.js';
 import { formatarDataCalendario, normalizarDataCalendario, somarDias, diaDoInstante, ehInstante, formatarInstante } from '../../utils/datasClinica.js';
@@ -298,7 +298,7 @@ function PlanoVisitaGaleria({
     fotos.forEach((f) => {
       const cat = String(f.categoria || '').toLowerCase().trim();
       const cod = String(f.tipoFotoCodigo || f.tipo_foto_codigo || '').toUpperCase().trim();
-      const leg = String(f.legenda || '').toLowerCase();
+      const leg = legendaParaAgrupar(f);
       const tipoMapaOverlay = String(f.mapaOverlay?.tipoMapaCodigo || '').toLowerCase().trim();
       const isRetornoOverlay = tipoMapaOverlay === 'retorno';
       const isRetornoMapa = isRetornoOverlay || leg.includes('mapa de retorno');

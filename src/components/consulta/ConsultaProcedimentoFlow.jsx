@@ -31,6 +31,7 @@ export function ConsultaProcedimentoFlow({
   fotosAvaliacao,
   onProcedureFotoCategoriaSync,
   onProcedureAnnotatePhoto,
+  onProcedureLegendaFoto,
   mapaState = null,
   roleUserId = null,
   procedimentoFeitoId = null,
@@ -121,6 +122,7 @@ export function ConsultaProcedimentoFlow({
         fotosAvaliacao={fotosAvaliacao}
         onProcedureFotoCategoriaSync={onProcedureFotoCategoriaSync}
         onProcedureAnnotatePhoto={onProcedureAnnotatePhoto}
+        onProcedureLegendaFoto={onProcedureLegendaFoto}
         mapaState={mapaState}
         roleUserId={roleUserId}
         procedimentoFeitoId={procedimentoFeitoId}

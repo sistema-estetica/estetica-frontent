@@ -23,14 +23,16 @@ const remota = (fotoId, versao) => ({
 const imgs = () => Array.from(document.querySelectorAll('img'));
 
 function Harness({ fotos }) {
-  const [legendas, setLegendas] = useState({});
+  const [textos, setTextos] = useState({});
   return (
     <PhotoCarouselLane
       title="Antes"
       category="antes"
-      items={fotos.map((photo, originalIndex) => ({ photo, originalIndex }))}
-      legendas={legendas}
-      setLegendas={setLegendas}
+      items={fotos.map((photo, originalIndex) => ({
+        photo: { ...photo, meta: { ...photo.meta, legendaTexto: textos[originalIndex] } },
+        originalIndex,
+      }))}
+      onLegenda={(i, texto) => setTextos((prev) => ({ ...prev, [i]: texto }))}
       urlArquivoReserva={reserva}
       showUpload={false}
     />
@@ -82,5 +84,20 @@ describe('PhotoCarouselLane: foto do card (F5)', () => {
     expect(apiMock.fetchArquivoBlob).not.toHaveBeenCalled();
     fireEvent.change(screen.getByPlaceholderText('Ex: Detalhe...'), { target: { value: 'Local' } });
     expect(screen.getByPlaceholderText('Ex: Detalhe...')).toHaveValue('Local');
+  });
+
+  it('a foto ganha o fotoId enquanto a pessoa digita e o campo continua o mesmo (não perde o foco)', () => {
+    const local = { url: 'blob:http://localhost/loc-1', meta: { categoria: 'antes', capturedAt: '2027-01-01T10:00:00Z' } };
+    const { rerender } = render(<Harness fotos={[local]} />);
+    const campo = screen.getByLabelText('Legenda da foto');
+    campo.focus();
+    rerender(<Harness fotos={[{ ...local, meta: { ...local.meta, fotoId: 'f1' } }]} />);
+    expect(screen.getByLabelText('Legenda da foto')).toBe(campo);
+    expect(document.activeElement).toBe(campo);
+  });
+
+  it('sem onLegenda (foto de mapa) não há campo de legenda', () => {
+    render(<PhotoCarouselLane category="mapa" items={[{ photo: { url: 'blob:x', meta: {} }, originalIndex: 0 }]} showUpload={false} />);
+    expect(screen.queryByLabelText('Legenda da foto')).not.toBeInTheDocument();
   });
 });

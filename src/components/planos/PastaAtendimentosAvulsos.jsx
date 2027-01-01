@@ -16,7 +16,7 @@ import {
 import { GaleriaArquivoImage } from '../patients/GaleriaArquivoImage.jsx';
 import { GaleriaMapaThumb } from '../patients/galeria/GaleriaMapaThumb.jsx';
 import { ZoomableGalleryLightbox } from '../patients/ZoomableGalleryLightbox.jsx';
-import { formatDataSessaoPtBr } from '../../utils/pacienteGaleria.js';
+import { formatDataSessaoPtBr, legendaParaAgrupar } from '../../utils/pacienteGaleria.js';
 import { PlanoFotoLightbox } from './PlanoFotoLightbox.jsx';
 import { diaDoInstante } from '../../utils/datasClinica.js';
 import { useFusoClinica } from '../hooks/useFusoClinica.js';
@@ -139,7 +139,7 @@ function AtendimentoAvulsoItemCard({
     fotos.forEach((f) => {
       const cat = String(f.categoria || '').toLowerCase().trim();
       const cod = String(f.tipoFotoCodigo || f.tipo_foto_codigo || '').toUpperCase().trim();
-      const leg = String(f.legenda || f.descricaoLegenda || '').toLowerCase();
+      const leg = legendaParaAgrupar(f);
       const isRetornoOverlay = String(f.mapaOverlay?.tipoMapaCodigo || '').toLowerCase() === 'retorno';
       const isRetornoMapa = isRetornoOverlay || leg.includes('mapa de retorno');
 

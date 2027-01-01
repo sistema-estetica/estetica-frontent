@@ -2943,6 +2943,7 @@ const METODOS = {
     "buscarMapa",
     "detalhe",
     "encerrar",
+    "legendaDaFoto",
     "minhas",
     "novoItem",
     "pendencia",

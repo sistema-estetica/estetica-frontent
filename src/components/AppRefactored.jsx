@@ -4515,7 +4515,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                             ? 'PRODUTO_ETIQUETA'
                             : 'POS_IMEDIATO';
                 const legendaTexto =
-                  categoria === 'depois' || categoria === GALERIA_CATEGORIA.DEPOIS
+                  foto.meta?.legendaTexto?.trim() ? foto.meta.legendaTexto : categoria === 'depois' || categoria === GALERIA_CATEGORIA.DEPOIS
                     ? 'Resultado do retorno'
                     : journeyState.nomeProcedimento.trim() || 'Foto do procedimento';
                 const uploadOpts = {
@@ -5825,6 +5825,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                           fotosAvaliacao={fotosAvaliacaoParaProcedimento}
                           onProcedureFotoCategoriaSync={cameraState.setProcedureFotoCategoria}
                           onProcedureAnnotatePhoto={openProcedurePhotoAnnotation}
+                          onProcedureLegendaFoto={cameraState.legendarFotoProcedimento}
                           urlArquivoReserva={urlArquivoReservaDaFoto}
                           mapaState={mapaAplicacaoState}
                           roleUserId={roleUserId}
@@ -6376,6 +6377,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     fotosAvaliacao={fotosAvaliacaoParaProcedimento}
                     onProcedureFotoCategoriaSync={cameraState.setProcedureFotoCategoria}
                     onProcedureAnnotatePhoto={openProcedurePhotoAnnotation}
+                    onProcedureLegendaFoto={cameraState.legendarFotoProcedimento}
                     urlArquivoReserva={urlArquivoReservaDaFoto}
                     mapaState={mapaAplicacaoState}
                     roleUserId={roleUserId}

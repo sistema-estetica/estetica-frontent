@@ -4,6 +4,9 @@ import { GALERIA_CATEGORIA_LABELS, GALERIA_CATEGORIA } from '../../utils/pacient
 import { FotoCardImagem } from '../consulta/FotoCardImagem.jsx';
 import { chaveFotoLegenda } from './chaveFotoLegenda.js';
 
+/** Mesmo limite do servidor (LegendaDaFoto.TEXTO_MAX). */
+const LEGENDA_FOTO_MAX = 200;
+
 const STEP4_FOTO_OVERLAY_BADGE = {
   [GALERIA_CATEGORIA.ANTES]: 'bg-[#f59e0b]',
   [GALERIA_CATEGORIA.MAPA]: 'bg-[#a855f7]',
@@ -21,8 +24,8 @@ export function PhotoCarouselLane({
   title,
   category,
   items = [],
-  legendas,
-  setLegendas,
+  /** (indice, texto) => void; sem ela o campo não aparece (foto de mapa tem legenda do sistema). */
+  onLegenda,
   onUpload,
   onRemove,
   onAnnotate,
@@ -41,8 +44,11 @@ export function PhotoCarouselLane({
       <div className="flex flex-row overflow-x-auto flex-nowrap gap-3 pb-2 scroll-smooth overscroll-x-contain scrollbar-thin scrollbar-thumb-[#cbd5e1] scrollbar-track-transparent">
         
         {items.map(({ photo, originalIndex }) => {
-          // F5: a chave e a legenda seguem o fotoId (a url muda no aviso GALERIA); sem fotoId, a url como antes.
-          const chaveFoto = chaveFotoLegenda(photo, listaFotos, originalIndex);
+          // A foto tirada aqui ganha o fotoId enquanto a pessoa digita: a chave dela é a da captura, para o campo não
+          // perder o foco. F5: a que veio do servidor segue o fotoId (a url muda no aviso GALERIA).
+          const chaveFoto = photo.meta?.capturedAt
+            ? `${photo.meta.capturedAt}|${originalIndex}`
+            : chaveFotoLegenda(photo, listaFotos, originalIndex);
           const badgeCat = photo.meta?.categoria || category;
           const badgeBg =
             STEP4_FOTO_OVERLAY_BADGE[badgeCat] ||
@@ -83,15 +89,17 @@ export function PhotoCarouselLane({
               )}
             </div>
             
-            <input
-              type="text"
-              value={legendas[chaveFoto] ?? ''}
-              onChange={(e) =>
-                setLegendas((prev) => ({ ...prev, [chaveFoto]: e.target.value }))
-              }
-              placeholder="Ex: Detalhe..."
-              className="w-full rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2 py-1 text-[11px] text-[#0f172a] outline-none placeholder:text-[#cbd5e1] focus:border-[#00a88e]"
-            />
+            {typeof onLegenda === 'function' && (
+              <input
+                type="text"
+                aria-label="Legenda da foto"
+                maxLength={LEGENDA_FOTO_MAX}
+                value={photo.meta?.legendaTexto ?? ''}
+                onChange={(e) => onLegenda(originalIndex, e.target.value)}
+                placeholder="Ex: Detalhe..."
+                className="w-full rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2 py-1 text-[11px] text-[#0f172a] outline-none placeholder:text-[#cbd5e1] focus:border-[#00a88e]"
+              />
+            )}
           </div>
           );
         })}

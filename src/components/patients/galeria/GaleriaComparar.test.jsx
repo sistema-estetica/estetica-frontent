@@ -74,4 +74,17 @@ describe('GaleriaComparar', () => {
       { z: 1, x: 0, y: 0, giro: 90, inclina: 3.5 },
     ]);
   });
+
+  it('a foto que muda de lado leva o giro dela; a nova começa sem ajuste', () => {
+    const onExportar = vi.fn();
+    const base = { opcoes: [a, b, c], pacienteId: 'p', onFechar: vi.fn(), onTrocar: vi.fn(), onExportar };
+    const { rerender } = render(<GaleriaComparar fotos={[a, c]} {...base} />);
+    fireEvent.click(screen.getByRole('button', { name: /Ajustar a foto do depois/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Girar/i }));
+    rerender(<GaleriaComparar fotos={[c, b]} {...base} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Baixar/ }));
+    const [antes, depois] = onExportar.mock.calls[0][0];
+    expect(antes.giro).not.toBe(0);
+    expect(depois.giro).toBe(0);
+  });
 });
