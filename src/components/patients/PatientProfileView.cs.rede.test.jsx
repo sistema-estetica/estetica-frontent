@@ -2099,6 +2099,33 @@ describe("lateral: avisos, notas e alertas", () => {
     expect(screen.queryByText(/carregar os alertas manuais/)).toBeNull();
   });
 
+  it("alertas manuais e da anamnese falham juntos: um aviso só, que busca os dois", async () => {
+    const recarregar = vi.fn();
+    alertas.atual = {
+      alertasPerfil: [],
+      alertasAnamnese: [],
+      alertasAlergia: [],
+      resumo: null,
+      isLoading: false,
+      erro: true,
+      recarregar,
+    };
+    api.pacienteAlertasManuaisApi.list.mockRejectedValue(
+      new TypeError("Failed to fetch"),
+    );
+    await abrir("/pacientes/p1");
+    await espera(80);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar os alertas manuais nem os da anamnese. Isso não quer dizer que o paciente não tem alerta ou alergia.",
+    );
+    const antes = api.pacienteAlertasManuaisApi.list.mock.calls.length;
+    fireEvent.click(botao("Tentar de novo"));
+    await espera(80);
+    expect(recarregar).toHaveBeenCalledTimes(1);
+    expect(api.pacienteAlertasManuaisApi.list.mock.calls).toHaveLength(antes + 1);
+  });
+
   it("alertas manuais: falha ao atualizar a lista mantém os já conhecidos, com o aviso", async () => {
     await abrirLateral({
       manuais: [{ id: "m1", titulo: "Marca-passo", descricao: "D" }],
