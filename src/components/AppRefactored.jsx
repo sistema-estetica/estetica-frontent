@@ -125,6 +125,8 @@ import CancelarAgendaModal from './agenda/CancelarAgendaModal.jsx';
 import { IniciarAtendimentoToleranciaModal } from './agenda/IniciarAtendimentoToleranciaModal.jsx';
 import { useAgendaPage } from './agenda/useAgendaPage.js';
 import { cancelarRetornosVinculados } from './agenda/cancelarRetornosVinculados.js';
+import { retornosDosCancelados } from './agenda/retornosVinculados.js';
+import { useRetornosVinculados } from './agenda/useRetornosVinculados.js';
 import { DisponibilidadeRevisionProvider } from '../contexts/DisponibilidadeRevisionProvider.jsx';
 import { AvisosProvider } from '../contexts/AvisosProvider.jsx';
 import { ConfirmacaoPublicaPage } from './agenda/ConfirmacaoPublicaPage';
@@ -869,7 +871,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
   const [iniciarTolAdiantarSubmitting, setIniciarTolAdiantarSubmitting] = React.useState(false);
 
   const handleScheduleConfirmCancelar = React.useCallback(
-    async (payload) => {
+    async (dados) => {
       if (!canDeleteAgenda) {
         toast.error('Sem permissão para cancelar agendamentos.');
         setScheduleCancelRow(null);
@@ -877,12 +879,32 @@ function AppRefactoredInner({ onCanalAvisos }) {
       }
       const row = scheduleCancelRow?.agenda;
       const group = scheduleCancelRow?.groupAppointments;
-      if (!row?.agendaId || !payload) {
+      if (!row?.agendaId || !dados) {
         if (import.meta.env.DEV) {
-          console.warn('[handleScheduleConfirmCancelar] payload inválido', { row, payload });
+          console.warn('[handleScheduleConfirmCancelar] payload inválido', { row, dados });
         }
         return;
       }
+      const { cancelarRetornos, ...payload } = dados;
+      const cancelarRetornosDe = async (cancelados) => {
+        const escolhidos = retornosDosCancelados(cancelarRetornos, cancelados);
+        if (escolhidos.length === 0) return;
+        const { falharam } = await cancelarRetornosVinculados(
+          escolhidos,
+          payload,
+          agendaSchedule.handleCancelar,
+        );
+        if (falharam.length > 0) {
+          toast.error(
+            falharam.length === 1
+              ? 'O procedimento foi cancelado, mas 1 retorno vinculado não pôde ser cancelado.'
+              : `O procedimento foi cancelado, mas ${falharam.length} retornos vinculados não puderam ser cancelados.`,
+          );
+        } else {
+          toast.success('Procedimento e retorno vinculado cancelados com sucesso');
+        }
+        await agendaSchedule.refreshDashboard();
+      };
       setScheduleCancelSubmitting(true);
       try {
         if (Array.isArray(group) && group.length > 1) {
@@ -896,6 +918,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
             agendaSchedule.refreshDashboard,
           );
           const partialMsg = formatGroupActionResultMessage(result, { verb: 'canceladas' });
+          await cancelarRetornosDe(result.succeeded);
           if (result.allOk) {
             toast.success(`${group.length} agendamentos cancelados`);
             setScheduleCancelRow(null);
@@ -909,24 +932,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
         }
         const ok = await agendaSchedule.handleCancelar(row.agendaId, payload);
         if (ok) {
-          if (Array.isArray(payload.cancelarRetornos) && payload.cancelarRetornos.length > 0) {
-            const { falharam } = await cancelarRetornosVinculados(
-              payload.cancelarRetornos,
-              payload,
-              agendaSchedule.handleCancelar,
-            );
-            if (falharam.length > 0) {
-              toast.error(
-                falharam.length === 1
-                  ? 'O procedimento foi cancelado, mas 1 retorno vinculado não pôde ser cancelado.'
-                  : `O procedimento foi cancelado, mas ${falharam.length} retornos vinculados não puderam ser cancelados.`,
-              );
-            } else {
-              toast.success('Procedimento e retorno vinculado cancelados com sucesso');
-            }
-            await agendaSchedule.refreshDashboard();
-            onAgendaPatientSyncRef.current();
-          }
+          await cancelarRetornosDe([row]);
+          if (cancelarRetornos?.length > 0) onAgendaPatientSyncRef.current();
           setScheduleCancelRow(null);
         }
       } finally {
@@ -936,80 +943,11 @@ function AppRefactoredInner({ onCanalAvisos }) {
     [scheduleCancelRow, agendaSchedule, toast, canDeleteAgenda],
   );
 
-  const [scheduleCancelExtraAppointments, setScheduleCancelExtraAppointments] = React.useState([]);
-  const [scheduleCancelRetornosLoading, setScheduleCancelRetornosLoading] = React.useState(false);
-  const [scheduleCancelRetornosLoadedKey, setScheduleCancelRetornosLoadedKey] = React.useState('');
-
-  const scheduleCancelTargetKey = scheduleCancelRow?.agenda
-    ? String(scheduleCancelRow.agenda.agendaId || scheduleCancelRow.agenda.id || '')
-    : '';
-  const scheduleCancelNeedsRetornosFetch = Boolean(
-    scheduleCancelRow?.agenda?.planejamentoItemId &&
-    !scheduleCancelRow?.agenda?.isRetorno &&
-    (!Array.isArray(agendaSchedule?.monthAppointments) || agendaSchedule.monthAppointments.length === 0),
-  );
-
-  React.useEffect(() => {
-    const row = scheduleCancelRow?.agenda;
-    if (!scheduleCancelNeedsRetornosFetch || !row) {
-      setScheduleCancelExtraAppointments([]);
-      setScheduleCancelRetornosLoading(false);
-      setScheduleCancelRetornosLoadedKey('');
-      return undefined;
-    }
-    let cancelled = false;
-    setScheduleCancelRetornosLoading(true);
-    const baseIso = String(row.data || row.dataAgendamento || hojeDaClinica(fusoClinica) || '').slice(0, 10);
-    const [anoStr, mesStr] = baseIso.split('-');
-    const ano = Number(anoStr);
-    const mes = Number(mesStr);
-    const dataBase =
-      Number.isInteger(ano) && Number.isInteger(mes) && mes >= 1 && mes <= 12
-        ? new Date(ano, mes - 1, 1)
-        : new Date();
-    const inicio = toLocalISODate(new Date(dataBase.getFullYear(), dataBase.getMonth(), 1));
-    const fim = toLocalISODate(new Date(dataBase.getFullYear(), dataBase.getMonth() + 2, 0));
-    agendasApi
-      .byRange(inicio, fim)
-      .then((raw) => {
-        if (cancelled) return;
-        const mapped = normalizeApiList(raw)
-          .map(mapAgendaDtoToDashboardRow)
-          .filter(Boolean);
-        setScheduleCancelExtraAppointments(mapped);
-      })
-      .catch(() => {
-        if (!cancelled) setScheduleCancelExtraAppointments([]);
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setScheduleCancelRetornosLoading(false);
-          setScheduleCancelRetornosLoadedKey(scheduleCancelTargetKey);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [scheduleCancelRow, scheduleCancelNeedsRetornosFetch, scheduleCancelTargetKey, fusoClinica]);
-
-  const scheduleCancelRetornosBuscando =
-    scheduleCancelRetornosLoading ||
-    (scheduleCancelNeedsRetornosFetch && scheduleCancelRetornosLoadedKey !== scheduleCancelTargetKey);
-
-  const scheduleCancelRetornosVinculados = React.useMemo(() => {
-    const row = scheduleCancelRow?.agenda;
-    if (!row?.planejamentoItemId || row?.isRetorno) return [];
-    const pItemId = String(row.planejamentoItemId);
-    const rowId = String(row.agendaId || row.id);
-    const monthAppts = agendaSchedule?.monthAppointments || [];
-    const all = monthAppts.length > 0 ? monthAppts : scheduleCancelExtraAppointments;
-    return all.filter((a) => {
-      const aPItemId = String(a.planejamentoItemId || '');
-      const aId = String(a.agendaId || a.id);
-      const st = String(a.status || a.statusCodigo || '').toLowerCase();
-      return aPItemId === pItemId && aId !== rowId && a.isRetorno && st !== 'cancelado';
-    });
-  }, [scheduleCancelRow, agendaSchedule?.monthAppointments, scheduleCancelExtraAppointments]);
+  const {
+    retornos: scheduleCancelRetornosVinculados,
+    buscando: scheduleCancelRetornosBuscando,
+    falhou: scheduleCancelRetornosFalhou,
+  } = useRetornosVinculados(scheduleCancelRow, fusoClinica);
 
   const handleSlotReagendar = React.useCallback(
     async (target) => {
@@ -7118,7 +7056,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
               retornosVinculados={scheduleCancelRetornosVinculados}
               onClose={() => setScheduleCancelRow(null)}
               onConfirm={handleScheduleConfirmCancelar}
-              isSubmitting={scheduleCancelSubmitting || scheduleCancelRetornosBuscando}
+              isSubmitting={scheduleCancelSubmitting}
+              buscandoRetornos={scheduleCancelRetornosBuscando}
+              falhaRetornos={scheduleCancelRetornosFalhou}
             />
           ) : null}
           {/* ReagendarAgendaModal removido — reagendar agora usa AgendaFormModal v8 em modo 'reagendar'. */}
