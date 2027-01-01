@@ -161,16 +161,16 @@ describe("rede 9T-29 - painel lateral", () => {
     saida.passado = foto({
       entradasHoje: entradas([ag("z", { status: "confirmado" })]),
     });
-    // status/grupo/vazia: prévia passou a usar compact={false} (palavra embaixo do ícone).
+    // status/grupo/vazia: prévia usa compact={false}; classes responsivas atualizadas em PulseSidebar (w-full / xl:sticky).
     expect(saida).toEqual({
-      status: "c2cac64246",
-      grupo: "52c9d40d62",
-      semAgenda: "ce4282856b",
+      status: "62629b501c",
+      grupo: "1562f3c9e6",
+      semAgenda: "ba54833d14",
       semAgendaRail: 0,
-      vazia: "c0798290c0",
+      vazia: "a3e55eacae",
       vaziaRail: 2,
-      outroPapel: "435756d830",
-      passado: "941c957b55",
+      outroPapel: "ce9f5c5d36",
+      passado: "4e7e89f712",
     });
   });
 
@@ -216,13 +216,13 @@ describe("rede 9T-29 - painel lateral", () => {
       carregando: foto({ totalSemPlano: 4 }, { loading: true }),
       semKpi: foto(undefined),
     }).toEqual({
-      semTotal: "80b7c690dc",
-      zero: "80b7c690dc",
-      um: "a7d121ad41",
-      muitos: "f80e98303a",
-      soTotal: "5787094e49",
-      carregando: "9bc1c1794b",
-      semKpi: "838c3b5e05",
+      semTotal: "b47745ea0e",
+      zero: "b47745ea0e",
+      um: "4e33ff0966",
+      muitos: "870e4cefd9",
+      soTotal: "24c2ae1093",
+      carregando: "18ee64293b",
+      semKpi: "819e5c36a9",
     });
   });
 
