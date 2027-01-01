@@ -1,5 +1,11 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { atendimentosApi, termoAssinaturaApi } from '../../services/api';
+import {
+  esperarPutDoMapa,
+  gravarMapaAntesDeEsvaziarItem,
+  itemTerminouDeSair,
+  itemVaiSair,
+} from './mapaDoItemEmEnvio.js';
 import { AvisosContext } from '../../contexts/avisosContext.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import { idDaAba as idDaAbaDoCanal } from '../../services/avisos/canalAvisos.js';
@@ -59,6 +65,11 @@ function encontrarIndiceLinhaItemNovo(sessao, dados) {
 }
 
 const DEBOUNCE_TEXTO_MS = 700;
+
+/** PATCH que deixa o item sem procedimento nenhum (a pessoa removeu o único; o horário da agenda segura o item). */
+const esvaziaProcedimento = (campos) => Boolean(campos)
+  && Object.hasOwn(campos, 'catalogoProcedimentoSaudeId')
+  && !campos.catalogoProcedimentoSaudeId && !campos.planejamentoItemId && !campos.nomeLivre;
 /**
  * F6a: esperas (ms) entre as novas tentativas da releitura da consulta quando a rede cai ou o servidor responde 5xx.
  * A partir da 6ª tentativa a espera fica na última (30 s). 403/404 não tentam de novo.
@@ -1040,6 +1051,10 @@ export function useAtendimentoServidor({
           case 'modulo':
             return atendimentosApi.trocarModulo(id, dados.modulo);
           case 'item':
+            if (esvaziaProcedimento(dados.campos)) {
+              return gravarMapaAntesDeEsvaziarItem(dados.itemId)
+                .then(() => atendimentosApi.alterarItem(id, dados.itemId, dados.campos));
+            }
             return atendimentosApi.alterarItem(id, dados.itemId, dados.campos);
           case 'avaliacao':
             // F4: só o campo que a pessoa deixou (`{ queixa }`, `{ expectativas }` ou `{ observacoesAvaliacao }`).
@@ -1062,7 +1077,10 @@ export function useAtendimentoServidor({
               : atendimentosApi.novoItem(id, dados.corpo);
           }
           case 'itemRemover':
-            return atendimentosApi.removerItem(id, dados.itemId);
+            itemVaiSair(dados.itemId);
+            return esperarPutDoMapa(dados.itemId)
+              .then(() => atendimentosApi.removerItem(id, dados.itemId))
+              .finally(() => itemTerminouDeSair(dados.itemId));
           default:
             // Tipo que não existe mais (ex.: envio de orientação guardado no sessionStorage por uma versão
             // anterior): sai da fila sem chamar o servidor.
@@ -1341,6 +1359,8 @@ export function useAtendimentoServidor({
     }
     for (const itemId of itens.remover || []) {
       fila.descartar(`item:${itemId}:`);
+      // Antes do próximo microtask: o mapa que a troca de item acabou de pôr na fila ainda não saiu.
+      itemVaiSair(itemId);
       baseItensRef.current.delete(itemId);
       baseItensRef.current.delete(String(itemId));
       fila.enfileirar({
