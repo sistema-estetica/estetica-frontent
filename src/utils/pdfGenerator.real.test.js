@@ -221,7 +221,7 @@ describe('pdfGenerator com jsPDF@4.2.1 REAL (V-08 / V-09)', () => {
     expect(textosEmitidos).toContain('MG-12.345.678');
     expect(textosEmitidos).toContain('123.456.789-01');
     expect(textosEmitidos).toContain('ANAMNESE ESTÉTICA');
-    expect(textosEmitidos).toContain('DOCUMENTOS ASSINADOS');
+    expect(textosEmitidos).toContain('DOCUMENTOS');
     expect(textosEmitidos).toContain('REGISTROS FOTOGRÁFICOS');
     expect(textosEmitidos).toContain('ATENDIMENTOS');
     expect(textosEmitidos).toContain('Antes (2) · Pós-Imediato');

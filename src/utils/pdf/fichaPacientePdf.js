@@ -152,7 +152,7 @@ function subtituloDaClinica(clinica = {}) {
 function corSituacaoDocumento(situacao) {
   const s = normalizarComparacao(situacao);
   if (s.includes("recusad")) return { peso: "bold", cor: PALETA_PDF.danger };
-  if (s.includes("pendent")) return { peso: "bold", cor: PALETA_PDF.alertAccent };
+  if (s.includes("pendent") || s.includes("aguardando")) return { peso: "bold", cor: PALETA_PDF.alertAccent };
   if (s.includes("assinad") || s.includes("concluid")) {
     return { peso: "bold", cor: PALETA_PDF.brandText };
   }
@@ -705,7 +705,7 @@ export function desenharFicha(doc, pedido) {
   if (pedido.canSeeDocumentos || documentos.length > 0) {
     desenharCabecalhoSecao(
       "03",
-      "DOCUMENTOS ASSINADOS",
+      "DOCUMENTOS",
       documentos.length
         ? `${documentos.length} ${documentos.length === 1 ? "documento" : "documentos"}`
         : "",
@@ -718,7 +718,7 @@ export function desenharFicha(doc, pedido) {
         { titulo: "SITUAÇÃO", x: MARGEM_X + 136, largura: 42 },
       ],
       linhas: documentos,
-      textoVazio: "Nenhum documento assinado registrado",
+      textoVazio: "Nenhum documento registrado",
       renderCelula: (d) => {
         const sit = d.situacao || d.tipo;
         return [
