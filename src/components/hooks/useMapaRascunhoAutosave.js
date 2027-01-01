@@ -8,6 +8,7 @@ import { formatGaleriaLegendaForUpload, GALERIA_CATEGORIA, normalizePacienteGale
 import { getVistaLabel } from '../../constants/vistasMapaAplicacao.js';
 import { isRealUuid } from '../../utils/planejamentoDraftUtils.js';
 import { comTentativas } from './useEnvioFotosConsulta.js';
+import { acompanharTarefaDoMapa, registrarDescarregadorDoMapa } from './mapaDoItemEmEnvio.js';
 import { convertToWebP } from '../../utils/imageUtils.js';
 import { CONSULTA_PHOTO_MAX_SIDE_PX, CONSULTA_PHOTO_WEBP_QUALITY } from '../../constants/fotosConsulta.js';
 
@@ -116,13 +117,14 @@ export function useMapaRascunhoAutosave({
       legenda: legendaDaFotoDaVista(vista),
       atendimentoId: tarefa.consultaId,
       atendimentoItemId: tarefa.itemId,
-    }), esperas);
+    }), esperas, () => tarefa.cancelada);
     if (!dto?.id) return null;
     fotoIdPorBlobRef.current.set(foto.blob, String(dto.id));
     return String(dto.id);
   }, []);
 
   const salvar = useCallback(async (tarefa) => {
+    if (tarefa.cancelada) return;
     const { esperasMs: esperas, avisarErro: avisar, mapaState: ms } = opcoesRef.current;
     try {
       const fotos = {};
@@ -139,8 +141,14 @@ export function useMapaRascunhoAutosave({
       const temSujas = Array.isArray(tarefa.sujas) && tarefa.sujas.length > 0;
       if (!marcacoes.length && !Object.keys(fotos).length && !salvoNoServidorRef.current.has(chave) && !temSujas) return;
       await comTentativas(
-        () => atendimentosApi.salvarMapa(tarefa.consultaId, tarefa.itemId, { fotoGaleriaIdPorVista: fotos, marcacoes }),
+        () => {
+          tarefa.envio = atendimentosApi.salvarMapa(
+            tarefa.consultaId, tarefa.itemId, { fotoGaleriaIdPorVista: fotos, marcacoes },
+          );
+          return tarefa.envio;
+        },
         esperas,
+        () => tarefa.cancelada,
       );
       salvoNoServidorRef.current.add(chave);
       const agora = atualRef.current;
@@ -151,7 +159,8 @@ export function useMapaRascunhoAutosave({
         if (igual) ms.clearDirty(vista);
       }
     } catch (err) {
-      if (err?.status === 404) return;
+      // Item que a pessoa removeu: o mapa dele não interessa mais e as vistas seguem sujas para o item que ficou.
+      if (tarefa.cancelada || err?.status === 404) return;
       console.warn('[consulta] Rascunho do mapa não salvo:', err?.message || err);
       avisar?.(mensagemDoErro(err));
     }
@@ -162,6 +171,7 @@ export function useMapaRascunhoAutosave({
     const anterior = fila.get(tarefa.itemId) ?? Promise.resolve();
     const proxima = anterior.then(() => salvar(tarefa));
     fila.set(tarefa.itemId, proxima);
+    acompanharTarefaDoMapa(tarefa.itemId, tarefa, proxima);
     proxima.finally(() => {
       if (fila.get(tarefa.itemId) === proxima) fila.delete(tarefa.itemId);
     });
@@ -174,6 +184,10 @@ export function useMapaRascunhoAutosave({
     pendenteRef.current = null;
     if (tarefa) enfileirar(tarefa);
   }, [enfileirar]);
+
+  useEffect(() => registrarDescarregadorDoMapa((id) => {
+    if (String(pendenteRef.current?.itemId) === id) descarregar();
+  }), [descarregar]);
 
   // Troca de item (aba do lote) ou saída da consulta: o que estava esperando o debounce sai na hora, para o item dele.
   useEffect(() => descarregar, [consultaId, itemId, descarregar]);
