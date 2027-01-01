@@ -87,6 +87,17 @@ const CASOS = [
   ],
   [
     "pacientesApi.search",
+    ["ana silva", { page: 1, size: 20, sort: "idade_desc", ehNovo: true }],
+    null,
+    "/api/v1/pacientes/search?q=ana%20silva&page=1&size=20&sort=idade_desc&ehNovo=true",
+    true,
+    true,
+    "application/json",
+    {},
+    null,
+  ],
+  [
+    "pacientesApi.search",
     ["ana silva"],
     null,
     "/api/v1/pacientes/search?q=ana%20silva",

@@ -49,12 +49,6 @@ export const PatientFilterPanel = forwardRef(function PatientFilterPanel(
 
   return (
     <div className={className}>
-      {ctx.isSearching ? (
-        <p className="mb-4 text-[12px] text-[#94a3b8]">
-          Filtros de indicador ficam indisponíveis durante a busca por texto.
-        </p>
-      ) : null}
-
       <div className="flex flex-col gap-5">
         {PATIENT_FILTER_SECTIONS.map((section) => {
           const filters = getFiltersForSection(section.id);

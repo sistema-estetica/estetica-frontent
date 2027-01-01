@@ -494,7 +494,7 @@ export function PatientProfileView({
   avisoPlanosSomenteLeitura,
 }) {
   const toast = useToast();
-  const { canEditPacientes, canInativarPacientes, canStartAnamnese, canSeeRespostasAnamnese, canSeeProntuario, canCreateNotaPaciente, canSeeGaleria, canSeeDocumentos, canSeeOrcamentos } = usePapel();
+  const { canEditPacientes, canInativarPacientes, canCreateAgenda, isNivel1, canStartAnamnese, canSeeRespostasAnamnese, canSeeProntuario, canCreateNotaPaciente, canSeeGaleria, canSeeDocumentos, canSeeOrcamentos } = usePapel();
   const [abaLocal, setAbaLocal] = useState('planos');
   const abaPedida = embutido ? (abaEmbutida ?? abaLocal) : patientDetailTabRota;
   const abaPadraoEmbutida = canSeeOrcamentos ? 'planos'
@@ -1914,6 +1914,7 @@ export function PatientProfileView({
               onProfilePhotoClick={handleProfilePhotoFile}
               onStartAttendance={embutido ? undefined : onStartAttendance}
               onAgendar={handleAgendarPacienteClick}
+              podeAgendar={canCreateAgenda && !isNivel1}
               onEdit={openEditProfile}
               onCadastro={openEditProfile}
               onInativar={() => {

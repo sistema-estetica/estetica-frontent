@@ -50,7 +50,7 @@ describe('patientProfileFicha — F3 (P1-01)', () => {
     expect(resultado.gestacaoLactacao).toEqual([{ codigo: 'ant_gestacao', nome: 'Gestante' }]);
   });
 
-  it('lerAnamneseEstetica ignora pedido em branco do paciente ao escolher a ficha mais recente', async () => {
+  it('lerAnamneseEstetica usa só a anamnese assinada, mesmo com rascunho ou finalizada sem assinatura mais recente', async () => {
     const listar = vi.fn().mockResolvedValue([
       {
         id: 'pendente-branco',
@@ -60,7 +60,22 @@ describe('patientProfileFicha — F3 (P1-01)', () => {
         dataHora: '2026-12-20T12:00:00Z',
       },
       {
+        id: 'respondida-sem-assinatura',
+        status: 'aguardando_assinatura',
+        quantidadeRespostas: 5,
+        dataHora: '2026-12-18T10:00:00Z',
+        assinaturaPaciente: null,
+      },
+      {
+        id: 'finalizada-sem-assinatura',
+        status: 'finalizada',
+        quantidadeRespostas: 5,
+        dataHora: '2026-12-15T10:00:00Z',
+        assinaturaPaciente: '  ',
+      },
+      {
         id: 'assinada-valida',
+        assinaturaPaciente: 'data:image/png;base64,QQ==',
         status: 'finalizada',
         preenchidoPorPaciente: true,
         quantidadeRespostas: 5,
@@ -87,5 +102,16 @@ describe('patientProfileFicha — F3 (P1-01)', () => {
       queixaPrincipal: 'Manchas faciais',
       dataAtualizacaoDisplay: '10/12/2026',
     });
+  });
+
+  it('lerAnamneseEstetica não devolve nada, nem busca detalhe, quando nenhuma anamnese foi assinada', async () => {
+    const detalhar = vi.fn();
+    const out = await lerAnamneseEstetica({
+      listar: async () => [{ id: 'rascunho', status: 'aguardando_assinatura', quantidadeRespostas: 5, dataHora: '2026-12-18T10:00:00Z' }],
+      detalhar,
+      formatarData: () => '',
+    });
+    expect(out).toEqual({});
+    expect(detalhar).not.toHaveBeenCalled();
   });
 });

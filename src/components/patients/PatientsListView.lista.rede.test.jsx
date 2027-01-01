@@ -350,7 +350,6 @@ describe("PatientsListView", () => {
     render(<PatientsListView {...p} />);
     const ctx = h.props.Chips.ctx;
     expect(ctx).toEqual({
-      isSearching: true,
       patientListSortBy: "nome-asc",
       statusPlanoFilter: "",
       setStatusPlanoFilter: p.setStatusPlanoFilter,
@@ -371,11 +370,10 @@ describe("PatientsListView", () => {
     expect(h.props.Sheet.onFilterChange).toBe(h.props.Chips.onFilterChange);
   });
 
-  it("sem busca isSearching é falso; sem setPatientQuickFilter o contexto ganha uma função vazia", () => {
+  it("sem setPatientQuickFilter o contexto ganha uma função vazia", () => {
     render(
       <PatientsListView {...props({ setPatientQuickFilter: undefined })} />,
     );
-    expect(h.props.Chips.ctx.isSearching).toBe(false);
     expect(typeof h.props.Chips.ctx.setQuickFilter).toBe("function");
     expect(h.props.Chips.ctx.setQuickFilter("x")).toBeUndefined();
   });

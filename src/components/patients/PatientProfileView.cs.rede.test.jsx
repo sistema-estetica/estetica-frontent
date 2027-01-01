@@ -1312,10 +1312,11 @@ const ORG_OK = [
   },
 ];
 
+const TRACO = "data:image/png;base64,QQ==";
 const ANAMNESES = [
-  { id: "an1", dataHora: "2026-10-02T12:00:00Z" },
-  { id: "an2", dataHora: "2026-10-05T15:30:00Z" },
-  { id: "an3" },
+  { id: "an1", dataHora: "2026-10-02T12:00:00Z", assinaturaPaciente: TRACO },
+  { id: "an2", dataHora: "2026-10-05T15:30:00Z", assinaturaPaciente: TRACO },
+  { id: "an3", assinaturaPaciente: TRACO },
 ];
 
 function ricos() {
@@ -1572,7 +1573,9 @@ describe("PDF da ficha: montagem do pedido", () => {
       }),
     "anamnese vazia": () => api.anamneseApi.listPaciente.mockResolvedValue([]),
     "anamnese sem data": () =>
-      api.anamneseApi.listPaciente.mockResolvedValue([{ id: "an3" }]),
+      api.anamneseApi.listPaciente.mockResolvedValue([
+        { id: "an3", assinaturaPaciente: TRACO },
+      ]),
     "anamnese detalhe sem data": () =>
       api.anamneseApi.getPaciente.mockResolvedValue({ id: "an2" }),
     "anamnese detalhe nulo": () =>
@@ -2582,7 +2585,11 @@ describe("PDF da ficha: estética vinda da anamnese", () => {
   it.each(Object.keys(CASOS_RESPOSTAS))("%s", async (nome) => {
     const arg = await gerarPdf({ cpf: "1" }, () => {
       api.anamneseApi.listPaciente.mockResolvedValue([
-        { id: "an1", dataHora: "2026-10-02T12:00:00Z" },
+        {
+          id: "an1",
+          dataHora: "2026-10-02T12:00:00Z",
+          assinaturaPaciente: TRACO,
+        },
       ]);
       api.anamneseApi.getPaciente.mockResolvedValue({
         id: "an1",
@@ -2596,9 +2603,18 @@ describe("PDF da ficha: estética vinda da anamnese", () => {
   it("a anamnese mais recente e a escolhida", async () => {
     const arg = await gerarPdf({ cpf: "1" }, () => {
       api.anamneseApi.listPaciente.mockResolvedValue([
-        { id: "velha", dataHora: "2026-01-02T12:00:00Z" },
-        { id: "nova", dataHora: "2026-10-02T12:00:00Z" },
-        { id: "sem" },
+        {
+          id: "velha",
+          dataHora: "2026-01-02T12:00:00Z",
+          assinaturaPaciente: TRACO,
+        },
+        {
+          id: "nova",
+          dataHora: "2026-10-02T12:00:00Z",
+          assinaturaPaciente: TRACO,
+        },
+        { id: "sem", assinaturaPaciente: TRACO },
+        { id: "rascunho", dataHora: "2026-12-02T12:00:00Z" },
       ]);
     });
     confere("resp|escolha", {
