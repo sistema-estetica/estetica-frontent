@@ -60,6 +60,7 @@ import {
   mesclarResolucoesTermos,
   procedimentosSemTermoExigido,
 } from "../../utils/termoResolucao";
+import { procedimentosAnotaveisNaFoto } from "../../utils/procedimentosAnotaveisNaFoto.js";
 import {
   alternarTermoNaFila,
   idsAssinadosNestaJornada,
@@ -3370,6 +3371,12 @@ export function Step4Procedimento({
   }, [laneMenuOpen]);
 
   const photos = procedureCapturedPhotos || [];
+  const rotuloAnotarFoto =
+    !execucaoBloqueadaPorTermos &&
+    !termosValidando &&
+    procedimentosAnotaveisNaFoto({ procedimentosSessao, catalogoId, nomeProcedimento, resolucao }).length > 0
+      ? "Anotar"
+      : "Ver foto";
 
   const groupedPhotos = React.useMemo(() => {
     const groups = { antes: [], pos_imediato: [], mapa: [], produto_etiqueta: [] };
@@ -3403,35 +3410,6 @@ export function Step4Procedimento({
       setLaneMenuOpen(true);
     }
   };
-
-  const handleAdicionarProcedimentoDoMapa = React.useCallback(
-    (proc) => {
-      if (!proc) return;
-      const catId = String(
-        proc.catalogoProcedimentoSaudeId || proc.catalogoId || proc.id || "",
-      ).trim();
-      const nome = String(proc.nome || proc.nomeProcedimento || "").trim();
-      if (!catId && !nome) return;
-      const jaExiste = (procedimentosSessao || []).some(
-        (p) =>
-          !ehLinhaConsultaSemCatalogo(p) &&
-          String(
-            p.catalogoProcedimentoSaudeId ||
-              p.catalogoId ||
-              p.nomeProcedimentoCatalogoId ||
-              p.id ||
-              "",
-          ).trim() === catId,
-      );
-      if (jaExiste) return;
-      handleToggleProcedimento({
-        id: catId,
-        nome: nome,
-        unidadeMedida: proc.unidadeMedida,
-      });
-    },
-    [procedimentosSessao, handleToggleProcedimento],
-  );
 
   return (
     <div className="min-w-0">
@@ -3883,11 +3861,8 @@ export function Step4Procedimento({
         onLegenda={onProcedureLegendaFoto}
         onUpload={handleLaneUploadClick}
         onRemove={onProcedureRemovePhoto}
-        onAnnotate={
-          execucaoBloqueadaPorTermos || termosValidando || acaoProcedimentoBusy
-            ? undefined
-            : onProcedureAnnotatePhoto
-        }
+        onAnnotate={acaoProcedimentoBusy ? undefined : onProcedureAnnotatePhoto}
+        rotuloAnotar={rotuloAnotarFoto}
         urlArquivoReserva={urlArquivoReserva}
         showUpload={!execucaoBloqueadaPorTermos && !termosValidando}
         emptyHint={`Nenhuma foto '${GALERIA_CATEGORIA_LABELS.antes}' adicionada.`}
@@ -3899,13 +3874,8 @@ export function Step4Procedimento({
           category={GALERIA_CATEGORIA.MAPA}
           items={groupedPhotos.mapa}
           onRemove={onProcedureRemovePhoto}
-          onAnnotate={
-            execucaoBloqueadaPorTermos ||
-            termosValidando ||
-            acaoProcedimentoBusy
-              ? undefined
-              : onProcedureAnnotatePhoto
-          }
+          onAnnotate={acaoProcedimentoBusy ? undefined : onProcedureAnnotatePhoto}
+          rotuloAnotar={rotuloAnotarFoto}
           urlArquivoReserva={urlArquivoReserva}
           showUpload={false}
           emptyHint="Sem fotos mapa (Legado)"
@@ -3923,7 +3893,6 @@ export function Step4Procedimento({
             nomeProcedimento={nomeProcedimento}
             procedimentosSessao={procedimentosSessaoMapa}
             onMudarCorProcedimento={handleMudarCorProcedimento}
-            onAdicionarProcedimento={handleAdicionarProcedimentoDoMapa}
             onRemoverProcedimento={handleRemoverProcedimento}
             planejamentoItemId={planejamentoItemId}
             planejamentoId={planejamentoId}
@@ -3964,11 +3933,8 @@ export function Step4Procedimento({
           onLegenda={onProcedureLegendaFoto}
           onUpload={handleLaneUploadClick}
           onRemove={onProcedureRemovePhoto}
-          onAnnotate={
-            execucaoBloqueadaPorTermos || termosValidando || acaoProcedimentoBusy
-              ? undefined
-              : onProcedureAnnotatePhoto
-          }
+          onAnnotate={acaoProcedimentoBusy ? undefined : onProcedureAnnotatePhoto}
+          rotuloAnotar={rotuloAnotarFoto}
           urlArquivoReserva={urlArquivoReserva}
           showUpload={!execucaoBloqueadaPorTermos && !termosValidando}
           emptyHint={`Nenhuma foto '${GALERIA_CATEGORIA_LABELS.pos_imediato}' adicionada.`}
@@ -3981,11 +3947,8 @@ export function Step4Procedimento({
           onLegenda={onProcedureLegendaFoto}
           onUpload={handleLaneUploadClick}
           onRemove={onProcedureRemovePhoto}
-          onAnnotate={
-            execucaoBloqueadaPorTermos || termosValidando || acaoProcedimentoBusy
-              ? undefined
-              : onProcedureAnnotatePhoto
-          }
+          onAnnotate={acaoProcedimentoBusy ? undefined : onProcedureAnnotatePhoto}
+          rotuloAnotar={rotuloAnotarFoto}
           urlArquivoReserva={urlArquivoReserva}
           showUpload={!execucaoBloqueadaPorTermos && !termosValidando}
           emptyHint={`Nenhuma foto '${GALERIA_CATEGORIA_LABELS.produto_etiqueta}' adicionada.`}

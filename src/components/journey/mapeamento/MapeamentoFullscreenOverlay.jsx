@@ -221,6 +221,8 @@ export function MapeamentoFullscreenOverlay({
   // Modo controlado (quando os handlers de pontos vêm de fora, ex: MapeamentoFacialPanel / ConsultaRetornoFlow)
   const isControlledMode = typeof propOnAddPonto === 'function';
   const isEvaluationMultiFoto = !isControlledMode && scope === 'evaluation';
+  // Foto Antes/Depois/Produto: só recebe ponto dos procedimentos da consulta que vêm em `procedimentosIniciais`.
+  const isFotoProcedimento = !isControlledMode && scope === 'procedure';
 
   const sessionEpochRef = useRef(0);
   const saveQueueRef = useRef(Promise.resolve());
@@ -260,6 +262,14 @@ export function MapeamentoFullscreenOverlay({
   const prevPacienteIdRef = useRef(pacienteId);
   const removedProcIdsRef = useRef(new Set());
   const [catalogoMap, setCatalogoMap] = useState(() => new Map());
+
+  const procedimentosDaConsulta = useMemo(
+    () =>
+      isFotoProcedimento
+        ? deduplicarProcedimentosPorCatalogo(normalizarListaProcedimentos(procedimentosIniciais, catalogoMap))
+        : LISTA_VAZIA,
+    [isFotoProcedimento, procedimentosIniciais, catalogoMap],
+  );
 
   useEffect(() => {
     removedProcIdsRef.current.clear();
@@ -382,7 +392,7 @@ export function MapeamentoFullscreenOverlay({
         }
         return fonteExterna;
       }
-      if (!Array.isArray(prev) || prev.length === 0) return prev;
+      if (!Array.isArray(prev) || (prev.length === 0 && !isFotoProcedimento)) return prev;
       const getKey = (p) => String(p?.catalogoProcedimentoSaudeId || p?.catalogoId || p?.id || '').trim();
       const mapPrev = new Map(prev.map((p) => [getKey(p), p]));
       let mudou = false;
@@ -406,15 +416,36 @@ export function MapeamentoFullscreenOverlay({
       }
       return mudou ? deduplicarProcedimentosPorCatalogo(merged) : prev;
     });
-  }, [procedimentosUsados, procedimentosIniciais, catalogoMap, isControlledMode, scope]);
+  }, [procedimentosUsados, procedimentosIniciais, catalogoMap, isControlledMode, isFotoProcedimento, scope]);
 
   const listaProcedimentos = useMemo(() => {
+    if (isFotoProcedimento) {
+      const chave = (p) => String(p?.catalogoProcedimentoSaudeId || '').trim();
+      const locais = new Map(procedimentosLocais.map((p) => [chave(p), p]));
+      const daConsulta = procedimentosDaConsulta.map((p) => {
+        const local = locais.get(chave(p));
+        return {
+          ...p,
+          corHex: local?.corHex || p.corHex,
+          planejamentoItemId: p.planejamentoItemId || local?.planejamentoItemId || null,
+          foraDaConsulta: false,
+        };
+      });
+      // Procedimento que saiu da consulta mas ainda tem ponto nesta foto: continua visível para ser apagado. Sem ele, o
+      // salvar mandaria os pontos dele como se fossem de outro procedimento.
+      const idsDaConsulta = new Set(daConsulta.map(chave));
+      const idsComPonto = new Set(internalPontos.map(chave));
+      const foraDaConsulta = procedimentosLocais
+        .filter((p) => chave(p) && !idsDaConsulta.has(chave(p)) && idsComPonto.has(chave(p)))
+        .map((p) => ({ ...p, foraDaConsulta: true }));
+      return [...daConsulta, ...foraDaConsulta];
+    }
     if (procedimentosLocais.length > 0) return procedimentosLocais;
     if (procedimentoArmado?.id && !removedProcIdsRef.current.has(String(procedimentoArmado.id).trim())) {
       return [procedimentoArmado];
     }
     return [];
-  }, [procedimentosLocais, procedimentoArmado]);
+  }, [isFotoProcedimento, procedimentosDaConsulta, internalPontos, procedimentosLocais, procedimentoArmado]);
 
   const [activeProcedimentoId, setActiveProcedimentoId] = useState(
     () => procedimentoArmado?.id || listaProcedimentos[0]?.id || null
@@ -437,6 +468,16 @@ export function MapeamentoFullscreenOverlay({
     }
     return (procedimentoArmado?.id ? procedimentoArmado : null) || listaProcedimentos[0] || null;
   }, [listaProcedimentos, activeProcedimentoId, procedimentoArmado]);
+
+  // Sem procedimento liberado, a foto do procedimento abre só para ver (zoom), com o motivo na tela.
+  const termoPendente = Boolean(execucaoBloqueadaPorTermos);
+  const somenteVer =
+    isFotoProcedimento && (termoPendente || Boolean(termosValidando) || procedimentosDaConsulta.length === 0);
+  const avisoSomenteVer = termoPendente
+    ? 'Assine o termo obrigatório para anotar na foto.'
+    : termosValidando
+      ? 'Conferindo os termos do procedimento…'
+      : 'Selecione um procedimento para anotar na foto.';
 
   // Carregamento resiliente dos procedimentos do Plano Ativo do paciente com Catálogo em paralelo
   const [procedimentosDoPlano, setProcedimentosDoPlano] = useState([]);
@@ -636,14 +677,15 @@ export function MapeamentoFullscreenOverlay({
   };
 
   const handleMudarCorProcedimento = (procId, novaCor) => {
-    const alvo = procedimentosLocais.find((p) => matchProcId(p, procId));
+    const lista = isFotoProcedimento ? listaProcedimentos : procedimentosLocais;
+    const alvo = lista.find((p) => matchProcId(p, procId));
     const corAntigaAlvo = alvo?.corHex;
-    const outroAfetado = procedimentosLocais.find(
+    const outroAfetado = lista.find(
       (p) => !matchProcId(p, procId) && (p.corHex || corParaProcedimento(p.id)).toLowerCase() === novaCor?.toLowerCase()
     );
 
     setProcedimentosLocais((prev) =>
-      prev.map((p) => {
+      (isFotoProcedimento ? lista : prev).map((p) => {
         if (matchProcId(p, procId)) return { ...p, corHex: novaCor };
         if (outroAfetado && matchProcId(p, outroAfetado.id)) return { ...p, corHex: corAntigaAlvo };
         return p;
@@ -1404,7 +1446,7 @@ export function MapeamentoFullscreenOverlay({
     enabled: open,
     blocked: Boolean(confirmRemoverProc || modalDestinoOpen),
     onSetModo: setModo,
-    onDesfazer: handleDesfazerUltimo,
+    onDesfazer: somenteVer ? undefined : handleDesfazerUltimo,
     onResetZoom: handleResetView,
     onToggleDoses: () => setMostrarValores((v) => !v),
     onEscape: handleEscape,
@@ -1414,6 +1456,7 @@ export function MapeamentoFullscreenOverlay({
 
   return createPortal(
     <div className="fixed inset-0 z-[140] flex min-w-0 flex-row overflow-hidden bg-slate-300 text-slate-800 select-none">
+      {somenteVer ? null : (
       <MapeamentoFullscreenToolbar
         vistaAtual={vistaAtual}
         toolbarWidthPx={toolbarWidthPx}
@@ -1426,6 +1469,7 @@ export function MapeamentoFullscreenOverlay({
         onAdicionarProcedimento={handleAdicionarProcedimento}
         onArmar={onArmar}
         onRemoverProcedimento={handleRemoverProcedimento}
+        podeRemoverProcedimento={isFotoProcedimento ? (p) => p.foraDaConsulta === true : undefined}
         onMudarCorProcedimento={handleMudarCorProcedimento}
         corLivre={corLivre}
         onMudarCorLivre={setCorLivre}
@@ -1473,10 +1517,11 @@ export function MapeamentoFullscreenOverlay({
         resolucao={resolucao}
         onIrParaTermosGate={onIrParaTermosGate}
       />
+      )}
 
       {/* ── ÁREA DA FOTO E ILHA FLUTUANTE DE FERRAMENTAS (Mesa de Luz Clínica) ── */}
       <main ref={mainContainerRef} className="relative flex min-h-0 min-w-0 flex-1 flex-col p-0 overflow-hidden bg-slate-300">
-        {!isMdUp && !sidebarOpen ? (
+        {!isMdUp && !sidebarOpen && !somenteVer ? (
           <button
             type="button"
             aria-label="Abrir menu de ferramentas"
@@ -1489,7 +1534,7 @@ export function MapeamentoFullscreenOverlay({
         ) : null}
 
         {/* Barra Superior Discreta Flutuante */}
-        <div className="absolute top-3.5 left-14 md:left-4 right-4 z-40 pointer-events-none flex items-center justify-between gap-2">
+        <div className={`absolute top-3.5 ${somenteVer ? 'left-4' : 'left-14 md:left-4'} right-4 z-40 pointer-events-none flex items-center justify-between gap-2`}>
           <div className="pointer-events-auto flex items-center gap-2 rounded-xl bg-white/95 px-3 py-1.5 backdrop-blur-xl border border-slate-200/90 shadow-md text-slate-800 max-w-[70%] overflow-x-auto">
             {isEvaluationMultiFoto ? (
               <select
@@ -1540,7 +1585,7 @@ export function MapeamentoFullscreenOverlay({
                 Foto {activeIndex + 1} de {photos.length}
               </span>
             )}
-            {activeProc?.nome && (
+            {activeProc?.nome && !somenteVer && (
               <span
                 className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-bold border shadow-2xs"
                 style={{
@@ -1556,7 +1601,7 @@ export function MapeamentoFullscreenOverlay({
           </div>
 
           <div className="pointer-events-auto flex items-center gap-2">
-            {!isControlledMode && (
+            {!isControlledMode && !somenteVer && (
               <button
                 type="button"
                 onClick={handleIniciarSalvar}
@@ -1587,7 +1632,30 @@ export function MapeamentoFullscreenOverlay({
           </div>
         </div>
 
+        {somenteVer ? (
+          <div
+            role="status"
+            data-testid="foto-somente-ver-aviso"
+            className="absolute left-1/2 top-16 z-40 flex w-max max-w-[92%] -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-[13px] font-semibold text-amber-950 shadow-md"
+          >
+            <span>{avisoSomenteVer}</span>
+            {termoPendente && typeof onIrParaTermosGate === 'function' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose?.();
+                  onIrParaTermosGate();
+                }}
+                className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer"
+              >
+                Assinar termo
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
         {/* BOLINHA FLUTUANTE ASSISTIVETOUCH (Idêntica ao Procedimento) */}
+        {somenteVer ? null : (
         <AssistiveTouchToolbar
           modo={modo}
           setModo={setModo}
@@ -1608,10 +1676,12 @@ export function MapeamentoFullscreenOverlay({
           }}
           containerRef={mainContainerRef}
         />
+        )}
 
         {/* DEFESA 3: Canvas Nativo Consolidado com normalização de URL */}
         <FotoVistaCanvasCore
           transformWrapperRef={transformWrapperRef}
+          readOnly={somenteVer}
           vistaAtual={vistaAtual}
           pacienteId={pacienteId || activePhoto?.pacienteId || null}
           foto={{
@@ -1637,16 +1707,21 @@ export function MapeamentoFullscreenOverlay({
           onUnidadeMedidaChange={onUnidadeMedidaChange}
           presets={presets}
           passo={passo}
-          externalModo={modo}
+          externalModo={somenteVer ? 'mover' : modo}
           onModoChange={setModo}
           configMarcacao={configMarcacao}
           mostrarValores={mostrarDosesNaFoto}
-          desenhoBloqueado={Boolean(scope === 'procedure' && (execucaoBloqueadaPorTermos || termosValidando))}
+          desenhoBloqueado={Boolean(
+            activeProc?.foraDaConsulta ||
+              (scope === 'procedure' && (execucaoBloqueadaPorTermos || termosValidando)),
+          )}
           onDesenhoBloqueadoClick={() =>
             toast.warning(
-              termosValidando
-                ? 'Aguarde a validação dos termos de consentimento.'
-                : 'Assine os termos pendentes antes de desenhar no mapa.'
+              activeProc?.foraDaConsulta
+                ? `${activeProc.nome} não está mais na consulta. Escolha outro procedimento para marcar.`
+                : termosValidando
+                  ? 'Aguarde a validação dos termos de consentimento.'
+                  : 'Assine os termos pendentes antes de desenhar no mapa.'
             )
           }
         />

@@ -159,6 +159,7 @@ import {
   extrairPlanejamentoIdDoLote,
   loteConcluiuPlano,
 } from './planos/planoConcluidoClinica.js';
+import { procedimentosAnotaveisNaFoto } from '../utils/procedimentosAnotaveisNaFoto.js';
 import { MapeamentoFullscreenOverlay } from './journey/mapeamento/MapeamentoFullscreenOverlay.jsx';
 import { OrientacoesPosDrawer } from './consulta/OrientacoesPosDrawer.jsx';
 import {
@@ -2412,6 +2413,22 @@ function AppRefactoredInner({ onCanalAvisos }) {
     if (daSessao.length > 0) return daSessao;
     return fotosAvaliacaoPlano;
   }, [cameraState.evaluationCapturedPhotos, fotosAvaliacaoPlano]);
+
+  const procedimentosDaFoto = React.useMemo(
+    () =>
+      procedimentosAnotaveisNaFoto({
+        procedimentosSessao: journeyState.procedimentosSessao,
+        catalogoId: journeyState.nomeProcedimentoCatalogoId,
+        nomeProcedimento: journeyState.nomeProcedimento,
+        resolucao: termosExecucaoBloqueio.resolucao,
+      }),
+    [
+      journeyState.procedimentosSessao,
+      journeyState.nomeProcedimentoCatalogoId,
+      journeyState.nomeProcedimento,
+      termosExecucaoBloqueio.resolucao,
+    ],
+  );
 
   const openProcedurePhotoAnnotation = React.useCallback(
     async (idx) => {
@@ -5989,9 +6006,13 @@ function AppRefactoredInner({ onCanalAvisos }) {
                   atendimentoId={consultaAtualServidor?.id || consultaServidor?.atual?.id || atendimentoIdConsultaRef.current || null}
                   procedimentosIniciais={
                     photoAnnotationScope === 'procedure'
-                      ? journeyState.procedimentosSessao || []
+                      ? procedimentosDaFoto
                       : procedimentosIniciaisAvaliacao
                   }
+                  hideProcedimentoPicker={photoAnnotationScope === 'procedure'}
+                  execucaoBloqueadaPorTermos={execucaoBloqueadaPorTermos}
+                  termosValidando={termosValidando}
+                  onIrParaTermosGate={handleIrParaTermosGate}
                   planoContexto={planoContextoAvaliacao}
                 />
               ) : null}
@@ -6673,9 +6694,13 @@ function AppRefactoredInner({ onCanalAvisos }) {
                 atendimentoId={consultaAtualServidor?.id || consultaServidor?.atual?.id || atendimentoIdConsultaRef.current || null}
                 procedimentosIniciais={
                   photoAnnotationScope === 'procedure'
-                    ? journeyState.procedimentosSessao || []
+                    ? procedimentosDaFoto
                     : procedimentosIniciaisAvaliacao
                 }
+                hideProcedimentoPicker={photoAnnotationScope === 'procedure'}
+                execucaoBloqueadaPorTermos={execucaoBloqueadaPorTermos}
+                termosValidando={termosValidando}
+                onIrParaTermosGate={handleIrParaTermosGate}
                 planoContexto={planoContextoAvaliacao}
               />
             ) : null}
