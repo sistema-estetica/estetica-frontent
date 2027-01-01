@@ -739,15 +739,6 @@ export function TermosManager() {
                   <span className="inline-flex items-center rounded-full border border-[#bbf7d0] bg-[#dcfce7] px-2 py-0.5 text-[11px] font-bold text-[#16a34a]">
                     Ativo
                   </span>
-                  {row.naturezaCodigo === NATUREZA_PROCEDIMENTO ? (
-                    <span className="inline-flex items-center rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-2 py-0.5 text-[11px] font-bold text-[#64748b]">
-                      Procedimento
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-2 py-0.5 text-[11px] font-bold text-[#64748b]">
-                      Institucional
-                    </span>
-                  )}
                 </div>
                 <div className="flex shrink-0 gap-1">
                   <button

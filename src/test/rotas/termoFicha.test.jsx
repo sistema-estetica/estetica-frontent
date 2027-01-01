@@ -112,8 +112,8 @@ describe('termos: histórico do navegador', () => {
     await waitFor(() => expect(termosApi.update).toHaveBeenCalled());
     await waitFor(() => expect(aqui()).toBe('/configuracoes/termos'));
     // salvar substitui o editor no histórico (Voltar não o reabre); reabrir mostra o salvo, não o rascunho
-    await screen.findByText('Termo Sete');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[0]);
+    // espera o botão da lista: o título também é texto do <textarea> do editor que está saindo
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Editar' }))[0]);
     await waitFor(() => expect(aqui()).toBe('/configuracoes/termos/7'));
     expect(await screen.findByDisplayValue('Termo Sete')).toBeTruthy();
   });
