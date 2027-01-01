@@ -180,7 +180,7 @@ describe('AnamneseDocumentoEditor — carregamento paralelo e biblioteca sob dem
     // Ficha já está pronta para edição mesmo com listStarters ainda pendente
     const tituloInput = await screen.findByPlaceholderText('Dê um nome para a ficha...');
     expect(tituloInput.value).toBe('Anamnese Estética');
-    expect(screen.getByText('Carregando biblioteca...')).toBeTruthy();
+    expect(await screen.findByText('Carregando biblioteca...')).toBeTruthy();
 
     // Edição funciona normalmente enquanto a biblioteca carrega na rail lateral
     fireEvent.change(tituloInput, { target: { value: 'Anamnese Estética v2' } });
@@ -290,7 +290,7 @@ describe('AnamneseDocumentoEditor — carregamento paralelo e biblioteca sob dem
 
     // Tela vazia renderiza imediatamente, mesmo com biblioteca ainda carregando
     expect(await screen.findByText('Escrever do zero')).toBeTruthy();
-    expect(screen.getByText('Carregando modelos prontos da biblioteca...')).toBeTruthy();
+    expect(await screen.findByText('Carregando modelos prontos da biblioteca...')).toBeTruthy();
     expect(apiMocks.listStarters).toHaveBeenCalledTimes(1);
 
     await act(async () => {
