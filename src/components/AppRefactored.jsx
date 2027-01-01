@@ -5803,6 +5803,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
                       {currentStep === 3 && (
                         <Step3Termos
+                          somenteLeitura={!papelDoUsuario.canManageAtendimentoTermos}
                           atendimentoId={consultaServidor.atual?.id ?? null}
                           termoLido={journeyState.termoLido}
                           setTermoLido={journeyState.setTermoLido}
@@ -6351,6 +6352,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                 ) : null}
                 {consultaModule === 'termos' ? (
                   <Step3Termos
+                    somenteLeitura={!papelDoUsuario.canManageAtendimentoTermos}
                     atendimentoId={consultaServidor.atual?.id ?? null}
                     termosDaConsulta={termosDaConsulta}
                     gravarEstadoTermos={gravarEstadoTermos}

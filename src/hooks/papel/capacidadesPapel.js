@@ -131,8 +131,11 @@ export function capacidadesPapel({
     P.ATENDIMENTO_PLANEJAMENTO_GERENCIAR,
     P.PACIENTE_ORCAMENTO_EDITAR,
   ]);
-  caps.canManageAtendimentoTermos =
-    hasPerm(P.ATENDIMENTO_TERMO_COLETAR) || caps.canSeeAtendimentoTermos;
+  // Mesma regra do servidor (TermoAssinaturaController): só ver termos não deixa coletar nem assinar.
+  caps.canManageAtendimentoTermos = hasAnyPerm([
+    P.ATENDIMENTO_TERMO_COLETAR,
+    P.ATENDIMENTO_PROCEDIMENTO_EXECUTAR,
+  ]);
   // Executar vale também como ver.
   caps.canSeeAtendimentoProcedimento = hasAnyPerm([
     P.ATENDIMENTO_PROCEDIMENTO_VER,
@@ -160,7 +163,7 @@ export function capacidadesPapel({
   caps.canSeeHubOrientacao = caps.canSeeAtendimentoRetorno;
 
   caps.canManageOrientacoes = caps.canManageAtendimentoRetorno;
-  caps.canCreateAssinaturaDigital = caps.canSeeAtendimentoTermos;
+  caps.canCreateAssinaturaDigital = caps.canManageAtendimentoTermos;
 
   // Não usa permissão: basta ter perfil ou vínculo de usuário.
   caps.canSeeMeuPerfil = Boolean(roleUserId || papel);

@@ -21,7 +21,7 @@ const ESTILO = {
   acao: "rounded-lg bg-[#f1f5f9] px-3 py-1.5 text-[12px] font-bold text-[#0f172a] hover:bg-[#e2e8f0]",
 };
 
-function CartaoTermo({ titulo, obrigatorio, aberto, aoAbrir }) {
+function CartaoTermo({ titulo, obrigatorio, aberto, aoAbrir, somenteLeitura }) {
   const selo = obrigatorio ? (
     <span className={ESTILO.selo}>Obrigatório</span>
   ) : null;
@@ -36,7 +36,7 @@ function CartaoTermo({ titulo, obrigatorio, aberto, aoAbrir }) {
       }}
       className={ESTILO.acao}
     >
-      Ler e Assinar
+      {somenteLeitura ? "Ler termo" : "Ler e Assinar"}
     </button>
   );
 
@@ -61,7 +61,8 @@ function CartaoTermo({ titulo, obrigatorio, aberto, aoAbrir }) {
 
 /** Lista dos termos da fila; o que está aberto abaixo ganha destaque e aviso. */
 export function ListaTermosAguardando(props) {
-  const { ids, termoAbertoId, idsFilaExigida, tituloDe, onAbrir } = props;
+  const { ids, termoAbertoId, idsFilaExigida, tituloDe, onAbrir, somenteLeitura } =
+    props;
   const fila = ids ?? [];
   if (!fila.length) return null;
   const aberto = String(termoAbertoId ?? "");
@@ -76,6 +77,7 @@ export function ListaTermosAguardando(props) {
           obrigatorio={seloLinhaTermo(id, idsFilaExigida) === "OBRIGATORIO"}
           aberto={String(id) === aberto}
           aoAbrir={() => onAbrir(id)}
+          somenteLeitura={somenteLeitura}
         />
       ))}
     </div>
