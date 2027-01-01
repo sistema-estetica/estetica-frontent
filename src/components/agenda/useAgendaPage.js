@@ -51,7 +51,13 @@ import {
   toDateKey,
   weekContainsIso,
 } from '../../utils/agendaDateUtils';
-import { diaDaSemana, hojeDaClinica, somarDias } from '../../utils/datasClinica.js';
+import {
+  agoraDaClinica,
+  diaDaSemana,
+  hojeDaClinica,
+  obterFormatter,
+  somarDias,
+} from '../../utils/datasClinica.js';
 import { formatDataPt } from '../../utils/planejamentoDraftUtils.js';
 import {
   fetchKpiDrilldownRows,
@@ -84,7 +90,7 @@ import {
   divideDuracaoEntreProcedimentos,
   isRangeContiguous,
 } from '../../utils/agendaRangeSelection.js';
-import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
+import { useHojeDaClinica } from '../hooks/useAgoraDaClinica.js';
 import { useConfirmacaoForaDisp } from './ConfirmacaoForaDispModal';
 import { executarComBypassDisp } from '../../services/agendasHelpers';
 import { addMinutesToTime } from '../../utils/agendaMapping';
@@ -147,7 +153,7 @@ export function formatLongDate(iso, options = {}) {
   if (!iso) return '';
   const [year, month, day] = iso.split('-').map(Number);
   const date = new Date(year, month - 1, day);
-  return new Intl.DateTimeFormat('pt-BR', {
+  return obterFormatter('pt-BR', {
     day: 'numeric',
     month: 'long',
     ...options,
@@ -245,7 +251,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
   const canDeleteAgenda = papelDaSessao.canDeleteAgenda;
   const canAparecerNaAgenda = papelDaSessao.canAparecerNaAgenda;
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
-  const { hojeIso: todayIso, minutos: nowMinutes, fuso: fusoClinica } = useAgoraDaClinica();
+  const { hojeIso: todayIso, fuso: fusoClinica } = useHojeDaClinica();
   // Estados que partem de "hoje" nascem null: o hook monta antes do gate do shell (fuso ainda não carregado).
   const [monthDate, setMonthDate] = useState(null);
   const [selectedDay, setSelectedDay] = useState(null);
@@ -1531,6 +1537,19 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     else setSlotDuracaoMin(30);
   }, [form.horaInicio, form.horaFimSlot, setSlotDuracaoMin]);
 
+  const [modalNowMs, setModalNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!modalMode) return undefined;
+    setModalNowMs(Date.now());
+    const id = setInterval(() => setModalNowMs(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, [modalMode]);
+
+  const dispNowMinutes = useMemo(() => {
+    if (!modalMode || !fusoClinica) return null;
+    return agoraDaClinica(fusoClinica, modalNowMs).minutos;
+  }, [modalMode, fusoClinica, modalNowMs]);
+
   const dispDaySlots = useMemo(() => {
     if (!modalMode) return null;
     const role = String(roleUserIdAgenda || '').trim();
@@ -1548,7 +1567,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
       selectedFormHora: form.horaInicio,
       selectedRangeFimSlot: form.horaFimSlot,
       todayIso,
-      currentMinutes: nowMinutes,
+      currentMinutes: dispNowMinutes,
     });
   }, [
     modalMode,
@@ -1561,7 +1580,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     editingAppointment?.agendaId,
     roleUserIdAgenda,
     todayIso,
-    nowMinutes,
+    dispNowMinutes,
   ]);
 
   const clearRangeSelection = useCallback(() => {
@@ -1657,6 +1676,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
         Number(form.duracaoMin) ||
         30;
 
+      const currentMinutes = fusoClinica ? agoraDaClinica(fusoClinica).minutos : null;
       const result = findNextFreeSlotAcrossDays({
         startIso: dispCalendarioDia || form.data || todayIso,
         startHora: form.horaInicio,
@@ -1664,7 +1684,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
         dtos,
         disponibilidade: disp,
         todayIso,
-        nowMinutes,
+        nowMinutes: currentMinutes,
         excludeAgendaId: editingAppointment?.agendaId,
         profissionalRoleUserId: role,
         monthDates: [monthCursor],
@@ -1695,7 +1715,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     form.horaFimSlot,
     form.duracaoMin,
     todayIso,
-    nowMinutes,
+    fusoClinica,
     editingAppointment?.agendaId,
     roleUserIdAgenda,
     ensureDispMonthLoaded,
@@ -2833,13 +2853,11 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
           break;
         }
       }
-    } else if (
-      form.data === todayIso &&
-      form.horaInicio &&
-      nowMinutes != null &&
-      parseHhmmToMinutes(form.horaInicio) < nowMinutes - 5
-    ) {
-      nextErrors.horaInicio = 'Este horário já passou. Selecione um horário futuro.';
+    } else if (form.data === todayIso && form.horaInicio) {
+      const currentMinutes = fusoClinica ? agoraDaClinica(fusoClinica).minutos : null;
+      if (currentMinutes != null && parseHhmmToMinutes(form.horaInicio) < currentMinutes - 5) {
+        nextErrors.horaInicio = 'Este horário já passou. Selecione um horário futuro.';
+      }
     }
     if (!form.horaInicio || !form.horaFimSlot) {
       nextErrors.horaInicio = nextErrors.horaInicio || 'Selecione início e término do atendimento (2 cliques).';
@@ -2853,7 +2871,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     }
     setFormErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
-  }, [form, todayIso, modalMode, roleUserIdAgenda, retornosVinculadosReagendar, nowMinutes]);
+  }, [form, todayIso, modalMode, roleUserIdAgenda, retornosVinculadosReagendar, fusoClinica]);
 
   const saveAppointment = useCallback(async ({ onConflictResult } = {}) => {
     if (!validateForm()) return false;
@@ -3267,7 +3285,6 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     monthVisibleCount,
     monthDate,
     todayIso,
-    nowMinutes,
     calendarCells,
     currentYm,
     daySheetOpen,

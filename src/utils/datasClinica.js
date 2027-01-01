@@ -55,7 +55,7 @@ export function fusoValido(fuso) {
   }
 }
 
-function obterFormatter(locale, opts) {
+export function obterFormatter(locale, opts) {
   const chave = `${locale}|${JSON.stringify(opts)}`;
   let f = formatterCache.get(chave);
   if (!f) {
