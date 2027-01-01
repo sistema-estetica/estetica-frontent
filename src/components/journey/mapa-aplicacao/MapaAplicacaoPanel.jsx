@@ -4,7 +4,6 @@ import { useToast } from '../../../contexts/useToast.js';
 import {
   catalogosApi,
   pacientesGaleriaApi,
-  planejamentosApi,
   mapasApi,
 } from '../../../services/api.js';
 import { buildGaleriaArquivoFallbackPath } from '../../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
@@ -17,7 +16,7 @@ import {
   VISTAS_MAPA_APLICACAO,
   getVistaLabel,
 } from '../../../constants/vistasMapaAplicacao.js';
-import { mapApiPontoToLocal } from '../../hooks/useMapeamentoFacialState.js';
+import { hydrateMapaFromGet } from '../../../utils/procedimentoMapaPayload.js';
 import { normalizePacienteGaleriaResponse } from '../../../utils/pacienteGaleria.js';
 import { FotoVistaCanvas, GaleriaVistaPickerModal } from '../mapeamento/FotoVistaCanvas.jsx';
 import { PontosResumoPanel } from '../mapeamento/PontosResumoPanel.jsx';
@@ -81,30 +80,29 @@ function EscolherVistaMapaModal({ open, vistasDisponiveis, onSelect, onClose, ha
   );
 }
 
-function resolvePontosPlanoVista(procedimentosComPontos, catalogoId, vista) {
-  const proc = (procedimentosComPontos || []).find(
-    (p) => String(p.catalogoProcedimentoSaudeId) === String(catalogoId),
+/** Pontos da avaliação dos procedimentos da consulta que vêm do plano, por vista, na cor que eles têm na consulta. */
+async function buscarPontosDoPlano(procedimentosDoPlano) {
+  const respostas = await Promise.all(
+    procedimentosDoPlano.map((proc) => mapasApi.buscarPorPlanejamentoItem(proc.planejamentoItemId)),
   );
-  const lista = proc?.pontosPorVista?.[vista];
-  return Array.isArray(lista) && lista.length > 0 ? lista : null;
-}
-
-async function fetchPontosPlanoVista(planejamentoId, planejamentoItemId, vista) {
-  const det = await planejamentosApi.detalhe(planejamentoId);
-  const item = (det?.itens ?? []).find(
-    (i) => String(i.planejamentoItemId ?? i.id) === String(planejamentoItemId),
-  );
-  if (!item) return [];
-
-  const porVista = item.pontosPorVista || item.pontosPorAngulo;
-  if (porVista && typeof porVista === 'object' && Array.isArray(porVista[vista])) {
-    return porVista[vista];
-  }
-
-  const lista = Array.isArray(item.pontos) ? item.pontos : [];
-  return lista
-    .filter((p) => String(p?.anguloFotoCodigo || p?.vista || '').trim() === vista)
-    .map((p, idx) => mapApiPontoToLocal(p, idx + 1));
+  const porVista = {};
+  respostas.forEach((resposta, i) => {
+    const proc = procedimentosDoPlano[i];
+    Object.entries(hydrateMapaFromGet(resposta).pontosPorVista).forEach(([vista, pontos]) => {
+      if (!pontos.length) return;
+      porVista[vista] = [
+        ...(porVista[vista] || []),
+        ...pontos.map((p) => ({
+          ...p,
+          catalogoProcedimentoSaudeId: proc.id,
+          catalogoId: proc.id,
+          nomeProcedimento: proc.nome,
+          cor: proc.corHex || p.cor,
+        })),
+      ];
+    });
+  });
+  return porVista;
 }
 
 export function MapaAplicacaoPanel({
@@ -116,9 +114,6 @@ export function MapaAplicacaoPanel({
   nomeProcedimento,
   procedimentosSessao = [],
   planejamentoItemId,
-  planejamentoId,
-  procedimentosComPontos = [],
-
   pendingCapture,
   onCaptureConsumed,
   onPrepareCapture,
@@ -542,36 +537,46 @@ export function MapaAplicacaoPanel({
     [mapaState, toast, vistaAtual, pacienteId],
   );
 
-  const handleImportPlano = useCallback(async () => {
-    if (!planejamentoItemId || !vistaAtual) return;
+  // O vínculo do próprio procedimento vale mais que o do catálogo, que aponta um item qualquer do plano.
+  const procedimentosDoPlano = useMemo(
+    () =>
+      listaProcedimentosSessao
+        .map((proc) => ({
+          ...proc,
+          planejamentoItemId:
+            proc.planejamentoItemId || (proc.id === String(catalogoId) ? planejamentoItemId : null),
+        }))
+        .filter((proc) => proc.planejamentoItemId),
+    [listaProcedimentosSessao, catalogoId, planejamentoItemId],
+  );
+
+  const handleImportPlano = async () => {
+    if (!procedimentosDoPlano.length || !vistaAtual) return;
     if (!(await ensureReady())) return;
     setImporting(true);
     try {
-      let pontos = resolvePontosPlanoVista(procedimentosComPontos, catalogoId, vistaAtual);
-      if (!pontos && planejamentoId) {
-        pontos = await fetchPontosPlanoVista(planejamentoId, planejamentoItemId, vistaAtual);
-      }
-      if (!pontos?.length) {
-        toast.info('Nenhum ponto do plano nesta vista.');
+      const porVista = await buscarPontosDoPlano(procedimentosDoPlano);
+      const pontos = porVista[vistaAtual];
+      if (!pontos) {
+        const outras = Object.keys(porVista).map(getVistaLabel);
+        toast.info(
+          outras.length
+            ? `O plano não tem pontos nesta vista. Há pontos em: ${outras.join(', ')}.`
+            : 'Nenhum ponto foi marcado na avaliação para este plano.',
+        );
         return;
       }
-      mapaState.importarPontosDoPlano(pontos, vistaAtual, catalogoId, nomeProcedimento);
-      toast.success('Pontos importados do plano (sem foto).');
+      if (mapaState.importarPontosDoPlano(pontos, vistaAtual)) {
+        toast.success('Pontos importados do plano (sem foto).');
+      } else {
+        toast.info('Os pontos do plano já estão neste mapa.');
+      }
     } catch (e) {
       toast.error(e?.message || 'Falha ao importar pontos do plano.');
     } finally {
       setImporting(false);
     }
-  }, [
-    planejamentoItemId,
-    vistaAtual,
-    ensureReady,
-    procedimentosComPontos,
-    catalogoId,
-    planejamentoId,
-    mapaState,
-    toast,
-  ]);
+  };
 
   const vistasDisponiveis = VISTAS_MAPA_APLICACAO.filter(
     (v) => !vistasPreenchidas.includes(v.codigo) || v.codigo === vistaAtual,
@@ -676,7 +681,7 @@ export function MapaAplicacaoPanel({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {planejamentoItemId ? (
+          {procedimentosDoPlano.length > 0 ? (
             <button
               type="button"
               disabled={importing || hydrating}

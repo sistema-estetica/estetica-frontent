@@ -5893,11 +5893,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                           planejamentoItemId={resolvePlanejamentoItemId(
                             journeyState.nomeProcedimentoCatalogoId,
                           )}
-                          planejamentoId={journeyState.journeyPlanejamentoCtx?.planejamentoId ?? null}
                           journeyPlanejamentoCtx={journeyState.journeyPlanejamentoCtx}
-                          procedimentosComPontos={
-                            journeyState.journeyPlanejamentoCtx?.procedimentosComPontos ?? []
-                          }
                           sidebarInsetPx={sidebarRailWidthPx}
                           pendingMapaCapture={pendingMapaAplicacaoCapture}
                           onMapaCaptureConsumed={() => setPendingMapaAplicacaoCapture(null)}
@@ -6441,10 +6437,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     planejamentoItemId={resolvePlanejamentoItemId(
                       journeyState.nomeProcedimentoCatalogoId,
                     )}
-                    planejamentoId={journeyState.journeyPlanejamentoCtx?.planejamentoId ?? null}
-                    procedimentosComPontos={
-                      journeyState.journeyPlanejamentoCtx?.procedimentosComPontos ?? []
-                    }
                     sidebarInsetPx={sidebarRailWidthPx}
                     pendingMapaCapture={pendingMapaAplicacaoCapture}
                     onMapaCaptureConsumed={() => setPendingMapaAplicacaoCapture(null)}

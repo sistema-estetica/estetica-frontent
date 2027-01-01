@@ -36,8 +36,6 @@ export function ConsultaProcedimentoFlow({
   procedimentoFeitoId = null,
   catalogoId = null,
   planejamentoItemId = null,
-  planejamentoId = null,
-  procedimentosComPontos = [],
   sidebarInsetPx = 0,
   pendingMapaCapture = null,
   onMapaCaptureConsumed = () => {},
@@ -126,8 +124,6 @@ export function ConsultaProcedimentoFlow({
         procedimentoFeitoId={procedimentoFeitoId}
         catalogoId={catalogoId}
         planejamentoItemId={planejamentoItemId}
-        planejamentoId={planejamentoId}
-        procedimentosComPontos={procedimentosComPontos}
         sidebarInsetPx={sidebarInsetPx}
         pendingMapaCapture={pendingMapaCapture}
         onMapaCaptureConsumed={onMapaCaptureConsumed}
