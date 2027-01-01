@@ -239,7 +239,7 @@ export function ProtocolosOrientacaoPanel() {
           Nenhum procedimento ativo vinculado à clínica. Vincule procedimentos em Configurações → Procedimentos primeiro.
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-[260px_1fr]">
+        <div className="grid gap-5 xl:grid-cols-[260px_1fr]">
           {/* Coluna esquerda: catálogo */}
           <div className="flex flex-col rounded-xl border border-slate-200 bg-slate-50/50 p-3">
             <div className="relative mb-2.5">
@@ -284,7 +284,7 @@ export function ProtocolosOrientacaoPanel() {
           </div>
 
           {/* Coluna direita: editor numerado */}
-          <div className="flex flex-col rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5">
             {procSelecionado ? (
               <>
                 <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
@@ -347,7 +347,7 @@ export function ProtocolosOrientacaoPanel() {
                 )}
 
                 {podeEditar ? (
-                  <div className="mb-5 flex items-center gap-2">
+                  <div className="mb-5 flex flex-wrap items-center gap-2 sm:flex-nowrap">
                     <input
                       type="text"
                       value={novoTexto}

@@ -270,7 +270,9 @@ export function AnamneseTab({
     setFalhaCargaId(null);
     if (!pacienteId) {
       setCarregando(false);
-      return;
+      return () => {
+        geracaoRef.current += 1;
+      };
     }
     setCarregando(true);
     anamneseApi
@@ -291,27 +293,35 @@ export function AnamneseTab({
       .finally(() => {
         if (geracao === geracaoRef.current) setCarregando(false);
       });
+    return () => {
+      geracaoRef.current += 1;
+    };
   }, [pacienteId]);
 
   /** Aviso ANAMNESE: rebusca só a lista, sem loading e sem limpar; mantém a anamnese escolhida se ela continuar lá. */
   const rebuscarLista = useCallback(async () => {
     if (!pacienteId) return;
     const geracao = ++geracaoRef.current;
-    let dados;
     try {
-      dados = await anamneseApi.listPaciente(pacienteId);
+      const dados = await anamneseApi.listPaciente(pacienteId);
+      if (geracao !== geracaoRef.current) return;
+      const lista = Array.isArray(dados) ? dados : [];
+      const validas = semPreenchimentosEmBranco(lista);
+      setEstadoLista({ pacienteId, itens: lista });
+      setEscolhidaLocal((atual) =>
+        atual != null && validas.some((a) => a.id === atual)
+          ? atual
+          : (validas[0]?.id ?? null),
+      );
     } catch {
-      return; // mantém o que está na tela
+      if (geracao === geracaoRef.current) {
+        setEstadoLista((prev) =>
+          prev.pacienteId === pacienteId ? prev : { pacienteId, itens: [] },
+        );
+      }
+    } finally {
+      if (geracao === geracaoRef.current) setCarregando(false);
     }
-    if (geracao !== geracaoRef.current) return;
-    const lista = Array.isArray(dados) ? dados : [];
-    const validas = semPreenchimentosEmBranco(lista);
-    setEstadoLista({ pacienteId, itens: lista });
-    setEscolhidaLocal((atual) =>
-      atual != null && validas.some((a) => a.id === atual)
-        ? atual
-        : (validas[0]?.id ?? null),
-    );
   }, [pacienteId]);
   useAviso(PREFIXO_AVISO.ANAMNESE, rebuscarLista, {
     debounceMs: DEBOUNCE_AVISO_PERFIL_MS,

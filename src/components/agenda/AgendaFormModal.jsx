@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, ChevronDown, Calendar, Lock, Plus, AlertTriangle, FileText, CheckCircle2 } from 'lucide-react';
 import { useUsuarioLogado } from '../../hooks/useUsuarioLogado.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock.js';
 import { PacienteSearchInput } from './PacienteSearchInput.jsx';
 import { CalendarioMensal } from './CalendarioMensal.jsx';
 import { PainelA_SlotsHorario } from './PainelA_SlotsHorario.jsx';
@@ -12,6 +14,7 @@ import { ProfissionalSearchInput } from './ProfissionalSearchInput.jsx';
 import { AgendaFormDataHoraSheet } from './AgendaFormDataHoraSheet.jsx';
 import { formatAgendaDateTimeCta } from './agendaFormModalUtils.js';
 import { UnsavedChangesModal } from '../shared/UnsavedChangesModal.jsx';
+import { ViewportDialogLayerContext } from '../shared/viewportDialogLayerContext.js';
 import {
   deriveDuracaoFromRange,
   deriveHoraFimReal,
@@ -159,6 +162,8 @@ export function AgendaFormModal({ agenda }) {
   const [dispSheetOpen, setDispSheetOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [resultadosSalvar, setResultadosSalvar] = useState(null);
+
+  useBodyScrollLock(Boolean(agenda.modalMode));
 
   // ── Estado local de procedimentos selecionados ──────────────────────────────
   // Array de { id, nome, tipoCodigo, duracaoMin, duracaoSelecionada }
@@ -589,18 +594,22 @@ export function AgendaFormModal({ agenda }) {
     else agenda.closeModal();
   }, [agenda]);
 
-  // Fechar com Escape (ignorado com a confirmação aberta)
+  // Fechar com Escape (prioriza o sheet mobile de data/horário; ignorado com a confirmação aberta)
   useEffect(() => {
     if (!agenda.modalMode) return undefined;
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (dispSheetOpen) {
+          setDispSheetOpen(false);
+          return;
+        }
         if (!confirmarDescarte) pedirFechar();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [agenda.modalMode, confirmarDescarte, pedirFechar]);
+  }, [agenda.modalMode, confirmarDescarte, dispSheetOpen, pedirFechar]);
 
   if (!agenda.modalMode) return null;
 
@@ -924,12 +933,12 @@ export function AgendaFormModal({ agenda }) {
     );
   }
 
-  return (
+  const dialog = (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-agenda-form-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[220] flex items-center justify-center p-3 sm:p-4"
     >
       <div
         className="fixed inset-0 bg-ink-900/40 backdrop-blur-xs transition-opacity"
@@ -1312,18 +1321,24 @@ export function AgendaFormModal({ agenda }) {
       {agenda.foraDispModal}
 
       {confirmarDescarte ? (
-        <UnsavedChangesModal
-          isOpen={confirmarDescarte}
-          title="Descartar o agendamento?"
-          discardLabel="Descartar"
-          message="O que você preencheu será perdido."
-          onContinue={() => setConfirmarDescarte(false)}
-          onDiscard={() => {
-            setConfirmarDescarte(false);
-            agenda.closeModal();
-          }}
-        />
+        <ViewportDialogLayerContext.Provider value={230}>
+          <UnsavedChangesModal
+            isOpen={confirmarDescarte}
+            title="Descartar o agendamento?"
+            discardLabel="Descartar"
+            message="O que você preencheu será perdido."
+            onContinue={() => setConfirmarDescarte(false)}
+            onDiscard={() => {
+              setConfirmarDescarte(false);
+              agenda.closeModal();
+            }}
+          />
+        </ViewportDialogLayerContext.Provider>
       ) : null}
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body
+    ? createPortal(dialog, document.body)
+    : dialog;
 }

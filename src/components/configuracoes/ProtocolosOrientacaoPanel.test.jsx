@@ -154,4 +154,21 @@ describe('ProtocolosOrientacaoPanel — F7 aviso ao trocar procedimento com alte
     ).toBe('Não massagear a área');
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Salvar e trocar' })).not.toBeDisabled();
   });
+
+  it('usa grid responsivo em xl, min-w-0 na coluna direita e wrap no campo de novo tópico', async () => {
+    const { container } = render(<ProtocolosOrientacaoPanel />);
+    await screen.findByRole('heading', { name: 'Botox' });
+
+    const grid = container.querySelector('.grid');
+    expect(grid).not.toBeNull();
+    expect(grid.className).toContain('xl:grid-cols-[260px_1fr]');
+    expect(grid.className).not.toContain('md:grid-cols-[260px_1fr]');
+
+    const painelDireito = grid.children[1];
+    expect(painelDireito.className).toContain('min-w-0');
+
+    const input = screen.getByPlaceholderText(/Digite um cuidado pós-procedimento/i);
+    expect(input.parentElement.className).toContain('flex-wrap');
+    expect(input.parentElement.className).toContain('sm:flex-nowrap');
+  });
 });

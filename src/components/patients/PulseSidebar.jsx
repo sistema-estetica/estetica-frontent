@@ -347,8 +347,8 @@ export function PulseSidebar({
     ) : null;
 
   return (
-    <aside className="hidden w-[min(100%,340px)] shrink-0 flex-col gap-4 lg:flex xl:w-[380px]">
-      <div className="sticky top-4 flex max-h-[calc(100dvh-7rem)] flex-col gap-4 overflow-y-auto overflow-x-hidden rounded-xl border border-[#e2e8f0] bg-white p-5 shadow-sm custom-scrollbar">
+    <aside className="hidden w-full shrink-0 flex-col gap-4 lg:flex xl:w-[380px]">
+      <div className="flex xl:sticky xl:top-4 xl:max-h-[calc(100dvh-7rem)] flex-col gap-4 overflow-y-auto overflow-x-hidden rounded-xl border border-[#e2e8f0] bg-white p-5 shadow-sm custom-scrollbar">
 
         {/* Saudação — shrink-0 evita compressão no flex com max-h; overflow só no decorativo */}
         <div className="relative shrink-0 overflow-visible rounded-xl border border-[#e2e8f0] bg-white p-4">

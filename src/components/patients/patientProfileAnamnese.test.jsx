@@ -11,6 +11,7 @@ const apiMocks = vi.hoisted(() => ({
 }));
 
 const documentoViews = vi.hoisted(() => []);
+const avisoHandlers = vi.hoisted(() => ({ current: null }));
 
 vi.mock('../../services/api', () => ({
   anamneseApi: apiMocks,
@@ -26,7 +27,9 @@ vi.mock('../../contexts/useToast.js', () => ({
 }));
 
 vi.mock('../../contexts/useAviso.js', () => ({
-  useAviso: () => {},
+  useAviso: (_prefixo, cb) => {
+    avisoHandlers.current = cb;
+  },
 }));
 
 vi.mock('../hooks/useFusoClinica.js', () => ({
@@ -50,6 +53,7 @@ describe('AnamneseTab — F4 (P1-02)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     documentoViews.length = 0;
+    avisoHandlers.current = null;
     apiMocks.getPaciente.mockResolvedValue({});
     apiMocks.getFicha.mockResolvedValue(null);
   });
@@ -174,6 +178,123 @@ describe('AnamneseTab — F4 (P1-02)', () => {
     });
     expect(screen.getByRole('combobox')).toHaveValue('anamnese-B');
     expect(documentoViews.some((p) => p.pacienteId === 'pac-B' && p.preenchimentoId === 'anamnese-A')).toBe(false);
+  });
+
+  it('race SSE durante carga inicial (sucesso): destrava "Carregando anamneses..." e exibe lista atualizada', async () => {
+    let resolverInicial;
+    let resolverSse;
+    let chamada = 0;
+    apiMocks.listPaciente.mockImplementation(() => {
+      chamada += 1;
+      if (chamada === 1) {
+        return new Promise((resolve) => {
+          resolverInicial = resolve;
+        });
+      }
+      return new Promise((resolve) => {
+        resolverSse = resolve;
+      });
+    });
+
+    render(<AnamneseTab pacienteId="pac-race-ok" roleUserId="role-1" />);
+    expect(screen.getByText('Carregando anamneses...')).toBeInTheDocument();
+
+    // SSE chega enquanto a carga inicial ainda está em voo
+    await act(async () => {
+      const promSse = avisoHandlers.current();
+      resolverSse([
+        {
+          id: 'anamnese-sse',
+          anamneseId: 'tpl-1',
+          anamneseNome: 'Ficha SSE',
+          status: 'finalizada',
+          preenchidoPorPaciente: false,
+          quantidadeRespostas: 4,
+          assinaturaPaciente: 'data:image/png;base64,sse',
+          dataHora: '2026-12-15T10:00:00Z',
+        },
+      ]);
+      await promSse;
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText('Carregando anamneses...')).not.toBeInTheDocument();
+      expect(screen.getByTestId('anamnese-doc-view')).toHaveTextContent('pac-race-ok:anamnese-sse');
+    });
+
+    // Carga inicial antiga resolve depois e deve ser ignorada
+    await act(async () => {
+      resolverInicial([]);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('anamnese-doc-view')).toHaveTextContent('pac-race-ok:anamnese-sse');
+    });
+  });
+
+  it('race SSE durante carga inicial (erro): destrava "Carregando anamneses..." sem ficar preso', async () => {
+    let resolverInicial;
+    let rejeitarSse;
+    let chamada = 0;
+    apiMocks.listPaciente.mockImplementation(() => {
+      chamada += 1;
+      if (chamada === 1) {
+        return new Promise((resolve) => {
+          resolverInicial = resolve;
+        });
+      }
+      return new Promise((_resolve, reject) => {
+        rejeitarSse = reject;
+      });
+    });
+
+    render(<AnamneseTab pacienteId="pac-race-err" roleUserId="role-1" />);
+    expect(screen.getByText('Carregando anamneses...')).toBeInTheDocument();
+
+    await act(async () => {
+      const promSse = avisoHandlers.current();
+      rejeitarSse(new Error('falha SSE'));
+      await promSse;
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText('Carregando anamneses...')).not.toBeInTheDocument();
+    });
+
+    // Resposta antiga descartada não re-trava nem corrompe
+    await act(async () => {
+      resolverInicial([]);
+    });
+    expect(screen.queryByText('Carregando anamneses...')).not.toBeInTheDocument();
+  });
+
+  it('erro no aviso SSE após carga inicial já hidratada mantém a anamnese exibida na tela', async () => {
+    apiMocks.listPaciente
+      .mockResolvedValueOnce([
+        {
+          id: 'anamnese-estavel',
+          anamneseId: 'tpl-1',
+          anamneseNome: 'Ficha Estável',
+          status: 'finalizada',
+          preenchidoPorPaciente: false,
+          quantidadeRespostas: 3,
+          assinaturaPaciente: 'data:image/png;base64,ok',
+          dataHora: '2026-12-12T10:00:00Z',
+        },
+      ])
+      .mockRejectedValueOnce(new Error('falha transitoria'));
+
+    render(<AnamneseTab pacienteId="pac-estavel" roleUserId="role-1" />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('anamnese-doc-view')).toHaveTextContent('pac-estavel:anamnese-estavel');
+    });
+
+    await act(async () => {
+      await avisoHandlers.current();
+    });
+
+    expect(screen.getByTestId('anamnese-doc-view')).toHaveTextContent('pac-estavel:anamnese-estavel');
+    expect(screen.queryByText('Carregando anamneses...')).not.toBeInTheDocument();
   });
 });
 

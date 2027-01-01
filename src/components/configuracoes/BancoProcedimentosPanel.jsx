@@ -47,7 +47,7 @@ import { usePapel } from '../../hooks/usePapel.js';
 function CategoriaBadge({ proc }) {
   return (
     <span
-      className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${getCategoriaBadgeClass(proc.tipoCodigo)}`}
+      className={`inline-flex shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${getCategoriaBadgeClass(proc.tipoCodigo)}`}
     >
       {getCategoriaLabel(proc)}
     </span>
@@ -164,7 +164,7 @@ export function BancoProcedimentosPanel() {
   } else {
     conteudo = (
       <>
-        <div className="hidden overflow-hidden rounded-xl border border-[#e2e8f0] md:block">
+        <div className="hidden overflow-hidden rounded-xl border border-[#e2e8f0] xl:block">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-[#e2e8f0] bg-[#f8fafc]">
@@ -191,7 +191,7 @@ export function BancoProcedimentosPanel() {
             </tbody>
           </table>
         </div>
-        <div className="flex flex-col gap-3 md:hidden">
+        <div className="flex flex-col gap-3 xl:hidden">
           {itensFiltrados.map((proc) => (
             <div
               key={proc.id}
@@ -202,8 +202,8 @@ export function BancoProcedimentosPanel() {
                   <NomeEDescricao proc={proc} />
                 </div>
                 <CategoriaBadge proc={proc} />
+              </div>
               <div className="mt-3 border-t border-[#e2e8f0] pt-3">{chave(proc)}</div>
-            </div>
             </div>
           ))}
         </div>

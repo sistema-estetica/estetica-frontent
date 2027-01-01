@@ -118,6 +118,9 @@ export function useBancoProcedimentos() {
         tipo: 'confirmar',
         vinculos: comProvisorio.filter((item) => !item.provisorio).concat(real),
       });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('catalogo:changed'));
+      }
       success('Procedimento vinculado com sucesso.');
     } catch (falha) {
       despachar({ tipo: 'reverter', vinculos: anterior });
@@ -133,6 +136,9 @@ export function useBancoProcedimentos() {
     });
     try {
       await clinicaProcedimentoApi.desvincular(idDoVinculo);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('catalogo:changed'));
+      }
       success('Procedimento removido com sucesso.');
     } catch (falha) {
       despachar({ tipo: 'reverter', vinculos: anterior });

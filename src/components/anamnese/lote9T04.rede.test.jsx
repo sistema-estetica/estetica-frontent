@@ -146,7 +146,7 @@ describe("rede 9T-04 · painel público", () => {
     await screen.findByText("Endereço público");
     expect(
       digital((comSlug + b.container.innerHTML).replace(/_r_\w+_|:r\w+:/g, "")),
-    ).toBe("a6d8da8aa82d5192"); // 06/12: barra fixa de salvar
+    ).toBe("f4018951f7f01bce"); // 31/12: classes responsivas tablet (xl:flex-row, min-w-0, break-all, shrink-0)
     semAvisoDeChave();
   });
 });

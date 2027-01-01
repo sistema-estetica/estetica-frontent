@@ -293,4 +293,35 @@ describe("AnamneseConfigPublicaPanel", () => {
       expect(salvarBtn()).toBeEnabled();
     });
   });
+
+  describe("responsividade tablet", () => {
+    it("usa empilhamento ate xl nas secoes e previne estouro na URL e botao Copiar", async () => {
+      const { container } = await montar();
+      const secoes = container.querySelectorAll("section");
+      expect(secoes.length).toBeGreaterThan(0);
+      secoes.forEach((secao) => {
+        expect(secao.className).toContain("xl:flex-row");
+        expect(secao.className).toContain("xl:items-start");
+        expect(secao.className).not.toContain("md:flex-row");
+        const cabecalhoSecao = secao.children[0];
+        expect(cabecalhoSecao.className).toContain("xl:w-1/3");
+        expect(cabecalhoSecao.className).toContain("xl:shrink-0");
+        expect(cabecalhoSecao.className).not.toContain("md:w-1/3");
+        expect(cabecalhoSecao.children[1].className).toContain("min-w-0");
+        const conteudoSecao = secao.children[1];
+        expect(conteudoSecao.className).toContain("min-w-0");
+      });
+
+      const urlBox = screen.getByText(LINK);
+      expect(urlBox.className).toContain("min-w-0");
+      expect(urlBox.className).toContain("break-all");
+      expect(urlBox.parentElement.className).toContain("min-w-0");
+      expect(urlBox.parentElement.className).toContain("flex-wrap");
+      expect(urlBox.parentElement.className).toContain("sm:flex-nowrap");
+
+      const btnCopiar = screen.getByRole("button", { name: "Copiar" });
+      expect(btnCopiar.className).toContain("shrink-0");
+      expect(btnCopiar.className).toContain("inline-flex");
+    });
+  });
 });

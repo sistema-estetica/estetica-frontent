@@ -143,7 +143,7 @@ function CabecalhoConfig({ subtitulo }) {
         <Settings aria-hidden className="h-5 w-5" strokeWidth={2} />
       </div>
       <div className="min-w-0 flex-1">
-        <h2 className="text-[18px] font-bold leading-tight text-[#0f172a] sm:text-[21px] md:text-[22px] lg:sr-only">
+        <h2 className="text-[18px] font-bold leading-tight text-[#0f172a] sm:text-[21px] md:text-[22px] xl:sr-only">
           Configurações
         </h2>
         <p className="text-[12px] font-medium leading-tight text-[#64748b] sm:text-[13px] lg:text-[14px]">

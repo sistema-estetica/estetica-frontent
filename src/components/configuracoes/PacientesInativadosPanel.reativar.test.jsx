@@ -1,7 +1,8 @@
 import React from "react";
 import * as tela from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PacientesInativadosPanel } from "./PacientesInativadosPanel";
+import { useMediaQuery } from "../../hooks/useMediaQuery.js";
 
 const duplo = vi.hoisted(() => ({
   podeReativar: true,
@@ -92,5 +93,86 @@ describe("Pacientes inativados: confirmação fora do painel", () => {
 
     tela.fireEvent.keyDown(window, { key: "Escape" });
     await tela.waitFor(() => expect(tela.screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
+function mockMatchMedia(matches) {
+  const original = window.matchMedia;
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: vi.fn((query) => ({
+      matches,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  });
+  return () => {
+    if (original === undefined) {
+      delete window.matchMedia;
+    } else {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        writable: true,
+        value: original,
+      });
+    }
+  };
+}
+
+describe("Pacientes inativados: responsividade cards vs tabela e guarda useMediaQuery", () => {
+  let restoreMatchMedia = null;
+
+  afterEach(() => {
+    if (restoreMatchMedia) {
+      restoreMatchMedia();
+      restoreMatchMedia = null;
+    }
+  });
+
+  it("abaixo de 1280px renderiza cards sem tabela e exibe todos os campos e botão único", async () => {
+    restoreMatchMedia = mockMatchMedia(false);
+    const { container } = montar();
+    await tela.screen.findByText("Maria Oliveira");
+    expect(tela.screen.queryByRole("table")).toBeNull();
+    expect(tela.screen.getAllByRole("button", { name: "Reativar" })).toHaveLength(1);
+    expect(container.textContent).toContain("Mudou de cidade");
+    expect(container.textContent).toContain("Dra. Ana Souza");
+    expect(container.textContent).toContain("03/11/2026");
+    expect(container.textContent).not.toContain("12345678909");
+  });
+
+  it("a partir de 1280px renderiza tabela e não duplica o botão Reativar", async () => {
+    restoreMatchMedia = mockMatchMedia(true);
+    const { container } = montar();
+    await tela.screen.findByText("Maria Oliveira");
+    expect(tela.screen.getByRole("table")).toBeTruthy();
+    expect(tela.screen.getAllByRole("button", { name: "Reativar" })).toHaveLength(1);
+    expect(container.textContent).toContain("Mudou de cidade");
+    expect(container.textContent).toContain("Dra. Ana Souza");
+    expect(container.textContent).toContain("03/11/2026");
+    expect(container.textContent).not.toContain("12345678909");
+  });
+
+  it("useMediaQuery retorna false sem lançar erro quando window.matchMedia não existe", () => {
+    const original = window.matchMedia;
+    delete window.matchMedia;
+    try {
+      function Probe() {
+        const matches = useMediaQuery("(min-width: 1280px)");
+        return <span data-testid="mq-result">{String(matches)}</span>;
+      }
+      tela.render(<Probe />);
+      expect(tela.screen.getByTestId("mq-result").textContent).toBe("false");
+    } finally {
+      if (original !== undefined) {
+        Object.defineProperty(window, "matchMedia", {
+          configurable: true,
+          writable: true,
+          value: original,
+        });
+      }
+    }
   });
 });

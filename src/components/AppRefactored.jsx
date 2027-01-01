@@ -203,6 +203,7 @@ import {
 } from './consulta/consultaServidor.js';
 import { urlDeReservaDaFoto } from './consulta/mergeFotosPorId.js';
 import { ConfirmarUsarItemDoPlano } from './consulta/ConfirmarUsarItemDoPlano.jsx';
+import { ConfirmarTrocaPacienteConsultaModal } from './consulta/ConfirmarTrocaPacienteConsultaModal.jsx';
 import {
   idDoItemDoPlano,
   mapasDosItensDaConsulta,
@@ -2845,12 +2846,34 @@ function AppRefactoredInner({ onCanalAvisos }) {
    * `options.loteDaAgenda` só vale depois que o servidor aceitou.
    */
   const abrindoConsultaRef = React.useRef(false);
+  const [trocaPacienteConsultaModal, setTrocaPacienteConsultaModal] = React.useState(null);
   const handleStartAttendance = async (patient, options = {}) => {
     if (!patient) return;
     if (options.consultaDoServidor) {
       consultaServidor.adotar(options.consultaDoServidor);
       entrarNaConsulta(patient, options);
       return;
+    }
+    if (!options.ignorarConfirmacaoOutraConsulta) {
+      const outrasAbertas = (consultaServidor.minhas || []).filter(
+        (c) => c?.status === 'aberto' && String(c.pacienteId) !== String(patient.id),
+      );
+      if (outrasAbertas.length > 0) {
+        const ts = (iso) => {
+          const parsed = Date.parse(iso || '');
+          return Number.isFinite(parsed) ? parsed : -Infinity;
+        };
+        const maisRecente = [...outrasAbertas].sort(
+          (a, b) => ts(b?.iniciadoEm) - ts(a?.iniciadoEm),
+        )[0];
+        setTrocaPacienteConsultaModal({
+          patient,
+          options,
+          consultaAberta: maisRecente,
+          totalOutrasAbertas: outrasAbertas.length,
+        });
+        return;
+      }
     }
     // Clique duplo em Iniciar: um segundo abrir duplicaria o pedido do primeiro.
     if (abrindoConsultaRef.current) {
@@ -6937,6 +6960,35 @@ function AppRefactoredInner({ onCanalAvisos }) {
           onErro={(mensagem) => toast.error(mensagem)}
         />
       )}
+
+      <ConfirmarTrocaPacienteConsultaModal
+        open={Boolean(trocaPacienteConsultaModal)}
+        consultaAberta={trocaPacienteConsultaModal?.consultaAberta ?? null}
+        totalOutrasAbertas={trocaPacienteConsultaModal?.totalOutrasAbertas ?? 0}
+        novoPacienteNome={
+          trocaPacienteConsultaModal?.patient?.nome ||
+          trocaPacienteConsultaModal?.patient?.nomeCompleto ||
+          ''
+        }
+        onVoltarParaAberta={() => {
+          const atendimentoId = trocaPacienteConsultaModal?.consultaAberta?.id;
+          setTrocaPacienteConsultaModal(null);
+          if (atendimentoId) {
+            handleVoltarConsulta(atendimentoId);
+          }
+        }}
+        onConfirmarNova={() => {
+          const snap = trocaPacienteConsultaModal;
+          setTrocaPacienteConsultaModal(null);
+          if (snap?.patient) {
+            void handleStartAttendance(snap.patient, {
+              ...snap.options,
+              ignorarConfirmacaoOutraConsulta: true,
+            });
+          }
+        }}
+        onClose={() => setTrocaPacienteConsultaModal(null)}
+      />
 
       <PlanoConcluidoClinicaModal
         open={planoConcluidoModal.open}
