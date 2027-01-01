@@ -59,6 +59,13 @@ const pfRetornoSemAgenda = {
   horaInicio: '2026-11-05T14:30:00Z',
 };
 
+const pfSegundoRetornoNoMesmoDia = {
+  ...pfRetornoSemAgenda,
+  id: 'pf-ret-2',
+  criadoEm: '2026-11-05T16:00:00Z',
+  horaInicio: '2026-11-05T16:00:00Z',
+};
+
 describe('linha do tempo do plano: retorno feito sem agendamento', () => {
   it('sem sessão de retorno na agenda, o registro do retorno vira a visita "Retorno Clínico" no dia em que foi feito', () => {
     render(<PlanoVisitasTimeline plano={plano()} procedimentosFeitos={[pfPai, pfRetornoSemAgenda]} />);
@@ -84,6 +91,69 @@ describe('linha do tempo do plano: retorno feito sem agendamento', () => {
     );
 
     expect(screen.getAllByText(/Retorno Clínico · Infiltração/)).toHaveLength(1);
+  });
+
+  it('dois retornos do mesmo procedimento no mesmo dia, sem agendamento, são duas visitas', () => {
+    render(
+      <PlanoVisitasTimeline
+        plano={plano()}
+        procedimentosFeitos={[pfPai, pfRetornoSemAgenda, pfSegundoRetornoNoMesmoDia]}
+      />,
+    );
+
+    expect(screen.getAllByText(/Retorno Clínico · Infiltração/)).toHaveLength(2);
+  });
+
+  it('a visita montada pelas fotos do retorno vale por UM retorno do dia, não esconde o segundo nem repete o primeiro', () => {
+    const fotoDoRetorno = { id: 'foto-1', dataISO: '2026-11-05', registradoEm: '2026-11-05T14:31:00Z' };
+    const fotos = { 'item-1_retorno': [fotoDoRetorno] };
+
+    const { unmount } = render(
+      <PlanoVisitasTimeline
+        plano={plano()}
+        fotosPorPlanejamentoItemId={fotos}
+        procedimentosFeitos={[pfPai, pfRetornoSemAgenda]}
+      />,
+    );
+    expect(screen.getAllByText(/Retorno Clínico · Infiltração/)).toHaveLength(1);
+    unmount();
+
+    render(
+      <PlanoVisitasTimeline
+        plano={plano()}
+        fotosPorPlanejamentoItemId={fotos}
+        procedimentosFeitos={[pfPai, pfRetornoSemAgenda, pfSegundoRetornoNoMesmoDia]}
+      />,
+    );
+    expect(screen.getAllByText(/Retorno Clínico · Infiltração/)).toHaveLength(2);
+  });
+
+  it('quando o servidor já manda a sessão do retorno sem agenda, o registro não vira visita repetida', () => {
+    const sessaoDoServidor = (pfId, hora) => ({
+      agendaId: null,
+      tipoProcedimentoCodigo: 'retorno',
+      dataAgendamento: '2026-11-05',
+      horaInicio: hora,
+      statusCodigo: 'realizado',
+      procedimentoFeitoId: pfId,
+    });
+
+    const { unmount } = render(
+      <PlanoVisitasTimeline
+        plano={plano([sessaoDoServidor('pf-ret', '11:30:00')])}
+        procedimentosFeitos={[pfPai, pfRetornoSemAgenda]}
+      />,
+    );
+    expect(screen.getAllByText(/Retorno Clínico · Infiltração/)).toHaveLength(1);
+    unmount();
+
+    render(
+      <PlanoVisitasTimeline
+        plano={plano([sessaoDoServidor('pf-ret', '11:30:00'), sessaoDoServidor('pf-ret-2', '13:00:00')])}
+        procedimentosFeitos={[pfPai, pfRetornoSemAgenda, pfSegundoRetornoNoMesmoDia]}
+      />,
+    );
+    expect(screen.getAllByText(/Retorno Clínico · Infiltração/)).toHaveLength(2);
   });
 
   it('sem nenhum retorno registrado não aparece visita de retorno', () => {

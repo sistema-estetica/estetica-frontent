@@ -45,4 +45,22 @@ describe('calcSessoesPlano · retornos contam como sessões', () => {
     expect(total).toBe(2);
     expect(feitas).toBe(1);
   });
+  // Atendimento sem agendamento nunca gera agenda: o servidor manda o retorno feito sem agendamento como
+  // sessão realizada SEM agendaId (com o procedimentoFeitoId). Conta igual ao retorno agendado.
+  it('retorno feito sem agendamento (sessão sem agendaId) conta no total e nas feitas: "2 de 3"', () => {
+    const retornoSemAgenda = { agendaId: null, procedimentoFeitoId: 'pf-ret', statusCodigo: 'realizado', tipoProcedimentoCodigo: 'retorno' };
+    const { feitas, total } = calcSessoesPlano([
+      { statusItem: 'finalizado', sessoes: [retornoSemAgenda] },
+      { statusItem: 'agendado', sessoes: [proc('pendente', 'a2')] },
+    ]);
+    expect(total).toBe(3);
+    expect(feitas).toBe(2);
+  });
+
+  it('dois retornos sem agendamento no mesmo dia são duas sessões', () => {
+    const r = (pf) => ({ agendaId: null, procedimentoFeitoId: pf, statusCodigo: 'realizado', tipoProcedimentoCodigo: 'retorno', dataAgendamento: '2026-11-05' });
+    const { feitas, total } = calcSessoesPlano([{ statusItem: 'finalizado', sessoes: [r('pf-1'), r('pf-2')] }]);
+    expect(total).toBe(3);
+    expect(feitas).toBe(3);
+  });
 });
