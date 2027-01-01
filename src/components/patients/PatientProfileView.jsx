@@ -115,7 +115,7 @@ import { useAlertasClinicos } from '../../hooks/useAlertasClinicos.js';
 import { useSolicitarAnamneseConsulta } from '../consulta/useSolicitarAnamneseConsulta.jsx';
 import { buildGroupedChips } from './alertaGrouping.js';
 import { calcSessoesPlano } from '../../utils/planejamentoProfileMetrics.js';
-import { AlertasClinicosPanel, AlertasGroupCards } from './AlertasClinicosPanel.jsx';
+import { AlertasClinicosPanel, AlertasGroupCards, AvisoFalhaAlertas } from './AlertasClinicosPanel.jsx';
 import { DocumentosAssinadosTab } from './documentos/DocumentosAssinadosTab.jsx';
 import { OrientacaoEnvioCard, OrientacaoStatusBadge } from './OrientacaoEnvioCard.jsx';
 import { OrientacaoProvaModal } from './OrientacaoProvaModal.jsx';
@@ -565,6 +565,9 @@ export function PatientProfileView({
   const [alertasModalOpen, setAlertasModalOpen] = useState(false);
   const [manualAlerts, setManualAlerts] = useState([]);
   const [manualAlertsLoading, setManualAlertsLoading] = useState(false);
+  // a busca falhou: lista vazia aqui é "não sei", nunca "paciente sem alerta"
+  const [manualAlertsErro, setManualAlertsErro] = useState(false);
+  const manualAlertsBuscaRef = useRef(0);
   const [manualAlertEditorOpen, setManualAlertEditorOpen] = useState(false);
   const [manualAlertDraft, setManualAlertDraft] = useState({ id: null, titulo: '', descricao: '' });
   const [manualAlertSaving, setManualAlertSaving] = useState(false);
@@ -645,6 +648,7 @@ export function PatientProfileView({
     setApiNotes([]);
     setManualAlerts([]);
     setManualAlertsLoading(false);
+    setManualAlertsErro(false);
     setManualAlertEditorOpen(false);
     setManualAlertDraft({ id: null, titulo: '', descricao: '' });
     setManualAlertConfirm(null);
@@ -944,32 +948,31 @@ export function PatientProfileView({
 
   const reloadManualAlerts = useCallback(async () => {
     const pacienteId = selectedPatient?.id;
+    // só a busca mais recente escreve na tela: a resposta atrasada de outro paciente é descartada
+    const busca = ++manualAlertsBuscaRef.current;
+    const atual = () => busca === manualAlertsBuscaRef.current;
     if (!pacienteId) {
       setManualAlerts([]);
+      setManualAlertsErro(false);
       setManualAlertsLoading(false);
       return;
     }
     setManualAlertsLoading(true);
     try {
       const data = await pacienteAlertasManuaisApi.list(pacienteId);
+      if (!atual()) return;
       const lista = normalizeListaAlertasManualApi(data)
         .map(normalizeAlertaManualItem)
         .filter(Boolean);
       setManualAlerts(lista);
-    } catch (e) {
-      if (e?.status === 404) {
-        setManualAlerts([]);
-      } else {
-        setManualAlerts([]);
-        const st = e?.status;
-        if (st != null && st !== 401 && st !== 403 && st !== 404) {
-          toast.error(e.message || 'Não foi possível carregar alertas manuais.');
-        }
-      }
+      setManualAlertsErro(false);
+    } catch {
+      // ficam os alertas já conhecidos deste paciente, com o aviso em cima
+      if (atual()) setManualAlertsErro(true);
     } finally {
-      setManualAlertsLoading(false);
+      if (atual()) setManualAlertsLoading(false);
     }
-  }, [selectedPatient?.id, toast]);
+  }, [selectedPatient?.id]);
 
   useEffect(() => {
     reloadManualAlerts();
@@ -2825,50 +2828,61 @@ export function PatientProfileView({
                     <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#dc2626]" aria-hidden />
                     Carregando alertas manuais…
                   </div>
-                ) : manualAlerts.length === 0 ? (
-                  <p className="text-[11px] font-medium leading-snug text-[#64748b]">Nenhum alerta manual.</p>
                 ) : (
-                  <ul className="space-y-1.5">
-                    {manualAlerts.map((ma) => (
-                      <li
-                        key={ma.id}
-                        className="rounded-lg border border-red-100/90 bg-[#fef2f2]/70 py-1.5 pl-2 pr-1"
-                      >
-                        <div className="flex items-start justify-between gap-1.5">
-                          <div className="min-w-0 flex-1">
-                            <p className="line-clamp-2 text-[11px] font-bold text-[#0f172a]">
-                              {ma.titulo || 'Alerta manual'}
-                            </p>
-                            <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap break-words text-[11px] text-[#475569]">
-                              {ma.descricao}
-                            </p>
-                          </div>
-                          {canCreateNotaPaciente && (
-                            <div className="flex shrink-0 gap-0.5">
-                              <button
-                                type="button"
-                                title="Editar"
-                                aria-label="Editar alerta manual"
-                                onClick={() => openManualAlertEdit(ma)}
-                                className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-[#64748b] hover:border-slate-200 hover:bg-white hover:text-[#0f172a]"
-                              >
-                                <Pencil className="h-3 w-3" strokeWidth={2.25} />
-                              </button>
-                              <button
-                                type="button"
-                                title="Excluir"
-                                aria-label="Excluir alerta manual"
-                                onClick={() => setManualAlertConfirm({ type: 'delete', id: ma.id })}
-                                className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-[#64748b] hover:border-red-200 hover:bg-[#fef2f2] hover:text-red-600"
-                              >
-                                <Trash2 className="h-3 w-3" strokeWidth={2.25} />
-                              </button>
+                  <>
+                    {manualAlertsErro ? (
+                      <AvisoFalhaAlertas
+                        titulo="Não foi possível carregar os alertas manuais."
+                        texto="Isso não quer dizer que o paciente não tem alerta. Tente de novo antes de qualquer procedimento."
+                        onTentarNovamente={reloadManualAlerts}
+                      />
+                    ) : manualAlerts.length === 0 ? (
+                      <p className="text-[11px] font-medium leading-snug text-[#64748b]">Nenhum alerta manual.</p>
+                    ) : null}
+                    {manualAlerts.length > 0 ? (
+                      <ul className="space-y-1.5">
+                        {manualAlerts.map((ma) => (
+                          <li
+                            key={ma.id}
+                            className="rounded-lg border border-red-100/90 bg-[#fef2f2]/70 py-1.5 pl-2 pr-1"
+                          >
+                            <div className="flex items-start justify-between gap-1.5">
+                              <div className="min-w-0 flex-1">
+                                <p className="line-clamp-2 text-[11px] font-bold text-[#0f172a]">
+                                  {ma.titulo || 'Alerta manual'}
+                                </p>
+                                <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap break-words text-[11px] text-[#475569]">
+                                  {ma.descricao}
+                                </p>
+                              </div>
+                              {canCreateNotaPaciente && (
+                                <div className="flex shrink-0 gap-0.5">
+                                  <button
+                                    type="button"
+                                    title="Editar"
+                                    aria-label="Editar alerta manual"
+                                    onClick={() => openManualAlertEdit(ma)}
+                                    className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-[#64748b] hover:border-slate-200 hover:bg-white hover:text-[#0f172a]"
+                                  >
+                                    <Pencil className="h-3 w-3" strokeWidth={2.25} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="Excluir"
+                                    aria-label="Excluir alerta manual"
+                                    onClick={() => setManualAlertConfirm({ type: 'delete', id: ma.id })}
+                                    className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-[#64748b] hover:border-red-200 hover:bg-[#fef2f2] hover:text-red-600"
+                                  >
+                                    <Trash2 className="h-3 w-3" strokeWidth={2.25} />
+                                  </button>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </>
                 )}
               </div>
 
