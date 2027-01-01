@@ -180,6 +180,26 @@ describe("chamadas de perfil de acesso", () => {
     );
   });
 
+  it("criarPerfilComPermissoes: recusa de função mostra o motivo e tentar de novo não cria outro perfil", async () => {
+    const pedido = { nome: "Recusado", fetchHeaders: headers };
+    fetchFalso
+      .mockResolvedValueOnce(resp(true, { id: "p7" }))
+      .mockResolvedValueOnce({
+        ...resp(false, { error: "Você só pode liberar funções" }),
+        status: 403,
+      })
+      .mockResolvedValueOnce(resp(true));
+    await expect(criarPerfilComPermissoes(pedido)).rejects.toThrow(
+      "Você só pode liberar funções",
+    );
+    expect(await criarPerfilComPermissoes(pedido)).toEqual({ id: "p7" });
+    expect(fetchFalso.mock.calls.map(([, o]) => o.method)).toEqual([
+      "POST",
+      "PUT",
+      "PUT",
+    ]);
+  });
+
   it("atualizarPermissoesDoPerfil: aceita função ou objeto de cabeçalhos e devolve true", async () => {
     fetchFalso.mockResolvedValue(resp(true));
     const comFuncao = { perfilId: "x", permissoes: ["A"] };

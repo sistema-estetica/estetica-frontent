@@ -34,6 +34,7 @@ const CODIGOS_BASE = {
 const PRESETS_QUE_ATENDEM = ["PROFISSIONAL_CLINICO", "MEDICO", "BIOMEDICO"];
 const MSG_SEM_FUNCAO_COM_MEMBROS =
   "Este perfil tem membros. Deixe ao menos uma função.";
+const MSG_FUNCAO_ALHEIA = "Você só pode liberar funções";
 const MSG_REPETIDO = "Já existe um perfil com este nome nesta clínica.";
 const SEM_GUARDA = { semGuarda: true };
 const GRUPOS = [
@@ -610,7 +611,8 @@ export function useEditorPerfil(opcoes = {}) {
     if (resultado.permissoesOk) criadoRef.current = null;
     if (!resultado.permissoesOk) {
       toast.error(
-        resultado.erroPermissoes === MSG_SEM_FUNCAO_COM_MEMBROS
+        resultado.erroPermissoes === MSG_SEM_FUNCAO_COM_MEMBROS ||
+          resultado.erroPermissoes?.startsWith(MSG_FUNCAO_ALHEIA)
           ? resultado.erroPermissoes
           : "Perfil salvo, mas houve erro ao atribuir permissões.",
       );

@@ -12,7 +12,7 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock("../../../contexts/useToast.js", () => ({ useToast: () => m.toast }));
 vi.mock("../../../services/api", () => ({
-  getApiErrorDetail: (e) => e?.body?.detail || "",
+  getApiErrorDetail: (e) => e?.body?.detail || e?.body?.error || "",
   equipeApi: { list: m.equipeList },
 }));
 vi.mock("../../../config/apiEnv", () => ({ resolveApiUrl: (p) => p }));
@@ -790,6 +790,16 @@ describe("atualizar perfil existente (modal Salvar)", () => {
     );
     expect(ordem).toEqual(["onReload"]);
     expect(m.toast.success).not.toHaveBeenCalled();
+  });
+
+  it("função que a pessoa não tem: mostra o motivo que o servidor deu", async () => {
+    const v = await ate();
+    const motivo =
+      "Você só pode liberar funções que o seu perfil tem. Faltam no seu: Ver Auditoria.";
+    rotas["PUT /api/v1/perfis-acesso/10"] = (c) => ok({ id: 10, ...c });
+    rotas["PUT /api/v1/perfis-acesso/10/permissoes"] = falha({ error: motivo });
+    await act(async () => v.h().salvarModal.confirmar());
+    expect(m.toast.error).toHaveBeenCalledWith(motivo);
   });
 
   it("salvando: fecharModal não fecha enquanto grava", async () => {

@@ -768,6 +768,28 @@ describe("opções de agenda do Dono", () => {
     await waitFor(() => expect(aparecer()).not.toBeChecked());
   });
 
+  it("com dois Donos, os interruptores mostram a escolha de quem está logado, não a do outro", async () => {
+    redeAgendaDono({
+      funcoes: { dono: ["ag-ap", "ag-mv"] },
+      equipe: [
+        { ...dono, apareceNaAgenda: false, agendaMultiVer: false },
+        {
+          ...montarPessoa("owner2", "Caio Dono", cargoDentista),
+          perfilAcessoId: "dono",
+          perfilAcessoCodigo: "DONO",
+          apareceNaAgenda: true,
+          agendaMultiVer: true,
+        },
+      ],
+    });
+    abrir();
+    await abrirOpcoesDaAgendaDoDono();
+    const aparecer = () => interruptor("Aparecer na agenda");
+    await waitFor(() => expect(aparecer()).toBeEnabled());
+    expect(aparecer()).not.toBeChecked();
+    expect(interruptor("Ver múltiplas agendas")).not.toBeChecked();
+  });
+
   it("falha ao gravar 'Ver múltiplas agendas' avisa, mantém o interruptor e não recarrega o contexto", async () => {
     redeAgendaDono();
     ctl.gravarPessoa.mockRejectedValue(new Error("Agenda indisponível"));

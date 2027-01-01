@@ -1,5 +1,11 @@
 // Apoio da gestão de usuários: ordem e rótulo de cargos e chamadas de perfil de acesso (usado pelo convite e pela ficha).
 import { resolveApiUrl } from "../../config/apiEnv";
+import { getApiErrorDetail, getOrgId } from "../../services/api";
+// Funções da agenda que cada Dono liga para si: código no catálogo e campo na pessoa.
+export const CAMPO_DA_FUNCAO = {
+  AGENDA_APARECER: "apareceNaAgenda",
+  AGENDA_MULTI_VER: "agendaMultiVer",
+};
 // Posição = índice na lista + 1; código que não está aqui fica sem posição (quem consome joga para o fim).
 const SEQUENCIA_CODIGOS = [
   "DONO",
@@ -54,9 +60,11 @@ const enviarPermissoes = (url, metodo, cabecalhos, corpo) =>
   });
 
 async function falhar(res, padrao) {
-  const { message } = await res.json().catch(() => ({}));
-  throw new Error(message || padrao);
+  const body = await res.json().catch(() => null);
+  throw new Error(getApiErrorDetail({ body }) || padrao);
 }
+
+let criadoSemFuncoes = null;
 
 /**
  * Cria um perfil de acesso e, em seguida, grava as permissões dele (duas chamadas, sem transação:
@@ -68,24 +76,34 @@ export async function criarPerfilComPermissoes({
   permissoes,
   fetchHeaders,
 }) {
-  const resCriar = await enviarPermissoes(
-    "/api/v1/perfis-acesso",
-    "POST",
-    await fetchHeaders(),
-    { nome, descricao: descricao || "" },
-  );
-  if (!resCriar.ok)
-    await falhar(resCriar, "Erro ao criar o novo perfil de acesso.");
-
-  const perfil = await resCriar.json();
+  const chave = `${getOrgId()}|${nome}`;
+  let perfil =
+    criadoSemFuncoes?.chave === chave ? criadoSemFuncoes.perfil : null;
+  if (!perfil) {
+    const resCriar = await enviarPermissoes(
+      "/api/v1/perfis-acesso",
+      "POST",
+      await fetchHeaders(),
+      { nome, descricao: descricao || "" },
+    );
+    if (!resCriar.ok)
+      await falhar(resCriar, "Erro ao criar o novo perfil de acesso.");
+    perfil = await resCriar.json();
+  }
   const resGravar = await enviarPermissoes(
     `/api/v1/perfis-acesso/${perfil.id}/permissoes`,
     "PUT",
     await fetchHeaders(),
     permissoes || [],
   );
-  if (!resGravar.ok)
-    throw new Error("Perfil criado, mas houve erro ao atribuir as permissões.");
+  if (!resGravar.ok) {
+    // O perfil já existe sem funções: tentar de novo com o mesmo nome só repete a gravação delas.
+    criadoSemFuncoes = { chave, perfil };
+    const erro = "Perfil criado, mas houve erro ao atribuir as permissões.";
+    if (resGravar.status === 403) await falhar(resGravar, erro);
+    throw new Error(erro);
+  }
+  criadoSemFuncoes = null;
   return perfil;
 }
 
