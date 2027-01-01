@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock.js';
 import { CalendarioMensal } from './CalendarioMensal.jsx';
 import { PainelA_SlotsHorario } from './PainelA_SlotsHorario.jsx';
 
@@ -39,14 +40,7 @@ export function AgendaFormDataHoraSheet({
   horaInicioError,
   feriadoSelecionado = null,
 }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [open]);
+  useBodyScrollLock(open);
 
   if (!open) return null;
 

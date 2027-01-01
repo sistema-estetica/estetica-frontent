@@ -305,13 +305,19 @@ describe("AgendaDashboard rede: estrutura da tela", () => {
     expect(screen.queryByLabelText("Novo")).not.toBeInTheDocument();
   });
 
-  it("mobile: folha do dia recebe open e fecha pela agenda; desktop com folha aberta a fecha sozinho", () => {
+  it("mobile: folha do dia recebe open, escDisabled e fecha pela agenda; desktop com folha aberta a fecha sozinho", () => {
     h.desktop.v = false;
     const { a, unmount } = montar({ agenda: { daySheetOpen: true } });
     expect(h.cap.sheet.open).toBe(true);
+    expect(h.cap.sheet.escDisabled).toBe(false);
     h.cap.sheet.onClose();
     expect(a.closeDaySheet).toHaveBeenCalledTimes(1);
     unmount();
+    const comModal = montar({
+      agenda: { daySheetOpen: true, modalMode: "reagendar" },
+    });
+    expect(h.cap.sheet.escDisabled).toBe(true);
+    comModal.unmount();
     h.desktop.v = true;
     const m = montar({ agenda: { daySheetOpen: true } });
     expect(m.a.closeDaySheet).toHaveBeenCalled();
@@ -1135,7 +1141,8 @@ const hashTokens = (c) => {
 
 describe("AgendaDashboard rede: layout (impressão digital das classes) e props de nível 1", () => {
   it.each([
-    ["semana", ["15:1256472843", "6:2178296920", "11:1813213077"]],
+    ["semana", ["16:2497001962", "6:2178296920", "11:1813213077"]],
+    ["list", ["15:1256472843", "6:2178296920", "11:1813213077"]],
     ["grid", ["14:2425954073", "6:2178296920", "11:1813213077"]],
   ])(
     "modo %s: classes da seção, do contêiner e da lateral",

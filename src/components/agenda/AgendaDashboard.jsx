@@ -840,7 +840,9 @@ export function AgendaDashboard({
           className={`relative flex min-h-0 flex-col overflow-hidden lg:min-w-0 lg:flex-1 md:max-lg:shrink-0 ${
             agenda.viewMode === 'grid'
               ? 'flex-1 border-0 bg-transparent p-0 shadow-none md:max-lg:h-auto'
-              : 'rounded-xl border border-[#E8E8E8] bg-white p-3 shadow-sm md:max-lg:h-[42vh]'
+              : agenda.viewMode === 'semana'
+                ? 'rounded-xl border border-[#E8E8E8] bg-white p-3 shadow-sm md:max-lg:h-[64vh] md:max-lg:min-h-[460px]'
+                : 'rounded-xl border border-[#E8E8E8] bg-white p-3 shadow-sm md:max-lg:h-[42vh]'
           }`}
         >
           {agenda.viewMode !== 'grid' ? (
@@ -913,7 +915,11 @@ export function AgendaDashboard({
       </div>
 
       {isMobile ? (
-        <AgendaDaySheet open={agenda.daySheetOpen} onClose={closeDaySheet}>
+        <AgendaDaySheet
+          open={agenda.daySheetOpen}
+          onClose={closeDaySheet}
+          escDisabled={Boolean(agenda.modalMode)}
+        >
           <AgendaDayRail {...railProps} compact />
         </AgendaDaySheet>
       ) : null}
