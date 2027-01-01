@@ -66,7 +66,7 @@ import { resolverFotosEPlanos } from '../../utils/planoGaleriaResolver.js';
 import { normalizePacienteGaleriaResponse } from '../../utils/pacienteGaleria.js';
 import { mapBackendPatient } from '../../utils/patientMapping.js';
 import { calculateAgeFromISODate } from '../utils/formatters.js';
-import { titulosFaltantes, procedimentoBloqueadoPorTermos } from '../../utils/termoResolucao.js';
+import { titulosFaltantes, procedimentoBloqueadoPorTermos, parseTermosBloqueioError } from '../../utils/termoResolucao.js';
 import {
   compararCalendario,
   ehInstante,
@@ -2135,7 +2135,12 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
             return;
           }
         } catch (e) {
+          // Sem a conferência não há prova do consentimento: não conclui.
           console.warn('Não foi possível checar os termos de consentimento:', e);
+          const aviso = `Não foi possível conferir o termo de consentimento, e por isso "${itemAlvo?.catalogoNome || 'Procedimento'}" não foi concluído. Verifique a conexão e tente de novo.`;
+          setActionError(aviso);
+          toast.error(aviso);
+          return;
         }
       }
 
@@ -2146,6 +2151,14 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
         carregarGaleria();
         carregarProcedimentosFeitos();
       } catch (e) {
+        const bloqueio = parseTermosBloqueioError(e);
+        if (bloqueio) {
+          setTermoBloqueioModal({
+            procedimentoNome: itemAlvo?.catalogoNome || bloqueio.nomeProcedimento || 'Procedimento',
+            termosFaltantes: titulosFaltantes(bloqueio),
+          });
+          return;
+        }
         setActionError(getApiErrorDetail(e) || e?.message || 'Não foi possível dar baixa no item.');
       }
     },
