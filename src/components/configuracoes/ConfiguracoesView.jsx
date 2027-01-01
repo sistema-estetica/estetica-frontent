@@ -27,6 +27,7 @@ export function ConfiguracoesView({
   configSection,
   irParaSecao,
   onClinicaAtualizada,
+  onDirtyConfigChange,
   onDirtyFichaChange,
   onDirtyHorariosChange,
   onDisponibilidadeInvalidate,
@@ -120,6 +121,7 @@ export function ConfiguracoesView({
             irParaSecao={irParaSecao}
             onBackToHub={handleBackToHub}
             onClinicaAtualizada={onClinicaAtualizada}
+            onDirtyConfigChange={onDirtyConfigChange}
             onDirtyFichaChange={onDirtyFichaChange}
             onDirtyHorariosChange={onDirtyHorariosChange}
             onDisponibilidadeInvalidate={onDisponibilidadeInvalidate}

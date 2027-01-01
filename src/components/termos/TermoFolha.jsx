@@ -104,8 +104,8 @@ export function TermoFolha({
   const valorExibido = editavel ? conteudo : conteudoView;
 
   const handleQuillChange = useCallback(
-    (val) => {
-      onChangeConteudo?.(normalizarEspacosHtml(val));
+    (val, _delta, origem) => {
+      onChangeConteudo?.(normalizarEspacosHtml(val), origem);
     },
     [onChangeConteudo],
   );

@@ -2463,12 +2463,13 @@ function AppRefactoredInner({ onCanalAvisos }) {
     [journeyState, openEvaluationPhotoAnnotationFromSummary]
   );
 
-  // ── Guard de alterações não salvas no Horário de Atendimento ───────────────
+  // ── Guard de alterações não salvas nas Configurações e na Equipe ───────────
   const [isDirtyHorarios, setIsDirtyHorarios] = React.useState(false);
   const [isDirtyFicha, setIsDirtyFicha] = React.useState(false);
+  const [isDirtyConfig, setIsDirtyConfig] = React.useState(false); // demais telas de Configurações que salvam
   // Guarda só na tela de Configurações; POP (voltar/avançar) ou navegação com state.guarda (irParaTela com guarda).
   const [isDirtyEquipe, setIsDirtyEquipe] = React.useState(false);
-  const guardaConfigAtiva = (isDirtyHorarios || isDirtyFicha) && activeView === 'configuracoes';
+  const guardaConfigAtiva = (isDirtyHorarios || isDirtyFicha || isDirtyConfig) && activeView === 'configuracoes';
   React.useEffect(() => {
     if (!guardaConfigAtiva) return;
     travar('config');
@@ -2481,7 +2482,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
     return () => liberar('equipe');
   }, [guardaEquipeAtiva]);
   const bloqueio = useBlocker(({ currentLocation, nextLocation, historyAction }) =>
-    ((isDirtyHorarios || isDirtyFicha) && activeView === 'configuracoes' &&
+    // isDirtyConfig só vale ao trocar de endereço: no mesmo, a tela não remonta e nada se perde.
+    ((isDirtyHorarios || isDirtyFicha || (isDirtyConfig && currentLocation.pathname !== nextLocation.pathname)) &&
+    activeView === 'configuracoes' &&
     (nextLocation.state?.guarda === true || historyAction === 'POP')) ||
     (isDirtyEquipe && activeView === 'gestao-equipe' && currentLocation.pathname !== nextLocation.pathname &&
       nextLocation.state?.semGuarda !== true));
@@ -2500,14 +2503,20 @@ function AppRefactoredInner({ onCanalAvisos }) {
     navigate(destino, { state: { guarda: true }, replace: destino === location.pathname });
   }, [navigate, location.pathname]);
 
+  // Cabeçalho (clínica e perfil): mesma guarda; já estar na seção não pergunta nada.
+  const irParaSecaoDoTopo = React.useCallback((id) => {
+    const destino = caminhos.configuracoes(id);
+    navigate(destino, destino === location.pathname ? undefined : { state: { guarda: true } });
+  }, [navigate, location.pathname]);
+
   const onOpenClinicaSettings = React.useCallback(() => {
     if (!canSeeConfig) return;
-    navigate(caminhos.configuracoes('clinica'));
-  }, [canSeeConfig, navigate]);
+    irParaSecaoDoTopo('clinica');
+  }, [canSeeConfig, irParaSecaoDoTopo]);
 
   const onOpenPerfilSettings = React.useCallback(() => {
-    navigate(caminhos.configuracoes('perfil'));
-  }, [navigate]);
+    irParaSecaoDoTopo('perfil');
+  }, [irParaSecaoDoTopo]);
 
   React.useEffect(() => {
     const needsJourneyTermos =
@@ -5619,13 +5628,14 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
   return (
     <div className="flex min-h-dvh md:h-screen flex-col md:flex-row font-sans overflow-x-hidden bg-app-canvas text-app-ink md:overflow-hidden">
-      {/* Guard de alterações não salvas no Horário de Atendimento */}
+      {/* Guard de alterações não salvas (Configurações e Equipe) */}
       <UnsavedChangesModal
         isOpen={bloqueio.state === 'blocked'}
         onContinue={() => bloqueio.reset?.()}
         onDiscard={() => {
           setIsDirtyFicha(false);
           setIsDirtyHorarios(false);
+          setIsDirtyConfig(false);
           setIsDirtyEquipe(false);
           bloqueio.proceed?.();
         }}
@@ -5636,7 +5646,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
               ? 'Você tem alterações não salvas na ficha de anamnese. Deseja sair sem salvar?'
               : isDirtyEquipe
                 ? 'Você tem alterações não salvas na Gestão de equipe.'
-                : undefined
+                : isDirtyConfig
+                  ? 'Você tem alterações não salvas nesta configuração. Deseja sair sem salvar?'
+                  : undefined
         }
       />
 
@@ -6851,6 +6863,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                       onDisponibilidadeInvalidate={handleDisponibilidadeInvalidate}
                       onDirtyHorariosChange={setIsDirtyHorarios}
                       onDirtyFichaChange={setIsDirtyFicha}
+                      onDirtyConfigChange={setIsDirtyConfig}
                     />
                   </RoleGuard>
                 )}
