@@ -30,6 +30,11 @@ export function isAgendaForaDisponibilidadeError(err) {
   return blob.includes('fora_da_disponibilidade');
 }
 
+/** 409 de dia cadastrado como feriado: `DIA_DE_FERIADO: <nome>`. */
+export function isAgendaFeriadoError(err) {
+  return backendMessageBlob(err).includes('dia_de_feriado');
+}
+
 /**
  * Sobreposição de horário em tb_agenda (trigger fn_validar_conflito_agenda no PostgreSQL).
  * O Spring costuma devolver 500 com a mensagem do Postgres no JSON — não confundir com falha de JWT.

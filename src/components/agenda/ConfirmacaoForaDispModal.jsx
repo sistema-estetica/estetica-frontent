@@ -1,6 +1,11 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 
+const FORA_DO_HORARIO = {
+  titulo: 'Fora do horário do profissional',
+  texto: 'Esse horário está fora da disponibilidade cadastrada do profissional. Confirmar mesmo assim?',
+};
+
 /**
  * Hook que expõe modal de confirmação amarelo "Fora do horário do profissional"
  * + função que retorna Promise<boolean>.
@@ -13,16 +18,18 @@ import { AlertTriangle } from 'lucide-react';
  *   // ... renderizar { modal } no JSX
  *   const ok = await abrirConfirmacao();
  *   if (ok) { ... usuário confirmou ... }
+ *
+ * Aceita `{ titulo, texto }` para perguntar outra coisa (ex.: dia de feriado).
  */
 export function useConfirmacaoForaDisp() {
   const resolveRef = useRef(null);
-  const [open, setOpen] = useState(false);
+  const [aviso, setAviso] = useState(null);
 
   const abrirConfirmacao = useCallback(
-    () =>
+    (pergunta = FORA_DO_HORARIO) =>
       new Promise((resolve) => {
         resolveRef.current = resolve;
-        setOpen(true);
+        setAviso(pergunta);
       }),
     [],
   );
@@ -30,11 +37,11 @@ export function useConfirmacaoForaDisp() {
   const fechar = useCallback((value) => {
     const fn = resolveRef.current;
     resolveRef.current = null;
-    setOpen(false);
+    setAviso(null);
     if (typeof fn === 'function') fn(Boolean(value));
   }, []);
 
-  const modal = open ? (
+  const modal = aviso ? (
     <div
       role="dialog"
       aria-modal="true"
@@ -54,11 +61,10 @@ export function useConfirmacaoForaDisp() {
               id="confirm-fora-disp-title"
               className="text-base font-semibold text-slate-900"
             >
-              Fora do horário do profissional
+              {aviso.titulo}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Esse horário está fora da disponibilidade cadastrada do profissional.
-              Confirmar mesmo assim?
+              {aviso.texto}
             </p>
           </div>
         </div>
