@@ -397,7 +397,12 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
       : '';
 
   useEffect(() => {
-    if (!authEnabled || !orgIdStr || (!modalMode && !bloqueioModalOpen)) return undefined;
+    if (!authEnabled || !orgIdStr) return undefined;
+    if (!modalMode && !bloqueioModalOpen) {
+      // Com a janela fechada o cache expira: o feriado pode mudar em Configurações, e este hook não desmonta.
+      feriadosCacheRef.current = { orgId: orgIdStr, carregados: new Set(), emVoo: new Set() };
+      return undefined;
+    }
     if (typeof feriadosApi?.listar !== 'function') return undefined;
     if (feriadosCacheRef.current.orgId !== orgIdStr) {
       feriadosCacheRef.current = { orgId: orgIdStr, carregados: new Set(), emVoo: new Set() };
@@ -428,10 +433,12 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
           }
           cache.carregados.add(ym);
           const lista = normalizeApiList(raw);
-          if (lista.length === 0) return;
           setFeriadosPorIso((prev) => {
-            const next = { ...prev };
-            let changed = false;
+            // O mês que chegou substitui o anterior, para o feriado removido também sair.
+            const next = Object.fromEntries(
+              Object.entries(prev).filter(([iso]) => !iso.startsWith(ym)),
+            );
+            let changed = Object.keys(next).length !== Object.keys(prev).length;
             for (const item of lista) {
               const iso = toDateKey(item?.data);
               if (!iso) continue;

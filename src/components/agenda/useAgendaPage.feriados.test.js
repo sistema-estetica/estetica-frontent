@@ -154,4 +154,24 @@ describe('useAgendaPage — cache cumulativo e anti-race de feriados', () => {
       nome: 'Feriado Org B',
     });
   });
+
+  it('feriado cadastrado ou removido em Configurações vale na próxima vez que a janela abre', async () => {
+    const natal = { id: 'f-1', data: '2026-12-25', nome: 'Natal QA' };
+    const { result } = renderHook(() => useAgendaPage({ authEnabled: true }));
+    const abrirComBanco = async (lista) => {
+      state.feriadosListar.mockResolvedValue(lista);
+      await act(async () => {
+        result.current.openCreateModal('2026-12-25');
+      });
+      const visto = result.current.feriadoSelecionado;
+      await act(async () => {
+        result.current.closeModal();
+      });
+      return visto;
+    };
+
+    expect(await abrirComBanco([])).toBeNull();
+    expect(await abrirComBanco([natal])).toEqual(natal);
+    expect(await abrirComBanco([])).toBeNull();
+  });
 });
