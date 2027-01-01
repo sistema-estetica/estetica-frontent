@@ -2069,6 +2069,75 @@ describe("lateral: avisos, notas e alertas", () => {
     });
   });
 
+  // alerta que existe não pode virar "Nenhum alerta manual" porque a busca falhou
+  it.each([
+    ["sem internet", undefined],
+    ["sessão", 401],
+    ["sem permissão", 403],
+    ["não achou o paciente", 404],
+    ["servidor", 500],
+  ])("alertas manuais com falha (%s): avisa, não diz que não há", async (_n, status) => {
+    api.pacienteAlertasManuaisApi.list.mockRejectedValue(
+      Object.assign(new TypeError("Failed to fetch"), { status }),
+    );
+    await abrir("/pacientes/p1");
+    await espera(80);
+    expect(screen.queryByText("Nenhum alerta manual.")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar os alertas manuais. Isso não quer dizer que o paciente não tem alerta.",
+    );
+  });
+
+  it("alertas manuais: Tentar de novo traz o alerta e tira o aviso", async () => {
+    api.pacienteAlertasManuaisApi.list
+      .mockReset()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue([{ id: "m1", titulo: "Marca-passo", descricao: "D" }]);
+    await abrir("/pacientes/p1");
+    await espera(80);
+    fireEvent.click(botao("Tentar de novo"));
+    expect(await screen.findByText("Marca-passo")).toBeInTheDocument();
+    expect(screen.queryByText(/carregar os alertas manuais/)).toBeNull();
+  });
+
+  it("alertas manuais: falha ao atualizar a lista mantém os já conhecidos, com o aviso", async () => {
+    await abrirLateral({
+      manuais: [{ id: "m1", titulo: "Marca-passo", descricao: "D" }],
+    });
+    api.pacienteAlertasManuaisApi.list.mockRejectedValue(
+      new TypeError("Failed to fetch"),
+    );
+    fireEvent.click(botao("Excluir alerta manual"));
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+    await espera(100);
+    expect(screen.getByText("Marca-passo")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar os alertas manuais.",
+    );
+  });
+
+  it("alertas manuais: resposta atrasada de outro paciente não entra neste", async () => {
+    let responderP1;
+    api.pacienteAlertasManuaisApi.list.mockImplementation((id) =>
+      id === "p1"
+        ? new Promise((ok) => {
+            responderP1 = ok;
+          })
+        : Promise.resolve([{ id: "m2", titulo: "Alerta do P2", descricao: "D" }]),
+    );
+    await abrir("/pacientes/p1");
+    ctx.paciente = { id: "p2", nome: "Bia Lima" };
+    await act(async () => {
+      await ctx.roteador.navigate("/pacientes/p2");
+    });
+    expect(await screen.findByText("Alerta do P2")).toBeInTheDocument();
+    await act(async () => {
+      responderP1([{ id: "m1", titulo: "Alerta do P1", descricao: "D" }]);
+    });
+    expect(screen.queryByText("Alerta do P1")).toBeNull();
+    expect(screen.getByText("Alerta do P2")).toBeInTheDocument();
+  });
+
   it("alertas manuais sem paciente no servidor", async () => {
     await abrirLateral({ paciente: { id: undefined } });
     confere("lat|manuais sem id", {

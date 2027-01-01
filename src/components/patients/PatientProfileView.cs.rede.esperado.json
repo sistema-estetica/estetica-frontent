@@ -28098,15 +28098,15 @@
   "lat|manuais 404": {
     "toasts": 0,
     "html": {
-      "n": 4718,
-      "h": "6f13a238e246"
+      "n": 5788,
+      "h": "1ccd55f2d0c5"
     }
   },
   "lat|manuais 500": {
-    "toasts": [["quebrou"]],
+    "toasts": [],
     "html": {
-      "n": 4718,
-      "h": "6f13a238e246"
+      "n": 5788,
+      "h": "1ccd55f2d0c5"
     }
   },
   "lat|clinicos": {
