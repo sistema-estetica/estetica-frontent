@@ -2491,8 +2491,6 @@ export function Step4Procedimento({
   setActiveProcedimentoIndex = null,
   journeyPlanejamentoCtx = null,
   planejamentoItemId = null,
-  planejamentoId = null,
-  procedimentosComPontos = [],
   sidebarInsetPx = 0,
   pendingMapaCapture = null,
   onMapaCaptureConsumed = () => {},
@@ -3941,8 +3939,6 @@ export function Step4Procedimento({
             onAdicionarProcedimento={handleAdicionarProcedimentoDoMapa}
             onRemoverProcedimento={handleRemoverProcedimento}
             planejamentoItemId={planejamentoItemId}
-            planejamentoId={planejamentoId}
-            procedimentosComPontos={procedimentosComPontos}
             sidebarInsetPx={sidebarInsetPx}
             pendingCapture={pendingMapaCapture}
             onCaptureConsumed={onMapaCaptureConsumed}

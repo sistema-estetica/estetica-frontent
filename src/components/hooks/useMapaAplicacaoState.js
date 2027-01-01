@@ -17,6 +17,11 @@ function nextLocalId() {
   return `ep_${Date.now()}_${localIdSeq}`;
 }
 
+function chaveDoPonto(p) {
+  const pos = (n) => Number(n).toFixed(2);
+  return [p.catalogoProcedimentoSaudeId, pos(p.posX), pos(p.posY), p.vertices?.length || 0].join('|');
+}
+
 function extrairAlvosProcedimento(procOuChaves, opcoes = {}) {
   const alvosSet = new Set();
   let procIndex = Number.isFinite(Number(opcoes?.procedimentoIndex))
@@ -410,12 +415,13 @@ export function useMapaAplicacaoState() {
     [vistaAtual, markDirty],
   );
 
+  /** Soma os pontos do plano aos que já estão na vista. `false` quando todos já estavam lá (importar duas vezes). */
   const importarPontosDoPlano = useCallback(
     (pontosPlano, vistaCodigo, catalogoIdDefault = null, nomeProcedimentoDefault = '') => {
       const vista = String(vistaCodigo || vistaAtual || '').trim();
       if (!vista || !Array.isArray(pontosPlano) || pontosPlano.length === 0) return false;
 
-      const lista = pontosPlano.map((p, idx) => {
+      const doPlano = pontosPlano.map((p) => {
         const catId = p.catalogoProcedimentoSaudeId || p.catalogoId || catalogoIdDefault || null;
         return {
           localId: nextLocalId(),
@@ -424,7 +430,6 @@ export function useMapaAplicacaoState() {
           quantidade: normalizarDose(p.quantidade),
           tamanho: normalizeTamanho(p.tamanho ?? TAMANHO_DEFAULT),
           regiaoFacial: p.regiaoFacial != null ? String(p.regiaoFacial) : undefined,
-          ordem: idx + 1,
           tipoGeometria: p.tipoGeometria || (Array.isArray(p.vertices) && p.vertices.length > 1 ? 'traco' : 'ponto'),
           vertices: Array.isArray(p.vertices) ? p.vertices : [],
           catalogoProcedimentoSaudeId: catId,
@@ -434,11 +439,18 @@ export function useMapaAplicacaoState() {
         };
       });
 
-      setPontosPorVista((prev) => ({ ...prev, [vista]: lista }));
+      const atuais = pontosPorVista[vista] || [];
+      const jaMarcados = new Set(atuais.map(chaveDoPonto));
+      const novos = doPlano
+        .filter((p) => !jaMarcados.has(chaveDoPonto(p)))
+        .map((p, idx) => ({ ...p, ordem: atuais.length + idx + 1 }));
+      if (novos.length === 0) return false;
+
+      setPontosPorVista((prev) => ({ ...prev, [vista]: [...(prev[vista] || []), ...novos] }));
       markDirty(vista);
       return true;
     },
-    [vistaAtual, markDirty],
+    [vistaAtual, pontosPorVista, markDirty],
   );
 
   /**
