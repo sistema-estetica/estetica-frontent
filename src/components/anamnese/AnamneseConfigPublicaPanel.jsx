@@ -68,13 +68,13 @@ const btnPrincipal =
 function Secao({ icone: Icone, titulo, subtitulo, selo, ultima, children }) {
   return (
     <section
-      className={`flex flex-col gap-4 py-6 md:flex-row md:items-start ${ultima ? "" : "border-b border-slate-100"}`}
+      className={`flex flex-col gap-4 py-6 xl:flex-row xl:items-start ${ultima ? "" : "border-b border-slate-100"}`}
     >
-      <div className="flex items-start gap-3 md:w-1/3">
+      <div className="flex items-start gap-3 xl:w-1/3 xl:shrink-0">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500">
           {React.createElement(Icone, { size: 18, "aria-hidden": true })}
         </span>
-        <div>
+        <div className="min-w-0">
           <h3 className="flex items-center gap-2 font-bold text-slate-800">
             {titulo}
             {selo && (
@@ -86,7 +86,7 @@ function Secao({ icone: Icone, titulo, subtitulo, selo, ultima, children }) {
           <p className="text-sm text-slate-500">{subtitulo}</p>
         </div>
       </div>
-      <div className="flex-1">{children}</div>
+      <div className="min-w-0 flex-1">{children}</div>
     </section>
   );
 }
@@ -227,11 +227,15 @@ function SecaoEndereco({ link, copiado, aoCopiar }) {
       titulo="Endereço público"
       subtitulo="Link compartilhado com os pacientes"
     >
-      <div className="flex items-center gap-2">
-        <div className="flex-1 select-all rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+        <div className="min-w-0 flex-1 break-all select-all rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">
           {link || "Slug não configurado"}
         </div>
-        <Botao disabled={!link} onClick={aoCopiar}>
+        <Botao
+          estilo={`${btnSecundario} shrink-0`}
+          disabled={!link}
+          onClick={aoCopiar}
+        >
           <Icone
             size={16}
             {...(copiado && { className: "text-emerald-600" })}

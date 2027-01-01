@@ -164,7 +164,7 @@ export function BancoProcedimentosPanel() {
   } else {
     conteudo = (
       <>
-        <div className="hidden overflow-hidden rounded-xl border border-[#e2e8f0] md:block">
+        <div className="hidden overflow-hidden rounded-xl border border-[#e2e8f0] xl:block">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-[#e2e8f0] bg-[#f8fafc]">
@@ -191,7 +191,7 @@ export function BancoProcedimentosPanel() {
             </tbody>
           </table>
         </div>
-        <div className="flex flex-col gap-3 md:hidden">
+        <div className="flex flex-col gap-3 xl:hidden">
           {itensFiltrados.map((proc) => (
             <div
               key={proc.id}

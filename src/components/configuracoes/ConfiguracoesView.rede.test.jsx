@@ -43,7 +43,7 @@ describe("ConfiguracoesView rede: hub", () => {
   it("sem secao mostra cabecalho, subtitulo do hub e so o ConfigHub", () => {
     const { container } = montar({ configSection: null });
     const h2 = screen.getByRole("heading", { level: 2, name: "Configurações" });
-    expect(h2.className).toContain("lg:sr-only");
+    expect(h2.className).toContain("xl:sr-only");
     expect(screen.getByText(AVISO_HUB)).toBeInTheDocument();
     expect(screen.getByTestId("hub")).toBeInTheDocument();
     expect(screen.queryByTestId("det")).toBeNull();

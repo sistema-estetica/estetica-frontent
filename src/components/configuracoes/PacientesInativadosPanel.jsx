@@ -4,7 +4,8 @@ import { pacientesApi, getApiErrorDetail } from '../../services/api';
 import { maskCPF } from '../utils/formatters';
 import { useToast } from '../../contexts/useToast.js';
 import { usePapel } from '../../hooks/usePapel.js';
-import { ConfigTableRowsSkeleton } from '../shared/ConfigPanelSkeletons';
+import { useMediaQuery } from '../../hooks/useMediaQuery.js';
+import { ConfigCardStackSkeleton, ConfigTableRowsSkeleton } from '../shared/ConfigPanelSkeletons';
 import { formatarInstante } from '../../utils/datasClinica';
 import { useFusoClinica } from '../hooks/useFusoClinica';
 import { NoViewport } from '../shared/NoViewport.jsx';
@@ -47,6 +48,7 @@ export function PacientesInativadosPanel({ onPacientesCatalogRefresh }) {
   const toast = useToast();
   const { fuso } = useFusoClinica();
   const papel = usePapel();
+  const isDesktop = useMediaQuery('(min-width: 1280px)');
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [meta, setMeta] = useState({
@@ -155,60 +157,116 @@ export function PacientesInativadosPanel({ onPacientesCatalogRefresh }) {
       </div>
 
       <div className="relative overflow-hidden rounded-xl border border-[#e2e8f0] bg-white">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] text-[11px] font-bold uppercase tracking-wide text-[#64748b]">
-              <tr>
-                <th className="px-4 py-3">Nome</th>
-                <th className="px-4 py-3">CPF</th>
-                <th className="px-4 py-3">Inativação</th>
-                <th className="px-4 py-3">Motivo</th>
-                <th className="px-4 py-3">Quem inativou</th>
-                <th className="px-4 py-3 text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#f1f5f9]">
-              {loading ? (
-                <ConfigTableRowsSkeleton rows={6} colSpan={6} />
-              ) : rows.length === 0 ? (
+        {isDesktop ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] text-[11px] font-bold uppercase tracking-wide text-[#64748b]">
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-[13px] font-medium text-[#64748b]">
-                    Nenhum paciente inativado.
-                  </td>
+                  <th className="px-4 py-3">Nome</th>
+                  <th className="px-4 py-3">CPF</th>
+                  <th className="px-4 py-3">Inativação</th>
+                  <th className="px-4 py-3">Motivo</th>
+                  <th className="px-4 py-3">Quem inativou</th>
+                  <th className="px-4 py-3 text-right">Ações</th>
                 </tr>
-              ) : (
-                rows.map((r) => (
-                  <tr key={r.id} className="bg-white">
-                    <td className="max-w-[200px] truncate px-4 py-3 font-semibold text-[#0f172a]" title={r.nome}>
-                      {r.nome}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[13px] text-[#475569]">
-                      {maskCpfDigits(r.cpfDigits)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-[#475569]">{formatDataPt(r.dataInativacao, fuso)}</td>
-                    <td className="max-w-[220px] truncate px-4 py-3 text-[#64748b]" title={r.motivo || undefined}>
-                      {r.motivo || '—'}
-                    </td>
-                    <td className="max-w-[160px] truncate px-4 py-3 text-[#64748b]" title={r.quem || undefined}>
-                      {r.quem || '—'}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        disabled={!papel.canReativarPacientes}
-                        onClick={() => abrirReativar(r.id)}
-                        className={CLASSES_REATIVAR}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-                        Reativar
-                      </button>
+              </thead>
+              <tbody className="divide-y divide-[#f1f5f9]">
+                {loading ? (
+                  <ConfigTableRowsSkeleton rows={6} colSpan={6} />
+                ) : rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-[13px] font-medium text-[#64748b]">
+                      Nenhum paciente inativado.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  rows.map((r) => (
+                    <tr key={r.id} className="bg-white">
+                      <td className="max-w-[200px] truncate px-4 py-3 font-semibold text-[#0f172a]" title={r.nome}>
+                        {r.nome}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[13px] text-[#475569]">
+                        {maskCpfDigits(r.cpfDigits)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-[#475569]">{formatDataPt(r.dataInativacao, fuso)}</td>
+                      <td className="max-w-[220px] truncate px-4 py-3 text-[#64748b]" title={r.motivo || undefined}>
+                        {r.motivo || '—'}
+                      </td>
+                      <td className="max-w-[160px] truncate px-4 py-3 text-[#64748b]" title={r.quem || undefined}>
+                        {r.quem || '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          disabled={!papel.canReativarPacientes}
+                          onClick={() => abrirReativar(r.id)}
+                          className={CLASSES_REATIVAR}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                          Reativar
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : loading ? (
+          <div className="p-4">
+            <ConfigCardStackSkeleton count={4} className="h-28" />
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="px-4 py-10 text-center text-[13px] font-medium text-[#64748b]">
+            Nenhum paciente inativado.
+          </div>
+        ) : (
+          <div className="divide-y divide-[#f1f5f9]">
+            {rows.map((r) => (
+              <div key={r.id} className="space-y-3 bg-white p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-semibold text-[#0f172a]" title={r.nome}>
+                      {r.nome}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[12px] text-[#475569]">
+                      CPF: {maskCpfDigits(r.cpfDigits)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!papel.canReativarPacientes}
+                    onClick={() => abrirReativar(r.id)}
+                    className={CLASSES_REATIVAR}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                    Reativar
+                  </button>
+                </div>
+                <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <dt className="text-[11px] font-bold uppercase tracking-wide text-[#64748b]">
+                      Inativação
+                    </dt>
+                    <dd className="mt-0.5 text-[#475569]">{formatDataPt(r.dataInativacao, fuso)}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-[11px] font-bold uppercase tracking-wide text-[#64748b]">
+                      Quem inativou
+                    </dt>
+                    <dd className="mt-0.5 break-words text-[#64748b]">{r.quem || '—'}</dd>
+                  </div>
+                  <div className="min-w-0 sm:col-span-2">
+                    <dt className="text-[11px] font-bold uppercase tracking-wide text-[#64748b]">
+                      Motivo
+                    </dt>
+                    <dd className="mt-0.5 break-words text-[#64748b]">{r.motivo || '—'}</dd>
+                  </div>
+                </dl>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e2e8f0] px-3 py-2.5 sm:px-4">
           <button
             type="button"

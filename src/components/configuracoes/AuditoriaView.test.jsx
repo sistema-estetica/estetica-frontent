@@ -310,4 +310,15 @@ describe("AuditoriaView · onda 1", () => {
     await monta();
     expect(screen.getByText("Nenhum registro de auditoria")).toBeInTheDocument();
   });
+
+  it("exibe heading Auditoria com xl:sr-only quando não embutido e omite quando embutido", async () => {
+    servidor([reg("a")]);
+    const view = await monta();
+    const h2 = screen.getByRole("heading", { level: 2, name: "Auditoria" });
+    expect(h2.className).toContain("xl:sr-only");
+    view.unmount();
+
+    await monta({ roleUserId: "p1" });
+    expect(screen.queryByRole("heading", { level: 2, name: "Auditoria" })).toBeNull();
+  });
 });
