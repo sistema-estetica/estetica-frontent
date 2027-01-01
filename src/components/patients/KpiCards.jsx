@@ -78,7 +78,7 @@ function getTotal(kpi, id) {
  */
 export function KpiCards({ kpi, loading, activeCard, onActivateFilter }) {
   return (
-    <div className="hidden lg:grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="hidden lg:grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5">
       {CARDS.map((card) => {
         const Icon = card.icon;
         const total = getTotal(kpi, card.id);
