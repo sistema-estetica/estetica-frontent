@@ -8,6 +8,7 @@ import { normalizarEspacosHtml } from './modelosTermo.js';
 import 'react-quill-new/dist/quill.snow.css';
 
 const TOOLBAR_ID = 'termo-folha-toolbar';
+const PLACEHOLDER_TITULO = 'Ex: Termo de Consentimento — Toxina Botulínica';
 
 // Memoização module-level: referências estáveis entre renders (Quill re-inicializa se modules mudar).
 const EDIT_MODULES = { toolbar: { container: `#${TOOLBAR_ID}` } };
@@ -142,7 +143,7 @@ export function TermoFolha({
           </div>
         </div>
 
-        {/* Faixa de título — dentro do papel (input editável no edit, texto puro no view) */}
+        {/* Faixa de título — dentro do papel (campo editável que quebra linha no edit, texto puro no view) */}
         <div
           className={`bg-[#f0fdfa] px-6 py-4 text-center ${
             editavel && tituloError
@@ -151,14 +152,25 @@ export function TermoFolha({
           }`}
         >
           {editavel ? (
-            <input
-              type="text"
-              value={titulo ?? ''}
-              onChange={(e) => onChangeTitulo?.(e.target.value)}
-              placeholder="Ex: Termo de Consentimento — Toxina Botulínica"
-              aria-label="Nome do termo"
-              className="w-full border-none bg-transparent text-center text-[16px] font-bold uppercase tracking-wide text-[#0f172a] outline-none placeholder:font-normal placeholder:normal-case placeholder:text-[#94a3b8]"
-            />
+            // O ::after repete o texto na mesma célula do grid e dá a altura: o título longo quebra linha.
+            <div
+              data-texto={titulo || PLACEHOLDER_TITULO}
+              className={`grid grid-cols-1 text-[16px] leading-6 tracking-wide after:invisible after:whitespace-pre-wrap after:break-words after:content-[attr(data-texto)] after:[grid-area:1/1] ${
+                titulo ? 'after:font-bold after:uppercase' : ''
+              }`}
+            >
+              <textarea
+                rows={1}
+                value={titulo ?? ''}
+                onChange={(e) => onChangeTitulo?.(e.target.value.replace(/[\r\n]+/g, ' '))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.preventDefault();
+                }}
+                placeholder={PLACEHOLDER_TITULO}
+                aria-label="Nome do termo"
+                className="block w-full resize-none overflow-hidden break-words border-none bg-transparent p-0 text-center font-bold uppercase leading-6 tracking-wide text-[#0f172a] outline-none [grid-area:1/1] placeholder:font-normal placeholder:normal-case placeholder:text-[#94a3b8]"
+              />
+            </div>
           ) : (
             <h3 className="text-[16px] font-bold uppercase tracking-wide text-[#0f172a]">
               {tituloExibicao}

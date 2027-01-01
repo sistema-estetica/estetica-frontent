@@ -156,7 +156,7 @@ describe("rede2 - TermoFolha modos", () => {
     expect(c2.textContent).not.toContain("CRM9");
   });
 
-  it("edicao: toolbar, titulo em input, conteudo cru e callbacks", () => {
+  it("edicao: toolbar, titulo em campo que quebra linha, conteudo cru e callbacks", () => {
     const onChangeTitulo = vi.fn();
     const { container } = render(
       <TermoFolha
@@ -173,7 +173,7 @@ describe("rede2 - TermoFolha modos", () => {
     );
     expect(container.querySelector("h3")).toBeNull();
     expect(texto(container)).toBe("A [NOME DO PROCEDIMENTO] Z");
-    const input = container.querySelector("input[aria-label='Nome do termo']");
+    const input = container.querySelector("textarea[aria-label='Nome do termo']");
     expect(input.value).toBe("T");
     fireEvent.change(input, { target: { value: "Novo" } });
     expect(onChangeTitulo).toHaveBeenCalledWith("Novo");
@@ -182,11 +182,27 @@ describe("rede2 - TermoFolha modos", () => {
 
   it("edicao: sem titulo o input fica vazio; sem callback nao quebra", () => {
     const { container } = render(<TermoFolha editavel conteudo="" />);
-    const input = container.querySelector("input");
+    const input = container.querySelector("textarea");
     expect(input.value).toBe("");
     expect(() =>
       fireEvent.change(input, { target: { value: "x" } }),
     ).not.toThrow();
+  });
+
+  it("edicao: titulo continua numa linha so de texto (Enter barrado, colagem sem quebra)", () => {
+    const onChangeTitulo = vi.fn();
+    const { container } = render(
+      <TermoFolha
+        editavel
+        titulo="T"
+        conteudo=""
+        onChangeTitulo={onChangeTitulo}
+      />,
+    );
+    const campo = container.querySelector("textarea");
+    expect(fireEvent.keyDown(campo, { key: "Enter" })).toBe(false);
+    fireEvent.change(campo, { target: { value: "Termo\nde uso" } });
+    expect(onChangeTitulo).toHaveBeenCalledWith("Termo de uso");
   });
 
   it("erro de titulo so aparece na edicao", () => {
@@ -194,12 +210,12 @@ describe("rede2 - TermoFolha modos", () => {
       <TermoFolha editavel tituloError conteudo="" />,
     ).container;
     expect(ed.textContent).toContain("Título obrigatório");
-    expect(ed.querySelector("input").parentElement.className).toContain(
+    expect(ed.querySelector("textarea").parentElement.parentElement.className).toContain(
       "border-b-2 border-[#dc2626]",
     );
     const sem = render(<TermoFolha editavel conteudo="" />).container;
     expect(sem.textContent).not.toContain("Título obrigatório");
-    expect(sem.querySelector("input").parentElement.className).toContain(
+    expect(sem.querySelector("textarea").parentElement.parentElement.className).toContain(
       "border-b border-[#e2e8f0]",
     );
     const vis = render(<TermoFolha tituloError conteudo="" />).container;
