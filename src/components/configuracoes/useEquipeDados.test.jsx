@@ -28,6 +28,7 @@ const ROTAS = {
   equipe: "/api/v1/equipe",
   roles: "/api/v1/dimensoes/roles",
   perfis: "/api/v1/perfis-acesso",
+  permissoesLote: "/api/v1/perfis-acesso/permissoes",
   especialidades: "/api/v1/dimensoes/especialidades",
   permissoes: "/api/v1/permissoes",
 };
@@ -43,15 +44,30 @@ let corpos;
 let chamadas;
 let status;
 
-const resposta = (corpo, ok = true) => ({
-  ok,
-  json: async () => structuredClone(corpo),
-});
+const resposta = (corpo, okOuStatus = true) => {
+  const statusCode =
+    typeof okOuStatus === "number" ? okOuStatus : okOuStatus ? 200 : 500;
+  const ok =
+    typeof okOuStatus === "number"
+      ? okOuStatus >= 200 && okOuStatus < 300
+      : Boolean(okOuStatus);
+  return {
+    ok,
+    status: statusCode,
+    json: async () => structuredClone(corpo),
+  };
+};
 
 function instalarFetch() {
   chamadas = [];
   globalThis.fetch = vi.fn(async (url, opcoes) => {
     chamadas.push({ url, opcoes });
+    if (url.endsWith(ROTAS.permissoesLote)) {
+      return resposta(
+        corpos[ROTAS.permissoesLote],
+        status[ROTAS.permissoesLote] ?? 200,
+      );
+    }
     const rota = Object.values(ROTAS).find((r) => url.endsWith(r));
     if (rota) {
       const ok = status[rota] ?? true;
@@ -99,6 +115,7 @@ beforeEach(() => {
     [ROTAS.equipe]: [{ id: "ru-1", nomeCompleto: "Ana" }],
     [ROTAS.roles]: [{ id: "r1" }],
     [ROTAS.perfis]: [PERFIL_CLI],
+    [ROTAS.permissoesLote]: { p1: [11], p2: [10] },
     [ROTAS.especialidades]: [{ id: "e1" }],
     [ROTAS.permissoes]: CATALOGO,
     "perm:p1": [11],
@@ -290,7 +307,7 @@ describe("useEquipeDados: atendimentos sem agendamento", () => {
 });
 
 describe("useEquipeDados: funções por perfil", () => {
-  it("busca as funções de cada perfil e o Dono recebe o catálogo efetivo", async () => {
+  it("busca as funções em lote com 1 chamada e o Dono recebe o catálogo efetivo", async () => {
     corpos[ROTAS.perfis] = [PERFIL_CLI, PERFIL_DONO];
     const r = montar();
     await waitFor(() =>
@@ -301,13 +318,59 @@ describe("useEquipeDados: funções por perfil", () => {
     );
     expect(r.result.current.previewLoading).toBe(false);
     expect(r.result.current.previewError).toBe("");
+    expect(naRota(ROTAS.permissoesLote)).toHaveLength(1);
     expect(
       chamadas.filter((c) => /perfis-acesso\/p\d\/permissoes$/.test(c.url)),
-    ).toHaveLength(2);
+    ).toHaveLength(0);
   });
 
-  it("um perfil com erro zera o mapa de todos e mostra a mensagem", async () => {
+  it.each([400, 404, 405])(
+    "faz fallback retrocompatível para chamadas individuais quando o lote responde %i",
+    async (codigoHttp) => {
+      corpos[ROTAS.perfis] = [PERFIL_CLI, PERFIL_DONO];
+      status[ROTAS.permissoesLote] = codigoHttp;
+      corpos[ROTAS.permissoesLote] = { message: "Not supported" };
+      const r = montar();
+      await waitFor(() =>
+        expect(r.result.current.permissionsByProfile).toEqual({
+          p1: [11],
+          p2: [10, 11],
+        }),
+      );
+      expect(r.result.current.previewLoading).toBe(false);
+      expect(r.result.current.previewError).toBe("");
+      expect(naRota(ROTAS.permissoesLote)).toHaveLength(1);
+      expect(
+        chamadas.filter((c) => /perfis-acesso\/p\d\/permissoes$/.test(c.url)),
+      ).toHaveLength(2);
+    },
+  );
+
+  it("erro no lote (ex.: 500) zera o mapa de todos e mostra a mensagem sem fallback", async () => {
     corpos[ROTAS.perfis] = [PERFIL_CLI, PERFIL_DONO];
+    const r = montar();
+    await waitFor(() =>
+      expect(r.result.current.permissionsByProfile.p1).toEqual([11]),
+    );
+    status[ROTAS.permissoesLote] = 500;
+    await act(async () => {
+      await r.result.current.loadData();
+    });
+    await waitFor(() =>
+      expect(r.result.current.previewError).toBe(
+        "Não foi possível carregar as funções dos perfis.",
+      ),
+    );
+    expect(r.result.current.permissionsByProfile).toEqual({});
+    expect(r.result.current.previewLoading).toBe(false);
+    expect(
+      chamadas.filter((c) => /perfis-acesso\/p\d\/permissoes$/.test(c.url)),
+    ).toHaveLength(0);
+  });
+
+  it("no fallback, um perfil com erro zera o mapa de todos e mostra a mensagem", async () => {
+    corpos[ROTAS.perfis] = [PERFIL_CLI, PERFIL_DONO];
+    status[ROTAS.permissoesLote] = 404;
     const r = montar();
     await waitFor(() =>
       expect(r.result.current.permissionsByProfile.p1).toEqual([11]),
@@ -325,8 +388,8 @@ describe("useEquipeDados: funções por perfil", () => {
     expect(r.result.current.previewLoading).toBe(false);
   });
 
-  it("resposta que não é lista de ids conta como erro", async () => {
-    corpos["perm:p1"] = { content: [11] };
+  it("resposta que não é mapa de listas de ids conta como erro", async () => {
+    corpos[ROTAS.permissoesLote] = { p1: { content: [11] } };
     const r = montar();
     await waitFor(() =>
       expect(r.result.current.previewError).toBe(

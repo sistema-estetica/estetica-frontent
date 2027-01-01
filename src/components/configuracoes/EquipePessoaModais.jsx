@@ -490,6 +490,7 @@ export default function EquipePessoaModais({
   nome,
   first,
   isSelf,
+  perfilJaCarregado = false,
   canManageUsers,
   perfisAcesso,
   permissoes,
@@ -544,6 +545,7 @@ export default function EquipePessoaModais({
         <UsuarioCadastroModal
           pessoa={pessoa}
           isSelf={isSelf}
+          perfilJaCarregado={perfilJaCarregado}
           canManageUsers={canManageUsers}
           onAlterarAcesso={() => {
             setShowCadastro(false);

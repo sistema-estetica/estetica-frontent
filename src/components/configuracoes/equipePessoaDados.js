@@ -190,6 +190,8 @@ const FILTROS_INICIAIS = {
   popover: false,
 };
 const AGENDA_OPCAO_INICIAL = { gravando: "", erro: "" };
+const SEM_MAPA = new Map();
+const SEM_CONJUNTO = new Set();
 const comoLista = (resposta) =>
   Array.isArray(resposta) ? resposta : (resposta?.content ?? []);
 // Resposta do horário: lista direta, grade da clínica (seguirHorarioClinica) ou turnos próprios.
@@ -236,6 +238,7 @@ export function useEquipePessoaDados({
   atendBusca,
   atendProc,
   pacienteAbertoId,
+  carregarPacientes = false,
 }) {
   // ---- pessoa efetiva e escopo -------------------------------------------------------------
   const [locais, setLocais] = useState({ escopo, campos: SEM_CAMPOS });
@@ -384,13 +387,16 @@ export function useEquipePessoaDados({
     [history, selectedPeriod, hojeIso],
   );
 
-  // ---- fichas dos pacientes (inativos e ativos), carregadas ao montar e ao trocar de clínica --
+  // ---- fichas dos pacientes (inativos e ativos), carregadas sob demanda em Atendimentos/Pacientes --
   const [fichas, setFichas] = useState({
-    orgId,
-    mapa: new Map(),
-    inativos: new Set(),
+    orgId: null,
+    carregado: false,
+    mapa: SEM_MAPA,
+    inativos: SEM_CONJUNTO,
   });
   useEffect(() => {
+    if (carregarPacientes !== true) return undefined;
+    if (fichas.carregado && fichas.orgId === orgId) return undefined;
     let vivo = true;
     const tentar = async (buscar, opcoes) => {
       try {
@@ -402,8 +408,10 @@ export function useEquipePessoaDados({
     (async () => {
       const buscarInativos =
         pacientesApi?.listInativos ?? pacientesApi?.inativos;
-      const inativos = await tentar((o) => buscarInativos(o), { size: 500 });
-      const todos = await tentar((o) => pacientesApi.list(o), { size: 500 });
+      const [inativos, todos] = await Promise.all([
+        tentar((o) => buscarInativos(o), { size: 500 }),
+        tentar((o) => pacientesApi.list(o), { size: 500 }),
+      ]);
       if (!vivo) return;
       const mapa = new Map();
       const idsInativos = new Set();
@@ -414,14 +422,16 @@ export function useEquipePessoaDados({
       });
       inativos.forEach((p) => p?.id != null && idsInativos.add(String(p.id)));
       mapa.forEach((p, chave) => p.ativo === false && idsInativos.add(chave));
-      setFichas({ orgId, mapa, inativos: idsInativos });
+      setFichas({ orgId, carregado: true, mapa, inativos: idsInativos });
     })();
     return () => {
       vivo = false;
     };
-  }, [orgId]);
-  const patientDetailsMap = fichas.mapa;
-  const inactivePatientIds = fichas.inativos;
+  }, [orgId, carregarPacientes, fichas.carregado, fichas.orgId]);
+  const fichasDaOrg =
+    fichas.carregado && fichas.orgId === orgId ? fichas : null;
+  const patientDetailsMap = fichasDaOrg?.mapa ?? SEM_MAPA;
+  const inactivePatientIds = fichasDaOrg?.inativos ?? SEM_CONJUNTO;
 
   // Pacientes do período: só atendimentos realizados, um item por paciente.
   const patients = useMemo(() => {

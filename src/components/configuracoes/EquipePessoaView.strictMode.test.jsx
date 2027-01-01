@@ -156,7 +156,7 @@ async function abrirAbaAcesso() {
 }
 
 describe("EquipePessoaView em StrictMode", () => {
-  it("monta, carrega pacientes e horários e mostra o topo e as seis abas", async () => {
+  it("monta sem buscar pacientes na aba geral e dispara listInativos e list em paralelo ao abrir Atendimentos ou Pacientes", async () => {
     montar();
     expect(
       await screen.findByRole("heading", { name: /Bruno Silva/ }),
@@ -170,15 +170,19 @@ describe("EquipePessoaView em StrictMode", () => {
       "Histórico",
     ]);
     await waitFor(() => expect(mocks.disponibilidadeBuscar).toHaveBeenCalled());
-    await waitFor(() =>
-      expect(mocks.listInativos).toHaveBeenCalledWith({ size: 500 }),
-    );
-    expect(mocks.listar).toHaveBeenCalledWith({ size: 500 });
+    expect(mocks.listInativos).not.toHaveBeenCalled();
+    expect(mocks.listar).not.toHaveBeenCalled();
     expect(
       screen
         .getByRole("tab", { name: "Visão geral" })
         .getAttribute("aria-selected"),
     ).toBe("true");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Pacientes" }));
+    await waitFor(() =>
+      expect(mocks.listInativos).toHaveBeenCalledWith({ size: 500 }),
+    );
+    expect(mocks.listar).toHaveBeenCalledWith({ size: 500 });
   });
 
   it("a ficha monta o topo e não repete as chamadas de API depois de assentar", async () => {
@@ -186,16 +190,21 @@ describe("EquipePessoaView em StrictMode", () => {
     expect(await screen.findByTestId("ficha-hero")).toBeTruthy();
     expect(screen.getByTestId("ficha-nome").textContent).toContain("Bruno");
     await waitFor(() => expect(mocks.disponibilidadeBuscar).toHaveBeenCalled());
-    await waitFor(() => expect(mocks.listInativos).toHaveBeenCalled());
     await act(async () => {});
     const buscas = mocks.disponibilidadeBuscar.mock.calls.length;
-    const inativos = mocks.listInativos.mock.calls.length;
-    // StrictMode dobra o efeito no máximo uma vez: nunca em laço
+    // StrictMode dobra o efeito no máximo uma vez: nunca em laço; pacientes não carregam na aba geral.
     expect(buscas).toBeLessThanOrEqual(2);
-    expect(inativos).toBeLessThanOrEqual(2);
+    expect(mocks.listInativos).not.toHaveBeenCalled();
+    expect(mocks.listar).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Atendimentos" }));
+    await waitFor(() => expect(mocks.listInativos).toHaveBeenCalledTimes(1));
+    expect(mocks.listar).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("tab", { name: "Pacientes" }));
     await act(async () => {});
     expect(mocks.disponibilidadeBuscar).toHaveBeenCalledTimes(buscas);
-    expect(mocks.listInativos).toHaveBeenCalledTimes(inativos);
+    expect(mocks.listInativos).toHaveBeenCalledTimes(1);
+    expect(mocks.listar).toHaveBeenCalledTimes(1);
   });
 
   it("salva o acesso uma vez por clique", async () => {

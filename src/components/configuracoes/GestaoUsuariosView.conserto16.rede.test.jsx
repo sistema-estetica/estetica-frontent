@@ -137,11 +137,13 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (url) => {
       const u = String(url);
+      if (u.endsWith("/perfis-acesso/permissoes"))
+        return { ok: true, status: 200, json: async () => ({ clin: [], dono: [] }) };
       if (/\/perfis-acesso\/[^/]+\/permissoes$/.test(u))
-        return { ok: true, json: async () => [] };
+        return { ok: true, status: 200, json: async () => [] };
       if (u.endsWith("/perfis-acesso"))
-        return { ok: true, json: async () => perfis };
-      return { ok: true, json: async () => [] };
+        return { ok: true, status: 200, json: async () => perfis };
+      return { ok: true, status: 200, json: async () => [] };
     }),
   );
 });

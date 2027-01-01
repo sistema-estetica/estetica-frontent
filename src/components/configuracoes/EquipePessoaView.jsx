@@ -143,6 +143,7 @@ export default function EquipePessoaView({
   perfil,
   hojeIso,
   isSelf = false,
+  perfilJaCarregado = false,
   canManageUsers,
   perfisAcesso = SEM_ITENS,
   roles = SEM_ITENS,
@@ -218,6 +219,7 @@ export default function EquipePessoaView({
     atendBusca,
     atendProc,
     pacienteAbertoId,
+    carregarPacientes: tab === "atend" || tab === "pacs",
   });
   const {
     pessoa,
@@ -466,6 +468,7 @@ export default function EquipePessoaView({
         confirmarAtribuirPerfil={confirmarAtribuirPerfil}
         irParaAba={irParaAba}
         onDesativar={onDesativar}
+        perfilJaCarregado={perfilJaCarregado}
         perfisAcesso={perfisAcesso}
         permissionsByProfile={permissionsByProfile}
         permissoes={permissoes}

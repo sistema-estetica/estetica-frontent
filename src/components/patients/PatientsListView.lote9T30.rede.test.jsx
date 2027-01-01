@@ -90,7 +90,7 @@ describe("PatientsListView · lote 9T-30", () => {
     expect(botao().textContent).toBe(`${antes}1`);
   });
 
-  it("os dois painéis do resumo recebem o agendamento escolhido e a agenda", () => {
+  it("o painel único do resumo recebe o agendamento escolhido e a agenda", () => {
     const agendado = { agendaId: "ag-1", pacienteId: "p1" };
     const chamadas = [];
     const agenda = { handleEnviarWhatsApp: (id) => chamadas.push(id) };
@@ -106,9 +106,9 @@ describe("PatientsListView · lote 9T-30", () => {
     tela.rerender(
       <PatientsListView {...props} rota={{ query: { resumoId: "p1" } }} />,
     );
-    const ultimos = h.trilhos.slice(-2);
-    expect(ultimos).toHaveLength(2);
+    const ultimos = h.trilhos.slice(-1);
+    expect(ultimos).toHaveLength(1);
     ultimos.forEach((t) => t.onWhatsApp());
-    expect(chamadas).toEqual(["ag-1", "ag-1"]);
+    expect(chamadas).toEqual(["ag-1"]);
   });
 });

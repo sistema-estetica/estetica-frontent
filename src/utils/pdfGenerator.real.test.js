@@ -38,6 +38,7 @@ vi.mock('jspdf', async (importOriginal) => {
 });
 
 import { generateFichaPacientePdf, generateTermoPdf } from './pdfGenerator.js';
+import { MODELOS_TERMO, corpoModeloParaHtml } from '../components/termos/modelosTermo.js';
 
 const PNG_1X1 =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -112,6 +113,32 @@ describe('pdfGenerator com jsPDF@4.2.1 REAL (V-08 / V-09)', () => {
     expect(textosEmitidos).not.toContain('PROFISSIONAL');
     expect(textosEmitidos.some((t) => t.includes('Carlos Dias'))).toBe(true);
     expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(500);
+  });
+
+  it('generateTermoPdf preserva numeração 1.–4. e parágrafos do HTML do LGPD sem virar bullet (•) e limpa &nbsp;', async () => {
+    const htmlLgpdComNbsp = corpoModeloParaHtml(MODELOS_TERMO[0].corpo).replace(
+      '1. O que é coletado',
+      '1.&nbsp;O que é coletado',
+    );
+    await generateTermoPdf({
+      titulo: MODELOS_TERMO[0].titulo,
+      conteudo: htmlLgpdComNbsp,
+      pacienteCtx: { nome: 'Ana Souza', cpf: '12345678901' },
+      clinicaCtx: { nome: 'Clínica Procedi' },
+      profissionalCtx: { nome: 'Dra. Beatriz' },
+      fileName: 'termo_lgpd.pdf',
+    });
+
+    const textosEmitidos = registro.textCalls.map((c) => c[0]);
+    expect(textosEmitidos).toContain('1. O que é coletado');
+    expect(textosEmitidos).toContain('2. Para que serve');
+    expect(textosEmitidos).toContain('3. Onde fica');
+    expect(textosEmitidos).toContain('4. O que posso pedir');
+    expect(textosEmitidos).toContain('Aceito este termo.');
+    expect(textosEmitidos.some((t) => t.includes('• O que é coletado'))).toBe(false);
+    expect(textosEmitidos.some((t) => t.includes('• Para que serve'))).toBe(false);
+    expect(textosEmitidos.some((t) => t.includes('Ana Souza'))).toBe(true);
+    expect(textosEmitidos.some((t) => t.includes('&nbsp;') || t.includes('\u00A0'))).toBe(false);
   });
 
   it('generateFichaPacientePdf é síncrona e gera PDF real completo com *Display, RG, estetica, plano, documentos e fotos', () => {

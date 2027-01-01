@@ -102,6 +102,11 @@ beforeEach(function montarCena() {
     rotas: [
       ["GET", /^\/api\/v1\/equipe$/, () => fixtures.people],
       ["GET", /^\/api\/v1\/perfis-acesso$/, () => fixtures.profiles],
+      [
+        "GET",
+        /^\/api\/v1\/perfis-acesso\/permissoes$/,
+        () => ({ status: 404, corpo: {} }),
+      ],
       ["GET", /^\/api\/v1\/permissoes$/, () => fixtures.catalog],
       ["GET", /^\/api\/v1\/dimensoes\/(roles|especialidades)$/, () => []],
       [

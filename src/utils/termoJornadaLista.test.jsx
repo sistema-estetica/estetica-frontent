@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 import {
   ROTULO_DROPDOWN_TERMOS,
+  alternarTermoNaFila,
   clearTermosJornadaState,
   idsAssinadosNestaJornada,
   idsPendentesSemAssinadosNestaJornada,
@@ -146,5 +147,51 @@ describe('E2 — assinado nesta jornada não volta à fila', () => {
     const assinados = [{ termoId: 'a', resultadoCompleto: { statusCodigo: 'ASSINADO' } }];
     expect(proximoTermoPendente(['a', 'b'], assinados, ['a'])).toBe('b');
     expect(proximoTermoPendente(['a'], assinados, ['a'])).toBeNull();
+  });
+});
+
+describe('P1 — alternarTermoNaFila (multi-seleção na fila)', () => {
+  it('adiciona e remove termos opcionais sem duplicar', () => {
+    const r1 = alternarTermoNaFila([], 'opt-1', []);
+    expect(r1).toEqual({
+      pendentes: ['opt-1'],
+      adicionado: true,
+      removido: false,
+      obrigatorio: false,
+    });
+
+    const r2 = alternarTermoNaFila(r1.pendentes, 'opt-2', []);
+    expect(r2).toEqual({
+      pendentes: ['opt-1', 'opt-2'],
+      adicionado: true,
+      removido: false,
+      obrigatorio: false,
+    });
+
+    const r3 = alternarTermoNaFila(r2.pendentes, 'opt-1', []);
+    expect(r3).toEqual({
+      pendentes: ['opt-2'],
+      adicionado: false,
+      removido: true,
+      obrigatorio: false,
+    });
+  });
+
+  it('termo obrigatório nunca é removido da fila e é garantido sem duplicar', () => {
+    const r1 = alternarTermoNaFila(['obrig-1', 'opt-1'], 'obrig-1', ['obrig-1']);
+    expect(r1).toEqual({
+      pendentes: ['obrig-1', 'opt-1'],
+      adicionado: false,
+      removido: false,
+      obrigatorio: true,
+    });
+
+    const r2 = alternarTermoNaFila(['opt-1'], 'obrig-1', new Set(['obrig-1']));
+    expect(r2).toEqual({
+      pendentes: ['opt-1', 'obrig-1'],
+      adicionado: true,
+      removido: false,
+      obrigatorio: true,
+    });
   });
 });

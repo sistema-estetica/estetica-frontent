@@ -94,7 +94,14 @@ const perfilBaseOuNulo = () =>
 const perfilBase = () => screen.getByRole("combobox", { name: "Perfil Base" });
 
 describe("chamadas ao montar (captura: buscar, listInativos, list, onDirtyChange)", () => {
-  it("monta com as três buscas e avisa que não está sujo", async () => {
+  it("monta na aba geral sem buscar pacientes; dispara listInativos e list em paralelo ao abrir Atendimentos ou Pacientes e mantém cache por org", async () => {
+    let resolverInativos;
+    rede.inativos.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolverInativos = resolve;
+        }),
+    );
     const p = props();
     render(<EquipePessoaView {...p} />);
     await waitFor(() => expect(rede.horario).toHaveBeenCalledTimes(1));
@@ -102,13 +109,32 @@ describe("chamadas ao montar (captura: buscar, listInativos, list, onDirtyChange
       "member",
       expect.objectContaining({ signal: expect.anything() }),
     );
-    expect(rede.inativos).toHaveBeenCalledWith({ size: 500 });
-    expect(rede.pacientes).toHaveBeenCalledWith({ size: 500 });
+    expect(rede.inativos).not.toHaveBeenCalled();
+    expect(rede.pacientes).not.toHaveBeenCalled();
     expect(p.onDirtyChange).toHaveBeenCalledWith(false);
     expect(p.onDirtyChange).not.toHaveBeenCalledWith(true);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Atendimentos" }));
+    await waitFor(() => expect(rede.inativos).toHaveBeenCalledTimes(1));
+    // Paralelo: list já foi chamado antes de listInativos resolver.
+    expect(rede.pacientes).toHaveBeenCalledTimes(1);
+    expect(rede.inativos).toHaveBeenCalledWith({ size: 500 });
+    expect(rede.pacientes).toHaveBeenCalledWith({ size: 500 });
+
+    await act(async () => {
+      resolverInativos([]);
+    });
+
+    // Alternar para Pacientes ou voltar a Visão geral e Pacientes reutiliza o cache da mesma org.
+    fireEvent.click(screen.getByRole("tab", { name: "Pacientes" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Visão geral" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Pacientes" }));
+    await act(async () => {});
+    expect(rede.inativos).toHaveBeenCalledTimes(1);
+    expect(rede.pacientes).toHaveBeenCalledTimes(1);
   });
 
-  it("em StrictMode as buscas não passam de uma por montagem efetiva de cada tipo (horários, pacientes)", async () => {
+  it("em StrictMode não busca pacientes na aba geral e busca ao abrir Pacientes sem laço", async () => {
     render(
       <StrictMode>
         <EquipePessoaView {...props()} />
@@ -117,10 +143,15 @@ describe("chamadas ao montar (captura: buscar, listInativos, list, onDirtyChange
     await screen.findByRole("heading", { name: /Bruno Silva/ });
     await act(async () => {});
     expect(rede.horario.mock.calls.length).toBeLessThanOrEqual(2);
-    expect(rede.pacientes.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(rede.inativos).not.toHaveBeenCalled();
+    expect(rede.pacientes).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Pacientes" }));
+    await waitFor(() => expect(rede.pacientes).toHaveBeenCalledTimes(1));
+    expect(rede.inativos).toHaveBeenCalledTimes(1);
   });
 
-  it("sem canManageUsers e sem ver a agenda, a disponibilidade não é buscada, mas os pacientes sim", async () => {
+  it("sem canManageUsers e sem ver a agenda, a disponibilidade não é buscada e pacientes só carregam ao abrir Pacientes", async () => {
     render(
       <EquipePessoaView
         {...props()}
@@ -128,9 +159,17 @@ describe("chamadas ao montar (captura: buscar, listInativos, list, onDirtyChange
         canSeeAgenda={false}
       />,
     );
+    await screen.findByRole("heading", { name: /Bruno Silva/ });
+    await act(async () => {});
+    expect(rede.horario).not.toHaveBeenCalled();
+    expect(rede.inativos).not.toHaveBeenCalled();
+    expect(rede.pacientes).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Pacientes" }));
     await waitFor(() =>
       expect(rede.pacientes).toHaveBeenCalledWith({ size: 500 }),
     );
+    expect(rede.inativos).toHaveBeenCalledWith({ size: 500 });
     expect(rede.horario).not.toHaveBeenCalled();
   });
 

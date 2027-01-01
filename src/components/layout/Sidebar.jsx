@@ -90,7 +90,7 @@ function NavGruposAbertos({ grupos, fechados, alternar, activeView, irParaTela, 
                       }`}
                     >
                       <NavIcon className="h-5 w-5 shrink-0" strokeWidth={2} />
-                      <span className="min-w-0 flex-1">{item.label}</span>
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
                       {aria ? <Ponto /> : null}
                     </button>
                   );
@@ -201,7 +201,7 @@ export function Sidebar({
         className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[14px] font-bold text-[#ef4444] transition-all hover:bg-red-50 active:bg-red-100 ${FOCO}`}
       >
         <LogOut className="h-5 w-5 shrink-0" strokeWidth={2.5} />
-        <span>Sair do Sistema</span>
+        <span className="truncate">Sair do Sistema</span>
       </button>
     </div>
   );
@@ -260,7 +260,7 @@ export function Sidebar({
         />
       ) : null}
 
-      <div className={`relative hidden h-full shrink-0 md:flex transition-[width] duration-200 ease-out ${railW} ${asideZ}`}>
+      <div className={`relative hidden h-full shrink-0 md:flex transition-[width] duration-200 ease-out motion-reduce:transition-none ${railW} ${asideZ}`}>
         {mostrarBotaoFio ? (
           <button
             type="button"

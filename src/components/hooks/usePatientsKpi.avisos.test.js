@@ -83,8 +83,8 @@ describe('usePatientsKpi · agenda de hoje ao vivo pelo canal de avisos', () => 
     expect(state.byRange).toHaveBeenCalledWith('2026-10-02', '2026-10-02', { excluirCancelado: true });
     await passar(1000);
     expect(state.byRange).toHaveBeenCalledTimes(1);
-    // os contadores e listas também são rebuscados (as 8 consultas de pacientes da carga normal), uma vez
-    expect(state.list).toHaveBeenCalledTimes(8);
+    // os contadores e listas também são rebuscados (as 7 consultas de pacientes do fallback), uma vez
+    expect(state.list).toHaveBeenCalledTimes(7);
     expect(loadings).not.toContain(true);
     expect(result.current.loading).toBe(false);
     expect(result.current.agendamentosHoje).toHaveLength(2);
@@ -206,14 +206,14 @@ describe('usePatientsKpi · agenda de hoje ao vivo pelo canal de avisos', () => 
     await passar(399);
     expect(state.list).not.toHaveBeenCalled();
     await passar(1);
-    // as 8 consultas de pacientes da carga normal, uma vez só para os dois avisos juntos
-    expect(state.list).toHaveBeenCalledTimes(8);
+    // as 7 consultas de pacientes do fallback, uma vez só para os dois avisos juntos
+    expect(state.list).toHaveBeenCalledTimes(7);
     await passar(100);
     expect(result.current.loading).toBe(false);
     expect(result.current.totalAtivos).toBe(10);
     soltar();
     await passar(1000);
-    expect(state.list).toHaveBeenCalledTimes(8);
+    expect(state.list).toHaveBeenCalledTimes(7);
     expect(loadings).not.toContain(true);
     expect(result.current.loading).toBe(false);
     expect(result.current.totalAtivos).toBe(11);
@@ -256,9 +256,8 @@ describe('usePatientsKpi · agenda de hoje ao vivo pelo canal de avisos', () => 
         return { content: [{ id: `ani-${fase}`, nomeCompleto: `Aniversariante ${fase}`, cpf: '11111111111' }], totalElements: 1 };
       }
       if (p?.statusPlano === 'sem_plano' && p?.size === 50) {
-        return { content: [{ id: `sp-${fase}`, nomeCompleto: `Sem plano ${fase}`, cpf: '22222222222' }], totalElements: 1 };
+        return { content: [{ id: `sp-${fase}`, nomeCompleto: `Sem plano ${fase}`, cpf: '22222222222' }], totalElements: n + 6 };
       }
-      if (p?.statusPlano === 'sem_plano') return { content: [], totalElements: n + 6 };
       return { content: [], totalElements: n + 1 };
     };
     state.list.mockImplementation(respostas('antes'));
@@ -283,11 +282,11 @@ describe('usePatientsKpi · agenda de hoje ao vivo pelo canal de avisos', () => 
   });
 
   // Item 5: AGENDA e PACIENTE escutam o mesmo `recarregar` do canal; só o de AGENDA rebusca (uma busca completa).
-  it('recarregar do canal → 1 busca completa (8 list e 1 byRange), sem loading=true (item 5)', async () => {
+  it('recarregar do canal → 1 busca completa (7 list e 1 byRange), sem loading=true (item 5)', async () => {
     const { canal, loadings } = await montarEstavel();
     canal.emitirRecarregar();
     await passar(2000);
-    expect(state.list).toHaveBeenCalledTimes(8);
+    expect(state.list).toHaveBeenCalledTimes(7);
     expect(state.byRange).toHaveBeenCalledTimes(1);
     expect(loadings).not.toContain(true);
   });
@@ -301,12 +300,12 @@ describe('usePatientsKpi · agenda de hoje ao vivo pelo canal de avisos', () => 
 
     canal.emitirAviso(AVISO.PACIENTE.CRIADO, 'p-1');
     await passar(1000);
-    expect(state.list).toHaveBeenCalledTimes(8);
+    expect(state.list).toHaveBeenCalledTimes(7);
     expect(state.byRange).toHaveBeenCalledTimes(1);
 
     canal.emitirAviso(AVISO.AGENDA.CRIADO, 'a-1');
     await passar(1000);
-    expect(state.list).toHaveBeenCalledTimes(16);
+    expect(state.list).toHaveBeenCalledTimes(14);
     expect(state.byRange).toHaveBeenCalledTimes(2);
   });
 
@@ -319,7 +318,7 @@ describe('usePatientsKpi · agenda de hoje ao vivo pelo canal de avisos', () => 
     await passar(100);
     canal.emitirRecarregar();
     await passar(2000);
-    expect(state.list).toHaveBeenCalledTimes(8);
+    expect(state.list).toHaveBeenCalledTimes(7);
     expect(state.byRange).toHaveBeenCalledTimes(1);
     // nada se perde: a busca do recarregar (via AGENDA) é a mesma busca completa que o PACIENTE faria
     expect(result.current.totalAtivos).toBe(11);
@@ -331,24 +330,59 @@ describe('usePatientsKpi · agenda de hoje ao vivo pelo canal de avisos', () => 
     await passar(100);
     canal.emitirAviso(AVISO.PACIENTE.CRIADO, 'p-novo');
     await passar(2000);
-    expect(state.list).toHaveBeenCalledTimes(16);
+    expect(state.list).toHaveBeenCalledTimes(14);
     expect(state.byRange).toHaveBeenCalledTimes(2);
   });
 
-  it('aviso AGENDA sozinho → exatamente 8 list + 1 byRange (testador item 5)', async () => {
+  it('aviso AGENDA sozinho → exatamente 7 list + 1 byRange (testador item 5)', async () => {
     const { canal } = await montarEstavel();
     canal.emitirAviso(AVISO.AGENDA.CRIADO, 'a-1');
     await passar(2000);
-    expect(state.list).toHaveBeenCalledTimes(8);
+    expect(state.list).toHaveBeenCalledTimes(7);
     expect(state.byRange).toHaveBeenCalledTimes(1);
   });
 
-  it('aviso PACIENTE sozinho → exatamente 8 list + 1 byRange (testador item 5)', async () => {
+  it('aviso PACIENTE sozinho → exatamente 7 list + 1 byRange (testador item 5)', async () => {
     const { canal } = await montarEstavel();
     canal.emitirAviso(AVISO.PACIENTE.EDITADO, 'p-1');
     await passar(2000);
-    expect(state.list).toHaveBeenCalledTimes(8);
+    expect(state.list).toHaveBeenCalledTimes(7);
     expect(state.byRange).toHaveBeenCalledTimes(1);
+  });
+
+  it('ativo=false ignora SSE durante inatividade e recarrega em background sem limpar tela ao voltar a ativo=true', async () => {
+    state.list.mockResolvedValue({ content: [], totalElements: 10 });
+    const canal = criarAvisosFalsos();
+    const loadings = [];
+    const { result, rerender } = renderHook(
+      ({ ativo }) => {
+        const r = usePatientsKpi({ authEnabled: true, ativo });
+        loadings.push(r.loading);
+        return r;
+      },
+      { initialProps: { ativo: true }, wrapper: canal.Wrapper },
+    );
+    await passar(2000);
+    expect(result.current.totalAtivos).toBe(10);
+    state.list.mockClear();
+    state.byRange.mockClear();
+    loadings.length = 0;
+
+    rerender({ ativo: false });
+    await passar(100);
+    state.list.mockResolvedValue({ content: [], totalElements: 25 });
+    canal.emitirAviso(AVISO.AGENDA.CRIADO, 'a-9');
+    await passar(1000);
+    expect(state.list).not.toHaveBeenCalled();
+    expect(state.byRange).not.toHaveBeenCalled();
+    expect(result.current.totalAtivos).toBe(10);
+
+    rerender({ ativo: true });
+    await passar(1000);
+    expect(state.list).toHaveBeenCalledTimes(7);
+    expect(state.byRange).toHaveBeenCalledTimes(1);
+    expect(result.current.totalAtivos).toBe(25);
+    expect(loadings).not.toContain(true);
   });
 
   it('aviso de outro módulo (ANAMNESE) não recarrega a agenda de hoje', async () => {

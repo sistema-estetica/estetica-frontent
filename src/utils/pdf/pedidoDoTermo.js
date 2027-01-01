@@ -1,6 +1,19 @@
 import { FUSO_PADRAO, formatarInstante } from '../datasClinica';
 import { formatarDataIsoSeNecessario } from './pdfLeiaute';
 
+const ENDERECO_DEGENERADO_SO_UF_RE = /^[-–—,\s]*\/?\s*[A-Z]{2}$/i;
+const ENDERECO_SO_PONTUACAO_RE = /^[-–—,\s/]+$/;
+
+export function sanitizarEnderecoClinica(valor) {
+  if (valor == null) return '';
+  const texto = String(valor).trim();
+  if (!texto) return '';
+  if (ENDERECO_SO_PONTUACAO_RE.test(texto) || ENDERECO_DEGENERADO_SO_UF_RE.test(texto)) {
+    return '';
+  }
+  return texto;
+}
+
 function primeiroTexto(candidatos) {
   for (const valor of candidatos) {
     if (valor == null) continue;
@@ -45,7 +58,10 @@ export function normalizarPedidoTermo(entrada = {}) {
     ...clinicaBase,
     nome: primeiroTexto([clinicaBase.nome, sessao?.clinicaNome]),
     cnpj: primeiroTexto([clinicaBase.cnpj, sessao?.clinicaCnpj]),
-    endereco: primeiroTexto([clinicaBase.endereco, sessao?.clinicaEndereco]),
+    endereco: primeiroTexto([
+      sanitizarEnderecoClinica(clinicaBase.endereco),
+      sanitizarEnderecoClinica(sessao?.clinicaEndereco),
+    ]),
     telefone: primeiroTexto([clinicaBase.telefone, clinicaBase.contato, sessao?.clinicaContato]),
   };
 

@@ -256,6 +256,7 @@ export function MeuPerfilConfigPanel({
     onSelectPatient,
     orgId,
     perfil: { codigo: papel, nome: pessoa.perfilAcessoNome },
+    perfilJaCarregado: true,
     permissoes: catalogo,
     permissoesError: funcoesCarga?.erro,
     permissoesPerfil,

@@ -66,6 +66,53 @@ export function proximoTermoPendente(pendentesIds, termosAssinados, idsRemover =
 }
 
 /**
+ * Alterna presença de um termo na fila pendente:
+ * - Obrigatório (na fila exigida) nunca é removido; garante presença sem duplicar.
+ * - Opcional alterna inclusão/remoção preservando a ordem dos demais.
+ */
+export function alternarTermoNaFila(pendentesAtuais, termoId, idsFilaExigida) {
+  const lista = Array.from(
+    new Set(
+      (pendentesAtuais || [])
+        .map((item) => (item != null ? String(item).trim() : ''))
+        .filter(Boolean),
+    ),
+  );
+  const id = termoId != null ? String(termoId).trim() : '';
+  if (!id) {
+    return { pendentes: lista, adicionado: false, removido: false, obrigatorio: false };
+  }
+
+  const obrigatorio = seloLinhaTermo(id, idsFilaExigida) === 'OBRIGATORIO';
+  const jaNaFila = lista.includes(id);
+
+  if (obrigatorio) {
+    return {
+      pendentes: jaNaFila ? lista : [...lista, id],
+      adicionado: !jaNaFila,
+      removido: false,
+      obrigatorio: true,
+    };
+  }
+
+  if (jaNaFila) {
+    return {
+      pendentes: lista.filter((item) => item !== id),
+      adicionado: false,
+      removido: true,
+      obrigatorio: false,
+    };
+  }
+
+  return {
+    pendentes: [...lista, id],
+    adicionado: true,
+    removido: false,
+    obrigatorio: false,
+  };
+}
+
+/**
  * IDs de termos com ASSINADO nesta visita (não o histórico do paciente).
  * RECUSADO nesta jornada continua selecionável.
  */

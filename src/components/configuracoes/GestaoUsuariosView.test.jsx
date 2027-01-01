@@ -277,11 +277,20 @@ function ligarRede({
 } = {}) {
   fetch.mockImplementation(async (url) => {
     const u = String(url);
+    if (u.endsWith("/api/v1/perfis-acesso/permissoes")) {
+      if (perfisSemFuncoes.length > 0) {
+        return { ok: false, status: 404, json: async () => ({}) };
+      }
+      const mapa = Object.fromEntries(
+        perfis.map((p) => [String(p.id), funcoes[p.id] ?? []]),
+      );
+      return { ok: true, status: 200, json: async () => mapa };
+    }
     const doPerfil = u.match(/\/perfis-acesso\/([^/]+)\/permissoes$/);
     if (doPerfil) {
       return perfisSemFuncoes.includes(doPerfil[1])
-        ? { ok: false, json: async () => ({}) }
-        : { ok: true, json: async () => funcoes[doPerfil[1]] ?? [] };
+        ? { ok: false, status: 500, json: async () => ({}) }
+        : { ok: true, status: 200, json: async () => funcoes[doPerfil[1]] ?? [] };
     }
     const rotas = [
       ["/api/v1/permissoes", catalogo],

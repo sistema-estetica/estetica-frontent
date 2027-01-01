@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { X, Loader2, Smartphone, CheckCircle2 } from 'lucide-react';
+import { X, Loader2, Smartphone, CheckCircle2, Copy, Check } from 'lucide-react';
 import { anamneseApi, anamneseEnvioApi } from '../../services/api';
 import { montarUrlWhatsAppAnamnese } from './solicitarAnamneseEnvio.js';
 import { useAviso } from '../../contexts/useAviso.js';
@@ -38,6 +38,7 @@ export function SolicitarAnamneseModal({
   onCancelar,
   onEnvioGerado,
   onEnvioExpirado,
+  onEnvioCancelado,
 }) {
   const [sessaoData, setSessaoData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -46,24 +47,35 @@ export function SolicitarAnamneseModal({
   const [concluido, setConcluido] = useState(false);
   const [recusado, setRecusado] = useState(false);
   const [cancelando, setCancelando] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const [copyError, setCopyError] = useState(null);
   /** Envio aguardando a paciente (resposta do gerar); `null` = nada a acompanhar. */
   const [monitorado, setMonitorado] = useState(null);
   const [expiraEm, setExpiraEm] = useState(null);
+  const mountedRef = useRef(true);
   const monitoradoRef = useRef(null);
   const gerarSeqRef = useRef(0);
   const ultimaChaveGeradaRef = useRef(null);
   const gerandoRef = useRef(false);
+  const desmontouEmVooRef = useRef(false);
+  const cancelandoRef = useRef(false);
+  const outcomeTimerRef = useRef(null);
+  const copyTimerRef = useRef(null);
 
+  const onCloseRef = useRef(onClose);
   const onConcluidoRef = useRef(onConcluido);
   const onRecusadoRef = useRef(onRecusado);
   const onCancelarRef = useRef(onCancelar);
   const onEnvioGeradoRef = useRef(onEnvioGerado);
   const onEnvioExpiradoRef = useRef(onEnvioExpirado);
+  const onEnvioCanceladoRef = useRef(onEnvioCancelado);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   useEffect(() => { onConcluidoRef.current = onConcluido; }, [onConcluido]);
   useEffect(() => { onRecusadoRef.current = onRecusado; }, [onRecusado]);
   useEffect(() => { onCancelarRef.current = onCancelar; }, [onCancelar]);
   useEffect(() => { onEnvioGeradoRef.current = onEnvioGerado; }, [onEnvioGerado]);
   useEffect(() => { onEnvioExpiradoRef.current = onEnvioExpirado; }, [onEnvioExpirado]);
+  useEffect(() => { onEnvioCanceladoRef.current = onEnvioCancelado; }, [onEnvioCancelado]);
 
   const canalCodigo = escolha?.canalCodigo ?? null;
   const isQr = !canalCodigo;
@@ -84,10 +96,23 @@ export function SolicitarAnamneseModal({
       setConcluido(false);
       setRecusado(false);
       setCancelando(false);
+      setCopiado(false);
+      setCopyError(null);
       setMonitorado(null);
       setExpiraEm(null);
     }
   }
+
+  const limparTimers = useCallback(() => {
+    if (outcomeTimerRef.current) {
+      clearTimeout(outcomeTimerRef.current);
+      outcomeTimerRef.current = null;
+    }
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+  }, []);
 
   const pararMonitoramento = useCallback(() => {
     monitoradoRef.current = null;
@@ -95,24 +120,75 @@ export function SolicitarAnamneseModal({
     setExpiraEm(null);
   }, []);
 
-  const handleCancelarEnvio = useCallback(async () => {
-    if (cancelando) return;
-    const envioId = sessaoData?.envioId;
-    if (!envioId) {
-      onCancelarRef.current?.();
-      return;
-    }
+  const executarCancelamentoEnvio = useCallback(async (destino) => {
+    if (cancelandoRef.current) return;
+    cancelandoRef.current = true;
+    pararMonitoramento();
+    gerarSeqRef.current += 1;
+    gerandoRef.current = false;
+    limparTimers();
+    setCopiado(false);
+    setCopyError(null);
     setCancelando(true);
     setError(null);
-    pararMonitoramento();
+
+    const envioId = sessaoData?.envioId;
     try {
-      await anamneseEnvioApi.cancelar(envioId);
-      onCancelarRef.current?.();
+      if (envioId) {
+        await anamneseEnvioApi.cancelar(envioId);
+      }
+      if (!mountedRef.current) return;
+      if (destino === 'fechar') {
+        onEnvioCanceladoRef.current?.();
+        onCloseRef.current?.();
+      } else if (destino === 'trocar') {
+        onCancelarRef.current?.();
+      }
     } catch (err) {
-      setError(err.message || 'Falha ao cancelar solicitação');
+      if (!mountedRef.current) return;
+      cancelandoRef.current = false;
       setCancelando(false);
+      setError(err?.message || 'Falha ao cancelar solicitação');
     }
-  }, [cancelando, sessaoData?.envioId, pararMonitoramento]);
+  }, [sessaoData?.envioId, pararMonitoramento, limparTimers]);
+
+  const handleCancelarEnvio = useCallback(
+    () => executarCancelamentoEnvio('fechar'),
+    [executarCancelamentoEnvio],
+  );
+
+  const handleTrocarMetodo = useCallback(
+    () => executarCancelamentoEnvio('trocar'),
+    [executarCancelamentoEnvio],
+  );
+
+  const handleCopiarLink = useCallback(async () => {
+    const url = sessaoData?.urlPublica;
+    if (!url) return;
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+    if (!navigator?.clipboard?.writeText) {
+      setCopiado(false);
+      setCopyError('Não foi possível copiar o link. Copie manualmente.');
+      return;
+    }
+    try {
+      setCopyError(null);
+      await navigator.clipboard.writeText(url);
+      if (!mountedRef.current) return;
+      setCopiado(true);
+      copyTimerRef.current = setTimeout(() => {
+        copyTimerRef.current = null;
+        if (mountedRef.current) setCopiado(false);
+      }, 2000);
+    } catch {
+      if (!mountedRef.current) return;
+      setCopiado(false);
+      setCopyError('Não foi possível copiar o link. Tente novamente.');
+    }
+  }, [sessaoData?.urlPublica]);
 
   const montarPayloadGerar = useCallback((forcarNovo = false) => ({
     pacienteId,
@@ -123,7 +199,8 @@ export function SolicitarAnamneseModal({
     ...(forcarNovo ? { forcarNovo: true } : {}),
   }), [pacienteId, canalCodigo, telefonePaciente, preenchimentoAnamneseId, anamneseId]);
 
-  const resolverOutcomeConcluido = useCallback(async (data) => {
+  const resolverOutcomeConcluido = useCallback(async (data, seq) => {
+    if (!mountedRef.current || cancelandoRef.current || gerarSeqRef.current !== seq) return;
     const preenchimentoId =
       data?.preenchimentoAnamneseId
       || preenchimentoAnamneseId
@@ -131,19 +208,27 @@ export function SolicitarAnamneseModal({
     if (pacienteId && preenchimentoId) {
       try {
         const detalhes = await anamneseApi.getPaciente(pacienteId, preenchimentoId);
+        if (!mountedRef.current || cancelandoRef.current || gerarSeqRef.current !== seq) return;
         if (resolveStatusCodigo(detalhes) === 'cancelada') {
           setRecusado(true);
-          setTimeout(() => {
+          if (outcomeTimerRef.current) clearTimeout(outcomeTimerRef.current);
+          outcomeTimerRef.current = setTimeout(() => {
+            outcomeTimerRef.current = null;
+            if (!mountedRef.current || cancelandoRef.current || gerarSeqRef.current !== seq) return;
             onRecusadoRef.current?.();
           }, 1500);
           return;
         }
       } catch (err) {
         console.warn('[SolicitarAnamneseModal] Falha ao ler status do preenchimento', err);
+        if (!mountedRef.current || cancelandoRef.current || gerarSeqRef.current !== seq) return;
       }
     }
     setConcluido(true);
-    setTimeout(() => {
+    if (outcomeTimerRef.current) clearTimeout(outcomeTimerRef.current);
+    outcomeTimerRef.current = setTimeout(() => {
+      outcomeTimerRef.current = null;
+      if (!mountedRef.current || cancelandoRef.current || gerarSeqRef.current !== seq) return;
       onConcluidoRef.current?.();
     }, 1500);
   }, [pacienteId, preenchimentoAnamneseId]);
@@ -151,13 +236,14 @@ export function SolicitarAnamneseModal({
   const verificarStatus = useCallback(async () => {
     const data = monitoradoRef.current;
     if (!data?.envioId) return;
+    const seq = gerarSeqRef.current;
     try {
       const statusData = await anamneseEnvioApi.status(data.envioId);
-      if (monitoradoRef.current !== data) return;
+      if (!mountedRef.current || monitoradoRef.current !== data || cancelandoRef.current) return;
       if (statusData?.expiraEm) setExpiraEm(statusData.expiraEm);
       if (statusData?.status === 'CONCLUIDO') {
         pararMonitoramento();
-        await resolverOutcomeConcluido(data);
+        await resolverOutcomeConcluido(data, seq);
       } else if (statusData?.status === 'EXPIRADO' || statusData?.status === 'CANCELADO') {
         pararMonitoramento();
         setExpirado(true);
@@ -176,11 +262,15 @@ export function SolicitarAnamneseModal({
     if (gerandoRef.current) return;
     gerandoRef.current = true;
 
+    limparTimers();
+    setSessaoData(null);
     setLoading(true);
     setError(null);
     setExpirado(false);
     setConcluido(false);
     setRecusado(false);
+    setCopiado(false);
+    setCopyError(null);
     pararMonitoramento();
 
     const seq = gerarSeqRef.current + 1;
@@ -188,7 +278,7 @@ export function SolicitarAnamneseModal({
 
     anamneseEnvioApi.gerar(montarPayloadGerar(forcarNovo))
       .then((data) => {
-        if (gerarSeqRef.current !== seq) return;
+        if (!mountedRef.current || gerarSeqRef.current !== seq) return;
         setSessaoData(data);
         setLoading(false);
         gerandoRef.current = false;
@@ -201,12 +291,12 @@ export function SolicitarAnamneseModal({
         }
       })
       .catch((err) => {
-        if (gerarSeqRef.current !== seq) return;
+        if (!mountedRef.current || gerarSeqRef.current !== seq) return;
         setError(err.message || 'Falha ao gerar solicitação');
         setLoading(false);
         gerandoRef.current = false;
       });
-  }, [montarPayloadGerar, pararMonitoramento, verificarStatus]);
+  }, [limparTimers, montarPayloadGerar, pararMonitoramento, verificarStatus]);
 
   const iniciarGeracaoRef = useRef(iniciarGeracao);
   useEffect(() => {
@@ -214,10 +304,31 @@ export function SolicitarAnamneseModal({
   }, [iniciarGeracao]);
 
   useEffect(() => {
+    mountedRef.current = true;
+    if (desmontouEmVooRef.current) {
+      desmontouEmVooRef.current = false;
+      if (gerandoRef.current) {
+        gerarSeqRef.current -= 1;
+      }
+    }
+    return () => {
+      mountedRef.current = false;
+      gerarSeqRef.current += 1;
+      desmontouEmVooRef.current = gerandoRef.current;
+      cancelandoRef.current = false;
+      monitoradoRef.current = null;
+      limparTimers();
+    };
+  }, [limparTimers]);
+
+  useEffect(() => {
     if (!open) {
+      gerarSeqRef.current += 1;
       ultimaChaveGeradaRef.current = null;
       gerandoRef.current = false;
       monitoradoRef.current = null;
+      cancelandoRef.current = false;
+      limparTimers();
       return undefined;
     }
 
@@ -235,7 +346,7 @@ export function SolicitarAnamneseModal({
     }
 
     return undefined;
-  }, [open, pacienteId, canalCodigo, telefonePaciente, preenchimentoAnamneseId, anamneseId]);
+  }, [open, pacienteId, canalCodigo, telefonePaciente, preenchimentoAnamneseId, anamneseId, limparTimers]);
 
   if (!open) return null;
 
@@ -253,7 +364,9 @@ export function SolicitarAnamneseModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors"
+            aria-label="Fechar"
+            disabled={cancelando}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors disabled:opacity-50"
           >
             <X className="h-5 w-5" />
           </button>
@@ -308,7 +421,7 @@ export function SolicitarAnamneseModal({
                 Tentar outro método
               </button>
             </div>
-          ) : error ? (
+          ) : error && !sessaoData ? (
             <div className="flex flex-col items-center gap-4 py-8">
               <div className="rounded-full bg-red-100 p-4 text-red-500">
                 <X className="h-8 w-8" />
@@ -329,6 +442,12 @@ export function SolicitarAnamneseModal({
               </div>
               <h3 className="text-lg font-bold text-slate-900">Aguardando paciente</h3>
 
+              {error ? (
+                <p role="alert" className="w-full rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
+                  {error}
+                </p>
+              ) : null}
+
               {isQr && sessaoData?.urlPublica && (
                 <div className="rounded-2xl border-2 border-slate-100 bg-white p-4 shadow-sm">
                   <QRCodeSVG value={sessaoData.urlPublica} size={180} />
@@ -338,14 +457,30 @@ export function SolicitarAnamneseModal({
               {isWhatsApp && sessaoData?.urlPublica && (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 w-full">
                   <p className="text-sm font-semibold text-emerald-800 mb-3">Link gerado com sucesso!</p>
-                  <a
-                    href={urlWhatsApp()}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex w-full items-center justify-center rounded-lg bg-[#25D366] px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-[#1ebd5b] transition-all"
-                  >
-                    Enviar via WhatsApp
-                  </a>
+                  <div className="flex flex-col gap-2">
+                    <a
+                      href={urlWhatsApp()}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex w-full items-center justify-center rounded-lg bg-[#25D366] px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-[#1ebd5b] transition-all"
+                    >
+                      Enviar via WhatsApp
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleCopiarLink}
+                      disabled={cancelando}
+                      className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-60"
+                    >
+                      {copiado ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                      {copiado ? 'Link copiado!' : 'Copiar link'}
+                    </button>
+                  </div>
+                  {copyError ? (
+                    <p role="alert" className="mt-2 text-xs font-medium text-amber-700">
+                      {copyError}
+                    </p>
+                  ) : null}
                 </div>
               )}
 
@@ -361,23 +496,34 @@ export function SolicitarAnamneseModal({
                 Aguardando preenchimento...
               </div>
 
-              <button
-                type="button"
-                onClick={() => iniciarGeracao(true)}
-                disabled={loading || cancelando}
-                className="mt-2 text-sm font-semibold text-slate-400 hover:text-slate-600 underline disabled:opacity-60"
-              >
-                Gerar novo link
-              </button>
+              <div className="flex flex-col items-center gap-2 mt-2">
+                <button
+                  type="button"
+                  onClick={() => iniciarGeracao(true)}
+                  disabled={loading || cancelando}
+                  className="text-sm font-semibold text-slate-400 hover:text-slate-600 underline disabled:opacity-60"
+                >
+                  Gerar novo link
+                </button>
 
-              <button
-                type="button"
-                onClick={handleCancelarEnvio}
-                disabled={cancelando}
-                className="mt-2 text-sm font-semibold text-slate-400 hover:text-slate-600 underline disabled:opacity-60"
-              >
-                {cancelando ? 'Cancelando…' : 'Cancelar'}
-              </button>
+                <button
+                  type="button"
+                  onClick={handleTrocarMetodo}
+                  disabled={cancelando}
+                  className="text-sm font-semibold text-slate-500 hover:text-slate-700 underline disabled:opacity-60"
+                >
+                  Trocar método
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCancelarEnvio}
+                  disabled={cancelando}
+                  className="text-sm font-semibold text-slate-400 hover:text-slate-600 underline disabled:opacity-60"
+                >
+                  {cancelando ? 'Cancelando…' : 'Cancelar'}
+                </button>
+              </div>
             </div>
           )}
         </div>

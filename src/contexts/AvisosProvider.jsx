@@ -19,7 +19,7 @@ const abaVisivel = () => typeof document === 'undefined' || document.visibilityS
  *
  * Mensagens despachadas aos inscritos (`assinar`):
  * - `{ tipo: 'aviso', aviso }` — aviso do livro;
- * - `{ tipo: 'recarregar' }` — a cada `conectado` do leitor (todo, não só o primeiro), a cada `recarregar` do
+ * - `{ tipo: 'recarregar' }` — a cada reconexão do leitor (`primeiro !== true`), a cada `recarregar` do
  *   servidor e no modo degradado;
  * - `{ tipo: 'conectado', primeiro }` — a cada conexão do leitor (para redeclarar pendência etc.);
  * - `{ tipo: 'pendencia-liberada', atendimentoId }` — mensagem de controle efêmera do servidor.
@@ -59,9 +59,9 @@ export function AvisosProvider({
     const leitor = criarLeitor({
       orgId,
       obterOciosoMs: () => (emConsultaRef.current ? 30 * 60_000 : 10 * 60_000),
-      // Toda conexão relê (a aba pode ter perdido avisos sem Last-Event-ID válido) e avisa quem assina.
+      // Na 1ª conexão a tela acabou de montar; só reconexões após queda recarregam todos os inscritos.
       onConectado: ({ primeiro }) => {
-        recarregarTodos();
+        if (primeiro !== true) recarregarTodos();
         despachar({ tipo: 'conectado', primeiro: primeiro === true });
       },
       onAviso: (aviso) => despachar({ tipo: 'aviso', aviso }),

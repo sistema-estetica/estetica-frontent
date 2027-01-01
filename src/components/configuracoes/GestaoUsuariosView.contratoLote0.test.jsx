@@ -142,9 +142,16 @@ beforeEach(() => {
       const caminho = caminhoDe(url);
       mocks.log.push(`GET ${caminho}`);
       if (rotas[caminho]) return rotas[caminho]();
+      if (caminho === "/api/v1/perfis-acesso/permissoes") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ dono: [1], clinico: [1], custom: [1] }),
+        };
+      }
       if (/\/permissoes$/.test(caminho))
-        return { ok: true, json: async () => [1] };
-      return { ok: true, json: async () => [] };
+        return { ok: true, status: 200, json: async () => [1] };
+      return { ok: true, status: 200, json: async () => [] };
     }),
   );
 });
@@ -171,17 +178,13 @@ const CARGA_COMPLETA = [
   "GET /api/v1/dimensoes/especialidades",
   "GET /api/v1/permissoes",
 ];
-const FUNCOES_DOS_PERFIS = [
-  "GET /api/v1/perfis-acesso/dono/permissoes",
-  "GET /api/v1/perfis-acesso/clinico/permissoes",
-  "GET /api/v1/perfis-acesso/custom/permissoes",
-];
+const FUNCOES_DOS_PERFIS = ["GET /api/v1/perfis-acesso/permissoes"];
 
 describe("lista de equipe: chamadas ao montar (Lote 0)", () => {
-  it("monta com 1 leitura da agenda do mês, 5 cargas e 1 leitura de funções por perfil, nessa ordem", async () => {
+  it("monta com 1 leitura da agenda do mês, 5 cargas e 1 leitura em lote de funções dos perfis, nessa ordem", async () => {
     montar();
     await aguardarLista();
-    await waitFor(() => expect(mocks.log).toHaveLength(9));
+    await waitFor(() => expect(mocks.log).toHaveLength(7));
     expect(mocks.log).toEqual([
       "byRange 2026-10-01 2026-10-31 excluirCancelado=true",
       ...CARGA_COMPLETA,
@@ -193,14 +196,14 @@ describe("lista de equipe: chamadas ao montar (Lote 0)", () => {
     mocks.papel = { ...PAPEL_TUDO, canSeeAgenda: false };
     montar();
     await aguardarLista();
-    await waitFor(() => expect(mocks.log).toHaveLength(8));
+    await waitFor(() => expect(mocks.log).toHaveLength(6));
     expect(mocks.log).toEqual([...CARGA_COMPLETA, ...FUNCOES_DOS_PERFIS]);
   });
 
   it("busca, cartões, perfil do trilho, folha de filtros e convidar não fazem nenhuma chamada nova", async () => {
     montar();
     await aguardarLista();
-    await waitFor(() => expect(mocks.log).toHaveLength(9));
+    await waitFor(() => expect(mocks.log).toHaveLength(7));
     const antes = [...mocks.log];
 
     const campoBusca = screen.getByLabelText("Buscar pessoa");
@@ -243,7 +246,7 @@ describe("lista de equipe: perfis fixados no navegador (Lote 0)", () => {
   it("sem nada guardado a lista não grava nada no navegador", async () => {
     montar();
     await aguardarLista();
-    await waitFor(() => expect(mocks.log).toHaveLength(9));
+    await waitFor(() => expect(mocks.log).toHaveLength(7));
     expect(chavesDoNavegador()).toEqual([]);
   });
 
@@ -251,7 +254,7 @@ describe("lista de equipe: perfis fixados no navegador (Lote 0)", () => {
     window.localStorage.setItem(CHAVE, JSON.stringify(["clinico"]));
     montar();
     await aguardarLista();
-    await waitFor(() => expect(mocks.log).toHaveLength(9));
+    await waitFor(() => expect(mocks.log).toHaveLength(7));
     expect(chavesDoNavegador()).toEqual([CHAVE]);
     expect(JSON.parse(window.localStorage.getItem(CHAVE))).toEqual(["clinico"]);
     // só o perfil fixado fica no trilho; os outros ficam só na janela "Todos os perfis"
@@ -362,7 +365,7 @@ describe("lista de equipe: estados (Lote 0)", () => {
     mocks.log.length = 0;
     fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
     await aguardarLista();
-    await waitFor(() => expect(mocks.log).toHaveLength(8));
+    await waitFor(() => expect(mocks.log).toHaveLength(6));
     expect(mocks.log).toEqual([...CARGA_COMPLETA, ...FUNCOES_DOS_PERFIS]);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

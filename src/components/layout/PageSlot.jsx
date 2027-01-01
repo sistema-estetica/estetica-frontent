@@ -4,7 +4,7 @@ const ESTILO = {
   bloco: "flex min-w-0 items-center gap-1.5 text-[14px] font-semibold text-slate-800",
   caixa: "flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-teal-50 text-[#00a88e]",
   icone: "h-3.5 w-3.5",
-  raiz: "inline-flex min-w-0 items-center gap-2 text-ink-800 select-none",
+  raiz: "inline-flex min-w-0 shrink-0 items-center gap-2 text-ink-800 select-none",
   seta: "h-3.5 w-3.5 shrink-0 text-slate-400",
   trilha: "truncate font-medium text-slate-500",
 };

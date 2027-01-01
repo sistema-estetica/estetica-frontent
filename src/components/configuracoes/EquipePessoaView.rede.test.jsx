@@ -468,10 +468,12 @@ describe("EquipePessoaView · rede · modais e escopo", () => {
       "onClose",
       "onMediaAtualizada",
       "onSaved",
+      "perfilJaCarregado",
       "pessoa",
     ]);
     expect(p.pessoa.id).toBe("member");
     expect(p.isSelf).toBe(false);
+    expect(p.perfilJaCarregado).toBe(false);
     expect(p.canManageUsers).toBe(true);
     act(() => p.onSaved({ nomeCompleto: "Bruno Novo" }));
     expect(onPerfilAtualizado).toHaveBeenCalledTimes(1);

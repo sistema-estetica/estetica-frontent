@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify';
 import { Shield } from 'lucide-react';
 import { formatarCpf, formatarTelefone } from '../../utils/formatters';
 import { replaceTermVariables } from '../../utils/replaceTermVariables';
+import { normalizarEspacosHtml } from './modelosTermo.js';
 
 const TEXTO_AUTORIZACAO =
   'Autorizo o uso dos meus dados para o procedimento estético descrito neste termo.';
@@ -25,7 +26,7 @@ function juntarSegmentos(segmentos) {
 }
 
 function corpoSubstituido(entrada) {
-  const textoCru = entrada.conteudo == null ? '' : String(entrada.conteudo);
+  const textoCru = normalizarEspacosHtml(entrada.conteudo);
   const preservarHtml = /<\/?(p|div|ul|ol|li|h[1-6]|br)\b/i.test(textoCru);
   return replaceTermVariables(
     textoCru,

@@ -155,11 +155,11 @@ export function useEquipeDados({
     }
     setFuncoesPerfil({ ocupado: true, erro: "" });
     const vigente = () => minha === rodadaPreview.current;
-    const buscarFuncoes = async (perfil) => {
+    const buscarFuncoes = async (perfil, headers) => {
       const res = await fetch(
         resolveApiUrl(`/api/v1/perfis-acesso/${perfil.id}/permissoes`),
         {
-          headers: await fetchHeaders(),
+          headers,
           credentials: "include",
         },
       );
@@ -171,7 +171,38 @@ export function useEquipeDados({
         effectiveProfilePermissions(perfil, marcadas, permissoes),
       ];
     };
-    Promise.all(perfisAcesso.map(buscarFuncoes))
+    const carregarEmLoteOuFallback = async () => {
+      const headers = await fetchHeaders();
+      const res = await fetch(
+        resolveApiUrl("/api/v1/perfis-acesso/permissoes"),
+        {
+          headers,
+          credentials: "include",
+        },
+      );
+      if (res.status === 400 || res.status === 404 || res.status === 405) {
+        return Promise.all(
+          perfisAcesso.map((perfil) => buscarFuncoes(perfil, headers)),
+        );
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const mapa = await res.json();
+      if (!mapa || typeof mapa !== "object" || Array.isArray(mapa)) {
+        throw new Error("Resposta inesperada.");
+      }
+      return perfisAcesso.map((perfil) => {
+        const chave = String(perfil.id);
+        const marcadas = Object.prototype.hasOwnProperty.call(mapa, chave)
+          ? mapa[chave]
+          : [];
+        if (!Array.isArray(marcadas)) throw new Error("Resposta inesperada.");
+        return [
+          perfil.id,
+          effectiveProfilePermissions(perfil, marcadas, permissoes),
+        ];
+      });
+    };
+    carregarEmLoteOuFallback()
       .then((pares) => {
         if (vigente()) setPermissionsByProfile(Object.fromEntries(pares));
       })

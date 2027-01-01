@@ -46,8 +46,11 @@ describe('AtalhoConsulta (V1)', () => {
     const c = consulta();
     render(<AtalhoConsulta minhas={[c]} onEntrar={onEntrar} onEscolherPaciente={vi.fn()} />);
     const botao = screen.getByRole('button', { name: 'Voltar à consulta de Maria Souza' });
+    expect(botao).toHaveAttribute('title', 'Consulta de Maria Souza');
     expect(botao.textContent).toContain('Maria Souza');
     expect(botao.textContent).toContain('1h15');
+    const nomeSpan = screen.getByText('Maria Souza');
+    expect(nomeSpan).toHaveClass('max-w-[6.5rem]', '2xl:max-w-[9rem]', 'truncate');
 
     fireEvent.click(botao);
     expect(onEntrar).toHaveBeenCalledWith(c);

@@ -43,7 +43,16 @@ import {
 } from './patientListFilters.js';
 import { PatientListPagination } from './PatientListPagination.jsx';
 import { AgendaRailCardActions } from '../agenda/AgendaRailCardActions.jsx';
-import { anamneseApi, procedimentosApi } from '../../services/api';
+import { procedimentosApi } from '../../services/api';
+import {
+  STATUS_FALLBACK_RESUMO_PROC,
+  chavePreviewProcCache,
+  ehResumoProcedimentosValido,
+  getPreviewProcedimentosCache,
+  isResumoProcedimentosIndisponivel,
+  marcarResumoProcedimentosIndisponivel,
+  setPreviewProcedimentosCache,
+} from './previewProcedimentosCache.js';
 import { usePlanosPaciente } from '../planos/usePlanosPaciente.js';
 import { useAlertasClinicos } from '../../hooks/useAlertasClinicos.js';
 import { calcSessoesPlano } from '../../utils/planejamentoProfileMetrics.js';
@@ -133,51 +142,60 @@ function PatientListCard({ patient, selected, onSelect, getPatientInitials }) {
   ].filter(Boolean);
 
   const hasLastVisitDate = lastProcDate !== '—' && lastProcDate !== '-';
+  const hasMobileBadges = visibleStatuses.length > 0 || clinical;
 
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`flex w-full min-w-0 items-center gap-3 rounded-xl border-0 px-4 py-3 text-left shadow-none transition-colors duration-100 sm:min-h-[72px] sm:gap-4 sm:px-5 sm:py-3.5 md:gap-5 md:min-h-[76px] lg:min-h-[80px] lg:gap-3 lg:px-4 lg:py-3 ${
+      className={`flex w-full min-w-0 flex-col gap-2 rounded-xl border-0 px-3 py-3 text-left shadow-none transition-colors duration-100 sm:min-h-[72px] sm:flex-row sm:items-center sm:gap-4 sm:px-4 sm:py-3.5 md:gap-5 md:min-h-[76px] lg:min-h-[80px] lg:gap-3 lg:px-4 lg:py-3 ${
         selected
           ? 'bg-emerald-50/70 ring-2 ring-inset ring-[#00a88e]/35 hover:bg-emerald-50/70'
           : 'bg-white hover:bg-slate-50'
       }`}
     >
-      <PatientAvatar
-        patient={patient}
-        getPatientInitials={getPatientInitials}
-        className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-app-border bg-[#e6f7f5] sm:h-12 sm:w-12"
-        initialsClassName="text-[12px] font-bold sm:text-[14px]"
-        spinnerClassName="h-4 w-4 sm:h-5 sm:w-5"
-      />
-      <div className="min-w-0 flex-1 overflow-hidden">
-        <p
-          className="min-w-0 w-full truncate text-[14px] font-semibold leading-snug text-[#0f172a] sm:text-[15px] md:text-[16px]"
-          title={patient.nome}
-        >
-          {patient.nome}
-        </p>
-        {mutedInfoParts.length > 0 || hasLastVisitDate ? (
-          <p className="mt-1 text-[13px] text-[#64748b] sm:mt-1.5 sm:text-[14px] md:text-[15px]">
-            {mutedInfoParts.map((part, idx) => (
-              <React.Fragment key={`muted-${patient.id}-${idx}`}>
-                {idx > 0 ? ' · ' : ''}
-                {part}
-              </React.Fragment>
-            ))}
-            {hasLastVisitDate ? (
-              <>
-                {mutedInfoParts.length > 0 ? ' · ' : ''}
-                Última visita ·{' '}
-                <span className="font-semibold text-[#00a88e]">{lastProcDate}</span>
-              </>
-            ) : null}
+      <div className="flex w-full min-w-0 items-center gap-3 sm:flex-1 sm:gap-4 md:gap-5 lg:gap-3">
+        <PatientAvatar
+          patient={patient}
+          getPatientInitials={getPatientInitials}
+          className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-app-border bg-[#e6f7f5] sm:h-12 sm:w-12"
+          initialsClassName="text-[12px] font-bold sm:text-[14px]"
+          spinnerClassName="h-4 w-4 sm:h-5 sm:w-5"
+        />
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <p
+            className="min-w-0 w-full truncate text-[14px] font-semibold leading-snug text-[#0f172a] sm:text-[15px] md:text-[16px]"
+            title={patient.nome}
+          >
+            {patient.nome}
           </p>
-        ) : null}
+          {mutedInfoParts.length > 0 || hasLastVisitDate ? (
+            <p className="mt-1 text-[13px] text-[#64748b] sm:mt-1.5 sm:text-[14px] md:text-[15px]">
+              {mutedInfoParts.map((part, idx) => (
+                <React.Fragment key={`muted-${patient.id}-${idx}`}>
+                  {idx > 0 ? ' · ' : ''}
+                  {part}
+                </React.Fragment>
+              ))}
+              {hasLastVisitDate ? (
+                <>
+                  {mutedInfoParts.length > 0 ? ' · ' : ''}
+                  Última visita ·{' '}
+                  <span className="font-semibold text-[#00a88e]">{lastProcDate}</span>
+                </>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+      <div
+        className={
+          hasMobileBadges
+            ? 'flex w-full flex-wrap items-center gap-2 pl-[52px] sm:ml-auto sm:w-auto sm:shrink-0 sm:flex-nowrap sm:gap-2.5 sm:pl-0'
+            : 'hidden xl:ml-auto xl:flex xl:shrink-0 xl:items-center xl:gap-2.5'
+        }
+      >
         {/* Ícones de status (ordem por importância, definida em patientListStatusConfig) */}
         {visibleStatuses.length > 0 ? (
           <div className="flex items-center gap-1 sm:gap-1.5">
@@ -416,6 +434,7 @@ function PlanoAtivoDrawerBlock({ patientId }) {
   const { planos, loading } = usePlanosPaciente({
     pacienteId: patientId,
     enabled: Boolean(patientId),
+    swr: true,
   });
 
   const planoAtivo = useMemo(() => {
@@ -519,6 +538,7 @@ export function PatientPreviewPanel({
   irPara,
   shellClassName = '',
   previewProcedures = [],
+  previewProceduresTotal = null,
   loadingPreviewProcedures = false,
   onStartAttendance,
   onVoltarConsulta,
@@ -560,7 +580,9 @@ export function PatientPreviewPanel({
   }, [previewProcedures, selectedPatient.procedures]);
 
   const PREVIEW_TIMELINE_MAX = 3;
-  const previewTimelineTruncated = nestedTimeline.length > PREVIEW_TIMELINE_MAX;
+  const totalRaizes =
+    typeof previewProceduresTotal === 'number' ? previewProceduresTotal : nestedTimeline.length;
+  const previewTimelineTruncated = totalRaizes > PREVIEW_TIMELINE_MAX;
   const visibleRoots = useMemo(
     () => (previewTimelineTruncated ? nestedTimeline.slice(0, PREVIEW_TIMELINE_MAX) : nestedTimeline),
     [nestedTimeline, previewTimelineTruncated],
@@ -847,7 +869,7 @@ export function PatientPreviewPanel({
                   onClick={goToPacienteProntuario}
                   className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-[12.5px] font-bold text-[#00a88e] shadow-2xs transition-all hover:border-[#cbd5e1] hover:bg-[#f8fafc]"
                 >
-                  <span>Ver mais no prontuário ({nestedTimeline.length} {nestedTimeline.length === 1 ? 'procedimento' : 'procedimentos'})</span>
+                  <span>Ver mais no prontuário ({totalRaizes} {totalRaizes === 1 ? 'procedimento' : 'procedimentos'})</span>
                   <ChevronRight className="h-4 w-4 shrink-0" strokeWidth={2.25} />
                 </button>
               </div>
@@ -918,13 +940,12 @@ export function PatientsListView({
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
   const filterButtonRef = useRef(null);
   const desktopTitleId = 'patient-detail-title';
-  const { canCreatePacientes } = usePapel();
+  const { canCreatePacientes, canSeeProntuario } = usePapel();
   const [previewProcedures, setPreviewProcedures] = useState([]);
+  const [previewProceduresTotal, setPreviewProceduresTotal] = useState(null);
   const [loadingPreviewProcedures, setLoadingPreviewProcedures] = useState(false);
   /** Agendamento de hoje escolhido na tira de hoje; só vale enquanto o resumo daquele paciente está aberto. */
   const [previewAgendaSlot, setPreviewAgendaSlot] = useState(null);
-  /** Paciente cujo fetch de anamnese do preview terminou; `null` = nenhum / resetado. */
-  const [previewAnamneseListOwnerId, setPreviewAnamneseListOwnerId] = useState(null);
   const [showEntrance, setShowEntrance] = useState(true);
 
   useEffect(() => {
@@ -1031,57 +1052,91 @@ export function PatientsListView({
         (previewPatientSeed && mesmoId(previewPatientSeed) ? previewPatientSeed : null))) ||
     null;
   const previewPatientId = previewPatient?.id ?? null;
-  /* eslint-disable react-hooks/set-state-in-effect -- reset ao fechar / carregar procedimentos do preview */
+  /* eslint-disable react-hooks/set-state-in-effect -- reset ao fechar / SWR + revalidação de procedimentos do preview */
   useEffect(() => {
-    if (previewPatientId === null) {
+    if (previewPatientId === null || !canSeeProntuario) {
       setLoadingPreviewProcedures(false);
       setPreviewProcedures([]);
+      setPreviewProceduresTotal(null);
       return undefined;
     }
-    let cancelado = false;
-    const carregar = async () => {
+    const cacheKey = chavePreviewProcCache(previewPatientId);
+    const cached = getPreviewProcedimentosCache(cacheKey);
+    if (cached) {
+      setPreviewProcedures(cached.itens);
+      setPreviewProceduresTotal(cached.totalRaizes);
+      setLoadingPreviewProcedures(false);
+    } else {
+      setPreviewProcedures([]);
+      setPreviewProceduresTotal(null);
       setLoadingPreviewProcedures(true);
-      let lista = [];
-      try {
-        const resposta = await procedimentosApi.byPaciente(previewPatientId);
-        if (Array.isArray(resposta)) lista = resposta;
-      } catch {
-        lista = [];
+    }
+    let cancelado = false;
+    const buscarFallback = async () => {
+      const resposta = await procedimentosApi.byPaciente(previewPatientId);
+      const itens = Array.isArray(resposta) ? resposta : [];
+      return { itens, totalRaizes: null };
+    };
+    const carregar = async () => {
+      let resultado = null;
+      const temResumoApi = typeof procedimentosApi?.resumoByPaciente === 'function';
+      if (temResumoApi && !isResumoProcedimentosIndisponivel()) {
+        try {
+          const resp = await procedimentosApi.resumoByPaciente(previewPatientId, 3);
+          if (cancelado) return;
+          if (ehResumoProcedimentosValido(resp)) {
+            resultado = { itens: resp.itens, totalRaizes: resp.totalRaizes };
+          } else {
+            resultado = await buscarFallback();
+          }
+        } catch (err) {
+          if (cancelado) return;
+          const st = err?.status;
+          if (st === 401 || st === 403) {
+            if (!cached) {
+              setPreviewProcedures([]);
+              setPreviewProceduresTotal(null);
+            }
+            setLoadingPreviewProcedures(false);
+            return;
+          }
+          if (st === 404 || st === 405) {
+            marcarResumoProcedimentosIndisponivel();
+          }
+          if (STATUS_FALLBACK_RESUMO_PROC.has(st)) {
+            try {
+              resultado = await buscarFallback();
+            } catch {
+              resultado = null;
+            }
+          } else {
+            resultado = null;
+          }
+        }
+      } else {
+        try {
+          resultado = await buscarFallback();
+        } catch {
+          resultado = null;
+        }
       }
       if (cancelado) return;
-      setPreviewProcedures(lista);
+      if (resultado) {
+        setPreviewProcedimentosCache(cacheKey, resultado);
+        setPreviewProcedures(resultado.itens);
+        setPreviewProceduresTotal(resultado.totalRaizes);
+      } else if (!cached) {
+        setPreviewProcedures([]);
+        setPreviewProceduresTotal(null);
+      }
       setLoadingPreviewProcedures(false);
     };
     carregar();
     return () => {
       cancelado = true;
     };
-  }, [previewPatientId]);
+  }, [previewPatientId, canSeeProntuario]);
   /* eslint-enable react-hooks/set-state-in-effect */
-
-  /* Reset ao fechar o preview / lista por paciente (mesmo padrão do efeito de procedimentos acima). */
-  /* eslint-disable react-hooks/set-state-in-effect -- branch síncrono ao trocar paciente ou fechar */
-  useEffect(() => {
-    if (!previewPatientId) {
-      setPreviewAnamneseListOwnerId(null);
-      return undefined;
-    }
-    let cancelled = false;
-    anamneseApi
-      .listPaciente(previewPatientId)
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setPreviewAnamneseListOwnerId(previewPatientId);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [previewPatientId]);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
-  const previewAnamneseLoading = Boolean(
-    previewPatientId && previewAnamneseListOwnerId !== previewPatientId,
-  );
 
   const filteredPatientListItems = applyQuickFilter(patientListItems, quickFilter);
 
@@ -1093,6 +1148,7 @@ export function PatientsListView({
     setSelectedPatientCpf(null);
     irParaResumo(null);
     setPreviewProcedures([]);
+    setPreviewProceduresTotal(null);
     setLoadingPreviewProcedures(false);
     setPreviewAgendaSlot(null);
   };
@@ -1404,84 +1460,45 @@ export function PatientsListView({
         </div>
         {/* ─── Coluna direita: PulseSidebar (sem preview) ou drawer overlay (com preview) ─── */}
         {previewPatient ? (
-          <>
-            {/* Mobile (<640px): bottom sheet */}
-            <div
-              className="fixed inset-0 z-[200] flex flex-col justify-end sm:hidden"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Resumo do paciente"
-            >
-              <button
-                type="button"
-                className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
-                aria-label="Fechar resumo do paciente"
-                onClick={closeDetail}
-              />
-              <div className="relative z-10 w-full max-h-[85dvh] overflow-y-auto overflow-x-hidden rounded-t-2xl border border-b-0 border-[#e2e8f0] bg-white pb-[env(safe-area-inset-bottom)] [-webkit-overflow-scrolling:touch] custom-scrollbar">
-                <div className="sticky top-0 z-20 flex justify-center bg-white pt-3 pb-1">
-                  <div className="h-1 w-10 rounded-full bg-[#e2e8f0]" aria-hidden />
-                </div>
-                <PatientPreviewPanel
-                  key={previewPatient.cpf || String(previewPatient.id || '')}
-                  selectedPatient={previewPatient}
-                  detailTitleId={undefined}
-                  closeDetail={closeDetail}
-                  getPatientInitials={getPatientInitials}
-                  irPara={irPara}
-                  previewProcedures={previewProcedures}
-                  loadingPreviewProcedures={loadingPreviewProcedures}
-                  onStartAttendance={onStartAttendance}
-                  onVoltarConsulta={onVoltarConsulta}
-                  previewAnamneseLoading={previewAnamneseLoading}
-                  captureProfileNavSnapshot={captureProfileNavSnapshot}
-                  previewAgendaSlot={previewAgendaSlot}
-                  agendaSchedule={agendaSchedule}
-                  entradasHoje={kpi?.entradasHoje}
-                  onSolicitarAnamnese={handleSolicitarAnamnese}
-                  onSlotCancelar={onSlotCancelar}
-                  shellClassName="patient-preview-sheet w-full border-0 shadow-none"
-                />
+          <div
+            className="fixed inset-0 z-[200] flex flex-col justify-end overflow-hidden sm:flex-row sm:justify-end sm:p-3 sm:pr-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Resumo do paciente"
+          >
+            <button
+              type="button"
+              className="absolute inset-0 bg-black/35 backdrop-blur-[2px] transition-opacity"
+              aria-label="Fechar resumo do paciente"
+              onClick={closeDetail}
+            />
+            <aside className="patient-preview-sheet relative z-10 flex w-full max-h-[85dvh] flex-col overflow-y-auto overflow-x-hidden rounded-t-2xl border border-b-0 border-[#e2e8f0] bg-white pb-[env(safe-area-inset-bottom)] sm:h-full sm:max-h-[calc(100dvh-1.5rem)] sm:w-[min(410px,100%)] sm:rounded-2xl sm:border-b sm:border-slate-200/90 sm:pb-0 sm:shadow-2xl [-webkit-overflow-scrolling:touch] custom-scrollbar">
+              <div className="sticky top-0 z-20 flex shrink-0 justify-center bg-white pt-3 pb-1 sm:hidden">
+                <div className="h-1 w-10 rounded-full bg-[#e2e8f0]" aria-hidden />
               </div>
-            </div>
-
-            {/* sm+: drawer direita flutuante com bordas suaves e arredondadas (sem quinas pontudas na tela) */}
-            <div
-              className="hidden sm:fixed sm:inset-0 sm:z-[200] sm:flex sm:justify-end sm:p-3 sm:pr-4"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Resumo do paciente"
-            >
-              <button
-                type="button"
-                className="absolute inset-0 bg-black/35 backdrop-blur-[2px] transition-opacity"
-                aria-label="Fechar resumo do paciente"
-                onClick={closeDetail}
+              <PatientPreviewPanel
+                key={previewPatient.cpf || String(previewPatient.id || '')}
+                selectedPatient={previewPatient}
+                detailTitleId={desktopTitleId}
+                closeDetail={closeDetail}
+                getPatientInitials={getPatientInitials}
+                irPara={irPara}
+                previewProcedures={previewProcedures}
+                previewProceduresTotal={previewProceduresTotal}
+                loadingPreviewProcedures={loadingPreviewProcedures}
+                onStartAttendance={onStartAttendance}
+                onVoltarConsulta={onVoltarConsulta}
+                previewAnamneseLoading={false}
+                captureProfileNavSnapshot={captureProfileNavSnapshot}
+                previewAgendaSlot={previewAgendaSlot}
+                agendaSchedule={agendaSchedule}
+                entradasHoje={kpi?.entradasHoje}
+                onSolicitarAnamnese={handleSolicitarAnamnese}
+                onSlotCancelar={onSlotCancelar}
+                shellClassName="w-full min-w-0 flex-1 border-0 shadow-none"
               />
-              <aside className="relative z-10 flex h-full max-h-[calc(100dvh-1.5rem)] w-[min(410px,100%)] flex-col overflow-y-auto overflow-x-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl [-webkit-overflow-scrolling:touch] custom-scrollbar">
-                <PatientPreviewPanel
-                  key={previewPatient.cpf || String(previewPatient.id || '')}
-                  selectedPatient={previewPatient}
-                  detailTitleId={desktopTitleId}
-                  closeDetail={closeDetail}
-                  getPatientInitials={getPatientInitials}
-                  irPara={irPara}
-                  previewProcedures={previewProcedures}
-                  loadingPreviewProcedures={loadingPreviewProcedures}
-                  onStartAttendance={onStartAttendance}
-                  onVoltarConsulta={onVoltarConsulta}
-                  previewAnamneseLoading={previewAnamneseLoading}
-                  captureProfileNavSnapshot={captureProfileNavSnapshot}
-                  previewAgendaSlot={previewAgendaSlot}
-                  agendaSchedule={agendaSchedule}
-                  entradasHoje={kpi?.entradasHoje}
-                  onSolicitarAnamnese={handleSolicitarAnamnese}
-                  onSlotCancelar={onSlotCancelar}
-                  shellClassName="w-full min-w-0 flex-1 border-0 shadow-none"
-                />
-              </aside>
-            </div>
-          </>
+            </aside>
+          </div>
         ) : (
           <div className={agendaEnterClass(showEntrance, 'agenda-delay-250')}>
             <PulseSidebar
@@ -1528,6 +1545,7 @@ export function PatientsListView({
           setAnamneseSolicitacao((curr) => (curr ? { ...curr, escolha: undefined } : null));
           setAnamneseEscolhaOpen(true);
         }}
+        onEnvioCancelado={() => {}}
         onConcluido={() => setAnamneseSolicitacao(null)}
       />
     </div>

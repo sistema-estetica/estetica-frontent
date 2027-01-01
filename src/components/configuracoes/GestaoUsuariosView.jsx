@@ -252,27 +252,45 @@ export function GestaoUsuariosView({
   );
 
   const nomeMes = nomeDoMes(hojeIso);
-  const stats = calcularStats(
-    usuarios,
-    agenda,
-    hojeIso,
-    atendimentosSemAgendamento,
+  const stats = useMemo(
+    () =>
+      calcularStats(usuarios, agenda, hojeIso, atendimentosSemAgendamento),
+    [usuarios, agenda, hojeIso, atendimentosSemAgendamento],
   );
-  const listaFiltrada = filtrarEOrdenarEquipe(usuarios, {
-    searchName: filtros.busca,
-    effectiveProfileIds: filtros.perfisEfetivos,
-    effectiveStatusFilters: filtros.statusEfetivos,
-    effectiveAgendaFilters: filtros.agendaEfetivos,
-    selectedAtendimentoFilters: filtros.atendimentoMarcados,
-    statusFilter: filtros.statusLegado,
-    agenda,
-    semAgendamento: atendimentosSemAgendamento,
-    hojeIso,
-    sortOption: filtros.ordem,
-    perfisAcesso,
-    permissionsByProfile,
-    permissoes,
-  });
+  const listaFiltrada = useMemo(
+    () =>
+      filtrarEOrdenarEquipe(usuarios, {
+        searchName: filtros.busca,
+        effectiveProfileIds: filtros.perfisEfetivos,
+        effectiveStatusFilters: filtros.statusEfetivos,
+        effectiveAgendaFilters: filtros.agendaEfetivos,
+        selectedAtendimentoFilters: filtros.atendimentoMarcados,
+        statusFilter: filtros.statusLegado,
+        agenda,
+        semAgendamento: atendimentosSemAgendamento,
+        hojeIso,
+        sortOption: filtros.ordem,
+        perfisAcesso,
+        permissionsByProfile,
+        permissoes,
+      }),
+    [
+      usuarios,
+      filtros.busca,
+      filtros.perfisEfetivos,
+      filtros.statusEfetivos,
+      filtros.agendaEfetivos,
+      filtros.atendimentoMarcados,
+      filtros.statusLegado,
+      agenda,
+      atendimentosSemAgendamento,
+      hojeIso,
+      filtros.ordem,
+      perfisAcesso,
+      permissionsByProfile,
+      permissoes,
+    ],
+  );
   const totalFiltrosAtivos = contarFiltrosAtivos({
     searchName: filtros.busca,
     effectiveStatusFilters: filtros.statusEfetivos,
