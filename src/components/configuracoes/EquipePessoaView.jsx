@@ -18,6 +18,7 @@ import EquipePessoaCabecalho, { ProfileChip } from "./EquipePessoaCabecalho";
 import EquipePessoaAbasAtividade from "./EquipePessoaAbasAtividade";
 import EquipePessoaAcesso, { BarraSalvarAcesso } from "./EquipePessoaAcesso";
 import EquipePessoaModais from "./EquipePessoaModais";
+import AlterarSenhaModal from "./AlterarSenhaModal";
 import { useEquipePessoaDados } from "./equipePessoaDados";
 import { useEquipePessoaAcesso } from "./useEquipePessoaAcesso";
 const SEM_ITENS = [];
@@ -263,12 +264,14 @@ export default function EquipePessoaView({
   const [showAtribuirPerfil, setShowAtribuirPerfil] = useState(false);
   const [showCadastro, setShowCadastro] = useState(false);
   const [showInativar, setShowInativar] = useState(false);
+  const [showSenha, setShowSenha] = useState(false);
   // Outra pessoa ou outra clínica: os modais abertos da pessoa anterior se fecham.
   const [escopoVisto, setEscopoVisto] = useState(escopo);
   if (escopoVisto !== escopo) {
     setEscopoVisto(escopo);
     setShowCadastro(false);
     setShowInativar(false);
+    setShowSenha(false);
     setShowAtribuirPerfil(false);
   }
 
@@ -428,6 +431,7 @@ export default function EquipePessoaView({
         monthDone={monthDone}
         onAbrirCadastro={() => setShowCadastro(true)}
         onAbrirInativar={() => setShowInativar(true)}
+        onAbrirSenha={() => setShowSenha(true)}
         onBack={onBack}
         onNavigateAgenda={onNavigateAgenda}
         setShowAtribuirPerfil={setShowAtribuirPerfil}
@@ -484,6 +488,7 @@ export default function EquipePessoaView({
         showCadastro={showCadastro}
         showInativar={showInativar}
       />
+      {showSenha && <AlterarSenhaModal onClose={() => setShowSenha(false)} />}
     </div>
   );
 }
