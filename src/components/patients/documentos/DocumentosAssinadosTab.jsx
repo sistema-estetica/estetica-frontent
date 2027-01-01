@@ -540,6 +540,7 @@ export function DocumentosAssinadosTab({
   const pedido = useRef(0);
   const idsVistos = useRef(null);
   const timerNovos = useRef(0);
+  const lastLoadedAtRef = useRef(0);
   const ciclo = useRef({ pacienteId: null, orgId: null, ativa: false });
 
   const carregar = useCallback(
@@ -563,6 +564,7 @@ export function DocumentosAssinadosTab({
           }
         }
         idsVistos.current = new Set(recebidos.map((doc) => doc.id));
+        lastLoadedAtRef.current = Date.now();
         setItens(recebidos);
         setFalha(false);
         setNovos(chegou);
@@ -594,10 +596,13 @@ export function DocumentosAssinadosTab({
     const ficouAtiva = ativa && !anterior.ativa;
     ciclo.current = { pacienteId, orgId, ativa };
     if (trocouAlvo) {
+      lastLoadedAtRef.current = 0;
       carregar(true);
       return undefined;
     }
-    if (ficouAtiva) carregar(false);
+    if (ficouAtiva && Date.now() - lastLoadedAtRef.current > 60_000) {
+      carregar(false);
+    }
     return undefined;
   }, [ativa, pacienteId, orgId, carregar]);
 

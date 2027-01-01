@@ -7,7 +7,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { limparAmbienteSnapshot } from '../../test/snapshotConsulta.jsx';
-import { IDS, agendaDto, pacienteDto } from '../../test/encerrar/cenariosEncerrar.js';
+import { IDS, pacienteDto } from '../../test/encerrar/cenariosEncerrar.js';
 import { TIMEOUT, assentarMuito, clicarBotao, montarApp } from '../../test/consulta/appConsulta.jsx';
 import { avisos } from '../../test/consulta/canalAvisosTeste.jsx';
 import { caminhos } from '../../rotas/caminhos.js';
@@ -126,15 +126,18 @@ describe('Perfil do paciente · uma rebusca silenciosa por bloco a cada aviso', 
     localStorage.clear();
   });
 
-  it('AGENDA: rebusca detalhe e próximo retorno (uma vez para vários avisos juntos) e mostra o novo retorno', async () => {
-    const agendas = [];
-    const srv = await abrirPerfil({ aba: 'prontuario', agendas });
+  it('AGENDA: rebusca detalhe (com proximoAgendamento via DTO, sem by-range 366d) e mostra o novo retorno', async () => {
+    let dtoAtual = pacienteDto;
+    const srv = await abrirPerfil({
+      aba: 'prontuario',
+      rotas: [['GET', BLOCOS.paciente, () => dtoAtual]],
+    });
     expect(screen.getByText('Prontuário eletrônico')).toBeTruthy();
     const semAgendamentoAntes = screen.queryAllByText('Sem agendamento').length;
     expect(semAgendamentoAntes).toBeGreaterThan(0);
 
-    // no servidor nasce um retorno confirmado para 09/10
-    agendas.push(agendaDto({ id: 'AG-RET', data: '2026-10-09', horaInicio: '14:30:00', horaFim: '15:00:00' }));
+    // no servidor nasce um retorno confirmado para 09/10 no DTO do paciente (LocalDateTime da clínica)
+    dtoAtual = { ...pacienteDto, proximoAgendamento: '2026-10-09T14:30:00' };
     const antes = contar(srv);
     const vigia = vigiarSincronizando();
     avisos.emitirAviso(AVISO.AGENDA.CRIADO, 'AG-RET');
@@ -142,7 +145,7 @@ describe('Perfil do paciente · uma rebusca silenciosa por bloco a cada aviso', 
     await passarDebounce();
     vigia.parar();
 
-    expect(diferenca(contar(srv), antes)).toEqual({ ...ZERO, paciente: 1, procedimentos: 1, proximoRetorno: 1 });
+    expect(diferenca(contar(srv), antes)).toEqual({ ...ZERO, paciente: 1, procedimentos: 1 });
     expect(vigia.estado.viu).toBe(false);
     expect(screen.queryAllByText('Sem agendamento').length).toBeLessThan(semAgendamentoAntes);
     // os dados que já estavam na tela continuam (sem limpar antes)
@@ -256,9 +259,9 @@ describe('Perfil do paciente · uma rebusca silenciosa por bloco a cada aviso', 
 
     expect(nomeNoCabecalho()).toBe('Maria Souza Lima');
     expect(vigia.estado.viu).toBe(false);
-    // detalhe 1 vez; o próximo retorno é rebuscado 1 vez porque a busca dele usa o nome, que mudou
+    // detalhe 1 vez; sem by-range 366d redundante
     await waitFor(() => {
-      expect(diferenca(contar(srv), antes)).toEqual({ ...ZERO, paciente: 1, procedimentos: 1, proximoRetorno: 1 });
+      expect(diferenca(contar(srv), antes)).toEqual({ ...ZERO, paciente: 1, procedimentos: 1 });
     });
     // o que já estava continua (sem limpar antes)
     expect(screen.getByText('Prontuário eletrônico')).toBeTruthy();
@@ -326,7 +329,6 @@ describe('Perfil do paciente · uma rebusca silenciosa por bloco a cada aviso', 
       ...ZERO,
       paciente: 1,
       procedimentos: 1,
-      proximoRetorno: 1,
       galeria: 1,
       termos: 1,
     });
