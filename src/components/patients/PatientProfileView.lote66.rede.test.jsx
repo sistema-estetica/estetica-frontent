@@ -99,6 +99,7 @@ vi.mock("../hooks/useAgoraDaClinica.js", () => ({
 }));
 vi.mock("../../hooks/usePatientProfilePhotoSrc.js", () => ({
   usePatientProfilePhotoSrc: () => ({ src: null, loading: false }),
+  invalidatePatientPhotoCache: () => {},
 }));
 vi.mock("../../services/api", () => api);
 vi.mock("../../services/api.js", () => api);
@@ -258,8 +259,10 @@ describe("ficha · abas e rotas", () => {
       "onAbrirPlano",
       "onAgendarItem",
       "onAgendarRetornoItem",
+      "onGaleriaChange",
       "onMarcarEnviadoOrientacao",
       "onPlanoConcluido",
+      "onPlanosChange",
       "onReagendarItem",
       "onReenviarOrientacao",
       "onRetificarOrientacao",
@@ -439,10 +442,7 @@ describe("ficha · cabeçalho e leituras", () => {
     expect(api.termoAssinaturaApi.listarPorPaciente).toHaveBeenCalledWith("p1");
     expect(api.pacienteAlertasManuaisApi.list).toHaveBeenCalledWith("p1");
     expect(api.pacientesGaleriaApi.list).not.toHaveBeenCalled();
-    expect(filhos.proximo).toHaveBeenCalledWith("p1", {
-      pacienteNome: "Ana Souza",
-      fuso: "America/Sao_Paulo",
-    });
+    expect(filhos.proximo).not.toHaveBeenCalled();
   });
 
   it("aba sem galeria (documentos) não busca galeria; aba com galeria busca", async () => {
@@ -454,7 +454,7 @@ describe("ficha · cabeçalho e leituras", () => {
     );
   });
 
-  it("última visita e próximo retorno vêm dos procedimentos e do agendamento", async () => {
+  it("última visita e próximo retorno vêm dos procedimentos e do DTO do paciente", async () => {
     api.procedimentosApi.byPaciente.mockResolvedValue([
       {
         id: "pf1",
@@ -462,13 +462,19 @@ describe("ficha · cabeçalho e leituras", () => {
         criadoEm: "2026-10-01T13:00:00Z",
       },
     ]);
-    filhos.proximo.mockResolvedValue("2026-12-10T13:00:00Z");
+    ctx.paciente = {
+      id: "p1",
+      nome: "Ana Souza",
+      cpf: "",
+      proximoAgendamento: "2026-12-10T13:00",
+    };
     await abrir();
     expect(await screen.findByText("Última visita")).toBeInTheDocument();
     expect(await screen.findByText("01/10/2026")).toBeInTheDocument();
     expect(screen.getByText("há 37 dias · Toxina")).toBeInTheDocument();
     expect(await screen.findByText("10/12/2026")).toBeInTheDocument();
     expect(screen.queryByText("Sem agendamento")).toBeNull();
+    expect(filhos.proximo).not.toHaveBeenCalled();
   });
 
   it("sem retorno mostra 'Sem agendamento'", async () => {
@@ -886,7 +892,7 @@ describe("ficha · avisos do canal", () => {
     };
   }
 
-  it("AGENDA rebusca detalhe e próximo retorno; sem 'Sincronizando'", async () => {
+  it("AGENDA rebusca detalhe (com proximoAgendamento via DTO); sem by-range 366d e sem 'Sincronizando'", async () => {
     await abrir("/pacientes/p1/prontuario");
     expect(await disparar(PREFIXO_AVISO.AGENDA)).toEqual({
       paciente: 1,
@@ -894,7 +900,7 @@ describe("ficha · avisos do canal", () => {
       galeria: 0,
       termos: 0,
       anamnese: 0,
-      proximo: 1,
+      proximo: 0,
     });
     expect(screen.queryByText(/Sincronizando com o servidor/)).toBeNull();
   });

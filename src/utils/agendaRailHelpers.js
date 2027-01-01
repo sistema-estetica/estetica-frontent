@@ -1,4 +1,5 @@
 import { getAppointmentStatusBucket, sortAppointmentsByTime } from './agendaDayInsights.js';
+import { obterFormatter } from './datasClinica.js';
 
 export const TIMELINE_START_MIN = 6 * 60;
 export const TIMELINE_END_MIN = 22 * 60;
@@ -228,7 +229,7 @@ export function formatHeroMonth(iso) {
   if (!iso) return '';
   const [y, m, d] = iso.split('-').map(Number);
   const date = new Date(y, m - 1, d);
-  const month = new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(date);
+  const month = obterFormatter('pt-BR', { month: 'long' }).format(date);
   return month.charAt(0).toUpperCase() + month.slice(1);
 }
 

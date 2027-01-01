@@ -1,4 +1,5 @@
 import { buildCalendarCells, formatMonthYearLabel } from './agendaDateUtils.js';
+import { obterFormatter } from './datasClinica.js';
 import {
   AGENDA_SLOT_STEP_MIN,
   intervalsOverlap,
@@ -94,7 +95,7 @@ function formatDayHeaderTitle(iso) {
   if (!iso) return '';
   const [year, month, day] = iso.split('-').map(Number);
   const date = new Date(year, month - 1, day);
-  return new Intl.DateTimeFormat('pt-BR', {
+  return obterFormatter('pt-BR', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',

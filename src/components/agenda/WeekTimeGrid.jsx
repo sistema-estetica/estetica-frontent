@@ -22,8 +22,41 @@ const SLOT_HEIGHT = 48;
 const DEFAULT_START_MIN = WEEK_DEFAULT_START_MIN;
 const DEFAULT_END_MIN = WEEK_DEFAULT_END_MIN;
 const SLOT_MIN = 30;
+const MD_MEDIA_QUERY = '(min-width: 768px)';
+const EMPTY_APPOINTMENTS = [];
 
 const WEEK_ABBR = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+function getInitialIsMdUp() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return true;
+  }
+  return window.matchMedia(MD_MEDIA_QUERY).matches;
+}
+
+function useIsMdUp() {
+  const [isMdUp, setIsMdUp] = React.useState(getInitialIsMdUp);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mq = window.matchMedia(MD_MEDIA_QUERY);
+    const update = () => setIsMdUp(mq.matches);
+    update();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', update);
+      return () => mq.removeEventListener('change', update);
+    }
+    if (typeof mq.addListener === 'function') {
+      mq.addListener(update);
+      return () => mq.removeListener(update);
+    }
+    return undefined;
+  }, []);
+
+  return isMdUp;
+}
 
 function timeToMinutes(t) {
   if (t == null || t === '') return 0;
@@ -244,7 +277,7 @@ function statusCardClass(status) {
   return 'bg-[#E1F5EE] border-l-[3px] border-l-[#0FA37F]';
 }
 
-function DayColumn({
+const DayColumn = React.memo(function DayColumn({
   iso,
   appointments,
   todayIso,
@@ -464,7 +497,7 @@ function DayColumn({
       })}
     </div>
   );
-}
+});
 
 export function WeekTimeGrid({
   className = '',
@@ -481,6 +514,7 @@ export function WeekTimeGrid({
   submittingRemoverBloqueioId,
 }) {
   const scrollRef = React.useRef(null);
+  const isMdUp = useIsMdUp();
   const { minutos: nowMinutes } = useAgoraDaClinica(60_000);
   const nowMinutesRef = React.useRef(nowMinutes);
   React.useLayoutEffect(() => {
@@ -518,7 +552,7 @@ export function WeekTimeGrid({
     const targetRow = Math.floor((anchorMin - startMin) / SLOT_MIN);
     const y = Math.max(0, targetRow * SLOT_HEIGHT - 80);
     el.scrollTo({ top: y, behavior: 'smooth' });
-  }, [weekKey, startMin, endMin]);
+  }, [weekKey, startMin, endMin, isMdUp]);
 
   const mobileDays = React.useMemo(() => getMobileDayIsos(weekDayIsos, todayIso), [weekDayIsos, todayIso]);
 
@@ -565,9 +599,9 @@ export function WeekTimeGrid({
           <DayColumn
             key={iso}
             iso={iso}
-            appointments={byDay[iso] || []}
+            appointments={byDay[iso] || EMPTY_APPOINTMENTS}
             todayIso={todayIso}
-            nowMinutes={nowMinutes}
+            nowMinutes={iso === todayIso ? nowMinutes : null}
             onOpenSlotDetail={onOpenSlotDetail}
             onClickEmptySlot={onClickEmptySlot}
             disponibilidades={disponibilidades}
@@ -586,41 +620,43 @@ export function WeekTimeGrid({
 
   return (
     <div className={`flex h-full min-h-0 w-full min-w-0 flex-col ${className}`.trim()}>
-      <div className="hidden min-h-0 flex-1 flex-col md:flex">
-        <div className="flex shrink-0 border-b border-[#E8E8E8]">
-          <div className="w-14 shrink-0" />
+      {isMdUp ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex shrink-0 border-b border-[#E8E8E8]">
+            <div className="w-14 shrink-0" />
+            <div
+              className="grid min-w-0 flex-1"
+              style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}
+            >
+              {weekDayIsos.map((iso) => (
+                <div key={iso} className="min-w-0 border-l border-transparent">
+                  {dayHeader(iso, todayIso)}
+                </div>
+              ))}
+            </div>
+          </div>
           <div
-            className="grid min-w-0 flex-1"
-            style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}
+            ref={scrollRef}
+            className="min-h-0 flex-1 overflow-y-auto scroll-smooth"
+            style={{ WebkitOverflowScrolling: 'touch' }}
           >
-            {weekDayIsos.map((iso) => (
-              <div key={iso} className="min-w-0 border-l border-transparent">
-                {dayHeader(iso, todayIso)}
+            {innerGrid(weekDayIsos)}
+          </div>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="-mx-1 flex min-h-0 flex-1 gap-2 overflow-x-auto px-1 pb-2 scroll-smooth" style={{ WebkitOverflowScrolling: 'touch' }}>
+            {mobileDays.map((iso) => (
+              <div key={iso} className="flex w-[min(92vw,360px)] shrink-0 flex-col rounded-lg border border-[#E8E8E8] bg-white">
+                <div className="shrink-0 border-b border-[#E8E8E8]">{dayHeader(iso, todayIso)}</div>
+                <div className="min-h-0 flex-1 overflow-y-auto scroll-smooth">
+                  {innerGrid([iso])}
+                </div>
               </div>
             ))}
           </div>
         </div>
-        <div
-          ref={scrollRef}
-          className="min-h-0 flex-1 overflow-y-auto scroll-smooth"
-          style={{ WebkitOverflowScrolling: 'touch' }}
-        >
-          {innerGrid(weekDayIsos)}
-        </div>
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col md:hidden">
-        <div className="-mx-1 flex min-h-0 flex-1 gap-2 overflow-x-auto px-1 pb-2 scroll-smooth" style={{ WebkitOverflowScrolling: 'touch' }}>
-          {mobileDays.map((iso) => (
-            <div key={iso} className="flex w-[min(92vw,360px)] shrink-0 flex-col rounded-lg border border-[#E8E8E8] bg-white">
-              <div className="shrink-0 border-b border-[#E8E8E8]">{dayHeader(iso, todayIso)}</div>
-              <div className="min-h-0 flex-1 overflow-y-auto scroll-smooth">
-                {innerGrid([iso])}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

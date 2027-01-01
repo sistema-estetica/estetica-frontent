@@ -307,6 +307,7 @@ describe("PatientsListView", () => {
     expect(h.props.Strip.loading).toBe(false);
     expect(Object.keys(h.props.Pulse).sort()).toEqual([
       "agendaSchedule",
+      "fotoUrlByPacienteId",
       "getPatientInitials",
       "kpi",
       "loading",

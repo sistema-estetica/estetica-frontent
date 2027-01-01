@@ -19,6 +19,7 @@ import { normalizeCepForApi } from '../../utils/cepUtils.js';
 import { mapBackendPatient } from '../../utils/patientMapping';
 import { PatientForm } from './PatientForm.jsx';
 import { usePapel } from '../../hooks/usePapel';
+import { invalidatePatientPhotoCache } from '../../hooks/usePatientProfilePhotoSrc.js';
 import { parseDataCalendario } from '../../utils/datasClinica.js';
 import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
 import { UnsavedChangesModal } from '../shared/UnsavedChangesModal.jsx';
@@ -287,6 +288,7 @@ export function PatientCreateView({
       if (fotoPerfilFile && patientId) {
         try {
           await pacientesApi.uploadFotoPerfil(patientId, fotoPerfilFile);
+          invalidatePatientPhotoCache(patientId);
         } catch (uploadErr) {
           console.warn(uploadErr);
           toast.error('Paciente cadastrado, mas a foto de perfil não pôde ser enviada.');

@@ -147,7 +147,7 @@ describe('usePatientState · aviso PACIENTE rebusca a página atual em silêncio
     state.search.mockResolvedValue({ content: [pac('p01', 'Ana')] });
     const m = await montar();
     act(() => m.result.current.setPatientSearchQuery('An'));
-    await passar(100);
+    await passar(350);
     expect(m.result.current.patientListItems.map((p) => p.nome)).toEqual(['Ana']);
     limpar(m);
 
@@ -174,7 +174,7 @@ describe('usePatientState · aviso PACIENTE rebusca a página atual em silêncio
     state.search.mockImplementation(servidor(25));
     const m = await montar();
     act(() => m.result.current.setPatientSearchQuery('An'));
-    await passar(100);
+    await passar(350);
     act(() => m.result.current.setPatientListPage(1));
     await passar(100);
     expect(m.result.current.patientListPage).toBe(1);

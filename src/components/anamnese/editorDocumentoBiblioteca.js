@@ -96,10 +96,11 @@ export async function loadBiblioteca({ listStarters, getStarterDocumento }) {
   const docs = await Promise.all(
     fichasMeta.map((s) => getStarterDocumento(s.codigo).catch(() => null))
   );
-  return buildBiblioteca(
-    docs.filter(Boolean),
-    metas
-  );
+  const validDocs = docs.filter(Boolean);
+  if (fichasMeta.length > 0 && validDocs.length === 0) {
+    throw new Error('Erro ao carregar modelos da biblioteca.');
+  }
+  return buildBiblioteca(validDocs, metas);
 }
 
 export function moduloToAppendSecoes(modulo) {

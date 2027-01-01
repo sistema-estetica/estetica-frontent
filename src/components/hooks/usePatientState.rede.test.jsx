@@ -136,6 +136,9 @@ describe("rede · usePatientState", () => {
       result.current.setPatientListSortBy("idade-desc");
     });
     await act(async () => result.current.setPatientSearchQuery("Maria"));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 350)); // espera a digitação parar (300 ms)
+    });
     expect(state.search).toHaveBeenLastCalledWith(
       "Maria",
       expect.objectContaining({

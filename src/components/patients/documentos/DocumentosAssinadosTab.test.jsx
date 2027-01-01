@@ -1125,105 +1125,133 @@ describe("DocumentosAssinadosTab", () => {
           conteudoSnapshot: indice === 0 ? longo : "<p>Texto</p>",
         }),
       );
-    fetch.mockResolvedValue({ ok: true, json: async () => lista() });
-    const tela = renderizar({ ativa: true });
-    await screen.findByText("Doc 0");
-    expect(fetch).toHaveBeenCalledTimes(1);
-    await userEvent.click(
-      screen.getByRole("button", {
-        name: "Carregar mais documentos (+10) · Exibindo 10 de 25",
-      }),
-    );
-    expect(screen.getAllByText(/^Doc \d+$/)).toHaveLength(20);
-    await userEvent.click(screen.getByText("Doc 0"));
-    expect(
-      await screen.findByText("Conteúdo do Documento"),
-    ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Ler o termo completo" }),
-    );
-    expect(
-      screen.getByRole("button", { name: "Recolher o termo" }),
-    ).toBeInTheDocument();
-
-    tela.rerender(arvore({ ativa: false }));
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Doc 0")).toBeInTheDocument();
-
-    let soltar;
-    fetch.mockImplementation(
-      () =>
-        new Promise((resolver) => {
-          soltar = resolver;
+    let agora = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => agora);
+    try {
+      fetch.mockResolvedValue({ ok: true, json: async () => lista() });
+      const tela = renderizar({ ativa: true });
+      await screen.findByText("Doc 0");
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: "Carregar mais documentos (+10) · Exibindo 10 de 25",
         }),
-    );
-    tela.rerender(arvore({ ativa: true }));
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-    expect(screen.getByText("Doc 0")).toBeInTheDocument();
-    expect(screen.getByText("Conteúdo do Documento")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Recolher o termo" }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText(/^Doc \d+$/)).toHaveLength(20);
-    expect(tela.container.querySelector(".animate-spin")).toBeNull();
-    expect(
-      screen.getByRole("button", {
-        name: "Carregar mais documentos (+5) · Exibindo 20 de 25",
-      }),
-    ).toBeInTheDocument();
+      );
+      expect(screen.getAllByText(/^Doc \d+$/)).toHaveLength(20);
+      await userEvent.click(screen.getByText("Doc 0"));
+      expect(
+        await screen.findByText("Conteúdo do Documento"),
+      ).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Ler o termo completo" }),
+      );
+      expect(
+        screen.getByRole("button", { name: "Recolher o termo" }),
+      ).toBeInTheDocument();
 
-    await act(async () => {
-      soltar({ ok: true, json: async () => lista() });
-    });
-    await waitFor(() => expect(screen.queryByText("Novo")).toBeNull());
-    expect(screen.getAllByText(/^Doc \d+$/)).toHaveLength(20);
-    expect(screen.getByText("Doc 0")).toBeInTheDocument();
-    expect(screen.getByText("Doc 19")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Recolher o termo" }),
-    ).toBeInTheDocument();
+      tela.rerender(arvore({ ativa: false }));
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Doc 0")).toBeInTheDocument();
+
+      // Volta rápida (<= 60s): não refaz fetch
+      agora += 30_000;
+      tela.rerender(arvore({ ativa: true }));
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      tela.rerender(arvore({ ativa: false }));
+      // Após TTL > 60s: rebusca silenciosamente mantendo estado da aba
+      agora += 61_000;
+      let soltar;
+      fetch.mockImplementation(
+        () =>
+          new Promise((resolver) => {
+            soltar = resolver;
+          }),
+      );
+      tela.rerender(arvore({ ativa: true }));
+      await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+      expect(screen.getByText("Doc 0")).toBeInTheDocument();
+      expect(screen.getByText("Conteúdo do Documento")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Recolher o termo" }),
+      ).toBeInTheDocument();
+      expect(screen.getAllByText(/^Doc \d+$/)).toHaveLength(20);
+      expect(tela.container.querySelector(".animate-spin")).toBeNull();
+      expect(
+        screen.getByRole("button", {
+          name: "Carregar mais documentos (+5) · Exibindo 20 de 25",
+        }),
+      ).toBeInTheDocument();
+
+      await act(async () => {
+        soltar({ ok: true, json: async () => lista() });
+      });
+      await waitFor(() => expect(screen.queryByText("Novo")).toBeNull());
+      expect(screen.getAllByText(/^Doc \d+$/)).toHaveLength(20);
+      expect(screen.getByText("Doc 0")).toBeInTheDocument();
+      expect(screen.getByText("Doc 19")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Recolher o termo" }),
+      ).toBeInTheDocument();
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it("a volta com um termo novo mostra Novo só nele", async () => {
-    fetch.mockResolvedValue({
-      ok: true,
-      json: async () => [documento({ id: "antigo", titulo: "Antigo" })],
-    });
-    const tela = renderizar({ ativa: true });
-    await screen.findByText("Antigo");
-    tela.rerender(arvore({ ativa: false }));
-    fetch.mockResolvedValue({
-      ok: true,
-      json: async () => [
-        documento({ id: "antigo", titulo: "Antigo" }),
-        documento({ id: "chegou", titulo: "Chegou" }),
-      ],
-    });
-    tela.rerender(arvore({ ativa: true }));
-    expect(await screen.findByText("Chegou")).toBeInTheDocument();
-    expect(screen.getAllByText("Novo")).toHaveLength(1);
-    expect(screen.getByText("Chegou").closest("li")).toHaveTextContent("Novo");
-    expect(screen.getByText("Antigo").closest("li")).not.toHaveTextContent(
-      "Novo",
-    );
+    let agora = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => agora);
+    try {
+      fetch.mockResolvedValue({
+        ok: true,
+        json: async () => [documento({ id: "antigo", titulo: "Antigo" })],
+      });
+      const tela = renderizar({ ativa: true });
+      await screen.findByText("Antigo");
+      tela.rerender(arvore({ ativa: false }));
+      fetch.mockResolvedValue({
+        ok: true,
+        json: async () => [
+          documento({ id: "antigo", titulo: "Antigo" }),
+          documento({ id: "chegou", titulo: "Chegou" }),
+        ],
+      });
+      agora += 61_000;
+      tela.rerender(arvore({ ativa: true }));
+      expect(await screen.findByText("Chegou")).toBeInTheDocument();
+      expect(screen.getAllByText("Novo")).toHaveLength(1);
+      expect(screen.getByText("Chegou").closest("li")).toHaveTextContent("Novo");
+      expect(screen.getByText("Antigo").closest("li")).not.toHaveTextContent(
+        "Novo",
+      );
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it("a volta que falha mantém a lista", async () => {
-    fetch.mockResolvedValue({
-      ok: true,
-      json: async () => [documento({ id: "fica", titulo: "Permanece" })],
-    });
-    const tela = renderizar({ ativa: true });
-    await screen.findByText("Permanece");
-    tela.rerender(arvore({ ativa: false }));
-    fetch.mockResolvedValue({ ok: false, json: async () => ({}) });
-    tela.rerender(arvore({ ativa: true }));
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-    expect(screen.getByText("Permanece")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Falha ao carregar documentos assinados."),
-    ).toBeNull();
-    expect(tela.container.querySelector(".animate-spin")).toBeNull();
+    let agora = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => agora);
+    try {
+      fetch.mockResolvedValue({
+        ok: true,
+        json: async () => [documento({ id: "fica", titulo: "Permanece" })],
+      });
+      const tela = renderizar({ ativa: true });
+      await screen.findByText("Permanece");
+      tela.rerender(arvore({ ativa: false }));
+      fetch.mockResolvedValue({ ok: false, json: async () => ({}) });
+      agora += 61_000;
+      tela.rerender(arvore({ ativa: true }));
+      await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+      expect(screen.getByText("Permanece")).toBeInTheDocument();
+      expect(
+        screen.queryByText("Falha ao carregar documentos assinados."),
+      ).toBeNull();
+      expect(tela.container.querySelector(".animate-spin")).toBeNull();
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it("troca de paciente busca com giro e volta a janela para 10", async () => {

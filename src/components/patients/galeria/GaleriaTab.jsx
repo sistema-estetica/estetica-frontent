@@ -263,7 +263,7 @@ const Pontos = ({ cores }) => (
  * @param {{ pacienteId: string, nomePaciente: string, itens: object[], fuso: string, hojeIso: string,
  *   carregando?: boolean, clinica: { nome: string, logoUrl?: string }, planos?: object[], noPainel?: boolean }} props
  */
-export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, carregando = false, clinica, planos: planosProp, noPainel = false }) {
+export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, carregando = false, clinica, planos: planosProp, onPlanosLoaded, noPainel = false }) {
   const q = (janela, painel) => (noPainel ? painel : janela);
   const [filtros, setFiltros] = useState(FILTROS_GALERIA_INICIAIS);
   const [selecionando, setSelecionando] = useState(false);
@@ -279,7 +279,10 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
     Promise.resolve()
       .then(() => planejamentosApi.listarPorPaciente(pacienteId))
       .then((r) => {
-        if (vivo && Array.isArray(r)) setPlanosApi(r);
+        if (vivo && Array.isArray(r)) {
+          setPlanosApi(r);
+          onPlanosLoaded?.(r);
+        }
       })
       .catch(() => {
         /* sem a lista, o plano aparece pela data da primeira foto */
@@ -287,7 +290,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
     return () => {
       vivo = false;
     };
-  }, [pacienteId, planosProp]);
+  }, [pacienteId, planosProp, onPlanosLoaded]);
 
   const fotos = useMemo(() => prepararFotos(itens, fuso), [itens, fuso]);
   const planos = useMemo(() => planosDasFotos(fotos, planosProp || planosApi, fuso), [fotos, planosProp, planosApi, fuso]);

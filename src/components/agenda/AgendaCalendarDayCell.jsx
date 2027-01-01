@@ -108,7 +108,7 @@ function AgendaCalendarDayCellInner({
           onSelectDay(cell.iso);
         }
       }}
-      onMouseEnter={onMouseEnter}
+      onMouseEnter={onMouseEnter ? (event) => onMouseEnter(cell, event) : undefined}
       onMouseLeave={onMouseLeave}
       className={cellClass}
       style={showEntrance ? { '--cell-index': cellIndex } : undefined}
@@ -183,7 +183,9 @@ function propsAreEqual(prev, next) {
     prev.isHovered === next.isHovered &&
     prev.showPreview === next.showPreview &&
     prev.dayAppointments === next.dayAppointments &&
-    prev.previewNode === next.previewNode
+    prev.previewNode === next.previewNode &&
+    prev.onMouseEnter === next.onMouseEnter &&
+    prev.onMouseLeave === next.onMouseLeave
   );
 }
 

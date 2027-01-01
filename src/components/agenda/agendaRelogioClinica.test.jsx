@@ -181,12 +181,13 @@ describe('relógio da agenda no fuso da clínica', () => {
       expect(btnB.style.height).toBe('46px');
     });
 
-    it('oculta visualmente o rótulo da régua apenas quando showNowRuler é true e |m - nowMinutes| <= 12', () => {
+    it('oculta visualmente o rótulo da régua apenas quando showNowRuler é true e |m - nowMinutes| <= 12 (desktop e mobile isolados)', () => {
       // 14:00 em Brasília (17:00 UTC).
       vi.setSystemTime(new Date('2026-10-01T17:00:00Z'));
       org.fusoHorario = 'America/Sao_Paulo';
 
-      const { rerender } = render(
+      // Desktop (fallback sem matchMedia em jsdom → isMdUp = true): monta apenas 1 grade de 7 colunas.
+      const { rerender, unmount } = render(
         <WeekTimeGrid
           weekDayIsos={weekDayIsos}
           appointments={[]}
@@ -194,14 +195,11 @@ describe('relógio da agenda no fuso da clínica', () => {
         />,
       );
 
-      // Desktop (tem todayIso) + mobile card de 2026-10-01 ocultam "14:00";
-      // os outros 2 cards mobile (30/09 e 02/10) têm showNowRuler === false e mantêm visível.
-      const labels14 = screen.getAllByText('14:00');
-      expect(labels14.length).toBeGreaterThanOrEqual(2);
-      expect(labels14.filter((el) => el.classList.contains('opacity-0'))).toHaveLength(2);
-      expect(labels14.filter((el) => !el.classList.contains('opacity-0'))).toHaveLength(labels14.length - 2);
+      const labels14Desktop = screen.getAllByText('14:00');
+      expect(labels14Desktop).toHaveLength(1);
+      expect(labels14Desktop[0].classList.contains('opacity-0')).toBe(true);
 
-      // Rótulos vizinhos fora da faixa de 12 min continuam visíveis em todas as réguas.
+      // Rótulos vizinhos fora da faixa de 12 min continuam visíveis.
       expect(screen.getAllByText('13:30').every((el) => !el.classList.contains('opacity-0'))).toBe(true);
       expect(screen.getAllByText('14:30').every((el) => !el.classList.contains('opacity-0'))).toBe(true);
 
@@ -215,6 +213,31 @@ describe('relógio da agenda no fuso da clínica', () => {
       );
       expect(screen.getAllByText('14:00').every((el) => !el.classList.contains('opacity-0'))).toBe(true);
       expect(screen.getAllByText('08:00').every((el) => !el.classList.contains('opacity-0'))).toBe(true);
+      unmount();
+
+      // Mobile (matchMedia(min-width: 768px).matches === false): monta apenas os 3 cards mobile.
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      });
+      try {
+        render(
+          <WeekTimeGrid
+            weekDayIsos={weekDayIsos}
+            appointments={[]}
+            todayIso="2026-10-01"
+          />,
+        );
+        // 3 cards mobile (30/09, 01/10, 02/10): apenas o card de 01/10 oculta "14:00".
+        const labels14Mobile = screen.getAllByText('14:00');
+        expect(labels14Mobile).toHaveLength(3);
+        expect(labels14Mobile.filter((el) => el.classList.contains('opacity-0'))).toHaveLength(1);
+        expect(labels14Mobile.filter((el) => !el.classList.contains('opacity-0'))).toHaveLength(2);
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
     });
 
     it('não oculta nenhum rótulo da régua quando fuso horário não está carregado (nowTopRuler = 0, show = false)', () => {

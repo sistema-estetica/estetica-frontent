@@ -137,6 +137,7 @@ function AgendaRow({
   onSlotCancelar,
   onVoltarConsulta,
   onRecarregarAgendaHoje,
+  fotoUrlByPacienteId,
 }) {
   const { isNivel1, canStartAnamnese, canDeleteAgenda, roleUserId } = usePapel();
   const toast = useToast();
@@ -185,6 +186,16 @@ function AgendaRow({
     else if (result.partial) toast.error(formatGroupActionResultMessage(result, { verb: 'confirmadas' }));
   };
 
+  const pidStr = slot?.pacienteId != null ? String(slot.pacienteId) : '';
+  const fotoPerfilUrl = pidStr
+    ? (fotoUrlByPacienteId instanceof Map
+        ? fotoUrlByPacienteId.get(pidStr)
+        : fotoUrlByPacienteId?.[pidStr])
+    : undefined;
+  const avatarPatient = fotoPerfilUrl
+    ? { id: slot?.pacienteId, nome: slot?.pacienteNome, fotoPerfilUrl }
+    : { id: slot?.pacienteId, nome: slot?.pacienteNome };
+
   return (
     <div
       className={`flex min-w-0 flex-col gap-2 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2.5 ${
@@ -193,8 +204,7 @@ function AgendaRow({
     >
       <div className="flex items-center gap-3">
         <PatientAvatar
-          patient={{ id: slot?.pacienteId, nome: slot?.pacienteNome }}
-          fetchPhotoById
+          patient={avatarPatient}
           getPatientInitials={getPatientInitials}
           className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#e6f7f5]"
           initialsClassName="text-[11px] font-bold"
@@ -318,6 +328,7 @@ export function PulseSidebar({
   onSolicitarAnamnese,
   onSlotCancelar,
   onVoltarConsulta,
+  fotoUrlByPacienteId,
 }) {
   const nome = primeiroNome(nomeUsuario);
   const { fuso, hojeIso, minutos } = useAgoraDaClinica();
@@ -402,6 +413,7 @@ export function PulseSidebar({
                   onSlotCancelar={onSlotCancelar}
                   onVoltarConsulta={onVoltarConsulta}
                   onRecarregarAgendaHoje={kpi?.recarregarAgendaHoje}
+                  fotoUrlByPacienteId={fotoUrlByPacienteId}
                 />
               ))}
               {entradas.length > 5 ? (

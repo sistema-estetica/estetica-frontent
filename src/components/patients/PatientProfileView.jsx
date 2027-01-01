@@ -29,9 +29,8 @@ import { useToast } from '../../contexts/useToast.js';
 import { mapBackendPatient, mergePacienteDtoWithEditing, proximoAgendamentoEhFuturo } from '../../utils/patientMapping';
 import { useAviso } from '../../contexts/useAviso.js';
 import { AVISO, PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
+import { invalidatePatientPhotoCache } from '../../hooks/usePatientProfilePhotoSrc.js';
 import {
-  buscarProximoAgendamentoDoPaciente,
-  fetchNextAppointmentIsoForPaciente,
   formatCartaoDiaPtBr,
   formatCartaoIfIsoString,
   latestProcedureOccurredInstantIso,
@@ -546,8 +545,6 @@ export function PatientProfileView({
   const [apiNotes, setApiNotes] = useState([]);
   const [apiProcedures, setApiProcedures] = useState([]);
   const [apiAvaliacoes, setApiAvaliacoes] = useState([]);
-  /** Fallback ao DTO: próximo compromisso futuro (pipeline da agenda). */
-  const [proximoAgendaIso, setProximoAgendaIso] = useState(null);
   const [assinaturas, setAssinaturas] = useState([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [profileSaveError, setProfileSaveError] = useState('');
@@ -559,6 +556,8 @@ export function PatientProfileView({
   const [galleryPreview, setGalleryPreview] = useState(null);
   const [_galeriaBackend, setGaleriaBackend] = useState('loading');
   const [apiGaleriaItems, setApiGaleriaItems] = useState([]);
+  const [planosCachePerfil, setPlanosCachePerfil] = useState(null);
+  const galeriaLoadedIdRef = useRef('');
   const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
   const [notaRapidaBusy, setNotaRapidaBusy] = useState(false);
   const notaRapidaInFlightRef = useRef(false);
@@ -589,11 +588,10 @@ export function PatientProfileView({
     return iso ? formatCartaoDiaPtBr(iso, fuso) : '-';
   }, [selectedPatient, apiProcedures, fuso]);
 
-  const proximoRetornoCardDisplay = useMemo(() => {
-    const primary = profileProximoAgendamentoCard(selectedPatient, fuso, agoraMs);
-    if (primary !== '-') return primary;
-    return proximoAgendaIso ? formatCartaoDiaPtBr(proximoAgendaIso, fuso) : '-';
-  }, [selectedPatient, proximoAgendaIso, fuso, agoraMs]);
+  const proximoRetornoCardDisplay = useMemo(
+    () => profileProximoAgendamentoCard(selectedPatient, fuso, agoraMs),
+    [selectedPatient, fuso, agoraMs],
+  );
 
   const ultimaVisitaIso = useMemo(() => {
     if (selectedPatient?.ultimaVinda != null && String(selectedPatient.ultimaVinda).trim() !== '') {
@@ -625,10 +623,12 @@ export function PatientProfileView({
   const refreshGaleriaFromApi = useCallback(async () => {
     const id = selectedPatient?.id;
     if (!id) return;
+    const scopeKey = `${orgId ?? ''}|${id}|${patientListBump}`;
     try {
       const data = await pacientesGaleriaApi.list(id);
       setApiGaleriaItems(normalizePacienteGaleriaResponse(data));
       setGaleriaBackend('api');
+      galeriaLoadedIdRef.current = scopeKey;
     } catch (e) {
       setApiGaleriaItems([]);
       setGaleriaBackend('local');
@@ -637,7 +637,12 @@ export function PatientProfileView({
         console.warn('[PatientProfileView] Galeria API:', e.message);
       }
     }
-  }, [selectedPatient?.id]);
+  }, [selectedPatient?.id, orgId, patientListBump]);
+
+  useEffect(() => {
+    galeriaLoadedIdRef.current = '';
+    setPlanosCachePerfil(null);
+  }, [selectedPatient?.id, orgId, patientListBump]);
 
   useEffect(() => {
     setProntuarioExpanded({});
@@ -645,7 +650,6 @@ export function PatientProfileView({
     setProntuarioVisibleCount(PRONTUARIO_PAGE_SIZE);
     setApiProcedures([]);
     setApiAvaliacoes([]);
-    setProximoAgendaIso(null);
     setApiNotes([]);
     setManualAlerts([]);
     setManualAlertsLoading(false);
@@ -695,6 +699,7 @@ export function PatientProfileView({
     if (!pacienteId || gerarPdfInFlightRef.current) return;
     gerarPdfInFlightRef.current = true;
     setGerarPdfBusy(true);
+    const RESUMO_FALHOU = Symbol('resumo');
     const ouPadrao = async (buscar, padrao) => {
       try {
         return await buscar();
@@ -710,56 +715,73 @@ export function PatientProfileView({
         return;
       }
 
-      let perfilClinico = null;
-      let relatos = [];
-      let anamneseEstetica = {};
+      let perfilClinicoMapeado = null;
       if (canSeeProntuario) {
         try {
           const bruto = await perfilClinicoApi.get(pacienteId);
-          let resumoClinico = alertasClinicos?.resumo;
-          // resumo ainda carregando ou que falhou na tela: busca de novo. Se falhar, não gera
-          // PDF sem as declarações da anamnese (ficha sem alergia ≠ paciente sem alergia).
-          if (alertasClinicos?.isLoading === true || alertasClinicos?.erro === true) {
-            try {
-              resumoClinico = await perfilClinicoApi.resumo(pacienteId);
-            } catch {
-              toast.error('Não foi possível carregar os alertas clínicos do paciente. PDF não gerado.');
-              return;
-            }
-          }
-          perfilClinico = perfilParaFicha(
-            mapPerfilClinicoResponseToState(bruto),
-            resumoClinico,
-          );
+          perfilClinicoMapeado = mapPerfilClinicoResponseToState(bruto);
         } catch (err) {
           toast.error(err?.message || 'Não foi possível carregar o perfil clínico. PDF não gerado.');
           return;
         }
-        relatos = await ouPadrao(() => listarRelatosPorPaciente(pacienteId), []);
-        anamneseEstetica = await lerAnamneseEstetica({
-          listar: () => anamneseApi.listPaciente(pacienteId),
-          detalhar: (anamneseId) => anamneseApi.getPaciente(pacienteId, anamneseId),
-          formatarData: (iso) => formatarInstante(iso, fuso, 'data'),
-        });
+      }
+
+      const [
+        resumoClinico,
+        relatos,
+        anamneseEstetica,
+        orgs,
+        documentos,
+        planos,
+        galeriaBruta,
+        pdfMod,
+      ] = await Promise.all([
+        // resumo ainda carregando ou que falhou na tela: busca de novo (se falhar, não gera o PDF, ver abaixo)
+        canSeeProntuario && (alertasClinicos?.isLoading === true || alertasClinicos?.erro === true)
+          ? ouPadrao(() => perfilClinicoApi.resumo(pacienteId), RESUMO_FALHOU)
+          : Promise.resolve(alertasClinicos?.resumo),
+        canSeeProntuario
+          ? ouPadrao(() => listarRelatosPorPaciente(pacienteId), [])
+          : Promise.resolve([]),
+        canSeeProntuario
+          ? lerAnamneseEstetica({
+              listar: () => anamneseApi.listPaciente(pacienteId),
+              detalhar: (anamneseId) => anamneseApi.getPaciente(pacienteId, anamneseId),
+              formatarData: (iso) => formatarInstante(iso, fuso, 'data'),
+            })
+          : Promise.resolve({}),
+        ouPadrao(() => organizacaoApi.getMinhas(), []),
+        canSeeDocumentos
+          ? ouPadrao(() => pacientesApi.getDocumentosAssinados(pacienteId), [])
+          : Promise.resolve([]),
+        ouPadrao(() => planejamentosApi.listarPorPaciente(pacienteId), []),
+        canSeeGaleria
+          ? ouPadrao(() => pacientesGaleriaApi.list(pacienteId), [])
+          : Promise.resolve(null),
+        import('../../utils/pdfGenerator'),
+      ]);
+
+      // Sem PDF sem as declarações da anamnese: ficha sem alergia ≠ paciente sem alergia.
+      if (resumoClinico === RESUMO_FALHOU) {
+        toast.error('Não foi possível carregar os alertas clínicos do paciente. PDF não gerado.');
+        return;
+      }
+
+      let perfilClinico = null;
+      if (canSeeProntuario) {
+        perfilClinico = perfilParaFicha(perfilClinicoMapeado, resumoClinico);
         const etilismo = etilismoDosAntecedentes(perfilClinico);
         if (etilismo !== undefined) anamneseEstetica.etilismo = etilismo;
       }
 
-      const orgs = await ouPadrao(() => organizacaoApi.getMinhas(), []);
       const minhaOrg = Array.isArray(orgs) ? orgs.find((o) => o.id === orgId) : null;
-      const documentos = canSeeDocumentos
-        ? await ouPadrao(() => pacientesApi.getDocumentosAssinados(pacienteId), [])
+      const sessoesFotos = canSeeGaleria
+        ? groupGaleriaItemsBySession(normalizePacienteGaleriaResponse(galeriaBruta), fuso)
         : [];
-      const planos = await ouPadrao(() => planejamentosApi.listarPorPaciente(pacienteId), []);
-      let sessoesFotos = [];
-      if (canSeeGaleria) {
-        const bruto = await ouPadrao(() => pacientesGaleriaApi.list(pacienteId), []);
-        sessoesFotos = groupGaleriaItemsBySession(normalizePacienteGaleriaResponse(bruto), fuso);
-      }
 
       const dia = (iso) => formatarInstante(iso, fuso, 'data');
       const pacienteCtx = contextoPacienteFicha(patient, hojeIso);
-      const { generateFichaPacientePdf } = await import('../../utils/pdfGenerator');
+      const { generateFichaPacientePdf } = pdfMod;
       const clinicaCtx = Object.fromEntries(
         ['nome', 'endereco', 'telefone', 'cnpj', 'cidade', 'estado', 'uf'].map((campo) => [campo, clinicaInfo?.[campo]]),
       );
@@ -872,6 +894,7 @@ export function PatientProfileView({
       setProfilePhotoBusy(true);
       try {
         const updated = await pacientesApi.uploadFotoPerfil(selectedPatient.id, file);
+        invalidatePatientPhotoCache(selectedPatient.id);
         const sameId =
           updated &&
           typeof updated === 'object' &&
@@ -1099,7 +1122,6 @@ export function PatientProfileView({
    */
   const geracaoDetalheRef = useRef(0);
   const geracaoDocumentosRef = useRef(0);
-  const geracaoProximoRef = useRef(0);
   const geracaoGaleriaRef = useRef(0);
   const geracaoOrientacoesRef = useRef(0);
   const geracaoLegadoRef = useRef(0);
@@ -1345,25 +1367,6 @@ export function PatientProfileView({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recarregar só ao trocar paciente ou permissão de prontuário
   }, [selectedPatient?.id, patientListBump, canSeeProntuario]);
 
-  useEffect(() => {
-    const id = selectedPatient?.id;
-    if (!id) {
-      setProximoAgendaIso(null);
-      return undefined;
-    }
-    let cancelled = false;
-    const geracao = ++geracaoProximoRef.current;
-    fetchNextAppointmentIsoForPaciente(id, {
-      pacienteNome: selectedPatient?.nome,
-      fuso,
-    }).then((iso) => {
-      if (!cancelled && geracao === geracaoProximoRef.current) setProximoAgendaIso(iso);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedPatient?.id, selectedPatient?.nome, fuso]);
-
   /*
    * Rebusca por aviso do canal: uma por bloco, silenciosa (sem "Sincronizando...", sem limpar antes; erro mantém a
    * tela). O aviso não diz o paciente, então cada bloco rebusca só o que é seu.
@@ -1392,21 +1395,6 @@ export function PatientProfileView({
     }
   }, [selectedPatient?.id, mergePatientById, fuso, hojeIso, canSeeProntuario]);
 
-  /** Próximo retorno (aviso AGENDA). */
-  const recarregarProximoPorAviso = useCallback(async () => {
-    const id = selectedPatient?.id;
-    if (!id) return;
-    const geracao = ++geracaoProximoRef.current;
-    let iso;
-    try {
-      iso = await buscarProximoAgendamentoDoPaciente(id, { pacienteNome: selectedPatient?.nome, fuso });
-    } catch {
-      return; // mantém o que está na tela
-    }
-    if (geracao !== geracaoProximoRef.current || pacienteAbertoIdRef.current !== id) return;
-    setProximoAgendaIso(iso);
-  }, [selectedPatient?.id, selectedPatient?.nome, fuso]);
-
   /** Documentos: assinaturas de termos do paciente (aviso TERMOS). */
   const recarregarDocumentosPorAviso = useCallback(async () => {
     const id = selectedPatient?.id;
@@ -1428,6 +1416,7 @@ export function PatientProfileView({
     const id = selectedPatient?.id;
     if (!id || !ABAS_COM_GALERIA.has(patientDetailTab)) return;
     const geracao = ++geracaoGaleriaRef.current;
+    const scopeKey = `${orgId ?? ''}|${id}|${patientListBump}`;
     let data;
     try {
       data = await pacientesGaleriaApi.list(id);
@@ -1437,11 +1426,12 @@ export function PatientProfileView({
     if (geracao !== geracaoGaleriaRef.current || pacienteAbertoIdRef.current !== id) return;
     setApiGaleriaItems(normalizePacienteGaleriaResponse(data));
     setGaleriaBackend('api');
-  }, [selectedPatient?.id, patientDetailTab]);
+    galeriaLoadedIdRef.current = scopeKey;
+  }, [selectedPatient?.id, patientDetailTab, orgId, patientListBump]);
 
   const recarregarAgendaPorAviso = useCallback(
-    () => Promise.all([recarregarDetalhePorAviso(), recarregarProximoPorAviso()]),
-    [recarregarDetalhePorAviso, recarregarProximoPorAviso],
+    () => recarregarDetalhePorAviso(),
+    [recarregarDetalhePorAviso],
   );
 
   /**
@@ -1481,11 +1471,16 @@ export function PatientProfileView({
   useEffect(() => {
     const id = selectedPatient?.id;
     if (!id) {
+      galeriaLoadedIdRef.current = '';
       setGaleriaBackend('local');
       setApiGaleriaItems([]);
       return undefined;
     }
     if (!ABAS_COM_GALERIA.has(patientDetailTab)) {
+      return undefined;
+    }
+    const scopeKey = `${orgId ?? ''}|${id}|${patientListBump}`;
+    if (galeriaLoadedIdRef.current === scopeKey) {
       return undefined;
     }
     let cancelled = false;
@@ -1497,6 +1492,7 @@ export function PatientProfileView({
         if (cancelled || geracao !== geracaoGaleriaRef.current) return;
         setApiGaleriaItems(normalizePacienteGaleriaResponse(data));
         setGaleriaBackend('api');
+        galeriaLoadedIdRef.current = scopeKey;
       } catch (e) {
         if (cancelled || geracao !== geracaoGaleriaRef.current) return;
         setApiGaleriaItems([]);
@@ -1511,7 +1507,7 @@ export function PatientProfileView({
     return () => {
       cancelled = true;
     };
-  }, [selectedPatient?.id, patientDetailTab, patientListBump]);
+  }, [selectedPatient?.id, patientDetailTab, patientListBump, orgId]);
 
   // Refresh silencioso da galeria a cada 45 minutos (2700000ms)
   // Evita que URLs pré-assinadas com TTL de 1 hora expirem durante uso prolongado
@@ -2703,6 +2699,8 @@ export function PatientProfileView({
                   roleUserId={roleUserId ?? null}
                   procedimentosFeitos={sortedApiProcedures}
                   galeriaFotosInicial={apiGaleriaItems}
+                  onGaleriaChange={refreshGaleriaFromApi}
+                  onPlanosChange={setPlanosCachePerfil}
                   avaliacoes={apiAvaliacoes}
                   orientacoesEnvios={orientacoesEnvios}
                   semCpfOrientacoes={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
@@ -2757,6 +2755,8 @@ export function PatientProfileView({
                   hojeIso={hojeIso}
                   carregando={_galeriaBackend === 'loading'}
                   clinica={clinicaInfo}
+                  planos={planosCachePerfil ?? undefined}
+                  onPlanosLoaded={setPlanosCachePerfil}
                   noPainel={embutido}
                 />
               )}
