@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, EyeOff, Loader2, Move, RotateCw, Type, X } from 'lucide-react';
 import { pacientesGaleriaApi } from '../../../services/api.js';
 import { buildGaleriaArquivoFallbackPath } from '../../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
@@ -208,7 +209,7 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
     }
   };
 
-  return (
+  const conteudo = (
     <div
       role="dialog"
       aria-modal="true"
@@ -446,6 +447,8 @@ export function GaleriaExportar({ fotos, ajustes, pacienteId, nomePaciente, clin
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(conteudo, document.body) : conteudo;
 }
 
 export default GaleriaExportar;

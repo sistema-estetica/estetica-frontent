@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
 import { ReactCompareSlider } from 'react-compare-slider';
 import { ChevronsLeftRight, Columns2, Download, Link2, Minus, Plus, Repeat, RotateCcw, RotateCw, SlidersHorizontal, Unlink2, X } from 'lucide-react';
@@ -315,7 +316,7 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
     </span>
   );
 
-  return (
+  const conteudo = (
     <div
       role="dialog"
       aria-modal="true"
@@ -520,6 +521,8 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
       )}
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(conteudo, document.body) : conteudo;
 }
 
 export default GaleriaComparar;

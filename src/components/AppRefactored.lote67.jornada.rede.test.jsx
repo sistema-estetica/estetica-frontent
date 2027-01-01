@@ -55,6 +55,7 @@ const HUB = [
   "Abrir o perfil do paciente",
   "Planos & Evolução",
   "Atendimentos Sem Plano",
+  "Galeria de Fotos",
   "Prontuário",
   "Anamnese",
   "Documentos Assinados",

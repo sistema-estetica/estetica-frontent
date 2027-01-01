@@ -32,7 +32,11 @@ import { useProcedimentosOptions } from "../../hooks/useProcedimentosOptions";
 import { TermoFolha } from "./TermoFolha";
 import { BuscaProcedimentoTermo } from "./BuscaProcedimentoTermo";
 import { MenuModeloTermo } from "./MenuModeloTermo";
-import { MODELOS_TERMO } from "./modelosTermo.js";
+import {
+  MODELOS_TERMO,
+  corpoModeloParaHtml,
+  normalizarEspacosHtml,
+} from "./modelosTermo.js";
 import { stripHtml } from "../../utils/stripHtml.js";
 import { BarraSalvarConfig } from "../configuracoes/BarraSalvarConfig.jsx";
 const NATUREZA_PROCEDIMENTO = "PROCEDIMENTO";
@@ -244,10 +248,13 @@ export function TermosManager() {
   };
 
   const aplicarModelo = (modelo) => {
+    if (!modelo) return;
     if (!rota.termoNovo) modeloRef.current = true;
-    setTitulo(modelo.titulo);
-    setConteudo(htmlDaIntro(modelo.intro));
-    setNaturezaCodigo(modelo.natureza);
+    setTitulo(modelo.titulo ?? "");
+    setConteudo(
+      corpoModeloParaHtml(modelo.corpo) || htmlDaIntro(modelo.intro),
+    );
+    setNaturezaCodigo(modelo.natureza ?? NATUREZA_INSTITUCIONAL);
     setAutoAssinarProfissional(false);
     setProcedimentosVinculados([]);
     setFormErrors({});
@@ -291,7 +298,7 @@ export function TermosManager() {
 
   const handleSave = async () => {
     const t = String(titulo || "").trim();
-    const c = String(conteudo || "").trim();
+    const c = normalizarEspacosHtml(conteudo).trim();
     const fe = {};
     if (!t) fe.titulo = true;
     if (!c) fe.conteudo = true;
@@ -499,9 +506,11 @@ export function TermosManager() {
               onInsertIntro={(intro) => setConteudo((prev) => intro + prev)}
               showTemplateLgpd={editingId == null && !conteudo}
               onUseLgpdTemplate={() => {
-                setTitulo((t) => t || "Termo de Consentimento LGPD");
-                setConteudo(INTRO_LGPD);
+                const lgpd = MODELOS_TERMO[0];
+                setTitulo((t) => t || lgpd.titulo);
+                setConteudo(corpoModeloParaHtml(lgpd.corpo) || INTRO_LGPD);
                 setNaturezaCodigo(NATUREZA_INSTITUCIONAL);
+                setFormErrors({});
               }}
               autoAssinar={autoAssinarProfissional}
               onChangeAutoAssinar={setAutoAssinarProfissional}

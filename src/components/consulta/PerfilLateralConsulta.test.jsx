@@ -50,6 +50,7 @@ describe("perfil do paciente na lateral da consulta", () => {
     perfil.props = [];
     papel.atual = {
       canSeeOrcamentos: true,
+      canSeeGaleria: true,
       canSeeProntuario: true,
       canStartAnamnese: true,
       canSeeRespostasAnamnese: true,
@@ -130,5 +131,49 @@ describe("perfil do paciente na lateral da consulta", () => {
     expect(nav.className).toContain("border-l");
     expect(nav.className).toContain("sm:w-[76px]");
     expect(nav.className).not.toContain("max-sm:order-last");
+  });
+
+  it("atalho Galeria abre o painel direto na aba galeria e respeita canSeeGaleria", () => {
+    const { unmount } = montar();
+    const botaoGaleria = screen.getByRole("button", { name: "Galeria de Fotos" });
+    fireEvent.click(botaoGaleria);
+    expect(screen.getByTestId("perfil-mock")).toHaveAttribute("data-aba", "galeria");
+    expect(botaoGaleria).toHaveAttribute("aria-pressed", "true");
+    unmount();
+
+    papel.atual = { canSeeOrcamentos: true, canSeeGaleria: false };
+    const { unmount: unmountFalse } = montar();
+    expect(screen.queryByRole("button", { name: "Galeria de Fotos" })).not.toBeInTheDocument();
+    unmountFalse();
+
+    papel.atual = { canSeeOrcamentos: true, canSeeGaleria: undefined };
+    montar();
+    expect(screen.queryByRole("button", { name: "Galeria de Fotos" })).not.toBeInTheDocument();
+  });
+
+  it("renderiza cápsula compacta (self-start, rounded-l-2xl, shrink-0) e fecha borda direita do aside quando aberto", () => {
+    montar();
+    const aside = screen.getByLabelText("Perfil do paciente", { selector: "aside" });
+    const nav = screen.getByRole("navigation", { name: "Atalhos do perfil do paciente" });
+    const trilho = nav.parentElement;
+
+    expect(nav.className).toContain("self-start");
+    expect(nav.className).toContain("rounded-l-2xl");
+    expect(nav.className).toContain("w-14");
+    expect(nav.className).toContain("sm:w-[76px]");
+    expect(aside.className).not.toContain("border-r");
+    expect(trilho.className).not.toContain("max-lg:bg-[#f8fbfb]");
+
+    const botoesNav = nav.querySelectorAll("button");
+    expect(botoesNav.length).toBeGreaterThan(0);
+    botoesNav.forEach((btn) => {
+      expect(btn.className).toContain("shrink-0");
+    });
+
+    fireEvent.click(botaoPerfil());
+    expect(aside.className).toContain("border-r");
+    expect(aside.className).toContain("border-app-border");
+    expect(trilho.className).toContain("max-lg:bg-[#f8fbfb]");
+    expect(trilho.className).toContain("max-lg:border-l");
   });
 });

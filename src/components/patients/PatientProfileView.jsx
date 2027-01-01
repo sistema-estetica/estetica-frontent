@@ -2741,6 +2741,7 @@ export function PatientProfileView({
                   hojeIso={hojeIso}
                   carregando={_galeriaBackend === 'loading'}
                   clinica={clinicaInfo}
+                  noPainel={embutido}
                 />
               )}
               {manterDocumentos ? (

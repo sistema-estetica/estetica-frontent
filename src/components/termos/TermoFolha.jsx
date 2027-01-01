@@ -1,9 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import ReactQuill from 'react-quill-new';
 import DOMPurify from 'dompurify';
 import { Shield } from 'lucide-react';
 import { formatarCpf, formatarTelefone } from '../../utils/formatters';
 import { replaceTermVariables } from '../../utils/replaceTermVariables';
+import { normalizarEspacosHtml } from './modelosTermo.js';
 import 'react-quill-new/dist/quill.snow.css';
 
 const TOOLBAR_ID = 'termo-folha-toolbar';
@@ -74,7 +75,7 @@ export function TermoFolha({
   // View: placeholders substituídos + sanitização. Edit: conteúdo cru (placeholders visíveis).
   const conteudoView = useMemo(() => {
     if (editavel) return '';
-    const textoCru = String(conteudo || '').trim();
+    const textoCru = normalizarEspacosHtml(conteudo).trim();
     const preservarHtml = /<\/?(p|div|ul|ol|li|h[1-6]|br)\b/i.test(textoCru);
     const substituido = replaceTermVariables(
       textoCru,
@@ -101,6 +102,13 @@ export function TermoFolha({
   ]);
 
   const valorExibido = editavel ? conteudo : conteudoView;
+
+  const handleQuillChange = useCallback(
+    (val) => {
+      onChangeConteudo?.(normalizarEspacosHtml(val));
+    },
+    [onChangeConteudo],
+  );
 
   const folha = (
     <div className={editavel ? 'termo-folha termo-folha--edit' : 'termo-folha'}>
@@ -170,7 +178,7 @@ export function TermoFolha({
           readOnly={!editavel}
           modules={editavel ? EDIT_MODULES : VIEW_MODULES}
           value={valorExibido}
-          onChange={editavel ? onChangeConteudo : undefined}
+          onChange={editavel ? handleQuillChange : undefined}
           bounds=".termo-folha"
         />
       </div>

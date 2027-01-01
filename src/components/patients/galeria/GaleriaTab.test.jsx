@@ -8,6 +8,9 @@ vi.mock('../../../services/api.js', () => ({
   planejamentosApi: {
     listarPorPaciente: vi.fn(async () => [{ planejamentoId: 'p1', observacao: 'Rejuvenescimento', statusCodigo: 'ativo' }]),
   },
+  pacientesGaleriaApi: {
+    fetchArquivoBlob: vi.fn(() => new Promise(() => {})),
+  },
 }));
 vi.mock('../../planos/PlanoFotoLightbox.jsx', () => ({
   PlanoFotoLightbox: ({ foto, acoes, onClose }) => (
@@ -149,5 +152,45 @@ describe('GaleriaTab', () => {
     expect(soma('galeria-origem')).toEqual({ total: 7, partes: 7 });
     fireEvent.click(document.getElementById('galeria-tipo'));
     expect(within(screen.getByRole('listbox')).getByRole('option', { name: /Produto \/ etiqueta/ })).toBeInTheDocument();
+  });
+
+  it('noPainel={true}: usa grade responsiva do painel (grid-cols-2 + painel-sm:grid-cols-3) e dropdown absoluto em MenuProcedimentos sem max-sm:fixed', () => {
+    montar({ noPainel: true });
+    const botaoFoto = screen.getByRole('button', { name: /^Antes ·/ });
+    const grade = botaoFoto.parentElement;
+    expect(grade.className).toContain('grid-cols-2');
+    expect(grade.className).toContain('painel-sm:grid-cols-3');
+    expect(grade.className).not.toContain('md:grid-cols-4');
+
+    const cardComparacao = screen.getByRole('button', { name: /Toxina.*01\/11.*20\/11/i });
+    expect(cardComparacao.parentElement.className).toContain('grid-cols-1');
+    expect(cardComparacao.parentElement.className).toContain('painel-sm:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]');
+    expect(cardComparacao.className).not.toContain('max-sm:flex-col');
+
+    fireEvent.click(document.getElementById('galeria-procedimentos'));
+    const listbox = screen.getByRole('listbox', { name: /Procedimentos/ });
+    const painelMenu = listbox.parentElement;
+    expect(painelMenu.className).toContain('absolute');
+    expect(painelMenu.className).not.toContain('max-sm:fixed');
+    expect(screen.queryByRole('button', { name: 'Pronto' })).not.toBeInTheDocument();
+  });
+
+  it('GaleriaComparar e GaleriaExportar renderizam via portal diretamente em document.body (fora do container do painel)', () => {
+    const { container } = montar({ noPainel: true });
+
+    fireEvent.click(screen.getByRole('button', { name: /Toxina.*01\/11.*20\/11/i }));
+    const dialogComparar = screen.getByRole('dialog', { name: 'Comparar fotos' });
+    expect(dialogComparar.parentElement).toBe(document.body);
+    expect(container.contains(dialogComparar)).toBe(false);
+
+    fireEvent.click(within(dialogComparar).getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByRole('dialog', { name: 'Comparar fotos' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Mapa de avaliação ·/ }));
+    const visor = screen.getByRole('dialog', { name: 'Visualizador de mapa' });
+    fireEvent.click(within(visor).getByTitle("Baixar com marca d'água"));
+    const dialogExportar = screen.getByRole('dialog', { name: "Baixar imagem com marca d'água" });
+    expect(dialogExportar.parentElement).toBe(document.body);
+    expect(container.contains(dialogExportar)).toBe(false);
   });
 });
