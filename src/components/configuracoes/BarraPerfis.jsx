@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useChipsQueCabem } from "./useChipsQueCabem";
 import { useFocoPreso } from "./useFocoPreso";
 import PrototypeIcon from "./PrototypeIcon";
+import { CAMPO_DA_FUNCAO } from "./gestaoUsuariosUtils";
 import { Switch } from "../shared/Switch";
 import {
   catalogFunctionTotal,
@@ -195,7 +196,7 @@ function CartaoAgendaDono({ p, resumoAgenda }) {
     aberto,
     alternar,
     permissoes,
-    idsDoDono,
+    ligada,
     previewLoading,
     previewError,
     salvando,
@@ -224,9 +225,7 @@ function CartaoAgendaDono({ p, resumoAgenda }) {
                   <span>{opcao.rotulo}</span>
                   <Switch
                     ariaLabel={opcao.rotulo}
-                    checked={Boolean(
-                      funcao && idsDoDono?.includes(funcao.permissaoId),
-                    )}
+                    checked={Boolean(funcao && ligada(funcao))}
                     disabled={Boolean(
                       previewLoading || previewError || !funcao,
                     )}
@@ -774,9 +773,12 @@ export function BarraPerfis({
                 aberto: isOwnerAgendaOpen,
                 alternar: () => setIsOwnerAgendaOpen((aberto) => !aberto),
                 permissoes,
-                idsDoDono: donoLogado
-                  ? permissionsByProfile[donoLogado.perfilAcessoId]
-                  : undefined,
+                // O perfil Dono pode ser de mais de uma pessoa: vale o que é dela; o perfil é a reserva.
+                ligada: (funcao) =>
+                  donoLogado?.[CAMPO_DA_FUNCAO[funcao.codigo]] ??
+                  permissionsByProfile[donoLogado?.perfilAcessoId]?.includes(
+                    funcao.permissaoId,
+                  ),
                 previewLoading,
                 previewError,
                 salvando: savingOwnerAgenda,

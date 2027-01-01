@@ -8,16 +8,12 @@ import {
 } from "../../services/api";
 import { resolveApiUrl } from "../../config/apiEnv";
 import { effectiveProfilePermissions } from "./equipePrototypeUtils";
+import { CAMPO_DA_FUNCAO } from "./gestaoUsuariosUtils";
 import { intervaloDaAgenda } from "./filtrosEquipe";
 
 // A API devolve lista pura ou página `{ content: [...] }`.
 const listaDe = (corpo) =>
   Array.isArray(corpo) ? corpo : (corpo?.content ?? []);
-
-const CAMPO_DA_FUNCAO = {
-  AGENDA_APARECER: "apareceNaAgenda",
-  AGENDA_MULTI_VER: "agendaMultiVer",
-};
 
 const CARGAS_VAZIAS = {
   usuarios: [],
@@ -358,20 +354,27 @@ export function useEquipeDados({
       setPermissionsByProfile((prev) => {
         const atuais = prev[donoLogado.perfilAcessoId] || [];
         const semEla = atuais.filter((id) => id !== funcao.permissaoId);
+        // Com outro Dono usando a função, ela continua no perfil.
+        const outroUsa = usuarios.some(
+          (u) =>
+            u.id !== donoLogado.id &&
+            u.perfilAcessoId === donoLogado.perfilAcessoId &&
+            u[CAMPO_DA_FUNCAO[codigo]] === true,
+        );
         return {
           ...prev,
-          [donoLogado.perfilAcessoId]: ligado
+          [donoLogado.perfilAcessoId]: ligado || outroUsa
             ? [...semEla, funcao.permissaoId]
             : semEla,
         };
       });
-      if (codigo === "AGENDA_APARECER") {
-        setUsuarios((prev) =>
-          prev.map((u) =>
-            u.id === donoLogado.id ? { ...u, apareceNaAgenda: ligado } : u,
-          ),
-        );
-      }
+      setUsuarios((prev) =>
+        prev.map((u) =>
+          u.id === donoLogado.id
+            ? { ...u, [CAMPO_DA_FUNCAO[codigo]]: ligado }
+            : u,
+        ),
+      );
       recarregarContextoOrg?.();
       recarregarAgenda();
       onEquipeInvalidate?.();

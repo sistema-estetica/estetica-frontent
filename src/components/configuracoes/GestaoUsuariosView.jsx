@@ -347,6 +347,14 @@ export function GestaoUsuariosView({
       ),
     );
     const perfilId = pessoaDaFicha.perfilAcessoId;
+    // Com outro Dono usando a função, ela continua no perfil.
+    const outroUsa = (campo) =>
+      usuarios.some(
+        (u) =>
+          u.id !== pessoaDaFicha.id &&
+          u.perfilAcessoId === perfilId &&
+          u[campo] === true,
+      );
     [
       ["apareceNaAgenda", "AGENDA_APARECER"],
       ["agendaMultiVer", "AGENDA_MULTI_VER"],
@@ -360,7 +368,7 @@ export function GestaoUsuariosView({
         );
         return {
           ...anteriores,
-          [perfilId]: alteracoes[campo]
+          [perfilId]: alteracoes[campo] || outroUsa(campo)
             ? [...semEla, funcao.permissaoId]
             : semEla,
         };
