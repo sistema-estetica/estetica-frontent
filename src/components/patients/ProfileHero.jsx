@@ -21,10 +21,10 @@ import {
   formatBirthDatePtBr,
   formatCityUf,
   formatCreatedAtPtBr,
-  phoneDigitsForWa,
 } from './profileDisplayUtils.js';
 import { maskCPF } from '../utils/formatters';
 import { useFusoClinica } from '../hooks/useFusoClinica.js';
+import { numeroWhatsApp } from '../../utils/telefoneWhatsApp.js';
 
 function ContactChip({ href, onClick, children, className = '', placeholder = false }) {
   const base =
@@ -99,7 +99,7 @@ export function ProfileHero({
   const birthLabel = formatBirthDatePtBr(patient.dataNascimento);
   const telefone = String(patient.telefone ?? '').trim();
   const email = String(patient.email ?? '').trim();
-  const waDigits = phoneDigitsForWa(telefone);
+  const waDigits = numeroWhatsApp(telefone);
   const hasAddress =
     Boolean(String(patient.cep ?? '').trim()) ||
     Boolean(String(patient.enderecoRua ?? '').trim()) ||

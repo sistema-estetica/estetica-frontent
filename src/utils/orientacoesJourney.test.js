@@ -54,15 +54,6 @@ describe("catálogo de cuidados por procedimento", () => {
 });
 
 describe("apoios da jornada de orientações", () => {
-  it("telefone ganha o DDI uma única vez", () => {
-    const entradas = [undefined, "(21) 888-7", "+55 21 8887"];
-    expect(entradas.map(jornada.normalizeWaPhoneDigits)).toEqual([
-      "",
-      "55218887",
-      "55218887",
-    ]);
-  });
-
   it("modelo ausente vira lista vazia e cada identificador tem conteúdo", () => {
     expect(jornada.normalizeOrientacoesTemplateResponse(null)).toEqual([]);
     expect(jornada.newOrientacaoId()).toMatch(/\S/);

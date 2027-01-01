@@ -31,7 +31,6 @@ describe("orientacoesJourney rede - listas de orientacao", () => {
         "newOrientacaoId",
         "normalizeOrientacoesTemplateResponse",
         "orientacoesTemplateSignature",
-        "normalizeWaPhoneDigits",
         "PREENCHIMENTO_ORIENTACOES",
         "TOXINA_ORIENTACOES",
         "BIOESTIMULADOR_ORIENTACOES",
@@ -154,11 +153,5 @@ describe("orientacoesJourney rede - funcoes de apoio", () => {
         { descricao: "Z" },
       ]),
     ).toBe("1:a|1:b|3:z");
-  });
-  it("normalizeWaPhoneDigits", () => {
-    expect(m.normalizeWaPhoneDigits(null)).toBe("");
-    expect(m.normalizeWaPhoneDigits("(11) 99999-0000")).toBe("5511999990000");
-    expect(m.normalizeWaPhoneDigits("+55 11 99999-0000")).toBe("5511999990000");
-    expect(m.normalizeWaPhoneDigits("abc")).toBe("");
   });
 });

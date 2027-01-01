@@ -266,7 +266,7 @@ describe('Step5Finalization — orientações por item', () => {
   });
 
   it('(h) WhatsApp junta as marcadas de todos os itens com o nome do item como título', () => {
-    const open = vi.fn();
+    const open = vi.fn(() => ({}));
     vi.stubGlobal('open', open);
     render(
       <Step5Finalization

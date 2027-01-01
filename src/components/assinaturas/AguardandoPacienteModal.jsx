@@ -7,23 +7,12 @@ import { useAviso } from "../../contexts/useAviso.js";
 import { PREFIXO_AVISO } from "../../services/avisos/tiposAviso.js";
 import { useBuscaNoVencimento } from "../hooks/useBuscaNoVencimento.js";
 import { montarMensagemWhatsapp } from "./aguardandoPacienteHelpers.js";
+import { linkWhatsApp } from "../../utils/telefoneWhatsApp.js";
 
 const MENSAGEM_STATUS_ENCERRADO = {
   EXPIRADO: "Sessão expirada",
   CANCELADO: "Sessão cancelada",
 };
-
-function hrefWhatsappComTelefone(telefone, texto) {
-  const digitos = String(telefone || "").replace(/\D/g, "");
-  let numero = "";
-  if ((digitos.length === 12 || digitos.length === 13) && digitos.startsWith("55")) {
-    numero = digitos;
-  } else if (digitos.length === 10 || digitos.length === 11) {
-    numero = `55${digitos}`;
-  }
-  const base = numero ? `https://wa.me/${numero}` : "https://wa.me/";
-  return `${base}?text=${encodeURIComponent(texto)}`;
-}
 
 /**
  * @param {{ metodoCodigo: string, canalCodigo?: string|null }} escolha
@@ -235,7 +224,7 @@ export function AguardandoPacienteModal({
   if (!open) return null;
 
   const textoWhatsapp = montarMensagemWhatsapp(sessaoData?.urlPublica, sessaoData?.otpCode);
-  const hrefWhatsapp = hrefWhatsappComTelefone(telefonePaciente, textoWhatsapp);
+  const hrefWhatsapp = linkWhatsApp(telefonePaciente, textoWhatsapp);
   const handleCopiarMensagem = async () => {
     if (!textoWhatsapp || !navigator.clipboard?.writeText) return;
     try {

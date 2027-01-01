@@ -21,11 +21,12 @@ import { perfilApi } from '../../services/api.js';
 import {
   newOrientacaoId,
   normalizeOrientacoesTemplateResponse,
-  normalizeWaPhoneDigits,
   getPresetOrientacoesByProcedimento,
 } from '../../utils/orientacoesJourney.js';
 import { formatarInstante } from '../../utils/datasClinica.js';
 import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
+import { linkWhatsApp, numeroWhatsApp } from '../../utils/telefoneWhatsApp.js';
+import { AVISO_WHATSAPP_BLOQUEADO, abrirWhatsApp } from '../../utils/whatsapp.js';
 
 /** Lista de reserva (por palavra-chave do nome) quando o perfil não tem modelo. */
 function fallbackOrientacoesFromDefaults(nomes) {
@@ -233,9 +234,12 @@ export function Step5Finalization({
   );
 
   const handleWhatsApp = () => {
-    const phone = normalizeWaPhoneDigits(telefonePaciente);
-    if (!phone) {
-      toast.error('Cadastre o telefone do paciente para enviar por WhatsApp.');
+    if (!numeroWhatsApp(telefonePaciente)) {
+      toast.error(
+        String(telefonePaciente || '').trim()
+          ? 'O telefone do paciente está incompleto. Confira no cadastro.'
+          : 'Cadastre o telefone do paciente para enviar por WhatsApp.',
+      );
       return;
     }
     if (blocosMarcados.length === 0) {
@@ -254,7 +258,7 @@ export function Step5Finalization({
       })
       .join('\n\n');
     const texto = `${header}\n\n${body}`;
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer');
+    if (!abrirWhatsApp(linkWhatsApp(telefonePaciente, texto))) toast.error(AVISO_WHATSAPP_BLOQUEADO);
   };
 
   const handleExportPDF = async () => {
