@@ -209,6 +209,8 @@ export function AnamneseTab({
   roleUserId,
   rota = null,
   irPara = null,
+  /** Paciente inativo: a ficha só pode ser lida. */
+  somenteLeitura = false,
 }) {
   const toast = useToast();
   const { fuso } = useFusoClinica();
@@ -245,7 +247,9 @@ export function AnamneseTab({
       : null;
   const [fichas, setFichas] = useState({});
   const [editandoLocal, setEditandoLocal] = useState(null);
-  const editandoId = emRota
+  const editandoId = somenteLeitura
+    ? null
+    : emRota
     ? rota.editar
       ? rota.anamneseId
       : null
@@ -622,9 +626,10 @@ export function AnamneseTab({
         pacienteId={pacienteId}
         preenchimentoId={atual.id}
         pacienteTelefone={pacienteTelefone}
+        somenteLeitura={somenteLeitura}
         anamneseId={idDoTemplate(detalhe, atual)}
         onModificar={
-          !atual.preenchidoPorPaciente && fichas[atual.id]
+          !somenteLeitura && !atual.preenchidoPorPaciente && fichas[atual.id]
             ? () => iniciarEdicao(atual.id, detalhe)
             : undefined
         }

@@ -212,7 +212,7 @@ export function ProfileHero({
                   spinnerClassName="h-6 w-6"
                 />
               </div>
-              {canEditPacientes ? (
+              {canEditPacientes && isPerfilAtivo ? (
                 <button
                   type="button"
                   onClick={() => profilePhotoInputRef.current?.click()}
@@ -299,13 +299,13 @@ export function ProfileHero({
               <span className="max-w-[200px] truncate">{email}</span>
             </ContactChip>
           ) : null}
-          {!hasAddress && canEditPacientes ? (
+          {!hasAddress && canEditPacientes && isPerfilAtivo ? (
             <ContactChip placeholder onClick={onAddAddress}>
               <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
               Adicionar endereço
             </ContactChip>
           ) : null}
-          {canEditPacientes ? (
+          {canEditPacientes && isPerfilAtivo ? (
             <ContactChip placeholder onClick={onAddResponsavel}>
               <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
               Responsável

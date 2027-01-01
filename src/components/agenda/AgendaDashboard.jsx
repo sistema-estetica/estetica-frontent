@@ -574,6 +574,11 @@ export function AgendaDashboard({
       return;
     }
 
+    if (appointment.rawSlot?.pacienteAtivo === false) {
+      toast.error('Paciente inativo. Reative o cadastro para continuar.');
+      return;
+    }
+
     if (appointment.status === 'cancelado') {
       onSlotReagendar?.(scheduleRowFromTarget(target) || appointment);
       return;

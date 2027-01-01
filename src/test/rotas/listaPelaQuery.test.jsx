@@ -57,15 +57,15 @@ describe('lista de pacientes lida do endereço', () => {
     expect(window.history.length).toBe(tamanho);
   });
 
-  it('trocar a ordem para aniversário limpa o filtro sem-retorno do endereço', async () => {
+  it('trocar a ordem para aniversário mantém o filtro sem-retorno (o servidor aplica os dois)', async () => {
     const m = montar('/pacientes?filtro=sem-retorno');
     await act(async () => {});
     expect(m.result.current.semRetornoFilter).toBe(true);
     act(() => m.result.current.setPatientListSortBy('birthday-asc'));
     const loc = m.roteador().state.location;
-    expect(loc.search).not.toContain('sem-retorno');
+    expect(loc.search).toContain('sem-retorno');
     expect(loc.search).toContain('ordem=birthday-asc');
-    expect(m.result.current.semRetornoFilter).toBe(false);
+    expect(m.result.current.semRetornoFilter).toBe(true);
   });
 
   it('busca de texto com menos páginas que a do endereço: mostra a última página válida, sem navegar por efeito', async () => {

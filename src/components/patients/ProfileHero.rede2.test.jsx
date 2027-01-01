@@ -149,10 +149,10 @@ const CENARIOS = {
 
 const ESPERADO = {
   base: "029a3c3d70f6",
-  inativo: "875b7689b1b0",
+  inativo: "518a47de76f7",
   semEdicao: "c92f30b0395c",
   semAnamnese: "d0719ebecc13",
-  semAnamneseInativo: "25b4d8f701b6",
+  semAnamneseInativo: "cecc2295d819",
   semInativar: "df081a1c1d1b",
   comNavegacao: "fecc5cc04b40",
   navegacaoNoInicio: "ccab0cccacef",

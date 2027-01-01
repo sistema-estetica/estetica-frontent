@@ -138,6 +138,7 @@ export function ConfigDetailView({
             onClinicaAtualizada={onClinicaAtualizada}
             onPerfilAtualizado={onPerfilAtualizado}
             onPacientesCatalogRefresh={onPacientesCatalogRefresh}
+            onSelectPatient={onSelectPatient}
             onDisponibilidadeInvalidate={onDisponibilidadeInvalidate}
             onDirtyHorariosChange={onDirtyHorariosChange}
             onDirtyFichaChange={onDirtyFichaChange}
@@ -167,6 +168,7 @@ function PainelAtivo({
   onClinicaAtualizada,
   onPerfilAtualizado,
   onPacientesCatalogRefresh,
+  onSelectPatient,
   onDisponibilidadeInvalidate,
   onDirtyHorariosChange,
   onDirtyFichaChange,
@@ -224,7 +226,12 @@ function PainelAtivo({
     return <TemplatesMensagemPanel />;
   }
   if (configSection === 'pacientes-inativados' && canSeeEquipe) {
-    return <PacientesInativadosPanel onPacientesCatalogRefresh={onPacientesCatalogRefresh} />;
+    return (
+      <PacientesInativadosPanel
+        onPacientesCatalogRefresh={onPacientesCatalogRefresh}
+        onAbrirPaciente={onSelectPatient}
+      />
+    );
   }
 
   return null;

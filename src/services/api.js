@@ -841,6 +841,7 @@ function buildPacientesListQuery(opts = {}) {
   if (opts.ehNovo === true) params.set('ehNovo', 'true');
   if (opts.ehAniversariante === true) params.set('ehAniversariante', 'true');
   if (opts.ehAniversarianteMes === true) params.set('ehAniversarianteMes', 'true');
+  if (opts.menorIdade === true) params.set('menorIdade', 'true');
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }
