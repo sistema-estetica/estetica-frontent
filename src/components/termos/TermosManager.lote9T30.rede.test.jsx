@@ -114,6 +114,17 @@ describe("TermosManager · lote 9T-30", () => {
     });
   });
 
+  it("abrir sem editar mostra os campos do modelo, sem buracos", async () => {
+    termosApi.list.mockResolvedValue([
+      { ...LINHA, conteudo: "<p>Eu, [NOME DO PACIENTE], autorizo.</p>" },
+    ]);
+    montar();
+    fireEvent.click(await screen.findByText("Meu termo"));
+    await screen.findByText("Eu, [NOME DO PACIENTE], autorizo.");
+    expect(screen.getByText(/\[Nome da Clínica\]/)).toBeTruthy();
+    expect(screen.getByText(/campos entre colchetes/i)).toBeTruthy();
+  });
+
   it("depois de editar e voltar, o termo novo sai zerado e com título aparado", async () => {
     montar();
     await abrirEVoltar();

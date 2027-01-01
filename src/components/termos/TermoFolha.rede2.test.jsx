@@ -222,3 +222,47 @@ describe("rede2 - TermoFolha modos", () => {
     ]);
   });
 });
+
+describe("TermoFolha · prévia do modelo (Configurações)", () => {
+  const CAMPOS_DO_CABECALHO = [
+    "[Nome da Clínica] — [Endereço da Clínica] — Contato: [Telefone da Clínica]",
+    "[Nome do Profissional] — Registro/CPF: [CPF/CRM do Profissional]",
+    "[Nome do Paciente] — CPF: [CPF do Paciente] — Contato: [Telefone do Paciente]",
+  ];
+
+  it("cabecalho mostra as tres linhas com os campos", () => {
+    const { container } = vista({ previaModelo: true });
+    for (const linha of CAMPOS_DO_CABECALHO)
+      expect(container.textContent).toContain(linha);
+  });
+
+  it("corpo mantem todos os campos, inclusive procedimento e RG, e segue so leitura", () => {
+    const corpo =
+      "Eu, [NOME DO PACIENTE], portador do RG [RG DO PACIENTE] e CPF [CPF DO PACIENTE], autorizo [NOME DO PROCEDIMENTO].";
+    const { container, txt } = vista({
+      previaModelo: true,
+      conteudo: `<p>${corpo}</p><p>Fim</p>`,
+    });
+    expect(txt).toBe(`${corpo}Fim`);
+    expect(container.querySelectorAll(".ql-editor p")).toHaveLength(2);
+    expect(
+      container.querySelector(".ql-editor").getAttribute("contenteditable"),
+    ).toBe("false");
+    expect(container.querySelector("#termo-folha-toolbar")).toBeNull();
+  });
+
+  it("termo antigo em texto puro tambem mantem os campos", () => {
+    expect(
+      vista({ previaModelo: true, conteudo: "Eu, [NOME DO PACIENTE], autorizo" })
+        .txt,
+    ).toBe("Eu, [NOME DO PACIENTE], autorizo");
+  });
+
+  it("continua sanitizando", () => {
+    const { container } = vista({
+      previaModelo: true,
+      conteudo: '<p>ok<img src=x onerror="window.__y=1"></p>',
+    });
+    expect(container.innerHTML).not.toContain("onerror");
+  });
+});
