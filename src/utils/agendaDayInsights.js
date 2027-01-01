@@ -379,10 +379,21 @@ function buildGroupEntry(appointments) {
 
 /**
  * Agrupa agendas consecutivas do mesmo paciente/profissional/dia.
+ * A agenda já reagendada (horário antigo) só se junta a outra reagendada: ao remarcar para um horário que encosta
+ * ou se sobrepõe ao anterior, o antigo e o novo são cartões separados.
  * Retorna array de { kind: 'single', appointment } | { kind: 'group', ... }.
  */
 export function groupConsecutiveAppointments(items) {
   const rows = sortAppointmentsByTime(items || []);
+  const ordem = new Map(rows.map((row, i) => [row, i]));
+  const antiga = (row) => row?.status === 'reagendado';
+  return [
+    ...encadearConsecutivas(rows.filter((row) => !antiga(row))),
+    ...encadearConsecutivas(rows.filter(antiga)),
+  ].sort((a, b) => ordem.get(a.appointment ?? a.appointments[0]) - ordem.get(b.appointment ?? b.appointments[0]));
+}
+
+function encadearConsecutivas(rows) {
   const result = [];
   let chain = [];
 
