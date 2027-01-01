@@ -156,7 +156,7 @@ describe("rede · NotificacoesView", () => {
     expect(api.marcarLida).toHaveBeenCalledTimes(1);
   });
 
-  it("falha ao marcar como lida: aviso e não navega", async () => {
+  it("falha ao marcar como lida: avisa e navega do mesmo jeito", async () => {
     const cat = vi.fn();
     api.marcarLida.mockRejectedValue(new Error("x"));
     await montar([N("1", "SUGESTAO_PROCEDIMENTO")], {
@@ -166,7 +166,7 @@ describe("rede · NotificacoesView", () => {
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("Erro ao marcar como lida"),
     );
-    expect(cat).not.toHaveBeenCalled();
+    expect(cat).toHaveBeenCalledTimes(1);
   });
 
   it("excluir por clique e por teclado; falha devolve o item", async () => {

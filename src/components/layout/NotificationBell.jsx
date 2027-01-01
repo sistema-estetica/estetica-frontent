@@ -3,6 +3,7 @@ import { Bell, BellRing } from 'lucide-react';
 import { notificacoesApi } from '../../services/api.js';
 import { useToast } from '../../contexts/useToast.js';
 import { formatarMensagemNotificacao, formatarTempoRelativo } from '../../utils/notificacaoFormat.js';
+import { useFusoClinica } from '../hooks/useFusoClinica.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 
@@ -18,6 +19,7 @@ export default function NotificationBell({
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const { error: toastError } = useToast();
+  const { fuso } = useFusoClinica();
   const containerRef = useRef(null);
 
   const refreshCount = useCallback(async () => {
@@ -177,7 +179,7 @@ export default function NotificationBell({
                     ) : null}
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-gray-900">{formatarMensagemNotificacao(n)}</p>
-                      <p className="text-xs text-gray-500">{formatarTempoRelativo(n.criadoEm)}</p>
+                      <p className="text-xs text-gray-500">{formatarTempoRelativo(n.criadoEm, undefined, fuso)}</p>
                     </div>
                   </div>
                 </li>

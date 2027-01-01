@@ -397,7 +397,28 @@ export function AnamneseDocumentoEditor({
     }
   }, [state.secoes, toast]);
 
+  // Sem os dados da clínica não dá para dizer se a ficha é a padrão: o botão diz isso e confere de novo.
+  const padraoDesconhecido = Boolean(state.fichaId) && !clinica && !state.padrao;
+
+  const conferirPadrao = async () => {
+    const dados = await clinicaApi.buscar().catch(() => null);
+    if (!isMountedRef.current) return;
+    if (!dados) {
+      toast.error('Não foi possível conferir a ficha padrão. Tente novamente.');
+      return;
+    }
+    dispatch({
+      type: EDITOR_ACTIONS.PADRAO_CONFERIDO,
+      padrao: String(dados.anamnesePadraoId ?? '') === String(state.fichaId),
+    });
+    setClinica(dados);
+  };
+
   const handleTogglePadrao = () => {
+    if (padraoDesconhecido) {
+      void conferirPadrao();
+      return;
+    }
     const next = !state.padrao;
     dispatch({ type: EDITOR_ACTIONS.SET_PADRAO, padrao: next });
     toast.success(
@@ -578,6 +599,7 @@ export function AnamneseDocumentoEditor({
             dispatch={dispatch}
             editavel={state.editavel}
             onTogglePadrao={handleTogglePadrao}
+            padraoDesconhecido={padraoDesconhecido}
             onBack={requestBack}
             especialidades={especialidades}
             onOpenBiblioteca={!railBeside ? () => setRailSheetOpen(true) : undefined}

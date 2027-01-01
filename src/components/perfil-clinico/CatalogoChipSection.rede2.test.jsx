@@ -121,7 +121,7 @@ describe("rede2 chips", () => {
       tiposByCodigo: { T1: "Tipo um" },
       renderChipExtra: (i) => <i>extra-{i.id}</i>,
     });
-    expect(screen.getByText("declarado pela paciente")).toBeTruthy();
+    expect(screen.getByText("autodeclarado")).toBeTruthy();
     expect(screen.getByText("Tipo um")).toBeTruthy();
     digitar("dip");
     await screen.findByText("já adicionado");

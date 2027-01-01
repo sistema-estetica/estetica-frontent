@@ -264,7 +264,7 @@ export function desenharOrientacoes(doc, entrada = {}) {
   // Selo eletrônico SHA-256 (quando confirmado ou quando houver hash de integridade)
   const linhasSelo = [
     pedido.status === 'CONCLUIDO'
-      ? 'Situação: Recebimento confirmado eletronicamente pela paciente'
+      ? 'Situação: Recebimento confirmado eletronicamente'
       : '',
     pedido.confirmadoEm ? `Confirmado em: ${pedido.confirmadoEm}` : '',
     pedido.confirmadoIp ? `IP da confirmação: ${pedido.confirmadoIp}` : '',

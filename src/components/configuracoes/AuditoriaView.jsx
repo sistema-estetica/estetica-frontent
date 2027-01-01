@@ -26,6 +26,7 @@ import {
   somarDias,
 } from "../../utils/datasClinica";
 import { useFusoClinica } from "../hooks/useFusoClinica";
+import { useHojeDaClinica } from "../hooks/useAgoraDaClinica";
 import { ConfigCardStackSkeleton } from "../shared/ConfigPanelSkeletons";
 import { inicioDoPeriodo } from "./AuditoriaUtils";
 import { agendaEnterClass } from "../agenda/agendaEnterClasses.js";
@@ -214,7 +215,7 @@ function LinhaAcao({ reg, fuso, selecionada, aoAbrir }) {
   );
 }
 
-function ParaConferir({ estado, aberto, aoAlternar, aoAbrir, fuso }) {
+function ParaConferir({ estado, filtrado, aberto, aoAlternar, aoAbrir, fuso }) {
   if (estado.carregando || estado.falhou) return null;
   if (estado.total === 0) {
     return (
@@ -222,7 +223,7 @@ function ParaConferir({ estado, aberto, aoAlternar, aoAbrir, fuso }) {
         data-testid="audit-conferir"
         className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[13px] text-emerald-800"
       >
-        Nada para conferir.
+        {filtrado ? "Nada para conferir com os filtros de agora." : "Nada para conferir."}
       </div>
     );
   }
@@ -392,6 +393,8 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
   const avisos = useToast();
   const { canExportPdf } = usePapel();
   const { fuso } = useFusoClinica();
+  // Muda sozinho na virada do dia: com a tela aberta, "Hoje" e "Este mês" passam a valer para o dia novo.
+  const { hojeIso } = useHojeDaClinica();
   const embutido = !!roleUserId;
 
   // Filtros que o servidor faz.
@@ -424,19 +427,25 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
   const refFiltros = useRef(null);
 
   const pessoa = roleUserId || pessoaSel;
+  const de = useMemo(
+    () => inicioDoPeriodo(periodo, fuso) || undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hojeIso: recalcula na virada do dia
+    [periodo, fuso, hojeIso],
+  );
   const filtrosServidor = useMemo(
     () => ({
       roleUserId: pessoa || undefined,
       search: buscaAplicada || undefined,
       suspeito: soConferir ? true : undefined,
-      de: inicioDoPeriodo(periodo, fuso) || undefined,
+      de,
       areas: areas.length ? areas : undefined,
       tipos: tipos.length ? tipos : undefined,
     }),
-    [pessoa, buscaAplicada, soConferir, periodo, areas, tipos, fuso],
+    [pessoa, buscaAplicada, soConferir, de, areas, tipos],
   );
   const chave = JSON.stringify([filtrosServidor, recarga]);
-  const chaveConferir = JSON.stringify([pessoa, recarga]);
+  // A faixa e o número "Para conferir" contam dentro dos mesmos filtros da lista.
+  const chaveConferir = JSON.stringify([{ ...filtrosServidor, suspeito: true }, recarga]);
   const carregando = dados.chave !== chave;
 
   useEffect(() => {
@@ -481,7 +490,7 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
     let vivo = true;
     auditoriaApi
       .list({
-        roleUserId: pessoa || undefined,
+        ...filtrosServidor,
         suspeito: true,
         page: 0,
         size: POR_PAGINA,
@@ -508,7 +517,7 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
     return () => {
       vivo = false;
     };
-  }, [chaveConferir, pessoa]);
+  }, [chaveConferir, filtrosServidor]);
 
   useEffect(() => {
     if (embutido) return;
@@ -648,6 +657,19 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
   async function exportar(formato) {
     if (exportando) return;
     setExportando(true);
+    let busca;
+    try {
+      busca = await buscarTodas(auditoriaApi.list, {
+        ...filtrosServidor,
+        de: inicioDoPeriodo(periodo, fuso) || undefined,
+      });
+    } catch (e) {
+      console.error("Erro ao exportar auditoria:", e);
+      avisos.error("Não foi possível exportar. Tente novamente.");
+      setExportando(false);
+      return;
+    }
+    // Só registra quando há o que entregar; sem o registro, nada é entregue.
     try {
       await auditoriaApi.registrarExportacao();
     } catch (e) {
@@ -659,10 +681,7 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
       return;
     }
     try {
-      const { linhas, cortado } = await buscarTodas(auditoriaApi.list, {
-        ...filtrosServidor,
-        de: inicioDoPeriodo(periodo, fuso) || undefined,
-      });
+      const { linhas, cortado } = busca;
       const aviso = cortado
         ? `Exportadas as ${LIMITE_EXPORTACAO} ações mais recentes do filtro.`
         : "";
@@ -834,6 +853,7 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
           ...conferir,
           carregando: conferir.chave !== chaveConferir,
         }}
+        filtrado={chips.length > 0}
         aberto={conferirAberto}
         aoAlternar={() => setConferirAberto((v) => !v)}
         aoAbrir={setAberto}

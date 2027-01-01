@@ -34,9 +34,10 @@ function pickOrganizacaoId(body) {
 
 /**
  * Cadastro de organização pós-onboarding. POST /api/v1/organizacoes
- * @param {{ onComplete: (organizacaoId: string) => void }} props
+ * @param {{ onComplete: (organizacaoId: string) => void, onVerificarDeNovo: () => void, onSair: () => void }} props
+ *   onVerificarDeNovo: relê as clínicas da pessoa (convite aceito, ou clínica criada cuja resposta se perdeu).
  */
-export function CadastrarClinica({ onComplete }) {
+export function CadastrarClinica({ onComplete, onVerificarDeNovo, onSair }) {
   const toast = useToast();
   const formId = useId();
   const { lookup, status: cepLookupStatus } = useCepLookup();
@@ -167,7 +168,9 @@ export function CadastrarClinica({ onComplete }) {
       const body = await organizacaoApi.criar(dto);
       const id = pickOrganizacaoId(body);
       if (!id) {
-        toast.error('Resposta do servidor sem identificador da clínica.');
+        // A clínica foi criada: ficar no formulário levaria a cadastrar de novo.
+        toast.success('Clínica cadastrada com sucesso.');
+        onVerificarDeNovo();
         return;
       }
       toast.success('Clínica cadastrada com sucesso.');
@@ -558,6 +561,14 @@ export function CadastrarClinica({ onComplete }) {
             </button>
           </div>
         </form>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2">
+          <button type="button" disabled={saving} onClick={() => onVerificarDeNovo()} className="min-h-11 px-4 text-[13px] font-bold text-[#64748b] hover:text-[#00a88e] hover:underline">
+            Já tenho clínica: verificar de novo
+          </button>
+          <button type="button" disabled={saving} onClick={() => onSair()} className="min-h-11 px-4 text-[13px] font-bold text-[#64748b] hover:text-[#00a88e] hover:underline">
+            Sair
+          </button>
+        </div>
       </div>
     </div>
   );

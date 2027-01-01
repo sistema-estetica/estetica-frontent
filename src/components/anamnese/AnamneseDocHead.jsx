@@ -28,6 +28,7 @@ export function AnamneseDocHead({
   dispatch,
   editavel,
   onTogglePadrao,
+  padraoDesconhecido = false,
   onBack,
   especialidades,
   onOpenBiblioteca,
@@ -90,7 +91,11 @@ export function AnamneseDocHead({
           onClick={onTogglePadrao}
           className={state.padrao ? CHIP_ON : CHIP}
         >
-          {state.padrao ? 'É a ficha padrão da clínica' : 'Usar nos novos atendimentos'}
+          {padraoDesconhecido
+            ? 'Conferir se é a ficha padrão'
+            : state.padrao
+              ? 'É a ficha padrão da clínica'
+              : 'Usar nos novos atendimentos'}
         </button>
         {onPreview ? (
           <button type="button" onClick={onPreview} className={CHIP}>
