@@ -199,14 +199,14 @@ function situacaoDaLinha(row) {
   return String(bruto ?? '').trim().toLowerCase();
 }
 
-function linhaOcupaHorario(row, { dia, profissional, excluirId }) {
+function linhaOcupaHorario(row, { dia, profissional, excluirIds }) {
   if (!SITUACOES_QUE_OCUPAM.has(situacaoDaLinha(row))) return null;
   const prof = String(row?.profissionalRoleUserId || row?.roleUserId || '').trim();
   if (!prof || prof !== profissional) return null;
   const diaLinha = String(row?.data || row?.dataAgendamento || '').slice(0, 10);
   if (!dia || diaLinha !== dia) return null;
   const ids = [row?.agendaId, row?.id].map((v) => String(v || '').trim()).filter(Boolean);
-  if (excluirId && ids.includes(excluirId)) return null;
+  if (excluirIds && ids.some((id) => excluirIds.has(id))) return null;
   const inicio = minutosDeRelogio(row?.horaInicio);
   const fim = minutosDeRelogio(row?.horaFim);
   if (inicio == null || fim == null || fim <= inicio) return null;
@@ -217,6 +217,40 @@ function cruzaHorario(inicio, fim, ocupados) {
   return ocupados.some((ocupado) => inicio < ocupado.endMin && fim > ocupado.startMin);
 }
 
+/**
+ * Agendas que deixam o horário atual ao salvar a remarcação: não podem aparecer como ocupadas para si mesmas.
+ * Procedimento tirado do grupo no modal continua na agenda, então continua ocupando.
+ */
+export function agendasQueSaemDoLugar({ modalMode, agendaId, catalogoIds, grupo }) {
+  const atual = agendaId ? [String(agendaId)] : [];
+  if (modalMode !== 'reagendar') return atual;
+  const cats = (Array.isArray(catalogoIds) ? catalogoIds : []).map((id) => String(id).trim()).filter(Boolean);
+  if (cats.length === 0) return atual;
+  const doGrupo = cats.map((cat) => grupo?.[cat]).filter(Boolean).map(String);
+  if (cats.length === 1 && doGrupo.length === 0) return atual;
+  return [...new Set(doGrupo)];
+}
+
+/**
+ * Ordem de gravação de um grupo remarcado: cada agenda só entra no horário novo depois que a do mesmo grupo que
+ * está nele saiu. Ex.: 14h e 14h30 para 14h30 e 15h grava a segunda primeiro.
+ * @param {Array<{ novo: {startMin, endMin}, antigo: {startMin, endMin}|null }>} itens
+ * @returns {number[]} índices na ordem de gravar (a original quando não há ordem melhor)
+ */
+export function ordemParaRemarcarGrupo(itens) {
+  const natural = itens.map((_, i) => i);
+  const faltam = [...natural];
+  const ordem = [];
+  while (faltam.length > 0) {
+    const pos = faltam.findIndex((i) => {
+      const antigosDosOutros = faltam.filter((j) => j !== i).map((j) => itens[j].antigo).filter(Boolean);
+      return !cruzaHorario(itens[i].novo.startMin, itens[i].novo.endMin, antigosDosOutros);
+    });
+    if (pos === -1) return natural;
+    ordem.push(...faltam.splice(pos, 1));
+  }
+  return ordem;
+}
 
 export const AVISO_ITENS_DO_PLANO_RETIRADOS =
   'Os procedimentos do plano do paciente anterior foram retirados.';
@@ -849,6 +883,17 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     };
   }, [authEnabled, bloqueioModalOpen, roleUserIdAgenda, dispMonthDate, ensureDispMonthLoaded]);
 
+  const idsQueSaemDoLugar = useMemo(
+    () =>
+      agendasQueSaemDoLugar({
+        modalMode,
+        agendaId: editingAppointment?.agendaId,
+        catalogoIds: form.catalogoProcedimentoSaudeIds,
+        grupo: grupoReagendarMap,
+      }),
+    [modalMode, editingAppointment?.agendaId, form.catalogoProcedimentoSaudeIds, grupoReagendarMap],
+  );
+
   useEffect(() => {
     if (!authEnabled || !modalMode || !form.data) {
       setSlotsOcupados([]);
@@ -856,7 +901,6 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
       return undefined;
     }
     const role = String(roleUserIdAgenda || '').trim();
-    const skipId = editingAppointment?.agendaId;
     const formDay = toDateKey(form.data);
     const cacheKey = dispCacheKey(role, dispMonthDate);
     const cached = dispMonthCacheRef.current[cacheKey];
@@ -868,7 +912,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
       const intervals = occupiedIntervalsFromAgendaDtos(dayDtos, {
         activeOnly: true,
         profissionalRoleUserId: role || undefined,
-        excludeAgendaId: skipId,
+        excludeAgendaId: idsQueSaemDoLugar,
       });
       setSlotsOcupados(intervals);
       setSlotsOcupadosLoading(false);
@@ -885,7 +929,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
         const intervals = occupiedIntervalsFromAgendaDtos(dtos, {
           activeOnly: true,
           profissionalRoleUserId: role || undefined,
-          excludeAgendaId: skipId,
+          excludeAgendaId: idsQueSaemDoLugar,
         });
         setSlotsOcupados(intervals);
       })
@@ -903,7 +947,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     modalMode,
     form.data,
     roleUserIdAgenda,
-    editingAppointment?.agendaId,
+    idsQueSaemDoLugar,
     dispMonthDate,
     dispCacheKey,
   ]);
@@ -1428,7 +1472,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
       clinicaHorarios,
       dtos: dispMonthDtos,
       todayIso,
-      excludeAgendaId: editingAppointment?.agendaId,
+      excludeAgendaId: idsQueSaemDoLugar,
       profissionalRoleUserId: role,
       selectedIso: toDateKey(form.data) || dispCalendarioDia,
       duracaoPretendida: calendarioFitDuracaoMin,
@@ -1440,7 +1484,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     dispProfissionalDisponibilidade,
     dispMonthDtos,
     todayIso,
-    editingAppointment?.agendaId,
+    idsQueSaemDoLugar,
     roleUserIdAgenda,
     dispCalendarioDia,
     form.data,
@@ -1542,7 +1586,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
       clinicaHorarios,
       dtos: dispMonthDtos,
       duracaoMin: 30,
-      excludeAgendaId: editingAppointment?.agendaId,
+      excludeAgendaId: idsQueSaemDoLugar,
       profissionalRoleUserId: role,
       selectedFormIso: form.data,
       selectedFormHora: form.horaInicio,
@@ -1558,7 +1602,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     dispProfissionalDisponibilidade,
     clinicaHorarios,
     dispMonthDtos,
-    editingAppointment?.agendaId,
+    idsQueSaemDoLugar,
     roleUserIdAgenda,
     todayIso,
     nowMinutes,
@@ -1665,7 +1709,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
         disponibilidade: disp,
         todayIso,
         nowMinutes,
-        excludeAgendaId: editingAppointment?.agendaId,
+        excludeAgendaId: idsQueSaemDoLugar,
         profissionalRoleUserId: role,
         monthDates: [monthCursor],
       });
@@ -1696,7 +1740,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     form.duracaoMin,
     todayIso,
     nowMinutes,
-    editingAppointment?.agendaId,
+    idsQueSaemDoLugar,
     roleUserIdAgenda,
     ensureDispMonthLoaded,
     dispProfissionalDisponibilidade,
@@ -2972,7 +3016,6 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
           .map((id) => String(id).trim())
           .filter(Boolean);
         let startHh = String(form.horaInicio || '09:00').slice(0, 5);
-        const resultados = [];
         const duracaoTotal = deriveDuracaoFromRange(form.horaInicio, form.horaFimSlot);
         const divisao = divideDuracaoEntreProcedimentos(duracaoTotal, procIds.length);
         const itensLoteRestantes = Array.isArray(planejamentoItensLoteRef.current)
@@ -3001,6 +3044,11 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
           return linhas;
         };
 
+        const pacienteDoLote = String(form.pacienteId || patient?.id || '').trim();
+        const diaDoLote = String(form.data || '').slice(0, 10);
+
+        const itensDoLote = [];
+        let inicioDoItem = startHh;
         for (let i = 0; i < procIds.length; i += 1) {
           const catalogoProcedimentoSaudeId = procIds[i];
           const dMin = divisao[i] ?? 30;
@@ -3031,38 +3079,79 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
                 (procIds.length === 1 ? (editingAppointment?.agendaId || editingAppointment?.id) : undefined))
               : (loteItemCorrespondente?.agendaIdOrigem || undefined);
 
-          const pacienteDoLote = String(form.pacienteId || patient?.id || '').trim();
           const chaveGravado = `${pacienteDoLote}|${agendaRole}|${catalogoProcedimentoSaudeId}`;
+          itensDoLote.push({
+            catalogoProcedimentoSaudeId,
+            dMin,
+            planejamentoItemId,
+            agendaOrigemResolvida,
+            chaveGravado,
+            inicioHh: inicioDoItem,
+          });
+          inicioDoItem = addMinutesToTime(inicioDoItem, dMin);
+        }
+
+        const linhasAntes = linhasJaCarregadasNoLote();
+        const ordemDeGravar = ordemParaRemarcarGrupo(
+          itensDoLote.map((item) => {
+            const origem = item.agendaOrigemResolvida ? String(item.agendaOrigemResolvida).trim() : '';
+            const jaSaiu = Boolean(agendasGravadasNoLoteRef.current[item.chaveGravado]?.agendaId);
+            const linhaAntiga = origem && !jaSaiu
+              ? linhasAntes.find((row) => [row?.agendaId, row?.id].some((id) => String(id || '').trim() === origem))
+              : null;
+            const startMin = minutosDeRelogio(item.inicioHh) ?? 0;
+            return {
+              novo: { startMin, endMin: startMin + item.dMin },
+              antigo: linhaAntiga
+                ? linhaOcupaHorario(linhaAntiga, { dia: diaDoLote, profissional: agendaRole })
+                : null,
+            };
+          }),
+        );
+        const ordemTrocada = ordemDeGravar.some((indice, posicao) => indice !== posicao);
+        const resultadosPorIndice = [];
+        // Agendas do grupo que já foram para o horário novo: o lugar antigo delas está livre, ainda que a lista
+        // carregada antes de salvar as mostre lá.
+        const origensQueJaSairam = new Set();
+
+        for (const indice of ordemDeGravar) {
+          const {
+            catalogoProcedimentoSaudeId, dMin, planejamentoItemId, agendaOrigemResolvida, chaveGravado, inicioHh,
+          } = itensDoLote[indice];
+          if (ordemTrocada) startHh = inicioHh;
+          const origemId = agendaOrigemResolvida ? String(agendaOrigemResolvida).trim() : '';
           const jaGravado = agendasGravadasNoLoteRef.current[chaveGravado];
           if (jaGravado?.agendaId) {
-            resultados.push({
+            if (origemId) origensQueJaSairam.add(origemId);
+            resultadosPorIndice[indice] = {
               id: catalogoProcedimentoSaudeId,
               status: 'ok',
               agendaId: jaGravado.agendaId,
               planejamentoItemId: jaGravado.planejamentoItemId ?? planejamentoItemId,
               horaInicio: jaGravado.horaInicio,
               horaFim: jaGravado.horaFim,
-            });
+            };
             startHh = addMinutesToTime(startHh, dMin);
             continue;
           }
 
           const inicioMin = minutosDeRelogio(startHh);
           const fimMin = minutosDeRelogio(addMinutesToTime(startHh, dMin));
-          const excluirId = agendaOrigemResolvida ? String(agendaOrigemResolvida).trim() : '';
+          const excluirIds = new Set(origensQueJaSairam);
+          if (origemId) excluirIds.add(origemId);
           const ocupados = linhasJaCarregadasNoLote()
             .map((row) => linhaOcupaHorario(row, {
-              dia: String(form.data || '').slice(0, 10),
+              dia: diaDoLote,
               profissional: agendaRole,
-              excluirId,
+              excluirIds,
             }))
             .filter(Boolean);
           if (inicioMin != null && fimMin != null && fimMin > inicioMin && cruzaHorario(inicioMin, fimMin, ocupados)) {
-            resultados.push({
+            resultadosPorIndice[indice] = {
               id: catalogoProcedimentoSaudeId,
               status: 'conflito',
               mensagem: 'Conflito de agenda',
-            });
+            };
             continue;
           }
 
@@ -3087,11 +3176,12 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
               canEncaixarForaDisp,
             );
             if (created === null) {
-              resultados.push({ id: catalogoProcedimentoSaudeId, status: 'cancelado' });
+              resultadosPorIndice[indice] = { id: catalogoProcedimentoSaudeId, status: 'cancelado' };
               break;
             }
             if (created?.id == null) throw new Error('Resposta da API sem id da agenda.');
             createdDtos.push(created);
+            if (origemId) origensQueJaSairam.add(origemId);
             const horaInicioSlot = startHh;
             const horaFimSlot = addMinutesToTime(horaInicioSlot, dMin);
             agendasGravadasNoLoteRef.current[chaveGravado] = {
@@ -3102,24 +3192,25 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
               data: form.data,
               profissionalRoleUserId: agendaRole,
             };
-            resultados.push({
+            resultadosPorIndice[indice] = {
               id: catalogoProcedimentoSaudeId,
               status: 'ok',
               agendaId: created?.id,
               planejamentoItemId,
               horaInicio: horaInicioSlot,
               horaFim: horaFimSlot,
-            });
+            };
             startHh = addMinutesToTime(startHh, dMin);
           } catch (err) {
             if (isAgendaSlotOverlapError(err)) {
-              resultados.push({ id: catalogoProcedimentoSaudeId, status: 'conflito', mensagem: formatAgendamentoApiError(err) });
+              resultadosPorIndice[indice] = { id: catalogoProcedimentoSaudeId, status: 'conflito', mensagem: formatAgendamentoApiError(err) };
               continue;
             }
             throw err;
           }
         }
 
+        const resultados = resultadosPorIndice.filter(Boolean);
         const algumFalhou = resultados.some((r) => r.status !== 'ok');
         if (algumFalhou) {
           onConflictResult?.(resultados);
