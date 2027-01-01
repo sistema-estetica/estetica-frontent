@@ -18,6 +18,7 @@ const mockState = vi.hoisted(() => ({
   planejamentosCriar: vi.fn(),
   pacientesListar: vi.fn(),
   toastInfo: vi.fn(),
+  confirmar: vi.fn(),
 }));
 
 vi.mock('../../contexts/OrgContext', () => ({ useOrg: () => mockState.org }));
@@ -46,7 +47,7 @@ vi.mock('../../hooks/useProcedimentosOptions', () => ({
   }),
 }));
 vi.mock('./ConfirmacaoForaDispModal', () => ({
-  useConfirmacaoForaDisp: () => ({ modal: null, abrirConfirmacao: vi.fn() }),
+  useConfirmacaoForaDisp: () => ({ modal: null, abrirConfirmacao: mockState.confirmar }),
 }));
 
 vi.mock('../../services/api', () => {
@@ -175,6 +176,86 @@ describe('remarcar para um horário que encosta no atual', () => {
     expect(r.resultados.map((x) => [x.id, x.status])).toEqual([
       ['cat-toxina', 'conflito'], ['cat-preenchimento', 'conflito'],
     ]);
+  });
+});
+
+describe('salvar em dia de feriado', () => {
+  const opcoes = () => mockState.agendasCreate.mock.calls.map(([, o]) => o);
+  const erro = (texto) => Object.assign(new Error(`[HTTP 409] ${texto}`), { status: 409, body: { error: texto } });
+  const grupo = [linha(TOXINA), linha(PREENCHIMENTO)];
+
+  async function remarcarNoFeriado({ foraDoExpediente = false } = {}) {
+    fetchDashboardAppointmentsForRange.mockResolvedValue(grupo);
+    mockState.agendasCreate.mockImplementation(async (body, o = {}) => {
+      if (!o.confirmarFeriado && !o.forcar) throw erro('DIA_DE_FERIADO: Padroeira');
+      if (foraDoExpediente && !o.forcar) throw erro('FORA_DA_DISPONIBILIDADE: clínica fechada neste dia');
+      return { ...body, id: `nova-${body.catalogoProcedimentoSaudeId}`, statusCodigo: 'pendente' };
+    });
+    const { result } = renderHook(() => useAgendaPage({ authEnabled: true }), { wrapper: criarAvisosFalsos().Wrapper });
+    await act(async () => { result.current.openReagendarModal(grupo[0], grupo); });
+    await act(async () => { result.current.updateForm('data', DIA); });
+    await act(async () => {
+      result.current.updateForm('horaInicio', '16:00');
+      result.current.updateForm('horaFimSlot', '17:00');
+    });
+    let ok;
+    await act(async () => { ok = await result.current.saveAppointment(); });
+    return ok;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2029-10-20T09:00:00-03:00'));
+    vi.clearAllMocks();
+    mockState.planejamentosListar.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    mockState.confirmar.mockReset();
+    vi.useRealTimers();
+  });
+
+  it('pergunta uma vez só, com o nome do feriado, e grava os dois procedimentos', async () => {
+    mockState.confirmar.mockResolvedValue(true);
+    expect(await remarcarNoFeriado()).toBe(true);
+    expect(mockState.confirmar.mock.calls).toEqual([[{
+      titulo: 'Dia de feriado',
+      texto: '25/10/2029 é feriado na clínica (Padroeira). Confirmar mesmo assim?',
+    }]]);
+    expect(opcoes()).toEqual([undefined, { confirmarFeriado: true }, { confirmarFeriado: true }]);
+  });
+
+  it('quem cancela a pergunta não grava nada', async () => {
+    mockState.confirmar.mockResolvedValue(false);
+    expect(await remarcarNoFeriado()).toBe(false);
+    expect(opcoes()).toEqual([undefined]);
+  });
+
+  it('fora do expediente continua tendo a própria pergunta', async () => {
+    mockState.confirmar.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    expect(await remarcarNoFeriado({ foraDoExpediente: true })).toBe(false);
+    expect(mockState.confirmar).toHaveBeenCalledTimes(2);
+    expect(mockState.confirmar.mock.calls[1]).toEqual([]);
+  });
+});
+
+describe('remarcar direto para um dia de feriado', () => {
+  it('pergunta e, com o sim, repete a remarcação confirmada', async () => {
+    vi.clearAllMocks();
+    const { agendasApi } = await import('../../services/api');
+    const reagendar = vi.fn()
+      .mockRejectedValueOnce(Object.assign(new Error('[HTTP 409] DIA_DE_FERIADO: Padroeira'), {
+        status: 409, body: { error: 'DIA_DE_FERIADO: Padroeira' },
+      }))
+      .mockResolvedValue({ id: 'nova' });
+    agendasApi.reagendar = reagendar;
+    mockState.confirmar.mockResolvedValue(true);
+    const { result } = renderHook(() => useAgendaPage({ authEnabled: true }), { wrapper: criarAvisosFalsos().Wrapper });
+    const payload = { novaData: DIA };
+    let ok;
+    await act(async () => { ok = await result.current.handleReagendar('a1', payload); });
+    expect(ok).toBe(true);
+    expect(mockState.confirmar).toHaveBeenCalledTimes(1);
+    expect(reagendar.mock.calls).toEqual([['a1', payload], ['a1', payload, { confirmarFeriado: true }]]);
   });
 });
 

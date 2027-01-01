@@ -18,7 +18,8 @@ import {
   planejamentosApi,
   procedimentosApi,
 } from '../../services/api';
-import { formatAgendamentoApiError, isAgendaSlotOverlapError } from '../../utils/agendaErrors.js';
+import { formatAgendamentoApiError, isAgendaFeriadoError, isAgendaSlotOverlapError } from '../../utils/agendaErrors.js';
+import { extrairDetalheLimpoErro } from '../../utils/apiErrorFormat.js';
 import { normalizeDisponibilidade } from '../../utils/normalizeDisponibilidade.js';
 import {
   bloqueioTimeToMinutes,
@@ -2308,17 +2309,42 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     [isNivel1, loadMonth, refreshWeekGrid, toastSuccess, toastError, refreshHojeIfOffCurrentMonth],
   );
 
+  /**
+   * Envio que pergunta antes de marcar fora do expediente ou em feriado; devolve null se a pessoa cancela.
+   * O feriado é perguntado uma vez por envio criado, mesmo com vários procedimentos.
+   */
+  const criarEnvioComConfirmacoes = useCallback(() => {
+    let feriadoConfirmado = false;
+    return async (data, enviar) => {
+      const tentar = () => executarComBypassDisp(
+        () => (feriadoConfirmado ? enviar({ confirmarFeriado: true }) : enviar()),
+        () => enviar({ forcar: true }),
+        abrirConfirmacaoForaDisp,
+        canEncaixarForaDisp,
+      );
+      try {
+        return await tentar();
+      } catch (err) {
+        if (!isAgendaFeriadoError(err)) throw err;
+        const nome = extrairDetalheLimpoErro(err);
+        const [ano, mes, dia] = String(data).split('-');
+        feriadoConfirmado = await abrirConfirmacaoForaDisp({
+          titulo: 'Dia de feriado',
+          texto: `${dia}/${mes}/${ano} é feriado na clínica${nome ? ` (${nome})` : ''}. Confirmar mesmo assim?`,
+        });
+        return feriadoConfirmado ? tentar() : null;
+      }
+    };
+  }, [abrirConfirmacaoForaDisp, canEncaixarForaDisp]);
+
   const handleReagendar = useCallback(
     async (agendaId, payload, opts = {}) => {
       if (!agendaId || !payload) return false;
       setSubmittingReagendar(true);
       try {
-        const confirmarForaDoExpediente = abrirConfirmacaoForaDisp;
-        const resultado = await executarComBypassDisp(
-          () => agendasApi.reagendar(agendaId, payload),
-          () => agendasApi.reagendar(agendaId, payload, { forcar: true }),
-          confirmarForaDoExpediente,
-          canEncaixarForaDisp,
+        const resultado = await criarEnvioComConfirmacoes()(
+          payload.novaData,
+          (...opts) => agendasApi.reagendar(agendaId, payload, ...opts),
         );
         if (resultado === null) return false;
         if (opts.successToast !== false) {
@@ -2345,7 +2371,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
       }
     },
     [
-      abrirConfirmacaoForaDisp,
+      criarEnvioComConfirmacoes,
       canEncaixarForaDisp,
       toastSuccess,
       toastError,
@@ -2923,6 +2949,10 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     const isRetorno = tipo === TIPO_ATENDIMENTO_RETORNO;
     const isConsulta = tipo === TIPO_ATENDIMENTO_CONSULTA;
 
+    const enviar = criarEnvioComConfirmacoes();
+    const criarAgenda = (body) =>
+      enviar(body.dataAgendamento, (...opts) => agendasApi.create(body, ...opts));
+
     let agendaSavedPayload = null;
     const createdDtos = [];
 
@@ -2953,12 +2983,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
           ...(planejamentoItemId ? { planejamentoItemId } : {}),
           ...(agendaIdOrigem ? { agendaIdOrigem } : {}),
         });
-        const created = await executarComBypassDisp(
-          () => agendasApi.create(createBody),
-          () => agendasApi.create(createBody, { forcar: true }),
-          abrirConfirmacaoForaDisp,
-          canEncaixarForaDisp,
-        );
+        const created = await criarAgenda(createBody);
         if (created === null) return false;
         if (created?.id == null) throw new Error('Resposta da API sem id da agenda.');
         createdDtos.push(created);
@@ -2997,12 +3022,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
           // Sem catálogo e sem procedimentoFeitoOrigemId (state limpo ao trocar tipo).
           ...(agendaIdOrigem ? { agendaIdOrigem } : {}),
         });
-        const created = await executarComBypassDisp(
-          () => agendasApi.create(createBody),
-          () => agendasApi.create(createBody, { forcar: true }),
-          abrirConfirmacaoForaDisp,
-          canEncaixarForaDisp,
-        );
+        const created = await criarAgenda(createBody);
         if (created === null) return false;
         if (created?.id == null) throw new Error('Resposta da API sem id da agenda.');
         createdDtos.push(created);
@@ -3176,12 +3196,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
           });
 
           try {
-            const created = await executarComBypassDisp(
-              () => agendasApi.create(createBody),
-              () => agendasApi.create(createBody, { forcar: true }),
-              abrirConfirmacaoForaDisp,
-              canEncaixarForaDisp,
-            );
+            const created = await criarAgenda(createBody);
             if (created === null) {
               resultadosPorIndice[indice] = { id: catalogoProcedimentoSaudeId, status: 'cancelado' };
               break;
@@ -3287,7 +3302,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
       return false;
     }
   }, [
-    abrirConfirmacaoForaDisp,
+    criarEnvioComConfirmacoes,
     closeModal,
     editingAppointment,
     form,

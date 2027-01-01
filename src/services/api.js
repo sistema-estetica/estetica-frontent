@@ -1244,7 +1244,8 @@ export const perfilApi = {
 // ── Agenda ─────────────────────────────────────────────────
 
 const FORCAR = '?forcar=true';
-const querForcar = (opts) => (opts.forcar ? FORCAR : '');
+/** `forcar` já inclui o feriado: é a confirmação mais forte. */
+const querForcar = (opts) => (opts.forcar ? FORCAR : opts.confirmarFeriado ? '?confirmarFeriado=true' : '');
 
 export const agendasApi = {
   get: (id) => request(`/api/v1/agendas/${id}`),
