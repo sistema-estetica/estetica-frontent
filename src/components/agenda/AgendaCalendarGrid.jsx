@@ -141,7 +141,7 @@ export function AgendaCalendarGrid({
         previewNode={previewNode}
         onSelectDay={selectDay}
         onMoveSelectedDay={agenda.moveSelectedDay}
-        onMouseEnter={(event) => handleCellMouseEnter(cell, event)}
+        onMouseEnter={handleCellMouseEnter}
         onMouseLeave={handleCellMouseLeave}
       />
     );

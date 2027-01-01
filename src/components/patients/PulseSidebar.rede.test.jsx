@@ -407,7 +407,7 @@ describe("PulseSidebar · AgendaRow", () => {
     expect(container.textContent).not.toContain("10:00:00");
     const av = h.avatar.find((a) => a.patient.id === "p1");
     expect(av.patient).toEqual({ id: "p1", nome: "Maria Silva" });
-    expect(av.fetchPhotoById).toBe(true);
+    expect(av.fetchPhotoById).toBeUndefined();
     expect(av.getPatientInitials()).toBe("MS");
     expect(av.initialsClassName).toBe("text-[11px] font-bold");
     expect(av.spinnerClassName).toBe("h-3 w-3");
@@ -448,6 +448,21 @@ describe("PulseSidebar · AgendaRow", () => {
     ]);
     r.onCancelar();
     expect(cancel).toHaveBeenCalledWith(r.appointment);
+  });
+
+  it("fotoUrlByPacienteId: repassa fotoPerfilUrl ao PatientAvatar sem fetchPhotoById", () => {
+    const ini1 = ag("s-foto", { pacienteId: "p-foto", pacienteNome: "Ana Foto" });
+    montar({
+      kpi: kpiDe({ entradasHoje: entradas([ini1]) }),
+      fotoUrlByPacienteId: new Map([["p-foto", "https://cdn.teste/ana.webp"]]),
+    });
+    const av = h.avatar.find((a) => a.patient.id === "p-foto");
+    expect(av.patient).toEqual({
+      id: "p-foto",
+      nome: "Ana Foto",
+      fotoPerfilUrl: "https://cdn.teste/ana.webp",
+    });
+    expect(av.fetchPhotoById).toBeUndefined();
   });
 
   it("onWhatsApp: grava o que o rail dispara no agendaSchedule", () => {

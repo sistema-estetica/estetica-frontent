@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -88,6 +88,23 @@ function hasClinicalAlert(p) {
   return Boolean(String(p?.alergias || '').trim() || String(p?.condicoesSaude || '').trim());
 }
 
+function buildFotoUrlByPacienteId(patients, patientListItems, semPlanoList, aniversariantesList) {
+  const map = new Map();
+  const registrar = (lista) => {
+    if (!Array.isArray(lista)) return;
+    for (const p of lista) {
+      if (p?.id != null && p?.fotoPerfilUrl) {
+        map.set(String(p.id), p.fotoPerfilUrl);
+      }
+    }
+  };
+  registrar(patients);
+  registrar(patientListItems);
+  registrar(semPlanoList);
+  registrar(aniversariantesList);
+  return map;
+}
+
 
 const SORT_OPTIONS = [
   { value: 'nome-asc', label: 'Nome (A–Z)' },
@@ -127,7 +144,7 @@ function buildAgendaSlotOptions(slot, linhas) {
 
 const PATIENT_CARD_MAX_STATUS_BADGES = 3;
 
-function PatientListCard({ patient, selected, onSelect, getPatientInitials }) {
+const PatientListCard = React.memo(function PatientListCard({ patient, selected, onSelect, getPatientInitials }) {
   const { fuso } = useFusoClinica();
   const clinical = hasClinicalAlert(patient);
   const lastProc = lastProcedureLabel(patient, fuso);
@@ -147,7 +164,7 @@ function PatientListCard({ patient, selected, onSelect, getPatientInitials }) {
   return (
     <button
       type="button"
-      onClick={onSelect}
+      onClick={() => onSelect?.(patient)}
       aria-pressed={selected}
       className={`flex w-full min-w-0 flex-col gap-2 rounded-xl border-0 px-3 py-3 text-left shadow-none transition-colors duration-100 sm:min-h-[72px] sm:flex-row sm:items-center sm:gap-4 sm:px-4 sm:py-3.5 md:gap-5 md:min-h-[76px] lg:min-h-[80px] lg:gap-3 lg:px-4 lg:py-3 ${
         selected
@@ -239,7 +256,7 @@ function PatientListCard({ patient, selected, onSelect, getPatientInitials }) {
       </div>
     </button>
   );
-}
+});
 
 function AlertasClinicosDrawerBlock({ patient, patientId }) {
   const [expanded, setExpanded] = useState(false);
@@ -1134,8 +1151,18 @@ export function PatientsListView({
 
   const filteredPatientListItems = applyQuickFilter(patientListItems, quickFilter);
 
+  const fotoUrlByPacienteId = buildFotoUrlByPacienteId(
+    patients,
+    patientListItems,
+    kpi?.semPlanoList,
+    kpi?.aniversariantesList,
+  );
+
   // Resumo = ?resumo=<id> no endereço: abrir e fechar empilham (Voltar fecha).
-  const irParaResumo = (id) => irPara(caminhos.pacientes({ ...rota?.query, resumoId: id }));
+  const irParaResumo = useCallback(
+    (id) => irPara(caminhos.pacientes({ ...rota?.query, resumoId: id })),
+    [irPara, rota?.query],
+  );
 
   const closeDetail = () => {
     setPreviewPatientSeed(null);
@@ -1150,13 +1177,16 @@ export function PatientsListView({
   const closeDetailRef = useRef(closeDetail);
   useEffect(() => { closeDetailRef.current = closeDetail; });
 
-  const openPatientPreview = (patient, { fromSidebar = false, agendaSlot = null } = {}) => {
-    if (!patient?.cpf || patient.id == null) return;
-    setSelectedPatientCpf(patient.cpf);
-    irParaResumo(patient.id);
-    setPreviewPatientSeed(fromSidebar ? patient : null);
-    setPreviewAgendaSlot(agendaSlot);
-  };
+  const openPatientPreview = useCallback(
+    (patient, { fromSidebar = false, agendaSlot = null } = {}) => {
+      if (!patient?.cpf || patient.id == null) return;
+      setSelectedPatientCpf(patient.cpf);
+      irParaResumo(patient.id);
+      setPreviewPatientSeed(fromSidebar ? patient : null);
+      setPreviewAgendaSlot(agendaSlot);
+    },
+    [setSelectedPatientCpf, irParaResumo],
+  );
 
   /** Faixa de hoje: abre o resumo do paciente do agendamento clicado. */
   const handleSelectAgendamentoHoje = (appointment) => {
@@ -1432,7 +1462,7 @@ export function PatientsListView({
                       <PatientListCard
                         patient={patient}
                         selected={selected}
-                        onSelect={() => openPatientPreview(patient)}
+                        onSelect={openPatientPreview}
                         getPatientInitials={getPatientInitials}
                       />
                     </li>
@@ -1507,6 +1537,7 @@ export function PatientsListView({
               onVoltarConsulta={onVoltarConsulta}
               onSolicitarAnamnese={handleSolicitarAnamnese}
               onSlotCancelar={onSlotCancelar}
+              fotoUrlByPacienteId={fotoUrlByPacienteId}
             />
           </div>
         )}

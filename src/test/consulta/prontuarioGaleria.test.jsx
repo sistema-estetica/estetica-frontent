@@ -86,7 +86,7 @@ describe('Prontuário do perfil busca a galeria (Camada 2)', () => {
     conferirFotoNaSecao();
   }, TIMEOUT);
 
-  it('(c) Planos → Prontuário: +1 GET de galeria; volta Prontuário → Planos: +2 (trava do comportamento de hoje)', async () => {
+  it('(c) Planos → Prontuário → Planos reaproveita a galeria já carregada (0 GETs extras entre abas)', async () => {
     const srv = await montarApp({
       view: 'pacientes',
       rotas,
@@ -94,21 +94,19 @@ describe('Prontuário do perfil busca a galeria (Camada 2)', () => {
     });
     await assentarMuito(4);
     const inicial = getsDeGaleria(srv);
-    expect(inicial, 'abrir o perfil na aba Planos deve buscar a galeria ao menos 1 vez').toBeGreaterThanOrEqual(1);
+    expect(inicial, 'abrir o perfil na aba Planos deve buscar a galeria 1 vez').toBe(1);
 
     clicarBotao('Prontuário Eletrônico');
     await assentarMuito(4);
     expect(screen.getByText('Prontuário eletrônico')).toBeTruthy();
     const depoisProntuario = getsDeGaleria(srv);
-    expect(depoisProntuario - inicial, 'Planos→Prontuário deve gerar 1 GET da galeria').toBe(1);
+    expect(depoisProntuario - inicial, 'Planos→Prontuário não deve refazer GET de galeria').toBe(0);
 
-    // Volta: 2 GETs = 1 do efeito do perfil (PatientProfileView) + 1 da própria aba Planos (PlanosTab.carregarGaleria).
-    // A busca dupla já existia antes da correção e é card separado. Travado em exatamente 2: se um laço voltar, quebra.
     clicarBotao('Planos de Tratamento & Evolução Fotográfica');
     await assentarMuito(4);
     expect(
       getsDeGaleria(srv) - depoisProntuario,
-      'Prontuário→Planos: 2 GETs (perfil + aba Planos; busca dupla conhecida, card separado)',
-    ).toBe(2);
+      'Prontuário→Planos não deve refazer GET de galeria (perfil + PlanosTab reutilizam estado)',
+    ).toBe(0);
   }, TIMEOUT);
 });

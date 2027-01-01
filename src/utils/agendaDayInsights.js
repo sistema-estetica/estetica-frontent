@@ -2,6 +2,7 @@ import { addMinutesToTime } from './agendaMapping.js';
 import { isAgendaNoShow } from './agendaCancelamentoMotivo.js';
 import { isKpiCountableAppointment } from './agendaKpiDrilldown.js';
 import { bloqueioMotivoLabel } from '../components/agenda/agendaBloqueioStyles.js';
+import { obterFormatter } from './datasClinica.js';
 
 export const STATUS_FILTER_KEYS = ['confirmado', 'pendente', 'realizado', 'cancelado', 'noshow'];
 
@@ -58,13 +59,13 @@ export function formatWeekdayLong(iso) {
   if (!iso) return '';
   const [y, m, d] = iso.split('-').map(Number);
   const date = new Date(y, m - 1, d);
-  const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' }).format(date);
+  const weekday = obterFormatter('pt-BR', { weekday: 'long' }).format(date);
   return weekday.charAt(0).toUpperCase() + weekday.slice(1);
 }
 
 export function formatSubtitleForDay({ selectedDay, appointmentCount, isToday }) {
   const weekday = formatWeekdayLong(selectedDay);
-  const datePart = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' }).format(
+  const datePart = obterFormatter('pt-BR', { day: 'numeric', month: 'long' }).format(
     new Date(
       Number(selectedDay?.slice(0, 4)) || 0,
       Number(selectedDay?.slice(5, 7)) - 1 || 0,
@@ -259,7 +260,7 @@ export function formatCalendarPreviewHeader(iso) {
   const weekday = formatWeekdayLong(iso).slice(0, 3);
   const [y, m, d] = iso.split('-').map(Number);
   const date = new Date(y, m - 1, d);
-  const monthDay = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' }).format(date);
+  const monthDay = obterFormatter('pt-BR', { day: 'numeric', month: 'long' }).format(date);
   return `${weekday}, ${monthDay}`;
 }
 
