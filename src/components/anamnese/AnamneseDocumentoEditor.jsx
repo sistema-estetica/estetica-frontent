@@ -93,6 +93,8 @@ export function AnamneseDocumentoEditor({
   const [, setLastSavedAt] = useState(null);
   const [especialidades, setEspecialidades] = useState([]);
   const [biblioteca, setBiblioteca] = useState({ FICHAS: [], MODULOS: [], BANCO: [] });
+  const [bibliotecaLoading, setBibliotecaLoading] = useState(false);
+  const [bibliotecaError, setBibliotecaError] = useState(false);
   const [clinica, setClinica] = useState(null);
   const [railTab, setRailTab] = useState('fichas');
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -105,10 +107,24 @@ export function AnamneseDocumentoEditor({
   const saveGen = useRef(0);
   const pendingBack = useRef(false);
   const editorShellRef = useRef(null);
+  const bibliotecaInFlightRef = useRef(false);
+  const bibliotecaLoadedRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const onFichaNomeChangeRef = useRef(onFichaNomeChange);
+  onFichaNomeChangeRef.current = onFichaNomeChange;
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   const isEmptyDoc = (state.secoes?.length || 0) === 0;
   const previewState = previewGhost || state;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const onDirtyChangeRef = useRef(onDirtyChange);
   onDirtyChangeRef.current = onDirtyChange;
@@ -140,43 +156,75 @@ export function AnamneseDocumentoEditor({
     dispatch({ type: EDITOR_ACTIONS.SET_FOCUS, focusSecaoKey: null });
   }, [state.focusSecaoKey]);
 
-  const loadAll = useCallback(async () => {
+  useEffect(() => {
+    let cancelled = false;
     setLoading(true);
-    try {
-      const [esps, clinicaData, biblio] = await Promise.all([
-        dimensoesApi.especialidades().catch(() => []),
-        clinicaApi.buscar().catch(() => null),
-        loadBiblioteca({
-          listStarters: () => anamneseApi.listStarters(),
-          getStarterDocumento: (codigo) => anamneseApi.getStarterDocumento(codigo),
-        }).catch(() => ({ FICHAS: [], MODULOS: [], BANCO: [] })),
-      ]);
-      setEspecialidades(Array.isArray(esps) ? esps : []);
-      setClinica(clinicaData);
-      setBiblioteca(biblio);
-      if (fichaId) {
-        const ficha = await anamneseApi.getFicha(fichaId);
-        const padrao =
-          Boolean(clinicaData?.anamnesePadraoId) &&
-          String(clinicaData.anamnesePadraoId) === String(ficha.id);
-        dispatch({ type: EDITOR_ACTIONS.LOAD, ficha, padrao });
-        onFichaNomeChange?.(ficha.nome || 'Ficha');
-        setLastSavedAt(new Date());
-      } else {
-        dispatch({ type: EDITOR_ACTIONS.INIT_BLANK });
-        onFichaNomeChange?.('Nova ficha');
-        setLastSavedAt(null);
+    (async () => {
+      try {
+        const [esps, clinicaData, ficha] = await Promise.all([
+          dimensoesApi.especialidades().catch(() => []),
+          clinicaApi.buscar().catch(() => null),
+          fichaId ? anamneseApi.getFicha(fichaId) : Promise.resolve(null),
+        ]);
+        if (cancelled) return;
+        setEspecialidades(Array.isArray(esps) ? esps : []);
+        setClinica(clinicaData);
+        if (fichaId && ficha) {
+          const padrao =
+            Boolean(clinicaData?.anamnesePadraoId) &&
+            String(clinicaData.anamnesePadraoId) === String(ficha.id);
+          dispatch({ type: EDITOR_ACTIONS.LOAD, ficha, padrao });
+          onFichaNomeChangeRef.current?.(ficha.nome || 'Ficha');
+          setLastSavedAt(new Date());
+        } else {
+          dispatch({ type: EDITOR_ACTIONS.INIT_BLANK });
+          onFichaNomeChangeRef.current?.('Nova ficha');
+          setLastSavedAt(null);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        toastRef.current?.error(err.message || 'Erro ao carregar ficha.');
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-    } catch (err) {
-      toast.error(err.message || 'Erro ao carregar ficha.');
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fichaId]);
+
+  const ensureBibliotecaLoaded = useCallback(async () => {
+    if (bibliotecaLoadedRef.current || bibliotecaInFlightRef.current) return;
+    bibliotecaInFlightRef.current = true;
+    setBibliotecaError(false);
+    setBibliotecaLoading(true);
+    try {
+      const biblio = await loadBiblioteca({
+        listStarters: () => anamneseApi.listStarters(),
+        getStarterDocumento: (codigo) => anamneseApi.getStarterDocumento(codigo),
+      });
+      if (!isMountedRef.current) return;
+      setBiblioteca(biblio);
+      bibliotecaLoadedRef.current = true;
+    } catch {
+      if (isMountedRef.current) {
+        setBibliotecaError(true);
+      }
     } finally {
-      setLoading(false);
+      bibliotecaInFlightRef.current = false;
+      if (isMountedRef.current) {
+        setBibliotecaLoading(false);
+      }
     }
-  }, [fichaId, toast, onFichaNomeChange]);
+  }, []);
+
+  const shouldLoadBiblioteca =
+    !loading && (railBeside || railSheetOpen || (state.loaded && isEmptyDoc));
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    if (!shouldLoadBiblioteca) return;
+    ensureBibliotecaLoaded();
+  }, [shouldLoadBiblioteca, ensureBibliotecaLoaded]);
 
   useEffect(() => {
     onFichaNomeChange?.(state.nome || (state.fichaId ? 'Ficha' : 'Nova ficha'));
@@ -545,18 +593,44 @@ export function AnamneseDocumentoEditor({
 
           <div className="body min-h-[200px] min-w-0 pb-24">
             {isEmptyDoc ? (
-              <AnamneseDocStartScreen
-                fichas={biblioteca.FICHAS}
-                modulos={biblioteca.MODULOS}
-                dispatch={dispatch}
-                onUseFicha={handleUseFicha}
-                onAppendModulo={handleAppendModulo}
-                onEspiar={handleEspiar}
-                onForkChange={(tab) => {
-                  setRailTab(tab);
-                  setRailSheetOpen(true);
-                }}
-              />
+              <>
+                <AnamneseDocStartScreen
+                  fichas={biblioteca.FICHAS}
+                  modulos={biblioteca.MODULOS}
+                  dispatch={dispatch}
+                  onUseFicha={handleUseFicha}
+                  onAppendModulo={handleAppendModulo}
+                  onEspiar={handleEspiar}
+                  onForkChange={(tab) => {
+                    setRailTab(tab);
+                    setRailSheetOpen(true);
+                  }}
+                />
+                {bibliotecaLoading ? (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="mx-[30px] mb-4 flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-[#fbfcfd] px-3 py-2 text-[12px] text-[#64748b]"
+                  >
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-teal-600" />
+                    <span>Carregando modelos prontos da biblioteca...</span>
+                  </div>
+                ) : bibliotecaError && biblioteca.FICHAS.length === 0 ? (
+                  <div
+                    role="status"
+                    className="mx-[30px] mb-4 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[12px] text-amber-900"
+                  >
+                    <span>Não foi possível carregar os modelos da biblioteca.</span>
+                    <button
+                      type="button"
+                      onClick={ensureBibliotecaLoaded}
+                      className="shrink-0 font-semibold text-teal-700 underline hover:text-teal-800"
+                    >
+                      Tentar novamente
+                    </button>
+                  </div>
+                ) : null}
+              </>
             ) : (
               <>
                 <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleSecaoDragEnd}>
@@ -600,7 +674,39 @@ export function AnamneseDocumentoEditor({
         {railBeside ? (
           <div className="min-w-0 w-[300px] shrink-0">
             <div className="sticky top-0 max-h-[calc(100dvh-8rem)] overflow-y-auto">
-              <AnamneseDocRail {...railProps} />
+              {bibliotecaLoading && biblioteca.FICHAS.length === 0 ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="min-h-[260px] rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-sm"
+                >
+                  <div className="flex items-center gap-2 text-[12px] font-medium text-[#64748b]">
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-teal-600" />
+                    <span>Carregando biblioteca...</span>
+                  </div>
+                  <div className="mt-4 space-y-2.5" aria-hidden="true">
+                    <div className="h-16 rounded-xl bg-[#f1f5f9]" />
+                    <div className="h-16 rounded-xl bg-[#f1f5f9]" />
+                    <div className="h-16 rounded-xl bg-[#f1f5f9]" />
+                  </div>
+                </div>
+              ) : bibliotecaError && biblioteca.FICHAS.length === 0 ? (
+                <div
+                  role="status"
+                  className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-[12px] text-amber-900 shadow-sm"
+                >
+                  <p>Não foi possível carregar os modelos da biblioteca.</p>
+                  <button
+                    type="button"
+                    onClick={ensureBibliotecaLoaded}
+                    className="mt-2 font-semibold text-teal-700 underline hover:text-teal-800"
+                  >
+                    Tentar novamente
+                  </button>
+                </div>
+              ) : (
+                <AnamneseDocRail {...railProps} />
+              )}
             </div>
           </div>
         ) : null}
@@ -628,7 +734,32 @@ export function AnamneseDocumentoEditor({
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
-              <AnamneseDocRail {...railProps} embedded />
+              {bibliotecaLoading && biblioteca.FICHAS.length === 0 ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex min-h-[180px] flex-col items-center justify-center gap-2 text-[13px] text-[#64748b]"
+                >
+                  <Loader2 className="h-5 w-5 animate-spin text-teal-600" />
+                  <span>Carregando biblioteca...</span>
+                </div>
+              ) : bibliotecaError && biblioteca.FICHAS.length === 0 ? (
+                <div
+                  role="status"
+                  className="flex min-h-[180px] flex-col items-center justify-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-center text-[13px] text-amber-900"
+                >
+                  <span>Não foi possível carregar os modelos da biblioteca.</span>
+                  <button
+                    type="button"
+                    onClick={ensureBibliotecaLoaded}
+                    className="rounded-lg bg-teal-600 px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-teal-700"
+                  >
+                    Tentar novamente
+                  </button>
+                </div>
+              ) : (
+                <AnamneseDocRail {...railProps} embedded />
+              )}
             </div>
           </div>
         </div>
