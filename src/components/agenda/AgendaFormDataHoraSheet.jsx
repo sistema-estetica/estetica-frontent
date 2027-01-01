@@ -19,6 +19,7 @@ export function AgendaFormDataHoraSheet({
   diaSelecionado,
   dayModel,
   roleUserIdFiltro,
+  ignorarAgendaIds,
   horaInicio,
   horaFimSlot,
   rangePhase,
@@ -101,6 +102,7 @@ export function AgendaFormDataHoraSheet({
             diaSelecionado={diaSelecionado}
             dayModel={dayModel}
             roleUserIdFiltro={roleUserIdFiltro}
+            ignorarAgendaIds={ignorarAgendaIds}
             horaInicio={horaInicio}
             horaFimSlot={horaFimSlot}
             rangePhase={rangePhase}
