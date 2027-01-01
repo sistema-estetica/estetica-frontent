@@ -407,8 +407,12 @@ export function TermosManager() {
           </button>
         </div>
 
+        <p className="mb-3 text-[12px] text-[#64748b]">
+          Os campos entre colchetes são preenchidos no atendimento.
+        </p>
         <TermoFolha
           editavel={false}
+          previaModelo
           titulo={viewingRow.titulo ?? viewingRow.title}
           conteudo={viewingRow.conteudo ?? viewingRow.content ?? ""}
         />
