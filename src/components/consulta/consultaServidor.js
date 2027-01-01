@@ -695,6 +695,8 @@ const TEXTO_ABANDONADA = 'Esta consulta foi encerrada porque ninguém respondeu 
 /** Quem tenta entrar (ou enviar foto) numa consulta já encerrada por abandono: o caminho é "Iniciar", que começa uma nova. */
 export const TEXTO_ABANDONADA_USE_INICIAR = `${TEXTO_ABANDONADA} Use Iniciar para começar uma nova.`;
 
+const CONFIRA_REGISTRO = 'Confira no perfil do paciente se os procedimentos ficaram registrados.';
+
 /**
  * Toast da consulta abandonada com a tela aberta. Com `n` alterações deste aparelho que não chegaram ao servidor:
  * n=1 "… 1 alteração feita neste aparelho não chegou ao servidor."; n≥2 "… N alterações … não chegaram …"; n=0 só a base.
@@ -702,9 +704,9 @@ export const TEXTO_ABANDONADA_USE_INICIAR = `${TEXTO_ABANDONADA} Use Iniciar par
  */
 export function textoDaConsultaAbandonada(n) {
   const qtd = Math.max(0, Math.trunc(Number(n) || 0));
-  if (qtd === 0) return TEXTO_ABANDONADA;
-  if (qtd === 1) return `${TEXTO_ABANDONADA} 1 alteração feita neste aparelho não chegou ao servidor.`;
-  return `${TEXTO_ABANDONADA} ${qtd} alterações feitas neste aparelho não chegaram ao servidor.`;
+  if (qtd === 0) return `${TEXTO_ABANDONADA} ${CONFIRA_REGISTRO}`;
+  if (qtd === 1) return `${TEXTO_ABANDONADA} 1 alteração feita neste aparelho não chegou ao servidor. ${CONFIRA_REGISTRO}`;
+  return `${TEXTO_ABANDONADA} ${qtd} alterações feitas neste aparelho não chegaram ao servidor. ${CONFIRA_REGISTRO}`;
 }
 
 /**

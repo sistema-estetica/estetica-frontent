@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 const UM_MINUTO = 60 * 1000;
 const HORA = 60 * UM_MINUTO;
 
-/** Pergunta "você ainda está aí?" quando o prazo de presença da consulta vence. Só o clique confirma (digitar não conta). */
+/** Pergunta "você ainda está aí?" quando o prazo de presença da consulta vence. Escrever na consulta adia o prazo no servidor; com a pergunta na tela, só o clique confirma. */
 export default function PresencaConsultaModal({ minhas, confirmarPresenca, reler, onErro }) {
   const [agora, setAgora] = useState(() => Date.now());
   const [confirmadaChave, setConfirmadaChave] = useState(null);

@@ -54,6 +54,10 @@ export const ACOES_MAP = {
     label: "Cancelou consulta abandonada sem registro clínico",
     cor: "red",
   },
+  FECHAR_CONSULTA_SEM_REGISTRO: {
+    label: "Fechou consulta automaticamente com procedimento sem registro",
+    cor: "red",
+  },
   // Procedimento e notas
   INICIAR_PROCEDIMENTO: { label: "Iniciou procedimento", cor: "blue" },
   FINALIZAR_PROCEDIMENTO: { label: "Finalizou procedimento", cor: "purple" },
