@@ -24,27 +24,15 @@ import {
 } from "../../hooks/useAlertasClinicos.js";
 import { formatarInstante } from "../../utils/datasClinica.js";
 import { useFusoClinica } from "../hooks/useFusoClinica.js";
+import {
+  ROTULO_ALERGIA_OUTRAS,
+  nomeComReacoes,
+  separarAlergias,
+} from "../../utils/alergias.js";
 
 function formatDiaMes(iso, fuso) {
   if (!iso) return null;
   return formatarInstante(iso, fuso, "diaMes") || null;
-}
-
-function itemNome(item) {
-  if (item == null) return "";
-  if (typeof item === "string") return item;
-  const base = item.nome ?? "";
-  const reacoes = Array.isArray(item.reacoes) ? item.reacoes : [];
-  if (reacoes.length === 0) return base;
-  const partes = reacoes
-    .map((r) => {
-      const nome = r?.nome;
-      if (!nome) return null;
-      return r.criticidade ? `${nome} (${r.criticidade})` : nome;
-    })
-    .filter(Boolean);
-  if (partes.length === 0) return base;
-  return `${base} — ${partes.join(", ")}`;
 }
 
 function countAltaGravidade(alergiasPa) {
@@ -65,7 +53,11 @@ function Chev({ className = "", inverted = false }) {
 const COLUNAS_DOS_CARTOES = "grid-cols-2 sm:grid-cols-4";
 /** Mesmo selo da faixa do atendimento: alergia a princípio ativo pede conferência antes do procedimento. */
 const SECAO_COM_SELO = "alergiasPrincipioAtivo";
-const SECOES_ALERGIA = new Set(["alergias", "alergiasPrincipioAtivo"]);
+const SECOES_ALERGIA = new Set([
+  "alergias",
+  "alergiasOutras",
+  "alergiasPrincipioAtivo",
+]);
 
 function CartaoDoGrupo({ group }) {
   const Icone = group.Icon;
@@ -151,7 +143,7 @@ function SeloConfira() {
 }
 
 function GrupoDetalhe({ natureza }) {
-  const nomes = natureza.items.map(itemNome).filter(Boolean);
+  const nomes = natureza.items.map(nomeComReacoes).filter(Boolean);
   const criticas = natureza.criticas ?? [];
   const demais = natureza.sub
     ? nomes.filter((n) => !criticas.includes(n))
@@ -287,8 +279,9 @@ function FaixaHub({ resumo, isLoading, erro, onTentarNovamente, onSolicitarAnamn
   const { fuso } = useFusoClinica();
   const r = useMemo(() => normalizeResumo(resumo), [resumo]);
 
-  const naturezas = useMemo(
-    () => [
+  const naturezas = useMemo(() => {
+    const { alimentares, outras } = separarAlergias(r.alergiasAlimentares);
+    return [
       {
         k: "ali",
         lab: (
@@ -300,8 +293,25 @@ function FaixaHub({ resumo, isLoading, erro, onTentarNovamente, onSolicitarAnamn
         ),
         full: "Alergia alimentar",
         risk: true,
-        items: r.alergiasAlimentares,
+        items: alimentares,
       },
+      // só ocupa lugar na faixa quando existe
+      ...(outras.length > 0
+        ? [
+            {
+              k: "out",
+              lab: (
+                <>
+                  alergias ambientais
+                  <br />e outras
+                </>
+              ),
+              full: ROTULO_ALERGIA_OUTRAS,
+              risk: true,
+              items: outras,
+            },
+          ]
+        : []),
       {
         k: "pa",
         lab: (
@@ -353,9 +363,8 @@ function FaixaHub({ resumo, isLoading, erro, onTentarNovamente, onSolicitarAnamn
         items: [...r.declaracoesCriticas, ...r.declaracoesDemais],
         criticas: r.declaracoesCriticas,
       },
-    ],
-    [r],
-  );
+    ];
+  }, [r]);
 
   const criticosCount = countAltaGravidade(r.alergiasPrincipioAtivo);
   const estado = criticosCount > 0 ? "crit" : r.temVigente ? "ok" : "nada";

@@ -257,9 +257,9 @@ function AlertasClinicosDrawerBlock({ patient, patientId }) {
     );
   }
 
-  // 1. Alergias (alimentar + princípio ativo + declarações críticas de alergia)
+  // 1. Alergias (alimentar + ambiental e outras + princípio ativo + declarações críticas de alergia)
   const alergiasFromPerfil = (alertasPerfil || []).filter(
-    (c) => c.secao === 'alergias' || c.secao === 'alergiasPrincipioAtivo',
+    (c) => ['alergias', 'alergiasOutras', 'alergiasPrincipioAtivo'].includes(c.secao),
   );
   const alergiasFromAnamnese = (alertasAnamnese || []).filter(
     (c) => c.severidade === 'critica' || /alerg/i.test(c.titulo || c.valor || ''),
