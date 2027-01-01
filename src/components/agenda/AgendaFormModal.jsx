@@ -1252,14 +1252,16 @@ export function AgendaFormModal({ agenda }) {
                       <X className="h-3 w-3 shrink-0" />
                       <span>
                         <strong>{proc?.nome ?? '—'}</strong>:{' '}
-                        {r.status === 'conflito'
-                          ? 'horário ocupado — escolha outro slot'
-                          : 'cancelado'}
+                        {r.status === 'erro' && (r.mensagem || 'não foi possível agendar')}
+                        {r.status === 'conflito' && 'horário ocupado — escolha outro slot'}
+                        {r.status === 'cancelado' && 'cancelado'}
                       </span>
                     </div>
                   );
                 })}
-              <p className="mt-1 text-red-500">Selecione outro horário e confirme novamente.</p>
+              {resultadosSalvar.some((r) => r.status === 'conflito' || r.status === 'cancelado') ? (
+                <p className="mt-1 text-red-500">Selecione outro horário e confirme novamente.</p>
+              ) : null}
             </div>
           )}
 

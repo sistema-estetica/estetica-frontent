@@ -180,6 +180,16 @@ describe('AgendaFormModal — parte dos procedimentos já gravada', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Toxina');
   });
 
+  it('erro do servidor no que falta aparece dentro da janela', async () => {
+    const saveAppointment = vi.fn(async ({ onConflictResult }) => {
+      onConflictResult([{ id: 'cat-1', status: 'ok' }, { id: 'cat-2', status: 'erro', mensagem: 'Servidor fora do ar' }]);
+      return false;
+    });
+    render(<AgendaFormModal agenda={{ ...comGravado(), saveAppointment }} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Confirmar/ }));
+    expect(await screen.findByText(/Servidor fora do ar/)).toBeInTheDocument();
+  });
+
   it('ao fechar, avisa que o gravado continua na agenda', () => {
     const agenda = comGravado();
     const { rerender } = render(<AgendaFormModal agenda={agenda} />);

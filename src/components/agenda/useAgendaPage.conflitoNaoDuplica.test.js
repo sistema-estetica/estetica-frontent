@@ -217,7 +217,14 @@ describe('useAgendaPage — conflito no meio de vários procedimentos', () => {
       if (b.catalogoProcedimentoSaudeId !== 'cat-toxina') throw Object.assign(new Error('fora'), { status: 503 });
       return normal(b);
     });
-    await gravouSoOPrimeiro(result);
+    const naJanela = vi.fn();
+    await act(async () => { await result.current.saveAppointment({ onConflictResult: naJanela }); });
+    expect(enviados()[0]).toBe('cat-toxina 09:00-09:30');
+    mockState.agendasCreate.mockClear();
+    expect(naJanela.mock.calls[0][0].map((r) => [r.id, r.status])).toEqual([
+      ['cat-toxina', 'ok'], ['cat-preenchimento', 'erro'],
+    ]);
+    expect(naJanela.mock.calls[0][0][1].mensagem).toBeTruthy();
     expect(result.current.jaGravadosNoLote).toHaveLength(1);
 
     mockState.agendasCreate.mockImplementation(normal);

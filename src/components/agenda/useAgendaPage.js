@@ -3193,6 +3193,15 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
               resultados.push({ id: catalogoProcedimentoSaudeId, status: 'conflito', mensagem: formatAgendamentoApiError(err) });
               continue;
             }
+            // A mensagem geral fica atrás da janela: o procedimento que falhou aparece nela.
+            onConflictResult?.([
+              ...resultados,
+              {
+                id: catalogoProcedimentoSaudeId,
+                status: 'erro',
+                mensagem: formatAgendamentoApiError(err, { podeEncaixar: canEncaixarForaDisp }),
+              },
+            ]);
             throw err;
           }
         }
