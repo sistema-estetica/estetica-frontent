@@ -10,7 +10,6 @@ const semFiltros = () => ({
   quickFilter: 'todos',
   ehNovoFilter: false, ehAniversarianteFilter: false,
   statusPlanoFilter: '',
-  isSearching: false,
   semAgendamentoFuturoFilter: false, anamneseDesatualizadaFilter: false,
   patientListSortBy: 'nome-asc',
   semRetornoFilter: false,

@@ -8,10 +8,7 @@ import {
   patientListSortToApiParam,
 } from '../../services/api';
 import { mapBackendPatient } from '../../utils/patientMapping';
-import {
-  patientUltimaVisitaDayFromDto,
-} from '../../utils/patientProfileDerivedDates.js';
-import { hojeDaClinica, instanteMs, parseDataCalendario, proximoAniversario } from '../../utils/datasClinica.js';
+import { hojeDaClinica } from '../../utils/datasClinica.js';
 import { useFusoClinica } from './useFusoClinica.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import { AVISO, PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
@@ -20,22 +17,21 @@ import { AVISO, PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 const DEBOUNCE_AVISO_PACIENTE_MS = 400;
 export const PATIENT_LIST_PAGE_SIZE = 20;
 
+/** Posição do paciente na lista; null quando ele não está nela (aberto pela busca do topo, por exemplo). */
 function buildProfileNavSnapshot(cpf, items, quickFilter, meta, page) {
   const filtered = applyPatientQuickFilter(items, quickFilter);
   const indexInList = filtered.findIndex((p) => p.cpf === cpf);
+  if (indexInList < 0) return null;
   const totalElements =
     typeof meta.totalElements === 'number' && meta.totalElements >= 0
       ? meta.totalElements
       : filtered.length;
-  const safeIndex = indexInList >= 0 ? indexInList : 0;
-  const globalIndex = page * PATIENT_LIST_PAGE_SIZE + safeIndex + 1;
   return {
     ids: filtered.map((p) => p.id).filter((x) => x != null),
-    indexInList: safeIndex,
+    indexInList,
     page,
     totalElements,
     quickFilter,
-    globalIndex,
   };
 }
 
@@ -48,47 +44,9 @@ function queryForPacientesSearch(raw) {
   return t;
 }
 
-function ultimaVisitaSortMs(p, fuso) {
-  const ms = instanteMs(p?.ultimaVinda);
-  if (!Number.isNaN(ms)) return ms;
-  const dia = parseDataCalendario(patientUltimaVisitaDayFromDto(p, fuso));
-  return dia ? Date.UTC(dia.ano, dia.mes - 1, dia.dia) : 0;
-}
-
-function daysUntilNextBirthday(dataNascimento, hojeIso) {
-  const info = dataNascimento && hojeIso ? proximoAniversario(dataNascimento, hojeIso) : null;
-  return info ? info.dias : Number.MAX_SAFE_INTEGER;
-}
-
-function comparePatientsClient(a, b, sortBy, fuso, hojeIso) {
-  switch (sortBy) {
-    case 'nome-desc':
-      return b.nome.localeCompare(a.nome, 'pt', { sensitivity: 'base' });
-    case 'idade-asc': {
-      const ia = a.idade != null ? Number(a.idade) : null;
-      const ib = b.idade != null ? Number(b.idade) : null;
-      return (ia ?? Number.MAX_SAFE_INTEGER) - (ib ?? Number.MAX_SAFE_INTEGER);
-    }
-    case 'idade-desc': {
-      const ia = a.idade != null ? Number(a.idade) : null;
-      const ib = b.idade != null ? Number(b.idade) : null;
-      return (ib ?? -1) - (ia ?? -1);
-    }
-    case 'visita-desc':
-      return ultimaVisitaSortMs(b, fuso) - ultimaVisitaSortMs(a, fuso);
-    case 'visita-asc':
-      return ultimaVisitaSortMs(a, fuso) - ultimaVisitaSortMs(b, fuso);
-    case 'birthday-asc':
-      return daysUntilNextBirthday(a.dataNascimento, hojeIso) - daysUntilNextBirthday(b.dataNascimento, hojeIso);
-    case 'nome-asc':
-    default:
-      return a.nome.localeCompare(b.nome, 'pt', { sensitivity: 'base' });
-  }
-}
-
 /**
- * Lista paginada (`pacientesApi.list`) quando não há texto de busca;
- * com texto, `pacientesApi.search` + paginação/ordenação no cliente.
+ * Lista paginada (`pacientesApi.list`) quando não há texto de busca; com texto, `pacientesApi.search`.
+ * Nos dois casos página, ordem e filtros são do servidor.
  *
  * @param {{ authEnabled?: boolean }} [opts]
  */
@@ -186,6 +144,40 @@ export const usePatientState = (opts = {}) => {
     if (queryRef.current.pagina > 0) escreverQuery({ ...queryRef.current, pagina: 0 }, { navegar: naListaRef.current });
   }, [escreverQuery]);
 
+  /** Uma página da lista com a busca de texto, a ordem e os filtros atuais; devolve { items, meta }. */
+  const buscarPagina = useCallback(async (pagina) => {
+    const mapOpts = { fuso, hojeIso: hojeDaClinica(fuso) };
+    const isBirthday = patientListSortBy === 'birthday-asc';
+    const opcoes = {
+      page: pagina,
+      size: PATIENT_LIST_PAGE_SIZE,
+      order: isBirthday ? 'birthday_asc' : undefined,
+      sort: isBirthday ? undefined : patientListSortToApiParam(patientListSortBy),
+      statusPlano: statusPlanoFilter || undefined,
+      anamneseDesatualizada: anamneseDesatualizadaFilter || undefined,
+      semRetorno: !isBirthday && semRetornoFilter ? true : undefined,
+      semAgendamentoFuturo: !isBirthday && semAgendamentoFuturoFilter ? true : undefined,
+      ehNovo: ehNovoFilter || undefined,
+      ehAniversarianteMes: ehAniversarianteFilter || undefined,
+    };
+    const termo = queryForPacientesSearch(patientSearchQuery);
+    const pageData = await (termo ? pacientesApi.search(termo, opcoes) : pacientesApi.list(opcoes));
+    const items = (pageData.content || []).map((dto) => mapBackendPatient(dto, mapOpts)).filter(Boolean);
+    return {
+      items,
+      meta: {
+        first: Boolean(pageData.first),
+        last: Boolean(pageData.last),
+        totalPages: typeof pageData.totalPages === 'number' ? pageData.totalPages : 0,
+        number: typeof pageData.number === 'number' ? pageData.number : 0,
+        totalElements: typeof pageData.totalElements === 'number' ? pageData.totalElements : items.length,
+      },
+    };
+  }, [
+    fuso, patientSearchQuery, patientListSortBy, statusPlanoFilter, anamneseDesatualizadaFilter,
+    semRetornoFilter, semAgendamentoFuturoFilter, ehNovoFilter, ehAniversarianteFilter,
+  ]);
+
   const refreshPatients = useCallback(async () => {
     if (!authEnabled) return;
     try {
@@ -264,9 +256,6 @@ export const usePatientState = (opts = {}) => {
     if (!silencioso) setPatientListLoading(true);
 
     const qTrim = patientSearchQuery.trim();
-    const qApi = queryForPacientesSearch(patientSearchQuery);
-    const isBirthday = patientListSortBy === 'birthday-asc';
-    const mapOpts = { fuso, hojeIso: hojeDaClinica(fuso) };
 
     const failList = (err) => {
       if (cancelled) return;
@@ -290,73 +279,18 @@ export const usePatientState = (opts = {}) => {
       }
     };
 
-    if (!qTrim) {
-      pacientesApi
-        .list({
-          page: patientListPage,
-          size: PATIENT_LIST_PAGE_SIZE,
-          order: isBirthday ? 'birthday_asc' : undefined,
-          sort: isBirthday ? undefined : patientListSortToApiParam(patientListSortBy),
-          statusPlano: statusPlanoFilter || undefined,
-          anamneseDesatualizada: anamneseDesatualizadaFilter || undefined,
-          semRetorno: !isBirthday && semRetornoFilter ? true : undefined,
-          semAgendamentoFuturo: semAgendamentoFuturoFilter && !isBirthday ? true : undefined,
-          ehNovo: ehNovoFilter || undefined,
-          ehAniversarianteMes: ehAniversarianteFilter || undefined,
-        })
-        .then((pageData) => {
-          if (cancelled) return;
-          const mapped = (pageData.content || [])
-            .map((dto) => mapBackendPatient(dto, mapOpts))
-            .filter(Boolean);
-          setPatientListItems(mapped);
-          setPatientListMeta({
-            first: Boolean(pageData.first),
-            last: Boolean(pageData.last),
-            totalPages:
-              typeof pageData.totalPages === 'number' ? pageData.totalPages : 0,
-            number: typeof pageData.number === 'number' ? pageData.number : 0,
-            totalElements:
-              typeof pageData.totalElements === 'number' ? pageData.totalElements : mapped.length,
-          });
-        })
-        .catch(failList)
-        .finally(() => {
-          if (!cancelled) setPatientListLoading(false);
-        });
-
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    pacientesApi
-      .search(qApi)
-      .then((pageData) => {
+    buscarPagina(patientListPage)
+      .then(({ items, meta }) => {
         if (cancelled) return;
-        const mapped = (pageData.content || [])
-          .map((dto) => mapBackendPatient(dto, mapOpts))
-          .filter(Boolean);
-        mapped.sort((a, b) => comparePatientsClient(a, b, patientListSortBy, mapOpts.fuso, mapOpts.hojeIso));
-        const total = mapped.length;
-        const totalPages = Math.max(1, Math.ceil(total / PATIENT_LIST_PAGE_SIZE));
-        const pageIdx = Math.min(patientListPage, Math.max(0, totalPages - 1));
-        if (pageIdx !== patientListPage) {
+        const ultima = Math.max(0, meta.totalPages - 1);
+        if (qTrim && patientListPage > ultima) {
           // a busca seguinte (página ajustada) herda o modo silencioso da rebusca por aviso
           if (silencioso) rebuscaSilenciosaRef.current = true;
-          setLimitePagina({ de: patientListPage, busca: qTrim, ultima: pageIdx });
+          setLimitePagina({ de: patientListPage, busca: qTrim, ultima });
           return;
         }
-        const start = pageIdx * PATIENT_LIST_PAGE_SIZE;
-        const slice = mapped.slice(start, start + PATIENT_LIST_PAGE_SIZE);
-        setPatientListItems(slice);
-        setPatientListMeta({
-          first: pageIdx === 0,
-          last: pageIdx >= totalPages - 1,
-          totalPages,
-          number: pageIdx,
-          totalElements: total,
-        });
+        setPatientListItems(items);
+        setPatientListMeta(meta);
       })
       .catch(failList)
       .finally(() => {
@@ -370,17 +304,9 @@ export const usePatientState = (opts = {}) => {
     authEnabled,
     patientListPage,
     patientSearchQuery,
-    patientListSortBy,
     patientListBump,
     patientListAvisoBump,
-    mergePatientById,
-    statusPlanoFilter,
-    anamneseDesatualizadaFilter,
-    semRetornoFilter,
-    ehNovoFilter,
-    ehAniversarianteFilter,
-    fuso,
-    semAgendamentoFuturoFilter,
+    buscarPagina,
   ]);
 
   useEffect(() => {
@@ -421,60 +347,23 @@ export const usePatientState = (opts = {}) => {
     [patientListItems, patientQuickFilter, patientListMeta, patientListPage],
   );
 
-  // Mesma chamada e mesmos filtros da lista (efeito acima), para uma página qualquer; devolve { items, meta }.
-  const buscarPagina = useCallback(async (pagina) => {
-    const mapOpts = { fuso, hojeIso: hojeDaClinica(fuso) };
-    const mapear = (pageData) => (pageData.content || []).map((dto) => mapBackendPatient(dto, mapOpts)).filter(Boolean);
-    const qTrim = patientSearchQuery.trim();
-    const isBirthday = patientListSortBy === 'birthday-asc';
-    if (!qTrim) {
-      const pageData = await pacientesApi.list({
-        page: pagina,
-        size: PATIENT_LIST_PAGE_SIZE,
-        order: isBirthday ? 'birthday_asc' : undefined,
-        sort: isBirthday ? undefined : patientListSortToApiParam(patientListSortBy),
-        statusPlano: statusPlanoFilter || undefined,
-        anamneseDesatualizada: anamneseDesatualizadaFilter || undefined,
-        semRetorno: !isBirthday && semRetornoFilter ? true : undefined,
-        semAgendamentoFuturo: !isBirthday && semAgendamentoFuturoFilter ? true : undefined,
-        ehNovo: ehNovoFilter || undefined,
-        ehAniversarianteMes: ehAniversarianteFilter || undefined,
-      });
-      const items = mapear(pageData);
-      return {
-        items,
-        meta: {
-          first: Boolean(pageData.first),
-          last: Boolean(pageData.last),
-          totalPages: typeof pageData.totalPages === 'number' ? pageData.totalPages : 0,
-          number: typeof pageData.number === 'number' ? pageData.number : 0,
-          totalElements: typeof pageData.totalElements === 'number' ? pageData.totalElements : items.length,
-        },
-      };
-    }
-    const todos = mapear(await pacientesApi.search(queryForPacientesSearch(patientSearchQuery)));
-    todos.sort((a, b) => comparePatientsClient(a, b, patientListSortBy, mapOpts.fuso, mapOpts.hojeIso));
-    const totalPages = Math.max(1, Math.ceil(todos.length / PATIENT_LIST_PAGE_SIZE));
-    const start = pagina * PATIENT_LIST_PAGE_SIZE;
-    return {
-      items: todos.slice(start, start + PATIENT_LIST_PAGE_SIZE),
-      meta: { first: pagina === 0, last: pagina >= totalPages - 1, totalPages, number: pagina, totalElements: todos.length },
-    };
-  }, [
-    fuso, patientSearchQuery, patientListSortBy, statusPlanoFilter, anamneseDesatualizadaFilter,
-    semRetornoFilter, semAgendamentoFuturoFilter, ehNovoFilter, ehAniversarianteFilter,
-  ]);
+  // Posição pelo paciente aberto no endereço: fora da lista guardada não há "x de N" nem setas.
+  const indiceNaLista = !profileNavSnapshot
+    ? -1
+    : rota.pacienteId != null
+      ? profileNavSnapshot.ids.findIndex((id) => String(id) === String(rota.pacienteId))
+      : profileNavSnapshot.indexInList;
 
   // Setas do perfil: cada troca de pessoa EMPILHA no histórico, mantendo a aba só quando o endereço já está numa aba.
   const navigateProfilePatient = useCallback(
     async (delta) => {
-      if (!profileNavSnapshot?.ids?.length) return;
-      const { ids, indexInList, page } = profileNavSnapshot;
+      if (indiceNaLista < 0) return;
+      const { ids, page } = profileNavSnapshot;
       const aba = rota.rotaId === 'pacienteAba' ? rota.patientDetailTab : undefined;
-      const newIndex = indexInList + delta;
+      const newIndex = indiceNaLista + delta;
       if (newIndex >= 0 && newIndex < ids.length) {
         setProfileNavSnapshot((prev) =>
-          prev ? { ...prev, indexInList: newIndex, globalIndex: prev.page * PATIENT_LIST_PAGE_SIZE + newIndex + 1 } : prev);
+          prev ? { ...prev, indexInList: newIndex } : prev);
         navigate(caminhos.paciente(ids[newIndex], aba));
         return;
       }
@@ -492,18 +381,15 @@ export const usePatientState = (opts = {}) => {
         console.warn('[usePatientState] Falha ao buscar a página vizinha do perfil:', err?.message);
       }
     },
-    [profileNavSnapshot, rota, navigate, patientListMeta.first, patientListMeta.last, buscarPagina, patientQuickFilter, setPatientListPage],
+    [profileNavSnapshot, indiceNaLista, rota, navigate, patientListMeta.first, patientListMeta.last, buscarPagina, patientQuickFilter, setPatientListPage],
   );
 
-  const profileNav = profileNavSnapshot
+  const profileNav = indiceNaLista >= 0
     ? {
-        globalIndex: profileNavSnapshot.globalIndex,
+        globalIndex: profileNavSnapshot.page * PATIENT_LIST_PAGE_SIZE + indiceNaLista + 1,
         totalElements: profileNavSnapshot.totalElements,
-        hasPrev:
-          profileNavSnapshot.indexInList > 0 || !patientListMeta.first,
-        hasNext:
-          profileNavSnapshot.indexInList < profileNavSnapshot.ids.length - 1 ||
-          !patientListMeta.last,
+        hasPrev: indiceNaLista > 0 || !patientListMeta.first,
+        hasNext: indiceNaLista < profileNavSnapshot.ids.length - 1 || !patientListMeta.last,
       }
     : null;
 

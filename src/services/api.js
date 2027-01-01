@@ -879,9 +879,13 @@ export const pacientesApi = {
   get: (id) => request(`/api/v1/pacientes/${idNaUrl(id)}`),
   listarProcedimentosFeitosRaiz: (pacienteId) =>
     request(`/api/v1/pacientes/${pacienteId}/procedimentos-feitos-raiz`),
-  /** Busca por nome, CPF ou telefone; devolve no mesmo formato de `list`. */
-  search: async (q) =>
-    normalizePacientesPage(await request(`/api/v1/pacientes/search?q=${encodeURIComponent(q ?? '')}`)),
+  /** Busca por nome, CPF ou telefone; aceita página, ordem e filtros de `list` e devolve no mesmo formato. */
+  search: async (q, opts) => {
+    const extras = opts ? `&${buildPacientesListQuery(opts).slice(1)}` : '';
+    return normalizePacientesPage(
+      await request(`/api/v1/pacientes/search?q=${encodeURIComponent(q ?? '')}${extras}`),
+    );
+  },
   create: (dados) => request('/api/v1/pacientes', enviar('POST', dados)),
   update: (id, dados) => request(`/api/v1/pacientes/${id}`, enviar('PUT', dados)),
   remove: (id) => request(`/api/v1/pacientes/${id}`, { method: 'DELETE' }),

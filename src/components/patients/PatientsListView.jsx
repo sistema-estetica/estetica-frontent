@@ -953,8 +953,6 @@ export function PatientsListView({
   const toast = useToast();
   const [anamneseEscolhaOpen, setAnamneseEscolhaOpen] = useState(false);
   const [anamneseSolicitacao, setAnamneseSolicitacao] = useState(null);
-  /** Filtros server-side ficam desabilitados enquanto houver texto de busca (rota /search não os suporta). */
-  const isSearching = Boolean(patientSearchQuery?.trim());
   /** Abre o resumo lateral/modal só após clique na lista — não reutiliza seleção da jornada. */
   const resumoId = rota?.query?.resumoId ?? null;
   /** Paciente vindo da sidebar quando ainda não está na página atual da lista. */
@@ -983,7 +981,6 @@ export function PatientsListView({
   const activeFiltersCount = useMemo(
     () =>
       countActivePatientFilters({
-        isSearching,
         patientListSortBy,
         statusPlanoFilter,
         anamneseDesatualizadaFilter,
@@ -993,7 +990,6 @@ export function PatientsListView({
         quickFilter,
       }),
     [
-      isSearching,
       patientListSortBy,
       statusPlanoFilter,
       anamneseDesatualizadaFilter,
@@ -1005,7 +1001,6 @@ export function PatientsListView({
   );
   const filterCtx = useMemo(
     () => ({
-      isSearching,
       patientListSortBy,
       statusPlanoFilter,
       setStatusPlanoFilter,
@@ -1021,7 +1016,6 @@ export function PatientsListView({
       setQuickFilter,
     }),
     [
-      isSearching,
       patientListSortBy,
       statusPlanoFilter,
       setStatusPlanoFilter,

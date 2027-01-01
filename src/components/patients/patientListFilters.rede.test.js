@@ -229,9 +229,7 @@ const EXPECTED = /*__SAIDAS__*/ {
   "defs|ids-unicos": true,
   "defs|secoes-validas": true,
   "def|sem_plano|base": { a: false, d: false, t: "__sem__" },
-  "def|sem_plano|busca": { a: false, d: true, t: "__sem__" },
   "def|sem_plano|aniversario": { a: false, d: false, t: "__sem__" },
-  "def|sem_plano|busca_aniv": { a: false, d: true, t: "__sem__" },
   "def|sem_plano|sem_plano": { a: true, d: false, t: "__sem__" },
   "def|sem_plano|plano_ativo": { a: false, d: false, t: "__sem__" },
   "def|sem_plano|plano_outro": { a: false, d: false, t: "__sem__" },
@@ -245,13 +243,10 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|sem_plano|aniversariante": { a: false, d: false, t: "__sem__" },
   "def|sem_plano|menor": { a: false, d: false, t: "__sem__" },
   "def|sem_plano|quick_outro": { a: false, d: false, t: "__sem__" },
-  "def|sem_plano|busca_e_menor": { a: false, d: true, t: "__sem__" },
-  "def|sem_plano|busca_truthy": { a: false, d: 1, t: "__sem__" },
   "def|sem_plano|dois": { a: false, d: false, t: "__sem__" },
   "def|sem_plano|tres": { a: true, d: false, t: "__sem__" },
   "def|sem_plano|todos": { a: false, d: false, t: "__sem__" },
   "def|sem_plano|disabled|normal|todos_setters": false,
-  "def|sem_plano|disabled|busca|todos_setters": true,
   "def|sem_plano|disabled|aniv|todos_setters": false,
   "def|sem_plano|acao|todos_setters": {
     log: [
@@ -262,7 +257,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: 2,
   },
   "def|sem_plano|disabled|normal|nenhum_setter": true,
-  "def|sem_plano|disabled|busca|nenhum_setter": true,
   "def|sem_plano|disabled|aniv|nenhum_setter": true,
   "def|sem_plano|acao|nenhum_setter": {
     log: [],
@@ -270,7 +264,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|sem_plano|disabled|normal|so_sem_plano": false,
-  "def|sem_plano|disabled|busca|so_sem_plano": true,
   "def|sem_plano|disabled|aniv|so_sem_plano": false,
   "def|sem_plano|acao|so_sem_plano": {
     log: [
@@ -281,7 +274,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: 2,
   },
   "def|sem_plano|disabled|normal|so_sem_agend": true,
-  "def|sem_plano|disabled|busca|so_sem_agend": true,
   "def|sem_plano|disabled|aniv|so_sem_agend": true,
   "def|sem_plano|acao|so_sem_agend": {
     log: [],
@@ -289,11 +281,9 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|sem_plano|disabled|normal|so_quick": true,
-  "def|sem_plano|disabled|busca|so_quick": true,
   "def|sem_plano|disabled|aniv|so_quick": true,
   "def|sem_plano|acao|so_quick": { log: [], ra: "__undef__", rd: "__undef__" },
   "def|sem_plano|disabled|normal|falta_sem_agend": false,
-  "def|sem_plano|disabled|busca|falta_sem_agend": true,
   "def|sem_plano|disabled|aniv|falta_sem_agend": false,
   "def|sem_plano|acao|falta_sem_agend": {
     log: [
@@ -316,9 +306,7 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|sem_plano|activate|undefined|undefined": "erro:TypeError",
   "def|sem_plano|deactivate|undefined|undefined": "erro:TypeError",
   "def|plano_ativo|base": { a: false, d: false, t: "__sem__" },
-  "def|plano_ativo|busca": { a: false, d: true, t: "__sem__" },
   "def|plano_ativo|aniversario": { a: false, d: false, t: "__sem__" },
-  "def|plano_ativo|busca_aniv": { a: false, d: true, t: "__sem__" },
   "def|plano_ativo|sem_plano": { a: false, d: false, t: "__sem__" },
   "def|plano_ativo|plano_ativo": { a: true, d: false, t: "__sem__" },
   "def|plano_ativo|plano_outro": { a: false, d: false, t: "__sem__" },
@@ -332,13 +320,10 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|plano_ativo|aniversariante": { a: false, d: false, t: "__sem__" },
   "def|plano_ativo|menor": { a: false, d: false, t: "__sem__" },
   "def|plano_ativo|quick_outro": { a: false, d: false, t: "__sem__" },
-  "def|plano_ativo|busca_e_menor": { a: false, d: true, t: "__sem__" },
-  "def|plano_ativo|busca_truthy": { a: false, d: 1, t: "__sem__" },
   "def|plano_ativo|dois": { a: true, d: false, t: "__sem__" },
   "def|plano_ativo|tres": { a: false, d: false, t: "__sem__" },
   "def|plano_ativo|todos": { a: true, d: false, t: "__sem__" },
   "def|plano_ativo|disabled|normal|todos_setters": false,
-  "def|plano_ativo|disabled|busca|todos_setters": true,
   "def|plano_ativo|disabled|aniv|todos_setters": false,
   "def|plano_ativo|acao|todos_setters": {
     log: [
@@ -349,7 +334,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: 2,
   },
   "def|plano_ativo|disabled|normal|nenhum_setter": true,
-  "def|plano_ativo|disabled|busca|nenhum_setter": true,
   "def|plano_ativo|disabled|aniv|nenhum_setter": true,
   "def|plano_ativo|acao|nenhum_setter": {
     log: [],
@@ -357,7 +341,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|plano_ativo|disabled|normal|so_sem_plano": false,
-  "def|plano_ativo|disabled|busca|so_sem_plano": true,
   "def|plano_ativo|disabled|aniv|so_sem_plano": false,
   "def|plano_ativo|acao|so_sem_plano": {
     log: [
@@ -368,7 +351,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: 2,
   },
   "def|plano_ativo|disabled|normal|so_sem_agend": true,
-  "def|plano_ativo|disabled|busca|so_sem_agend": true,
   "def|plano_ativo|disabled|aniv|so_sem_agend": true,
   "def|plano_ativo|acao|so_sem_agend": {
     log: [],
@@ -376,7 +358,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|plano_ativo|disabled|normal|so_quick": true,
-  "def|plano_ativo|disabled|busca|so_quick": true,
   "def|plano_ativo|disabled|aniv|so_quick": true,
   "def|plano_ativo|acao|so_quick": {
     log: [],
@@ -384,7 +365,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|plano_ativo|disabled|normal|falta_sem_agend": false,
-  "def|plano_ativo|disabled|busca|falta_sem_agend": true,
   "def|plano_ativo|disabled|aniv|falta_sem_agend": false,
   "def|plano_ativo|acao|falta_sem_agend": {
     log: [
@@ -407,9 +387,7 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|plano_ativo|activate|undefined|undefined": "erro:TypeError",
   "def|plano_ativo|deactivate|undefined|undefined": "erro:TypeError",
   "def|anamnese_vencida|base": { a: false, d: false, t: "__sem__" },
-  "def|anamnese_vencida|busca": { a: false, d: true, t: "__sem__" },
   "def|anamnese_vencida|aniversario": { a: false, d: false, t: "__sem__" },
-  "def|anamnese_vencida|busca_aniv": { a: false, d: true, t: "__sem__" },
   "def|anamnese_vencida|sem_plano": { a: false, d: false, t: "__sem__" },
   "def|anamnese_vencida|plano_ativo": { a: false, d: false, t: "__sem__" },
   "def|anamnese_vencida|plano_outro": { a: false, d: false, t: "__sem__" },
@@ -423,13 +401,10 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|anamnese_vencida|aniversariante": { a: false, d: false, t: "__sem__" },
   "def|anamnese_vencida|menor": { a: false, d: false, t: "__sem__" },
   "def|anamnese_vencida|quick_outro": { a: false, d: false, t: "__sem__" },
-  "def|anamnese_vencida|busca_e_menor": { a: false, d: true, t: "__sem__" },
-  "def|anamnese_vencida|busca_truthy": { a: false, d: 1, t: "__sem__" },
   "def|anamnese_vencida|dois": { a: false, d: false, t: "__sem__" },
   "def|anamnese_vencida|tres": { a: true, d: false, t: "__sem__" },
   "def|anamnese_vencida|todos": { a: true, d: false, t: "__sem__" },
   "def|anamnese_vencida|disabled|normal|todos_setters": false,
-  "def|anamnese_vencida|disabled|busca|todos_setters": true,
   "def|anamnese_vencida|disabled|aniv|todos_setters": false,
   "def|anamnese_vencida|acao|todos_setters": {
     log: [
@@ -440,7 +415,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: 2,
   },
   "def|anamnese_vencida|disabled|normal|nenhum_setter": true,
-  "def|anamnese_vencida|disabled|busca|nenhum_setter": true,
   "def|anamnese_vencida|disabled|aniv|nenhum_setter": true,
   "def|anamnese_vencida|acao|nenhum_setter": {
     log: [],
@@ -448,7 +422,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|anamnese_vencida|disabled|normal|so_sem_plano": true,
-  "def|anamnese_vencida|disabled|busca|so_sem_plano": true,
   "def|anamnese_vencida|disabled|aniv|so_sem_plano": true,
   "def|anamnese_vencida|acao|so_sem_plano": {
     log: [],
@@ -456,7 +429,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|anamnese_vencida|disabled|normal|so_sem_agend": true,
-  "def|anamnese_vencida|disabled|busca|so_sem_agend": true,
   "def|anamnese_vencida|disabled|aniv|so_sem_agend": true,
   "def|anamnese_vencida|acao|so_sem_agend": {
     log: [],
@@ -464,7 +436,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|anamnese_vencida|disabled|normal|so_quick": true,
-  "def|anamnese_vencida|disabled|busca|so_quick": true,
   "def|anamnese_vencida|disabled|aniv|so_quick": true,
   "def|anamnese_vencida|acao|so_quick": {
     log: [],
@@ -472,7 +443,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|anamnese_vencida|disabled|normal|falta_sem_agend": false,
-  "def|anamnese_vencida|disabled|busca|falta_sem_agend": true,
   "def|anamnese_vencida|disabled|aniv|falta_sem_agend": false,
   "def|anamnese_vencida|acao|falta_sem_agend": {
     log: [
@@ -495,13 +465,7 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|anamnese_vencida|activate|undefined|undefined": "erro:TypeError",
   "def|anamnese_vencida|deactivate|undefined|undefined": "erro:TypeError",
   "def|sem_agendamento_futuro|base": { a: false, d: false, t: "__undef__" },
-  "def|sem_agendamento_futuro|busca": { a: false, d: true, t: "__undef__" },
   "def|sem_agendamento_futuro|aniversario": {
-    a: false,
-    d: true,
-    t: "Indisponível com ordenação por aniversário",
-  },
-  "def|sem_agendamento_futuro|busca_aniv": {
     a: false,
     d: true,
     t: "Indisponível com ordenação por aniversário",
@@ -555,21 +519,10 @@ const EXPECTED = /*__SAIDAS__*/ {
     d: false,
     t: "__undef__",
   },
-  "def|sem_agendamento_futuro|busca_e_menor": {
-    a: false,
-    d: true,
-    t: "__undef__",
-  },
-  "def|sem_agendamento_futuro|busca_truthy": {
-    a: false,
-    d: false,
-    t: "__undef__",
-  },
   "def|sem_agendamento_futuro|dois": { a: false, d: false, t: "__undef__" },
   "def|sem_agendamento_futuro|tres": { a: false, d: false, t: "__undef__" },
   "def|sem_agendamento_futuro|todos": { a: true, d: false, t: "__undef__" },
   "def|sem_agendamento_futuro|disabled|normal|todos_setters": false,
-  "def|sem_agendamento_futuro|disabled|busca|todos_setters": true,
   "def|sem_agendamento_futuro|disabled|aniv|todos_setters": true,
   "def|sem_agendamento_futuro|acao|todos_setters": {
     log: [
@@ -580,7 +533,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: 2,
   },
   "def|sem_agendamento_futuro|disabled|normal|nenhum_setter": true,
-  "def|sem_agendamento_futuro|disabled|busca|nenhum_setter": true,
   "def|sem_agendamento_futuro|disabled|aniv|nenhum_setter": true,
   "def|sem_agendamento_futuro|acao|nenhum_setter": {
     log: [],
@@ -588,7 +540,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|sem_agendamento_futuro|disabled|normal|so_sem_plano": true,
-  "def|sem_agendamento_futuro|disabled|busca|so_sem_plano": true,
   "def|sem_agendamento_futuro|disabled|aniv|so_sem_plano": true,
   "def|sem_agendamento_futuro|acao|so_sem_plano": {
     log: [],
@@ -596,7 +547,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|sem_agendamento_futuro|disabled|normal|so_sem_agend": false,
-  "def|sem_agendamento_futuro|disabled|busca|so_sem_agend": true,
   "def|sem_agendamento_futuro|disabled|aniv|so_sem_agend": true,
   "def|sem_agendamento_futuro|acao|so_sem_agend": {
     log: [
@@ -607,7 +557,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: 2,
   },
   "def|sem_agendamento_futuro|disabled|normal|so_quick": true,
-  "def|sem_agendamento_futuro|disabled|busca|so_quick": true,
   "def|sem_agendamento_futuro|disabled|aniv|so_quick": true,
   "def|sem_agendamento_futuro|acao|so_quick": {
     log: [],
@@ -615,7 +564,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|sem_agendamento_futuro|disabled|normal|falta_sem_agend": true,
-  "def|sem_agendamento_futuro|disabled|busca|falta_sem_agend": true,
   "def|sem_agendamento_futuro|disabled|aniv|falta_sem_agend": true,
   "def|sem_agendamento_futuro|acao|falta_sem_agend": {
     log: [],
@@ -635,9 +583,7 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|sem_agendamento_futuro|activate|undefined|undefined": "erro:TypeError",
   "def|sem_agendamento_futuro|deactivate|undefined|undefined": "erro:TypeError",
   "def|menor_idade|base": { a: false, d: false, t: "__sem__" },
-  "def|menor_idade|busca": { a: false, d: false, t: "__sem__" },
   "def|menor_idade|aniversario": { a: false, d: false, t: "__sem__" },
-  "def|menor_idade|busca_aniv": { a: false, d: false, t: "__sem__" },
   "def|menor_idade|sem_plano": { a: false, d: false, t: "__sem__" },
   "def|menor_idade|plano_ativo": { a: false, d: false, t: "__sem__" },
   "def|menor_idade|plano_outro": { a: false, d: false, t: "__sem__" },
@@ -651,13 +597,10 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|menor_idade|aniversariante": { a: false, d: false, t: "__sem__" },
   "def|menor_idade|menor": { a: true, d: false, t: "__sem__" },
   "def|menor_idade|quick_outro": { a: false, d: false, t: "__sem__" },
-  "def|menor_idade|busca_e_menor": { a: true, d: false, t: "__sem__" },
-  "def|menor_idade|busca_truthy": { a: false, d: false, t: "__sem__" },
   "def|menor_idade|dois": { a: false, d: false, t: "__sem__" },
   "def|menor_idade|tres": { a: true, d: false, t: "__sem__" },
   "def|menor_idade|todos": { a: true, d: false, t: "__sem__" },
   "def|menor_idade|disabled|normal|todos_setters": false,
-  "def|menor_idade|disabled|busca|todos_setters": false,
   "def|menor_idade|disabled|aniv|todos_setters": false,
   "def|menor_idade|acao|todos_setters": {
     log: [
@@ -668,7 +611,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: 2,
   },
   "def|menor_idade|disabled|normal|nenhum_setter": true,
-  "def|menor_idade|disabled|busca|nenhum_setter": true,
   "def|menor_idade|disabled|aniv|nenhum_setter": true,
   "def|menor_idade|acao|nenhum_setter": {
     log: [],
@@ -676,7 +618,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|menor_idade|disabled|normal|so_sem_plano": true,
-  "def|menor_idade|disabled|busca|so_sem_plano": true,
   "def|menor_idade|disabled|aniv|so_sem_plano": true,
   "def|menor_idade|acao|so_sem_plano": {
     log: [],
@@ -684,7 +625,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|menor_idade|disabled|normal|so_sem_agend": true,
-  "def|menor_idade|disabled|busca|so_sem_agend": true,
   "def|menor_idade|disabled|aniv|so_sem_agend": true,
   "def|menor_idade|acao|so_sem_agend": {
     log: [],
@@ -692,7 +632,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|menor_idade|disabled|normal|so_quick": false,
-  "def|menor_idade|disabled|busca|so_quick": false,
   "def|menor_idade|disabled|aniv|so_quick": false,
   "def|menor_idade|acao|so_quick": {
     log: [
@@ -703,7 +642,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: 2,
   },
   "def|menor_idade|disabled|normal|falta_sem_agend": false,
-  "def|menor_idade|disabled|busca|falta_sem_agend": false,
   "def|menor_idade|disabled|aniv|falta_sem_agend": false,
   "def|menor_idade|acao|falta_sem_agend": {
     log: [
@@ -726,9 +664,7 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|menor_idade|activate|undefined|undefined": "erro:TypeError",
   "def|menor_idade|deactivate|undefined|undefined": "erro:TypeError",
   "def|novos|base": { a: false, d: false, t: "__sem__" },
-  "def|novos|busca": { a: false, d: true, t: "__sem__" },
   "def|novos|aniversario": { a: false, d: false, t: "__sem__" },
-  "def|novos|busca_aniv": { a: false, d: true, t: "__sem__" },
   "def|novos|sem_plano": { a: false, d: false, t: "__sem__" },
   "def|novos|plano_ativo": { a: false, d: false, t: "__sem__" },
   "def|novos|plano_outro": { a: false, d: false, t: "__sem__" },
@@ -742,13 +678,10 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|novos|aniversariante": { a: false, d: false, t: "__sem__" },
   "def|novos|menor": { a: false, d: false, t: "__sem__" },
   "def|novos|quick_outro": { a: false, d: false, t: "__sem__" },
-  "def|novos|busca_e_menor": { a: false, d: true, t: "__sem__" },
-  "def|novos|busca_truthy": { a: false, d: 1, t: "__sem__" },
   "def|novos|dois": { a: true, d: false, t: "__sem__" },
   "def|novos|tres": { a: false, d: false, t: "__sem__" },
   "def|novos|todos": { a: true, d: false, t: "__sem__" },
   "def|novos|disabled|normal|todos_setters": false,
-  "def|novos|disabled|busca|todos_setters": true,
   "def|novos|disabled|aniv|todos_setters": false,
   "def|novos|acao|todos_setters": {
     log: [
@@ -759,23 +692,18 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: 2,
   },
   "def|novos|disabled|normal|nenhum_setter": true,
-  "def|novos|disabled|busca|nenhum_setter": true,
   "def|novos|disabled|aniv|nenhum_setter": true,
   "def|novos|acao|nenhum_setter": { log: [], ra: "__undef__", rd: "__undef__" },
   "def|novos|disabled|normal|so_sem_plano": true,
-  "def|novos|disabled|busca|so_sem_plano": true,
   "def|novos|disabled|aniv|so_sem_plano": true,
   "def|novos|acao|so_sem_plano": { log: [], ra: "__undef__", rd: "__undef__" },
   "def|novos|disabled|normal|so_sem_agend": true,
-  "def|novos|disabled|busca|so_sem_agend": true,
   "def|novos|disabled|aniv|so_sem_agend": true,
   "def|novos|acao|so_sem_agend": { log: [], ra: "__undef__", rd: "__undef__" },
   "def|novos|disabled|normal|so_quick": true,
-  "def|novos|disabled|busca|so_quick": true,
   "def|novos|disabled|aniv|so_quick": true,
   "def|novos|acao|so_quick": { log: [], ra: "__undef__", rd: "__undef__" },
   "def|novos|disabled|normal|falta_sem_agend": false,
-  "def|novos|disabled|busca|falta_sem_agend": true,
   "def|novos|disabled|aniv|falta_sem_agend": false,
   "def|novos|acao|falta_sem_agend": {
     log: [
@@ -798,9 +726,7 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|novos|activate|undefined|undefined": "erro:TypeError",
   "def|novos|deactivate|undefined|undefined": "erro:TypeError",
   "def|aniversariantes_mes|base": { a: false, d: false, t: "__sem__" },
-  "def|aniversariantes_mes|busca": { a: false, d: true, t: "__sem__" },
   "def|aniversariantes_mes|aniversario": { a: false, d: false, t: "__sem__" },
-  "def|aniversariantes_mes|busca_aniv": { a: false, d: true, t: "__sem__" },
   "def|aniversariantes_mes|sem_plano": { a: false, d: false, t: "__sem__" },
   "def|aniversariantes_mes|plano_ativo": { a: false, d: false, t: "__sem__" },
   "def|aniversariantes_mes|plano_outro": { a: false, d: false, t: "__sem__" },
@@ -822,13 +748,10 @@ const EXPECTED = /*__SAIDAS__*/ {
   "def|aniversariantes_mes|aniversariante": { a: true, d: false, t: "__sem__" },
   "def|aniversariantes_mes|menor": { a: false, d: false, t: "__sem__" },
   "def|aniversariantes_mes|quick_outro": { a: false, d: false, t: "__sem__" },
-  "def|aniversariantes_mes|busca_e_menor": { a: false, d: true, t: "__sem__" },
-  "def|aniversariantes_mes|busca_truthy": { a: false, d: 1, t: "__sem__" },
   "def|aniversariantes_mes|dois": { a: false, d: false, t: "__sem__" },
   "def|aniversariantes_mes|tres": { a: false, d: false, t: "__sem__" },
   "def|aniversariantes_mes|todos": { a: true, d: false, t: "__sem__" },
   "def|aniversariantes_mes|disabled|normal|todos_setters": false,
-  "def|aniversariantes_mes|disabled|busca|todos_setters": true,
   "def|aniversariantes_mes|disabled|aniv|todos_setters": false,
   "def|aniversariantes_mes|acao|todos_setters": {
     log: [
@@ -839,7 +762,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: 2,
   },
   "def|aniversariantes_mes|disabled|normal|nenhum_setter": true,
-  "def|aniversariantes_mes|disabled|busca|nenhum_setter": true,
   "def|aniversariantes_mes|disabled|aniv|nenhum_setter": true,
   "def|aniversariantes_mes|acao|nenhum_setter": {
     log: [],
@@ -847,7 +769,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|aniversariantes_mes|disabled|normal|so_sem_plano": true,
-  "def|aniversariantes_mes|disabled|busca|so_sem_plano": true,
   "def|aniversariantes_mes|disabled|aniv|so_sem_plano": true,
   "def|aniversariantes_mes|acao|so_sem_plano": {
     log: [],
@@ -855,7 +776,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|aniversariantes_mes|disabled|normal|so_sem_agend": true,
-  "def|aniversariantes_mes|disabled|busca|so_sem_agend": true,
   "def|aniversariantes_mes|disabled|aniv|so_sem_agend": true,
   "def|aniversariantes_mes|acao|so_sem_agend": {
     log: [],
@@ -863,7 +783,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|aniversariantes_mes|disabled|normal|so_quick": true,
-  "def|aniversariantes_mes|disabled|busca|so_quick": true,
   "def|aniversariantes_mes|disabled|aniv|so_quick": true,
   "def|aniversariantes_mes|acao|so_quick": {
     log: [],
@@ -871,7 +790,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     rd: "__undef__",
   },
   "def|aniversariantes_mes|disabled|normal|falta_sem_agend": false,
-  "def|aniversariantes_mes|disabled|busca|falta_sem_agend": true,
   "def|aniversariantes_mes|disabled|aniv|falta_sem_agend": false,
   "def|aniversariantes_mes|acao|falta_sem_agend": {
     log: [
@@ -954,37 +872,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   "toggle|base|zz|true": null,
   "toggle|base|zz|false": null,
   "toggle|base|zz|undefined": null,
-  "ctx|busca": { n: 0, ativos: [], kpi: null },
-  "toggle|busca|sem_plano|true": null,
-  "toggle|busca|sem_plano|false": null,
-  "toggle|busca|sem_plano|undefined": null,
-  "toggle|busca|plano_ativo|true": null,
-  "toggle|busca|plano_ativo|false": null,
-  "toggle|busca|plano_ativo|undefined": null,
-  "toggle|busca|anamnese_vencida|true": null,
-  "toggle|busca|anamnese_vencida|false": null,
-  "toggle|busca|anamnese_vencida|undefined": null,
-  "toggle|busca|sem_agendamento_futuro|true": null,
-  "toggle|busca|sem_agendamento_futuro|false": null,
-  "toggle|busca|sem_agendamento_futuro|undefined": null,
-  "toggle|busca|menor_idade|true": null,
-  "toggle|busca|menor_idade|false": null,
-  "toggle|busca|menor_idade|undefined": null,
-  "toggle|busca|novos|true": null,
-  "toggle|busca|novos|false": null,
-  "toggle|busca|novos|undefined": null,
-  "toggle|busca|aniversariantes_mes|true": null,
-  "toggle|busca|aniversariantes_mes|false": null,
-  "toggle|busca|aniversariantes_mes|undefined": null,
-  "toggle|busca|undefined|true": null,
-  "toggle|busca|undefined|false": null,
-  "toggle|busca|undefined|undefined": null,
-  "toggle|busca|null|true": null,
-  "toggle|busca|null|false": null,
-  "toggle|busca|null|undefined": null,
-  "toggle|busca|zz|true": null,
-  "toggle|busca|zz|false": null,
-  "toggle|busca|zz|undefined": null,
   "ctx|aniversario": { n: 0, ativos: [], kpi: null },
   "toggle|aniversario|sem_plano|true": null,
   "toggle|aniversario|sem_plano|false": null,
@@ -1016,37 +903,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   "toggle|aniversario|zz|true": null,
   "toggle|aniversario|zz|false": null,
   "toggle|aniversario|zz|undefined": null,
-  "ctx|busca_aniv": { n: 0, ativos: [], kpi: null },
-  "toggle|busca_aniv|sem_plano|true": null,
-  "toggle|busca_aniv|sem_plano|false": null,
-  "toggle|busca_aniv|sem_plano|undefined": null,
-  "toggle|busca_aniv|plano_ativo|true": null,
-  "toggle|busca_aniv|plano_ativo|false": null,
-  "toggle|busca_aniv|plano_ativo|undefined": null,
-  "toggle|busca_aniv|anamnese_vencida|true": null,
-  "toggle|busca_aniv|anamnese_vencida|false": null,
-  "toggle|busca_aniv|anamnese_vencida|undefined": null,
-  "toggle|busca_aniv|sem_agendamento_futuro|true": null,
-  "toggle|busca_aniv|sem_agendamento_futuro|false": null,
-  "toggle|busca_aniv|sem_agendamento_futuro|undefined": null,
-  "toggle|busca_aniv|menor_idade|true": null,
-  "toggle|busca_aniv|menor_idade|false": null,
-  "toggle|busca_aniv|menor_idade|undefined": null,
-  "toggle|busca_aniv|novos|true": null,
-  "toggle|busca_aniv|novos|false": null,
-  "toggle|busca_aniv|novos|undefined": null,
-  "toggle|busca_aniv|aniversariantes_mes|true": null,
-  "toggle|busca_aniv|aniversariantes_mes|false": null,
-  "toggle|busca_aniv|aniversariantes_mes|undefined": null,
-  "toggle|busca_aniv|undefined|true": null,
-  "toggle|busca_aniv|undefined|false": null,
-  "toggle|busca_aniv|undefined|undefined": null,
-  "toggle|busca_aniv|null|true": null,
-  "toggle|busca_aniv|null|false": null,
-  "toggle|busca_aniv|null|undefined": null,
-  "toggle|busca_aniv|zz|true": null,
-  "toggle|busca_aniv|zz|false": null,
-  "toggle|busca_aniv|zz|undefined": null,
   "ctx|sem_plano": { n: 1, ativos: ["sem_plano"], kpi: null },
   "toggle|sem_plano|sem_plano|true": null,
   "toggle|sem_plano|sem_plano|false": null,
@@ -1454,68 +1310,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   "toggle|quick_outro|zz|true": null,
   "toggle|quick_outro|zz|false": null,
   "toggle|quick_outro|zz|undefined": null,
-  "ctx|busca_e_menor": { n: 1, ativos: ["menor_idade"], kpi: null },
-  "toggle|busca_e_menor|sem_plano|true": null,
-  "toggle|busca_e_menor|sem_plano|false": null,
-  "toggle|busca_e_menor|sem_plano|undefined": null,
-  "toggle|busca_e_menor|plano_ativo|true": null,
-  "toggle|busca_e_menor|plano_ativo|false": null,
-  "toggle|busca_e_menor|plano_ativo|undefined": null,
-  "toggle|busca_e_menor|anamnese_vencida|true": null,
-  "toggle|busca_e_menor|anamnese_vencida|false": null,
-  "toggle|busca_e_menor|anamnese_vencida|undefined": null,
-  "toggle|busca_e_menor|sem_agendamento_futuro|true": null,
-  "toggle|busca_e_menor|sem_agendamento_futuro|false": null,
-  "toggle|busca_e_menor|sem_agendamento_futuro|undefined": null,
-  "toggle|busca_e_menor|menor_idade|true": null,
-  "toggle|busca_e_menor|menor_idade|false": null,
-  "toggle|busca_e_menor|menor_idade|undefined": null,
-  "toggle|busca_e_menor|novos|true": null,
-  "toggle|busca_e_menor|novos|false": null,
-  "toggle|busca_e_menor|novos|undefined": null,
-  "toggle|busca_e_menor|aniversariantes_mes|true": null,
-  "toggle|busca_e_menor|aniversariantes_mes|false": null,
-  "toggle|busca_e_menor|aniversariantes_mes|undefined": null,
-  "toggle|busca_e_menor|undefined|true": null,
-  "toggle|busca_e_menor|undefined|false": null,
-  "toggle|busca_e_menor|undefined|undefined": null,
-  "toggle|busca_e_menor|null|true": null,
-  "toggle|busca_e_menor|null|false": null,
-  "toggle|busca_e_menor|null|undefined": null,
-  "toggle|busca_e_menor|zz|true": null,
-  "toggle|busca_e_menor|zz|false": null,
-  "toggle|busca_e_menor|zz|undefined": null,
-  "ctx|busca_truthy": { n: 0, ativos: [], kpi: null },
-  "toggle|busca_truthy|sem_plano|true": null,
-  "toggle|busca_truthy|sem_plano|false": null,
-  "toggle|busca_truthy|sem_plano|undefined": null,
-  "toggle|busca_truthy|plano_ativo|true": null,
-  "toggle|busca_truthy|plano_ativo|false": null,
-  "toggle|busca_truthy|plano_ativo|undefined": null,
-  "toggle|busca_truthy|anamnese_vencida|true": null,
-  "toggle|busca_truthy|anamnese_vencida|false": null,
-  "toggle|busca_truthy|anamnese_vencida|undefined": null,
-  "toggle|busca_truthy|sem_agendamento_futuro|true": null,
-  "toggle|busca_truthy|sem_agendamento_futuro|false": null,
-  "toggle|busca_truthy|sem_agendamento_futuro|undefined": null,
-  "toggle|busca_truthy|menor_idade|true": null,
-  "toggle|busca_truthy|menor_idade|false": null,
-  "toggle|busca_truthy|menor_idade|undefined": null,
-  "toggle|busca_truthy|novos|true": null,
-  "toggle|busca_truthy|novos|false": null,
-  "toggle|busca_truthy|novos|undefined": null,
-  "toggle|busca_truthy|aniversariantes_mes|true": null,
-  "toggle|busca_truthy|aniversariantes_mes|false": null,
-  "toggle|busca_truthy|aniversariantes_mes|undefined": null,
-  "toggle|busca_truthy|undefined|true": null,
-  "toggle|busca_truthy|undefined|false": null,
-  "toggle|busca_truthy|undefined|undefined": null,
-  "toggle|busca_truthy|null|true": null,
-  "toggle|busca_truthy|null|false": null,
-  "toggle|busca_truthy|null|undefined": null,
-  "toggle|busca_truthy|zz|true": null,
-  "toggle|busca_truthy|zz|false": null,
-  "toggle|busca_truthy|zz|undefined": null,
   "ctx|dois": { n: 2, ativos: ["plano_ativo", "novos"], kpi: null },
   "toggle|dois|sem_plano|true": null,
   "toggle|dois|sem_plano|false": null,
@@ -2021,7 +1815,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   },
   "build|vazio": {
     chaves: [
-      "isSearching",
       "patientListSortBy",
       "statusPlanoFilter",
       "setStatusPlanoFilter",
@@ -2039,7 +1832,6 @@ const EXPECTED = /*__SAIDAS__*/ {
       "setQuickFilter",
     ],
     dados: {
-      isSearching: false,
       patientListSortBy: "nome-asc",
       statusPlanoFilter: "",
       setStatusPlanoFilter: "__undef__",
@@ -2060,7 +1852,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   },
   "build|plano": {
     chaves: [
-      "isSearching",
       "patientListSortBy",
       "statusPlanoFilter",
       "setStatusPlanoFilter",
@@ -2078,7 +1869,6 @@ const EXPECTED = /*__SAIDAS__*/ {
       "setQuickFilter",
     ],
     dados: {
-      isSearching: true,
       patientListSortBy: "nome-asc",
       statusPlanoFilter: "sem_plano",
       setStatusPlanoFilter: "__undef__",
@@ -2099,7 +1889,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   },
   "build|aniv_prop": {
     chaves: [
-      "isSearching",
       "patientListSortBy",
       "statusPlanoFilter",
       "setStatusPlanoFilter",
@@ -2117,7 +1906,6 @@ const EXPECTED = /*__SAIDAS__*/ {
       "setQuickFilter",
     ],
     dados: {
-      isSearching: false,
       patientListSortBy: "birthday-asc",
       statusPlanoFilter: "",
       setStatusPlanoFilter: "__undef__",
@@ -2138,7 +1926,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   },
   "build|sort_vence": {
     chaves: [
-      "isSearching",
       "patientListSortBy",
       "statusPlanoFilter",
       "setStatusPlanoFilter",
@@ -2156,7 +1943,6 @@ const EXPECTED = /*__SAIDAS__*/ {
       "setQuickFilter",
     ],
     dados: {
-      isSearching: false,
       patientListSortBy: "nome-desc",
       statusPlanoFilter: "",
       setStatusPlanoFilter: "__undef__",
@@ -2177,7 +1963,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   },
   "build|sort_nulo": {
     chaves: [
-      "isSearching",
       "patientListSortBy",
       "statusPlanoFilter",
       "setStatusPlanoFilter",
@@ -2195,7 +1980,6 @@ const EXPECTED = /*__SAIDAS__*/ {
       "setQuickFilter",
     ],
     dados: {
-      isSearching: false,
       patientListSortBy: "birthday-asc",
       statusPlanoFilter: "",
       setStatusPlanoFilter: "__undef__",
@@ -2216,7 +2000,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   },
   "build|sort_vazio": {
     chaves: [
-      "isSearching",
       "patientListSortBy",
       "statusPlanoFilter",
       "setStatusPlanoFilter",
@@ -2234,7 +2017,6 @@ const EXPECTED = /*__SAIDAS__*/ {
       "setQuickFilter",
     ],
     dados: {
-      isSearching: false,
       patientListSortBy: "",
       statusPlanoFilter: "",
       setStatusPlanoFilter: "__undef__",
@@ -2255,7 +2037,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   },
   "build|falsos": {
     chaves: [
-      "isSearching",
       "patientListSortBy",
       "statusPlanoFilter",
       "setStatusPlanoFilter",
@@ -2273,7 +2054,6 @@ const EXPECTED = /*__SAIDAS__*/ {
       "setQuickFilter",
     ],
     dados: {
-      isSearching: false,
       patientListSortBy: "nome-asc",
       statusPlanoFilter: "",
       setStatusPlanoFilter: "__undef__",
@@ -2294,7 +2074,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   },
   "build|nulos": {
     chaves: [
-      "isSearching",
       "patientListSortBy",
       "statusPlanoFilter",
       "setStatusPlanoFilter",
@@ -2312,7 +2091,6 @@ const EXPECTED = /*__SAIDAS__*/ {
       "setQuickFilter",
     ],
     dados: {
-      isSearching: false,
       patientListSortBy: "nome-asc",
       statusPlanoFilter: "",
       setStatusPlanoFilter: "__undef__",
@@ -2333,7 +2111,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   },
   "build|ligados": {
     chaves: [
-      "isSearching",
       "patientListSortBy",
       "statusPlanoFilter",
       "setStatusPlanoFilter",
@@ -2351,7 +2128,6 @@ const EXPECTED = /*__SAIDAS__*/ {
       "setQuickFilter",
     ],
     dados: {
-      isSearching: false,
       patientListSortBy: "nome-asc",
       statusPlanoFilter: "plano_ativo",
       setStatusPlanoFilter: "__undef__",
@@ -2372,7 +2148,6 @@ const EXPECTED = /*__SAIDAS__*/ {
   },
   "build|textos": {
     chaves: [
-      "isSearching",
       "patientListSortBy",
       "statusPlanoFilter",
       "setStatusPlanoFilter",
@@ -2390,7 +2165,6 @@ const EXPECTED = /*__SAIDAS__*/ {
       "setQuickFilter",
     ],
     dados: {
-      isSearching: false,
       patientListSortBy: "nome-asc",
       statusPlanoFilter: "",
       setStatusPlanoFilter: "__undef__",
@@ -2419,7 +2193,6 @@ const EXPECTED = /*__SAIDAS__*/ {
     ["setQuickFilter", true],
   ],
   "build|ordem-chaves": [
-    "isSearching",
     "patientListSortBy",
     "statusPlanoFilter",
     "setStatusPlanoFilter",
@@ -2436,7 +2209,7 @@ const EXPECTED = /*__SAIDAS__*/ {
     "quickFilter",
     "setQuickFilter",
   ],
-  "build|sha1-chaves": "9b6334b831c8f7f6b05074bf981b8448461d549f",
+  "build|sha1-chaves": "c0242f6b3b32349d91085d7af591978cd07dc73b",
   "build|sem-arg": "erro:TypeError",
 };
 
@@ -2455,7 +2228,6 @@ const SETTERS = [
   "setQuickFilter",
 ];
 const BASE = {
-  isSearching: false,
   patientListSortBy: "nome-asc",
   statusPlanoFilter: "",
   anamneseDesatualizadaFilter: false,
@@ -2475,9 +2247,7 @@ function mk(over = {}, semSetters = []) {
 }
 const VARIANTES = {
   base: {},
-  busca: { isSearching: true },
   aniversario: { patientListSortBy: "birthday-asc" },
-  busca_aniv: { isSearching: true, patientListSortBy: "birthday-asc" },
   sem_plano: { statusPlanoFilter: "sem_plano" },
   plano_ativo: { statusPlanoFilter: "plano_ativo" },
   plano_outro: { statusPlanoFilter: "x" },
@@ -2491,8 +2261,6 @@ const VARIANTES = {
   aniversariante: { ehAniversarianteFilter: true },
   menor: { quickFilter: "menor" },
   quick_outro: { quickFilter: "x" },
-  busca_e_menor: { isSearching: true, quickFilter: "menor" },
-  busca_truthy: { isSearching: 1 },
   dois: { statusPlanoFilter: "plano_ativo", ehNovoFilter: true },
   tres: {
     statusPlanoFilter: "sem_plano",
@@ -2588,7 +2356,6 @@ function calcular() {
     for (const [ks, sem] of Object.entries(SEM_SETTERS)) {
       for (const [kc, over] of Object.entries({
         normal: {},
-        busca: { isSearching: true },
         aniv: { patientListSortBy: "birthday-asc" },
       })) {
         const { ctx } = mk(over, sem);
@@ -2696,7 +2463,7 @@ function calcular() {
   const fnx = () => 0;
   const PROPS = {
     vazio: {},
-    plano: { statusPlanoFilter: "sem_plano", isSearching: 1 },
+    plano: { statusPlanoFilter: "sem_plano" },
     aniv_prop: { isBirthdaySort: true },
     sort_vence: { isBirthdaySort: true, patientListSortBy: "nome-desc" },
     sort_nulo: { patientListSortBy: null, isBirthdaySort: true },
@@ -2726,7 +2493,7 @@ function calcular() {
       ehAniversarianteFilter: true,
       quickFilter: "menor",
     },
-    textos: { isSearching: "", quickFilter: "" },
+    textos: { quickFilter: "" },
   };
   for (const [kp, p] of Object.entries(PROPS)) {
     const c = F.buildPatientFilterContext(p);

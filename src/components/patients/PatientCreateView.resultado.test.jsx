@@ -49,7 +49,6 @@ describe("repasse do filtro", () => {
   it("alternar manda a definição e o marcado; o selo manda falso", () => {
     const onFilterChange = vi.fn();
     const ctx = {
-      isSearching: false,
       patientListSortBy: "nome-asc",
       statusPlanoFilter: "",
       anamneseDesatualizadaFilter: false,

@@ -12,7 +12,6 @@ export const PATIENT_FILTER_SECTIONS = [
 
 /**
  * @typedef {Object} PatientFilterContext
- * @property {boolean} isSearching
  * @property {string} patientListSortBy
  * @property {string} statusPlanoFilter
  * @property {(v: string | ((prev: string) => string)) => void} [setStatusPlanoFilter]
@@ -44,7 +43,7 @@ export const PATIENT_FILTER_DEFINITIONS = [
     isActive: (ctx) => ctx.statusPlanoFilter === 'sem_plano',
     activate: (ctx) => ctx.setStatusPlanoFilter?.('sem_plano'),
     deactivate: (ctx) => ctx.setStatusPlanoFilter?.(''),
-    disabled: (ctx) => ctx.isSearching || !ctx.setStatusPlanoFilter,
+    disabled: (ctx) => !ctx.setStatusPlanoFilter,
   },
   {
     id: 'plano_ativo',
@@ -55,7 +54,7 @@ export const PATIENT_FILTER_DEFINITIONS = [
     isActive: (ctx) => ctx.statusPlanoFilter === 'plano_ativo',
     activate: (ctx) => ctx.setStatusPlanoFilter?.('plano_ativo'),
     deactivate: (ctx) => ctx.setStatusPlanoFilter?.(''),
-    disabled: (ctx) => ctx.isSearching || !ctx.setStatusPlanoFilter,
+    disabled: (ctx) => !ctx.setStatusPlanoFilter,
   },
   {
     id: 'anamnese_vencida',
@@ -66,7 +65,7 @@ export const PATIENT_FILTER_DEFINITIONS = [
     isActive: (ctx) => Boolean(ctx.anamneseDesatualizadaFilter),
     activate: (ctx) => ctx.setAnamneseDesatualizadaFilter?.(true),
     deactivate: (ctx) => ctx.setAnamneseDesatualizadaFilter?.(false),
-    disabled: (ctx) => ctx.isSearching || !ctx.setAnamneseDesatualizadaFilter,
+    disabled: (ctx) => !ctx.setAnamneseDesatualizadaFilter,
   },
   {
     id: 'sem_agendamento_futuro', label: 'Sem agendamento futuro',
@@ -76,7 +75,7 @@ export const PATIENT_FILTER_DEFINITIONS = [
     isActive: (ctx) => ctx.semAgendamentoFuturoFilter === true,
     activate: (ctx) => ctx.setSemAgendamentoFuturoFilter?.(true), deactivate: (ctx) => ctx.setSemAgendamentoFuturoFilter?.(false),
     disabled: (ctx) =>
-      [ctx.isSearching === true, isBirthdaySort(ctx), typeof ctx.setSemAgendamentoFuturoFilter !== 'function'].some(Boolean),
+      [isBirthdaySort(ctx), typeof ctx.setSemAgendamentoFuturoFilter !== 'function'].some(Boolean),
     disabledTitle: (ctx) =>
       isBirthdaySort(ctx) ? 'Indisponível com ordenação por aniversário' : undefined,
   },
@@ -100,7 +99,7 @@ export const PATIENT_FILTER_DEFINITIONS = [
     isActive: (ctx) => Boolean(ctx.ehNovoFilter),
     activate: (ctx) => ctx.setEhNovoFilter?.(true),
     deactivate: (ctx) => ctx.setEhNovoFilter?.(false),
-    disabled: (ctx) => ctx.isSearching || !ctx.setEhNovoFilter,
+    disabled: (ctx) => !ctx.setEhNovoFilter,
   },
   {
     id: 'aniversariantes_mes',
@@ -111,7 +110,7 @@ export const PATIENT_FILTER_DEFINITIONS = [
     isActive: (ctx) => Boolean(ctx.ehAniversarianteFilter),
     activate: (ctx) => ctx.setEhAniversarianteFilter?.(true),
     deactivate: (ctx) => ctx.setEhAniversarianteFilter?.(false),
-    disabled: (ctx) => ctx.isSearching || !ctx.setEhAniversarianteFilter,
+    disabled: (ctx) => !ctx.setEhAniversarianteFilter,
   },
 ];
 
@@ -184,7 +183,6 @@ export function deactivateFilterByKpiCardId(ctx, cardId) {
 /** Compat: monta ctx a partir do shape legado de filterChipProps. */
 export function buildPatientFilterContext(props) {
   return {
-    isSearching: Boolean(props.isSearching),
     patientListSortBy:
       props.patientListSortBy ?? (props.isBirthdaySort ? 'birthday-asc' : 'nome-asc'),
     statusPlanoFilter: props.statusPlanoFilter ?? '',

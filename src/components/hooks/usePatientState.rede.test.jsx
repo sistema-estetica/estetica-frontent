@@ -128,6 +128,25 @@ describe("rede · usePatientState", () => {
     ).toBeUndefined();
   });
 
+  it("busca por texto leva ao servidor os filtros marcados, a ordem e a página", async () => {
+    const { result } = await montar();
+    await act(async () => {
+      result.current.setEhNovoFilter(true);
+      result.current.setStatusPlanoFilter("sem_plano");
+      result.current.setPatientListSortBy("idade-desc");
+    });
+    await act(async () => result.current.setPatientSearchQuery("Maria"));
+    expect(state.search).toHaveBeenLastCalledWith(
+      "Maria",
+      expect.objectContaining({
+        page: 0,
+        size: 20,
+        ehNovo: true,
+        statusPlano: "sem_plano",
+      }),
+    );
+  });
+
   it("filtro sem retorno vai ao servidor e setPatients/setSelectedPatientCpf funcionam", async () => {
     const { result } = await montar();
     act(() => result.current.setSemRetornoFilter(true));

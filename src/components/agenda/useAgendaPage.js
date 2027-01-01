@@ -2648,7 +2648,11 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
   /** Abrir "Novo agendamento" a partir do perfil do paciente (data inicial = hoje). */
   const openCreateModalForPatient = useCallback(
     (patient, opts = {}) => {
-      if (isNivel1 || !patient?.id) return;
+      if (isNivel1) {
+        toastError('Seu perfil de acesso não permite agendar.');
+        return;
+      }
+      if (!patient?.id) return;
       setEditingAppointment(null);
       const mapaPlano = opts.planejamentoItemIdPorCatalogo;
       const catIds = opts.modoRetorno
@@ -2722,7 +2726,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
 
       setModalMode('create');
     },
-    [isNivel1, patientOptions, todayIso, applyProfissionalPreselect, carregarPlanoAgendavel, carregarProcedimentosRaiz]
+    [isNivel1, patientOptions, todayIso, applyProfissionalPreselect, carregarPlanoAgendavel, carregarProcedimentosRaiz, toastError]
   );
 
   const openReagendarModal = useCallback(

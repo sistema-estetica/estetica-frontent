@@ -77,6 +77,7 @@ export function ProfileHero({
   onProfilePhotoClick,
   onStartAttendance,
   onAgendar,
+  podeAgendar = true,
   onCadastro,
   onInativar,
   onAddAddress,
@@ -333,16 +334,18 @@ export function ProfileHero({
               <span className="truncate">Iniciar atendimento</span>
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={onAgendar}
-            disabled={!isPerfilAtivo || !patient?.id}
-            title={isPerfilAtivo ? 'Agendar' : 'Paciente inativado. Reative para agendar.'}
-            className={botaoSecundario}
-          >
-            <Calendar className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-            <span className="truncate">Agendar</span>
-          </button>
+          {podeAgendar ? (
+            <button
+              type="button"
+              onClick={onAgendar}
+              disabled={!isPerfilAtivo || !patient?.id}
+              title={isPerfilAtivo ? 'Agendar' : 'Paciente inativado. Reative para agendar.'}
+              className={botaoSecundario}
+            >
+              <Calendar className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+              <span className="truncate">Agendar</span>
+            </button>
+          ) : null}
           {canEditPacientes ? (
             <button type="button" onClick={onCadastro} className={botaoSecundario}>
               <FileText className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />

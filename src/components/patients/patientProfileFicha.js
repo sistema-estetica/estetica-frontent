@@ -1,5 +1,4 @@
 import { instanteMs } from "../../utils/datasClinica.js";
-import { semPreenchimentosEmBranco } from "../journey/step2Vigente.js";
 import { calculateAgeFromISODate, formatRgForDisplay, maskCPF } from "../utils/formatters";
 
 const msDe = (iso) => {
@@ -277,7 +276,7 @@ export function esteticaDasRespostas(respostas) {
   return campos;
 }
 
-/** Estética da anamnese mais recente; qualquer falha de leitura deixa o que já foi lido. */
+/** Estética da anamnese ASSINADA mais recente (sem assinatura não vale); qualquer falha de leitura deixa o que já foi lido. */
 export async function lerAnamneseEstetica({ listar, detalhar, formatarData }) {
   let lista;
   try {
@@ -286,10 +285,9 @@ export async function lerAnamneseEstetica({ listar, detalhar, formatarData }) {
     return {};
   }
   if (!Array.isArray(lista)) return {};
-  const validas = semPreenchimentosEmBranco(lista);
-  const recente = [...validas].sort(
-    (a, b) => msDe(b.dataHora) - msDe(a.dataHora),
-  )[0];
+  const recente = lista
+    .filter((a) => aparar(a?.assinaturaPaciente))
+    .sort((a, b) => msDe(b.dataHora) - msDe(a.dataHora))[0];
   if (!recente) return {};
   try {
     const detalhe = await detalhar(recente.id);

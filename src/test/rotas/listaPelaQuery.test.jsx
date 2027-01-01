@@ -11,7 +11,10 @@ vi.mock('../../contexts/OrgContext', () => ({
 vi.mock('../../services/api', () => ({
   pacientesApi: {
     list: async () => ({ content: [], first: true, last: true, totalPages: 5, number: 0, totalElements: 0 }),
-    search: async () => ({ content: Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, nome: `Paciente ${i}` })) }),
+    search: async (_q, { page = 0, size = 20 } = {}) => ({
+      content: Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, nome: `Paciente ${i}` })).slice(page * size, (page + 1) * size),
+      first: page === 0, last: page >= 1, totalPages: 2, number: page, totalElements: 25,
+    }),
   },
   patientListSortToApiParam: () => 'nome_asc',
 }));

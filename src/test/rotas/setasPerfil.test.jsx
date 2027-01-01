@@ -68,4 +68,27 @@ describe('setas do perfil navegam por endereço', () => {
     await act(async () => { await result.current.navigateProfilePatient(1); });
     await waitFor(() => expect(espiao.loc.pathname).toBe('/pacientes/2'));
   });
+
+  it('perfil aberto fora da lista (busca do topo) não mostra "1 de N" nem setas que pulam', async () => {
+    pacientesApi.list.mockResolvedValue(pagina([1, 2], 0, false));
+    const { result, espiao } = montar('/pacientes/9');
+    await waitFor(() => expect(result.current.patientListItems).toHaveLength(2));
+    act(() => result.current.captureProfileNavSnapshot('00000000009'));
+    expect(result.current.profileNav).toBeNull();
+    await act(async () => { await result.current.navigateProfilePatient(1); });
+    expect(espiao.loc.pathname).toBe('/pacientes/9');
+  });
+
+  it('a posição segue o paciente do endereço: some para quem não está na lista e volta com o Voltar', async () => {
+    pacientesApi.list.mockResolvedValue(pagina([1, 2], 0, true));
+    const { result, espiao } = montar('/pacientes/1');
+    await waitFor(() => expect(result.current.patientListItems).toHaveLength(2));
+    act(() => result.current.captureProfileNavSnapshot('00000000001'));
+    await act(async () => { await result.current.navigateProfilePatient(1); });
+    expect(result.current.profileNav).toMatchObject({ globalIndex: 2, totalElements: 4, hasPrev: true, hasNext: false });
+    act(() => espiao.navigate(-1));
+    await waitFor(() => expect(result.current.profileNav).toMatchObject({ globalIndex: 1, hasPrev: false, hasNext: true }));
+    act(() => espiao.navigate('/pacientes/9')); // aberto pela agenda, por exemplo
+    await waitFor(() => expect(result.current.profileNav).toBeNull());
+  });
 });
