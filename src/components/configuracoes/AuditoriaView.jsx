@@ -802,9 +802,14 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
         className={`mb-4 flex flex-wrap items-center gap-3 ${agendaEnterClass(showEntrance, "agenda-delay-100")}`}
       >
         {!embutido && (
-          <p className="mr-auto text-[13px] text-slate-500">
-            Quem fez o quê, quando e em qual registro da clínica.
-          </p>
+          <div className="mr-auto min-w-0">
+            <h2 className="text-[18px] font-bold leading-tight text-[#0f172a] sm:text-[21px] xl:sr-only">
+              Auditoria
+            </h2>
+            <p className="text-[13px] text-slate-500">
+              Quem fez o quê, quando e em qual registro da clínica.
+            </p>
+          </div>
         )}
         <span
           data-testid="audit-selo"

@@ -1263,8 +1263,8 @@ export function PatientsListView({
         <PatientsTodayStrip kpi={kpi} loading={kpiLoading} onSelectPatient={handleSelectAgendamentoHoje} />
       </div>
 
-      <div className="flex w-full min-w-0 flex-col gap-5 lg:flex-row lg:items-start lg:gap-5">
-        <div className="flex min-w-0 flex-1 flex-col lg:min-w-[min(100%,19rem)]">
+      <div className="flex w-full min-w-0 flex-col gap-5 xl:flex-row xl:items-start xl:gap-5">
+        <div className="flex min-w-0 flex-1 flex-col xl:min-w-[min(100%,19rem)]">
           <div className="flex min-w-0 flex-col">
             {/* Header: search + chips + sort */}
             <div

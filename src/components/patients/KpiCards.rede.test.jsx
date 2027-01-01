@@ -31,7 +31,7 @@ describe("rede - KpiCards", () => {
       "Aniversariantes",
     ]);
     expect(container.firstChild.className).toBe(
-      "hidden lg:grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5",
+      "hidden lg:grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5",
     );
     expect(btns.every((b) => b.getAttribute("type") === "button")).toBe(true);
   });

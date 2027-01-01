@@ -204,7 +204,7 @@ function dayHeader(iso, todayIso) {
   const dow = date.getDay();
   const isToday = iso === todayIso;
   return (
-    <div className="flex flex-col items-center justify-center gap-1 py-2">
+    <div className="flex min-w-0 flex-col items-center justify-center gap-1 py-2">
       <span className="text-[10px] font-bold uppercase text-[#888888]">{WEEK_ABBR[dow]}</span>
       {isToday ? (
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0FA37F] text-[13px] font-black text-white">
@@ -586,7 +586,7 @@ export function WeekTimeGrid({
 
   return (
     <div className={`flex h-full min-h-0 w-full min-w-0 flex-col ${className}`.trim()}>
-      <div className="hidden min-h-0 flex-1 flex-col lg:flex">
+      <div className="hidden min-h-0 flex-1 flex-col md:flex">
         <div className="flex shrink-0 border-b border-[#E8E8E8]">
           <div className="w-14 shrink-0" />
           <div
@@ -609,7 +609,7 @@ export function WeekTimeGrid({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:hidden">
+      <div className="flex min-h-0 flex-1 flex-col md:hidden">
         <div className="-mx-1 flex min-h-0 flex-1 gap-2 overflow-x-auto px-1 pb-2 scroll-smooth" style={{ WebkitOverflowScrolling: 'touch' }}>
           {mobileDays.map((iso) => (
             <div key={iso} className="flex w-[min(92vw,360px)] shrink-0 flex-col rounded-lg border border-[#E8E8E8] bg-white">

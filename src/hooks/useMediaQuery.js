@@ -8,6 +8,7 @@ export function useMediaQuery(query) {
   });
 
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
     const mq = window.matchMedia(query);
     const fn = () => setMatches(mq.matches);
     fn();

@@ -11,7 +11,13 @@ function isEditableTarget(target) {
   return Boolean(target.isContentEditable);
 }
 
-export function AgendaDaySheet({ open, onClose, children, titleId = 'agenda-day-sheet-title' }) {
+export function AgendaDaySheet({
+  open,
+  onClose,
+  children,
+  titleId = 'agenda-day-sheet-title',
+  escDisabled = false,
+}) {
   const sheetRef = useRef(null);
 
   useBodyScrollLock(open);
@@ -23,7 +29,7 @@ export function AgendaDaySheet({ open, onClose, children, titleId = 'agenda-day-
   });
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || escDisabled) return undefined;
 
     const onKeyDown = (event) => {
       if (event.key !== 'Escape') return;
@@ -34,7 +40,7 @@ export function AgendaDaySheet({ open, onClose, children, titleId = 'agenda-day-
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, escDisabled, onClose]);
 
   return createPortal(
     <div

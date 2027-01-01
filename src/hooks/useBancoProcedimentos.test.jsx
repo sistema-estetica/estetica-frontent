@@ -127,4 +127,47 @@ describe("banco de procedimentos", () => {
     );
     expect(screen.getByText("v1|p1|Botox")).toBeTruthy();
   });
+
+  it("dispara evento catalogo:changed ao vincular e desvincular com sucesso", async () => {
+    const onCatalogoChanged = vi.fn();
+    window.addEventListener("catalogo:changed", onCatalogoChanged);
+    try {
+      api.listarVinculos.mockResolvedValue([]);
+      render(<Painel />);
+      await screen.findByText("pronto");
+
+      fireEvent.click(screen.getByRole("button", { name: "ligar" }));
+      await waitFor(() => expect(onCatalogoChanged).toHaveBeenCalledTimes(1));
+
+      fireEvent.click(screen.getByRole("button", { name: "desligar" }));
+      await waitFor(() => expect(onCatalogoChanged).toHaveBeenCalledTimes(2));
+    } finally {
+      window.removeEventListener("catalogo:changed", onCatalogoChanged);
+    }
+  });
+
+  it("não dispara evento catalogo:changed quando vincular ou desvincular falha na API", async () => {
+    const onCatalogoChanged = vi.fn();
+    window.addEventListener("catalogo:changed", onCatalogoChanged);
+    try {
+      api.vincular.mockRejectedValueOnce(new Error("erro vincular"));
+      api.desvincular.mockRejectedValueOnce(new Error("erro desvincular"));
+      render(<Painel />);
+      await screen.findByText("v1|p1|Botox");
+
+      fireEvent.click(screen.getByRole("button", { name: "ligar" }));
+      await waitFor(() =>
+        expect(avisos.error).toHaveBeenCalledWith("erro vincular"),
+      );
+      expect(onCatalogoChanged).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "desligar" }));
+      await waitFor(() =>
+        expect(avisos.error).toHaveBeenCalledWith("erro desvincular"),
+      );
+      expect(onCatalogoChanged).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("catalogo:changed", onCatalogoChanged);
+    }
+  });
 });
