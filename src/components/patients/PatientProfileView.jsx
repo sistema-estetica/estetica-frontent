@@ -29,6 +29,7 @@ import { useToast } from '../../contexts/useToast.js';
 import { mapBackendPatient, mergePacienteDtoWithEditing, proximoAgendamentoEhFuturo } from '../../utils/patientMapping';
 import { useAviso } from '../../contexts/useAviso.js';
 import { AVISO, PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
+import { invalidatePatientPhotoCache } from '../../hooks/usePatientProfilePhotoSrc.js';
 import {
   buscarProximoAgendamentoDoPaciente,
   fetchNextAppointmentIsoForPaciente,
@@ -863,6 +864,7 @@ export function PatientProfileView({
       setProfilePhotoBusy(true);
       try {
         const updated = await pacientesApi.uploadFotoPerfil(selectedPatient.id, file);
+        invalidatePatientPhotoCache(selectedPatient.id);
         const sameId =
           updated &&
           typeof updated === 'object' &&

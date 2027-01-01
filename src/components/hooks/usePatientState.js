@@ -15,10 +15,18 @@ import { hojeDaClinica, instanteMs, parseDataCalendario, proximoAniversario } fr
 import { useFusoClinica } from './useFusoClinica.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import { AVISO, PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
+import { onCacheOrgChanged } from '../../services/orgCacheBus.js';
 
 /** Espera do aviso PACIENTE: avisos juntos dentro dela viram uma rebusca só. */
 const DEBOUNCE_AVISO_PACIENTE_MS = 400;
+/** Espera da busca digitada: evita 1 GET por tecla mantendo limpeza instantânea quando vazio. */
+const DEBOUNCE_BUSCA_PACIENTE_MS = 300;
 export const PATIENT_LIST_PAGE_SIZE = 20;
+
+function mergePreservandoPacienteRota(prev, nova, pacienteRotaId) {
+  const fica = pacienteRotaId != null ? prev.find((p) => String(p?.id) === String(pacienteRotaId)) : null;
+  return fica && !nova.some((p) => String(p.id) === String(pacienteRotaId)) ? [...nova, fica] : nova;
+}
 
 function buildProfileNavSnapshot(cpf, items, quickFilter, meta, page) {
   const filtered = applyPatientQuickFilter(items, quickFilter);
@@ -174,15 +182,39 @@ export const usePatientState = (opts = {}) => {
 
   const [selectedPatientCpf, _setSelectedPatientCpf] = useState(null);
   const [patientSearchQuery, setPatientSearchQueryRaw] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const patientSearchQueryRef = useRef('');
+  const patientsBootLoadedRef = useRef(false);
+  const [orgBootTick, setOrgBootTick] = useState(0);
+
+  useEffect(() => onCacheOrgChanged(() => {
+    patientsBootLoadedRef.current = false;
+    setOrgBootTick((n) => n + 1);
+  }), []);
+
+  useEffect(() => {
+    if (!patientSearchQuery.trim()) return undefined;
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(patientSearchQuery);
+    }, DEBOUNCE_BUSCA_PACIENTE_MS);
+    return () => clearTimeout(timer);
+  }, [patientSearchQuery]);
+
   // Busca de texto com menos páginas que a do endereço: a página exibida é derivada aqui, sem escrever no endereço.
   const [limitePagina, setLimitePagina] = useState(null);
   const patientListPage =
-    limitePagina && limitePagina.de === q.pagina && limitePagina.busca === patientSearchQuery.trim()
+    limitePagina && limitePagina.de === q.pagina && limitePagina.busca === debouncedSearchQuery.trim()
       ? Math.min(q.pagina, limitePagina.ultima)
       : q.pagina;
-  // trocar a busca de texto volta à página 0 (a busca nunca vai no endereço)
+  // trocar a busca de texto volta à página 0 (a busca nunca vai no endereço); limpeza para '' é imediata (sem debounce)
   const setPatientSearchQuery = useCallback((v) => {
-    setPatientSearchQueryRaw(v);
+    const next = typeof v === 'function' ? v(patientSearchQueryRef.current) : v;
+    const nextStr = next == null ? '' : String(next);
+    patientSearchQueryRef.current = nextStr;
+    setPatientSearchQueryRaw(nextStr);
+    if (!nextStr.trim()) {
+      setDebouncedSearchQuery('');
+    }
     if (queryRef.current.pagina > 0) escreverQuery({ ...queryRef.current, pagina: 0 }, { navegar: naListaRef.current });
   }, [escreverQuery]);
 
@@ -194,11 +226,8 @@ export const usePatientState = (opts = {}) => {
       const mapOpts = { fuso, hojeIso: hojeDaClinica(fuso) };
       const nova = lista.map((dto) => mapBackendPatient(dto, mapOpts)).filter(Boolean);
       // Paciente da rota fora da 1ª página: o salvamento já pôs a cópia nova em `patients`; mantê-la evita rebusca e a lista piscando.
-      setPatients((prev) => {
-        const id = pacienteRotaRef.current;
-        const fica = id != null ? prev.find((p) => String(p?.id) === String(id)) : null;
-        return fica && !nova.some((p) => String(p.id) === String(id)) ? [...nova, fica] : nova;
-      });
+      setPatients((prev) => mergePreservandoPacienteRota(prev, nova, pacienteRotaRef.current));
+      patientsBootLoadedRef.current = true;
     } catch (err) {
       if (err.status === 401) {
         console.warn('[usePatientState] Sessão ausente ou expirada; lista de pacientes não carregada.');
@@ -263,9 +292,16 @@ export const usePatientState = (opts = {}) => {
     rebuscaSilenciosaRef.current = false;
     if (!silencioso) setPatientListLoading(true);
 
-    const qTrim = patientSearchQuery.trim();
-    const qApi = queryForPacientesSearch(patientSearchQuery);
+    const qTrim = debouncedSearchQuery.trim();
+    const qApi = queryForPacientesSearch(debouncedSearchQuery);
     const isBirthday = patientListSortBy === 'birthday-asc';
+    const semFiltrosAtivos =
+      !statusPlanoFilter &&
+      !anamneseDesatualizadaFilter &&
+      !semRetornoFilter &&
+      !semAgendamentoFuturoFilter &&
+      !ehNovoFilter &&
+      !ehAniversarianteFilter;
     const mapOpts = { fuso, hojeIso: hojeDaClinica(fuso) };
 
     const failList = (err) => {
@@ -310,6 +346,10 @@ export const usePatientState = (opts = {}) => {
             .map((dto) => mapBackendPatient(dto, mapOpts))
             .filter(Boolean);
           setPatientListItems(mapped);
+          if (patientListPage === 0 && semFiltrosAtivos && !isBirthday) {
+            setPatients((prev) => mergePreservandoPacienteRota(prev, mapped, pacienteRotaRef.current));
+            patientsBootLoadedRef.current = true;
+          }
           setPatientListMeta({
             first: Boolean(pageData.first),
             last: Boolean(pageData.last),
@@ -369,7 +409,7 @@ export const usePatientState = (opts = {}) => {
   }, [
     authEnabled,
     patientListPage,
-    patientSearchQuery,
+    debouncedSearchQuery,
     patientListSortBy,
     patientListBump,
     patientListAvisoBump,
@@ -383,13 +423,28 @@ export const usePatientState = (opts = {}) => {
     semAgendamentoFuturoFilter,
   ]);
 
+  const podePopularCatalogoPelaLista =
+    !debouncedSearchQuery.trim() &&
+    patientListPage === 0 &&
+    !statusPlanoFilter &&
+    !anamneseDesatualizadaFilter &&
+    !semRetornoFilter &&
+    !semAgendamentoFuturoFilter &&
+    !ehNovoFilter &&
+    !ehAniversarianteFilter &&
+    patientListSortBy !== 'birthday-asc';
+
   useEffect(() => {
     if (!authEnabled) {
+      patientsBootLoadedRef.current = false;
       setPatients([]);
       return;
     }
+    if (patientsBootLoadedRef.current) return;
+    if (podePopularCatalogoPelaLista) return;
+    patientsBootLoadedRef.current = true;
     refreshPatients();
-  }, [authEnabled, refreshPatients]);
+  }, [authEnabled, podePopularCatalogoPelaLista, refreshPatients, orgBootTick]);
   const lerCpfSelecionado = (bruto) => {
     const resolved = bruto;
       return resolved != null && String(resolved).trim() !== '' ? String(resolved) : null;
@@ -425,7 +480,7 @@ export const usePatientState = (opts = {}) => {
   const buscarPagina = useCallback(async (pagina) => {
     const mapOpts = { fuso, hojeIso: hojeDaClinica(fuso) };
     const mapear = (pageData) => (pageData.content || []).map((dto) => mapBackendPatient(dto, mapOpts)).filter(Boolean);
-    const qTrim = patientSearchQuery.trim();
+    const qTrim = debouncedSearchQuery.trim();
     const isBirthday = patientListSortBy === 'birthday-asc';
     if (!qTrim) {
       const pageData = await pacientesApi.list({
@@ -452,7 +507,7 @@ export const usePatientState = (opts = {}) => {
         },
       };
     }
-    const todos = mapear(await pacientesApi.search(queryForPacientesSearch(patientSearchQuery)));
+    const todos = mapear(await pacientesApi.search(queryForPacientesSearch(debouncedSearchQuery)));
     todos.sort((a, b) => comparePatientsClient(a, b, patientListSortBy, mapOpts.fuso, mapOpts.hojeIso));
     const totalPages = Math.max(1, Math.ceil(todos.length / PATIENT_LIST_PAGE_SIZE));
     const start = pagina * PATIENT_LIST_PAGE_SIZE;
@@ -461,7 +516,7 @@ export const usePatientState = (opts = {}) => {
       meta: { first: pagina === 0, last: pagina >= totalPages - 1, totalPages, number: pagina, totalElements: todos.length },
     };
   }, [
-    fuso, patientSearchQuery, patientListSortBy, statusPlanoFilter, anamneseDesatualizadaFilter,
+    fuso, debouncedSearchQuery, patientListSortBy, statusPlanoFilter, anamneseDesatualizadaFilter,
     semRetornoFilter, semAgendamentoFuturoFilter, ehNovoFilter, ehAniversarianteFilter,
   ]);
 

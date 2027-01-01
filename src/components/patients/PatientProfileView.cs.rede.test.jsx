@@ -153,6 +153,7 @@ vi.mock("../hooks/useAgoraDaClinica.js", () => ({
 }));
 vi.mock("../../hooks/usePatientProfilePhotoSrc.js", () => ({
   usePatientProfilePhotoSrc: () => ({ src: null, loading: false }),
+  invalidatePatientPhotoCache: () => {},
 }));
 vi.mock("../../services/api", () => apiP);
 vi.mock("../../services/api.js", () => apiP);
