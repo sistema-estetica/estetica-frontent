@@ -1447,6 +1447,17 @@ const CASOS = [
     null,
   ],
   [
+    "mapasApi.buscarPorFotoGaleria",
+    ["id-1", "procedimento"],
+    null,
+    "/api/v1/mapas?fotoGaleriaId=id-1&tipoMapaCodigo=procedimento",
+    true,
+    true,
+    "application/json",
+    {},
+    null,
+  ],
+  [
     "mapasApi.buscarPorPlanejamentoItem",
     ["id-1"],
     null,
@@ -2948,6 +2959,7 @@ const METODOS = {
   mapasApi: [
     "buscar",
     "buscarHistorico",
+    "buscarPorFotoGaleria",
     "buscarPorId",
     "buscarPorPlanejamentoItem",
     "buscarPorProcedimento",
