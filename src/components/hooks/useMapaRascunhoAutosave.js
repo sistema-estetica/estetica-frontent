@@ -50,6 +50,12 @@ function marcacoesDo(pontosPorVista, invalidCatIds = []) {
   return marcacoes;
 }
 
+/** O item existe no servidor, mas vazio: a pessoa removeu o procedimento e o servidor guardou o lugar. */
+function itemSemProcedimento(consulta, itemId) {
+  const item = Array.isArray(consulta?.itens) ? consulta.itens.find((i) => String(i?.id) === String(itemId)) : null;
+  return Boolean(item) && !item.catalogoProcedimentoSaudeId && !item.planejamentoItemId;
+}
+
 /** P2: a mesma legenda que a foto da vista ganha hoje no encerrar (persistirMapaAplicacao.js, uploadModeloFoto). */
 export const legendaDaFotoDaVista = (vista) =>
   formatGaleriaLegendaForUpload(GALERIA_CATEGORIA.MAPA, getVistaLabel(vista) || vista);
@@ -85,6 +91,7 @@ export function useMapaRascunhoAutosave({
   const pacienteId = consulta?.pacienteId ?? null;
   const { pontosPorVista, fotosPorVista, fotoGaleriaIdPorVista } = mapaState;
   const sujas = mapaState.getDirtyVistas();
+  const semProcedimento = itemSemProcedimento(consulta, itemId);
   const chaveSujas = sujas.join('|');
 
   const atualRef = useRef(null);
@@ -100,7 +107,7 @@ export function useMapaRascunhoAutosave({
   const opcoesRef = useRef({ roleUserId, avisarErro, esperasMs, mapaState, invalidCatIds });
 
   useEffect(() => {
-    atualRef.current = { consultaId, itemId, pontosPorVista, fotosPorVista, fotoGaleriaIdPorVista, sujas };
+    atualRef.current = { consultaId, itemId, consulta, pontosPorVista, fotosPorVista, fotoGaleriaIdPorVista, sujas };
     opcoesRef.current = { roleUserId, avisarErro, esperasMs, mapaState, invalidCatIds };
   });
 
@@ -125,6 +132,11 @@ export function useMapaRascunhoAutosave({
 
   const salvar = useCallback(async (tarefa) => {
     if (tarefa.cancelada) return;
+    // Mapa sem ponto em item sem procedimento: o servidor recusa (422) e não há o que perder. A vista segue suja e sai
+    // quando o item ganhar procedimento. Com ponto, vai: o aviso do servidor é o que a pessoa precisa ver.
+    const daTela = atualRef.current;
+    if (daTela?.consultaId === tarefa.consultaId && itemSemProcedimento(daTela.consulta, tarefa.itemId)
+      && !Object.values(tarefa.pontosPorVista || {}).some((l) => Array.isArray(l) && l.length)) return;
     const { esperasMs: esperas, avisarErro: avisar, mapaState: ms } = opcoesRef.current;
     try {
       const fotos = {};
@@ -206,7 +218,7 @@ export function useMapaRascunhoAutosave({
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(descarregar, debounceMs);
   }, [consultaId, itemId, pacienteId, chaveSujas, pontosPorVista, fotosPorVista, fotoGaleriaIdPorVista, debounceMs,
-    descarregar]);
+    descarregar, semProcedimento]);
 
   const hidratar = useCallback(async (cid, iid, pid) => {
     let dto;
