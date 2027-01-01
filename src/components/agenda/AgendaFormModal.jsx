@@ -577,6 +577,14 @@ export function AgendaFormModal({ agenda }) {
     }
   }, [agenda, procedimentosSelecionados]);
 
+  const jaGravados = agenda.jaGravadosNoLote ?? [];
+  const jaGravadosTexto = jaGravados
+    .map((g) => {
+      const nome = (agenda.procedimentoOptions ?? []).find((o) => String(o.id) === g.catalogoProcedimentoSaudeId)?.nome;
+      return `${nome || 'Procedimento'} (${formatDataPt(g.data)} às ${g.horaInicio})`;
+    })
+    .join(', ');
+
   const pedirFechar = useCallback(() => {
     const base = formAoAbrirRef.current;
     const f = agenda.form;
@@ -1225,6 +1233,14 @@ export function AgendaFormModal({ agenda }) {
 
         {/* ── Footer ─────────────────────────────────────────────────────── */}
         <div className="shrink-0 border-t border-ink-100 px-6 py-3">
+          {jaGravadosTexto ? (
+            <p
+              role="status"
+              className="mb-2 rounded-xl border border-vivid-teal-200 bg-vivid-teal-50 px-3 py-2 text-xs text-[#0f766e]"
+            >
+              <strong>Já na agenda:</strong> {jaGravadosTexto}. Confirme só o que falta.
+            </p>
+          ) : null}
           {resultadosSalvar?.some((r) => r.status !== 'ok') && (
             <div className="mb-3 space-y-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs">
               {resultadosSalvar
@@ -1326,7 +1342,11 @@ export function AgendaFormModal({ agenda }) {
             isOpen={confirmarDescarte}
             title="Descartar o agendamento?"
             discardLabel="Descartar"
-            message="O que você preencheu será perdido."
+            message={
+              jaGravadosTexto
+                ? `Já na agenda: ${jaGravadosTexto}. Só o que falta será perdido.`
+                : 'O que você preencheu será perdido.'
+            }
             onContinue={() => setConfirmarDescarte(false)}
             onDiscard={() => {
               setConfirmarDescarte(false);

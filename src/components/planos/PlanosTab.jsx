@@ -2530,6 +2530,11 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
         try {
           if (savedAgenda?.dataAgendamento) {
             const dataConfirmada = savedAgenda.dataAgendamento;
+            // Depois de um conflito, os itens podem ter ficado em dias diferentes.
+            const dataPorItem = new Map(
+              (savedAgenda.resultadosOk || []).map((r) => [String(r.planejamentoItemId || ''), r.dataAgendamento]),
+            );
+            const dataDoItem = (it) => dataPorItem.get(String(it.id || '')) || dataConfirmada;
             const itensAgendadosOk = Array.isArray(savedAgenda.resultadosOk)
               ? new Set(
                   savedAgenda.resultadosOk
@@ -2551,7 +2556,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
                   updateItem(
                     pid,
                     itemReactKey(it),
-                    { dataPlanejada: dataConfirmada },
+                    { dataPlanejada: dataDoItem(it) },
                     catalogoOptions,
                   );
                 }
@@ -2569,7 +2574,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
                   id: it.id && isRealUuid(it.id) ? it.id : null,
                   catalogoProcedimentoSaudeId: catId,
                   valorOrcado: it.valorOrcado != null ? Number(it.valorOrcado) : 0,
-                  dataPlanejada: wasAgendado ? dataConfirmada : (it.dataPlanejada || null),
+                  dataPlanejada: wasAgendado ? dataDoItem(it) : (it.dataPlanejada || null),
                 };
               });
 

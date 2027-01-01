@@ -165,3 +165,26 @@ describe('AgendaFormModal — limpeza automática do dia não conta como ediçã
     expect(screen.queryByText(TITULO)).not.toBeInTheDocument();
   });
 });
+
+describe('AgendaFormModal — parte dos procedimentos já gravada', () => {
+  const comGravado = () => makeAgenda({ catalogoProcedimentoSaudeIds: ['cat-1', 'cat-2'] }, {
+    procedimentoOptions: [{ id: 'cat-1', nome: 'Toxina' }, { id: 'cat-2', nome: 'Fios' }],
+    jaGravadosNoLote: [{ catalogoProcedimentoSaudeId: 'cat-1', data: '2026-10-25', horaInicio: '09:00' }],
+  });
+
+  it('mostra o que já está na agenda e segue mostrando ao escolher outro horário', () => {
+    const agenda = comGravado();
+    const { rerender } = render(<AgendaFormModal agenda={agenda} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Já na agenda: Toxina (25/10/2026 às 09:00)');
+    rerender(<AgendaFormModal agenda={{ ...agenda, form: { ...agenda.form, horaInicio: '14:00' } }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Toxina');
+  });
+
+  it('ao fechar, avisa que o gravado continua na agenda', () => {
+    const agenda = comGravado();
+    const { rerender } = render(<AgendaFormModal agenda={agenda} />);
+    rerender(<AgendaFormModal agenda={{ ...agenda, form: { ...agenda.form, observacao: 'x' } }} />);
+    fireEvent.click(fundo());
+    expect(screen.getByText(/Só o que falta será perdido/)).toBeInTheDocument();
+  });
+});
