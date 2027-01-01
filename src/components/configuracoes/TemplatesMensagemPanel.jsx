@@ -4,6 +4,7 @@ import { getApiErrorToastMessage, templatesMensagemApi } from '../../services/ap
 import { useToast } from '../../contexts/useToast.js';
 import { ConfigFormSectionsSkeleton } from '../shared/ConfigPanelSkeletons';
 import { BarraSalvarConfig } from './BarraSalvarConfig.jsx';
+import { useAvisoNaoSalvo } from './useAvisoNaoSalvo.js';
 
 // BUG #19: emoji no template estava virando "diamante interrogação" (U+FFFD) no WhatsApp
 // do paciente. Decisão de produto (clínica médica): emoji não cabe nesse contexto e
@@ -108,7 +109,7 @@ function TemplateEditor({ titulo, descricao, valor, onChange }) {
   );
 }
 
-export function TemplatesMensagemPanel() {
+export function TemplatesMensagemPanel({ onDirtyChange }) {
   const [textoConfirmacao, setTextoConfirmacao] = useState('');
   const [textoLembrete, setTextoLembrete] = useState('');
   const [textoOrientacoesPos, setTextoOrientacoesPos] = useState('');
@@ -154,6 +155,7 @@ export function TemplatesMensagemPanel() {
     orientacoes_pos: textoOrientacoesPos,
   };
   const mudados = Object.keys(atuais).filter((tipo) => atuais[tipo] !== salvos[tipo]);
+  useAvisoNaoSalvo(mudados.length > 0, onDirtyChange, 'modelos-mensagem');
   const algumVazio = mudados.some((tipo) => !atuais[tipo].trim());
 
   const handleSalvar = async () => {

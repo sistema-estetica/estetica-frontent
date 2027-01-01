@@ -64,27 +64,23 @@ describe('Onda 3 Configurações: lacunas', () => {
     expect(screen.getByRole('switch', { name: 'Terça-feira ativo' })).toBeTruthy();
   }, TIMEOUT);
 
-  it('3) Clínica / Perfil pelo menu do topo com horários sujos: sem guarda (igual a antes), vai à seção e descarta o digitado', async () => {
+  it('3) Clínica / Perfil pelo menu do topo com horários sujos: pergunta antes; ao sair, Voltar não mostra aviso fantasma', async () => {
     await montarApp({ caminho: '/configuracoes/horarios', rotas });
     await sujar();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Abrir dados da clínica' })[0]);
-    await assentarMuito();
-    await waitFor(() => expect(caminho()).toBe('/configuracoes/clinica'));
-    await waitFor(() => expect(avisos()).toHaveLength(0));
-    await waitFor(() => expect(noHorarios()).toBe(false));
-    // ACHADO (documentado, não corrigido): o "sujo" do App não zera ao pular para Clínica sem guarda; Voltar mostra aviso fantasma.
-    await voltar();
-    await waitFor(() => expect(avisos()).toHaveLength(1));
-    await waitFor(() => expect(caminho()).toBe('/configuracoes/clinica'));
-    fireEvent.click(screen.getByRole('button', { name: 'Sair sem salvar' }));
-    await assentarMuito();
-    expect(caminho()).toBe('/configuracoes/horarios');
-    expect(screen.getByRole('switch', { name: 'Terça-feira inativo' })).toBeTruthy();
-    await sujar();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Abrir perfil do profissional' })[0]);
-    await assentarMuito();
-    await waitFor(() => expect(caminho()).toBe('/configuracoes/meu-perfil'));
-    await waitFor(() => expect(avisos()).toHaveLength(0));
+    for (const [botao, destino] of [['Abrir dados da clínica', '/configuracoes/clinica'], ['Abrir perfil do profissional', '/configuracoes/meu-perfil']]) {
+      fireEvent.click(screen.getAllByRole('button', { name: botao })[0]);
+      await assentarMuito();
+      await waitFor(() => expect(avisos()).toHaveLength(1));
+      expect(caminho()).toBe('/configuracoes/horarios');
+      fireEvent.click(screen.getByRole('button', { name: 'Sair sem salvar' }));
+      await assentarMuito();
+      await waitFor(() => expect(caminho()).toBe(destino));
+      await voltar();
+      await waitFor(() => expect(caminho()).toBe('/configuracoes/horarios'));
+      await waitFor(() => expect(avisos()).toHaveLength(0));
+      expect(screen.getByRole('switch', { name: 'Terça-feira inativo' })).toBeTruthy();
+      await sujar();
+    }
   }, TIMEOUT);
 
   it('4) atalho do catálogo (clique real na notificação) abre /configuracoes/procedimentos; métodos de assinatura idem pelo mesmo irParaTela', async () => {

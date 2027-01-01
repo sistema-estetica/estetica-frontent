@@ -7,11 +7,11 @@ import {
 } from '../../services/api.js';
 import { useToast } from '../../contexts/useToast.js';
 import { useOrg } from '../../contexts/OrgContext.jsx';
-import { travar, liberar } from '../../pwa/travaAtualizacao';
 import { encontrarSobrepostos } from './horarioSemanaUtils.js';
 import { HorarioSemanaEditor } from './HorarioSemanaEditor.jsx';
 import { ConfigFormSectionsSkeleton } from '../shared/ConfigPanelSkeletons';
 import { BarraSalvarConfig } from './BarraSalvarConfig.jsx';
+import { useAvisoNaoSalvo } from './useAvisoNaoSalvo.js';
 
 // ── Helpers de agrupamento/desagrupamento ─────────────────────────────────────
 
@@ -179,24 +179,7 @@ export function HorarioClinicaPanel({ onDisponibilidadeInvalidate, onDirtyChange
   // ── Dirty detection ────────────────────────────────────────────────────────
   const isDirty = useMemo(() => sortedSnapshot(diasConfig) !== marco, [diasConfig, marco]);
 
-  useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
-
-  // ── beforeunload: cobre fechar aba / refresh ──────────────────────────────
-  useEffect(() => {
-    if (!isDirty) return;
-    const handler = (e) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    travar('horario');
-    window.addEventListener('beforeunload', handler);
-    return () => {
-      liberar('horario');
-      window.removeEventListener('beforeunload', handler);
-    };
-  }, [isDirty]);
+  useAvisoNaoSalvo(isDirty, onDirtyChange, 'horario');
 
   // ── Salvar ────────────────────────────────────────────────────────────────
   const handleSalvar = async () => {

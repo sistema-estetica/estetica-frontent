@@ -21,6 +21,7 @@ import { usePapel } from "../../hooks/usePapel.js";
 import { PERMISSOES } from "../../constants/permissoes.js";
 import { ConfigFormSectionsSkeleton } from "../shared/ConfigPanelSkeletons";
 import { BarraSalvarConfig } from "../configuracoes/BarraSalvarConfig.jsx";
+import { useAvisoNaoSalvo } from "../configuracoes/useAvisoNaoSalvo.js";
 
 const VALIDADES = [
   { rotulo: "1 mês", dias: 30 },
@@ -468,7 +469,7 @@ function ErroDeCarga({ aoTentar }) {
   );
 }
 
-export function AnamneseConfigPublicaPanel() {
+export function AnamneseConfigPublicaPanel({ onDirtyChange }) {
   const { hasPerm } = usePapel();
   const podeEditar = hasPerm(PERMISSOES.ANAMNESE_MODELO_EDITAR);
   const {
@@ -485,6 +486,7 @@ export function AnamneseConfigPublicaPanel() {
   const { slug } = form;
   const link = slug ? `${window.location.origin}/anamnese?clinic=${slug}` : "";
   const [copiado, copiar] = useCopiaDeLink(link);
+  useAvisoNaoSalvo(sujo && podeEditar, onDirtyChange, "portal-anamnese");
 
   return (
     <form className="flex h-full flex-col bg-slate-50" onSubmit={salvar}>

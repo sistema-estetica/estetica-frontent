@@ -39,6 +39,8 @@ import {
 } from "./modelosTermo.js";
 import { stripHtml } from "../../utils/stripHtml.js";
 import { BarraSalvarConfig } from "../configuracoes/BarraSalvarConfig.jsx";
+import { useAvisoNaoSalvo } from "../configuracoes/useAvisoNaoSalvo.js";
+import { UnsavedChangesModal } from "../shared/UnsavedChangesModal";
 const NATUREZA_PROCEDIMENTO = "PROCEDIMENTO";
 const NATUREZA_INSTITUCIONAL = "INSTITUCIONAL";
 function normalizeList(raw) {
@@ -86,7 +88,36 @@ function htmlDaIntro(tipo) {
   return tipo === "lgpd" ? INTRO_LGPD : INTRO_BASICA;
 }
 
-export function TermosManager() {
+const FORM_VAZIO = {
+  titulo: "",
+  conteudo: "",
+  autoAssinarProfissional: false,
+  naturezaCodigo: NATUREZA_INSTITUCIONAL,
+  procedimentosVinculados: [],
+};
+
+function formDoTermo(row) {
+  return {
+    titulo: row.titulo ?? row.title ?? "",
+    conteudo: row.conteudo ?? row.content ?? "",
+    autoAssinarProfissional: row.autoAssinarProfissional ?? false,
+    naturezaCodigo: row.naturezaCodigo ?? NATUREZA_INSTITUCIONAL,
+    procedimentosVinculados: (row.procedimentosVinculados ?? []).map((p) =>
+      String(p.catalogoProcedimentoSaudeId),
+    ),
+  };
+}
+
+const fotoDoForm = (f) =>
+  JSON.stringify([
+    f.titulo,
+    f.conteudo,
+    f.autoAssinarProfissional,
+    f.naturezaCodigo,
+    [...f.procedimentosVinculados].sort(),
+  ]);
+
+export function TermosManager({ onDirtyChange }) {
   const { success: toastSuccess, error: toastError } = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -104,6 +135,10 @@ export function TermosManager() {
   const [autoAssinarProfissional, setAutoAssinarProfissional] = useState(false);
   const [naturezaCodigo, setNaturezaCodigo] = useState(NATUREZA_INSTITUCIONAL);
   const [procedimentosVinculados, setProcedimentosVinculados] = useState([]);
+  // Como o termo estava ao abrir, para saber se há o que perder ao sair.
+  const [original, setOriginal] = useState(FORM_VAZIO);
+  const textoMexidoRef = useRef(false); // a pessoa já mexeu no texto (o editor também o reescreve sozinho ao abrir)
+  const [confirmandoSaida, setConfirmandoSaida] = useState(false);
   const [formErrors, setFormErrors] = useState({});
   const [confirmDeleteRow, setConfirmDeleteRow] = useState(null);
   const [viewingRow, setViewingRow] = useState(null);
@@ -146,13 +181,30 @@ export function TermosManager() {
     load();
   }, [load]);
 
-  const limparForm = () => {
-    setTitulo("");
-    setConteudo("");
-    setAutoAssinarProfissional(false);
-    setNaturezaCodigo(NATUREZA_INSTITUCIONAL);
-    setProcedimentosVinculados([]);
+  const preencher = useCallback((form, { original: base = form, mexido = false } = {}) => {
+    setTitulo(form.titulo);
+    setConteudo(form.conteudo);
+    setAutoAssinarProfissional(form.autoAssinarProfissional);
+    setNaturezaCodigo(form.naturezaCodigo);
+    setProcedimentosVinculados(form.procedimentosVinculados);
+    setOriginal(base);
+    textoMexidoRef.current = mexido;
+    setConfirmandoSaida(false);
+  }, []);
+
+  const limparForm = useCallback(() => {
+    preencher(FORM_VAZIO);
     setFormErrors({});
+  }, [preencher]);
+
+  // Ao abrir, o editor normaliza o HTML e avisa "mudou" sem ninguém digitar: isso vira o novo original.
+  const aoMudarConteudo = (html, origem) => {
+    setConteudo(html);
+    if (origem === "user") textoMexidoRef.current = true;
+    else if (!textoMexidoRef.current)
+      setOriginal((o) =>
+        o.conteudo === html ? o : { ...o, conteudo: html },
+      );
   };
 
   // O formulário deriva do endereço: /novo começa vazio; fora do editor (lista) nada fica visível.
@@ -165,7 +217,7 @@ export function TermosManager() {
       hidratadoRef.current = null;
       limparForm();
     }
-  }, [rota.termoNovo, rota.termoId]);
+  }, [rota.termoNovo, rota.termoId, limparForm]);
 
   // F5 / link direto / Avançar em /termos/:id: rascunho desse termo, senão o salvo.
   useEffect(() => {
@@ -176,23 +228,11 @@ export function TermosManager() {
     hidratadoRef.current = String(rota.termoId);
     const r = rascunhoRef.current;
     if (r && r.id === String(rota.termoId)) {
-      setTitulo(r.titulo);
-      setConteudo(r.conteudo);
-      setAutoAssinarProfissional(r.autoAssinarProfissional);
-      setNaturezaCodigo(r.naturezaCodigo);
-      setProcedimentosVinculados(r.procedimentosVinculados);
+      preencher(r, { original: r.original, mexido: r.mexido });
       return;
     }
-    setTitulo(row.titulo ?? row.title ?? "");
-    setConteudo(row.conteudo ?? row.content ?? "");
-    setAutoAssinarProfissional(row.autoAssinarProfissional ?? false);
-    setNaturezaCodigo(row.naturezaCodigo ?? NATUREZA_INSTITUCIONAL);
-    setProcedimentosVinculados(
-      (row.procedimentosVinculados ?? []).map((p) =>
-        String(p.catalogoProcedimentoSaudeId),
-      ),
-    );
-  }, [rota.termoId, loading, items]);
+    preencher(formDoTermo(row));
+  }, [rota.termoId, loading, items, preencher]);
 
   // Guarda o que está digitado no termo aberto (só depois de hidratado).
   useEffect(() => {
@@ -205,6 +245,8 @@ export function TermosManager() {
       autoAssinarProfissional,
       naturezaCodigo,
       procedimentosVinculados,
+      original,
+      mexido: textoMexidoRef.current,
     };
   }, [
     rota.termoId,
@@ -213,7 +255,19 @@ export function TermosManager() {
     autoAssinarProfissional,
     naturezaCodigo,
     procedimentosVinculados,
+    original,
   ]);
+
+  const sujo =
+    emEdicao &&
+    fotoDoForm({
+      titulo,
+      conteudo,
+      autoAssinarProfissional,
+      naturezaCodigo,
+      procedimentosVinculados,
+    }) !== fotoDoForm(original);
+  useAvisoNaoSalvo(sujo, onDirtyChange, "termo");
 
   const filteredItems = useMemo(
     () =>
@@ -237,12 +291,7 @@ export function TermosManager() {
   }, [items, procedimentoOptions]);
 
   const openNew = () => {
-    setTitulo("");
-    setConteudo("");
-    setAutoAssinarProfissional(false);
-    setNaturezaCodigo(NATUREZA_INSTITUCIONAL);
-    setProcedimentosVinculados([]);
-    setFormErrors({});
+    limparForm();
     setViewingRow(null);
     navigate(caminhos.termoNovo());
   };
@@ -250,13 +299,12 @@ export function TermosManager() {
   const aplicarModelo = (modelo) => {
     if (!modelo) return;
     if (!rota.termoNovo) modeloRef.current = true;
-    setTitulo(modelo.titulo ?? "");
-    setConteudo(
-      corpoModeloParaHtml(modelo.corpo) || htmlDaIntro(modelo.intro),
-    );
-    setNaturezaCodigo(modelo.natureza ?? NATUREZA_INSTITUCIONAL);
-    setAutoAssinarProfissional(false);
-    setProcedimentosVinculados([]);
+    preencher({
+      ...FORM_VAZIO,
+      titulo: modelo.titulo ?? "",
+      conteudo: corpoModeloParaHtml(modelo.corpo) || htmlDaIntro(modelo.intro),
+      naturezaCodigo: modelo.natureza ?? NATUREZA_INSTITUCIONAL,
+    });
     setFormErrors({});
     setViewingRow(null);
     navigate(caminhos.termoNovo());
@@ -265,35 +313,28 @@ export function TermosManager() {
   const openEdit = (row) => {
     hidratadoRef.current = String(row.id);
     rascunhoRef.current = null;
-    setTitulo(row.titulo ?? row.title ?? "");
-    setConteudo(row.conteudo ?? row.content ?? "");
-    setAutoAssinarProfissional(row.autoAssinarProfissional ?? false);
-    setNaturezaCodigo(row.naturezaCodigo ?? NATUREZA_INSTITUCIONAL);
-    setProcedimentosVinculados(
-      (row.procedimentosVinculados ?? []).map((p) =>
-        String(p.catalogoProcedimentoSaudeId),
-      ),
-    );
+    preencher(formDoTermo(row));
     setFormErrors({});
     setViewingRow(null);
     setMenuOpenId(null);
     navigate(caminhos.termo(row.id));
   };
 
-  // substituir: só quando vem do salvar (o Voltar não reabre o editor); onClick passa o evento, por isso o === true.
+  // substituir: só quando vem do salvar (o Voltar não reabre o editor).
   const closeForm = (substituir) => {
     hidratadoRef.current = null;
     rascunhoRef.current = null;
-    setTitulo("");
-    setConteudo("");
-    setAutoAssinarProfissional(false);
-    setNaturezaCodigo(NATUREZA_INSTITUCIONAL);
-    setProcedimentosVinculados([]);
-    setFormErrors({});
+    limparForm();
     navigate(
       caminhos.configuracoes("termos"),
       substituir === true ? { replace: true } : undefined,
     );
+  };
+
+  // Voltar e Cancelar do editor: perguntam antes de jogar fora o que foi digitado.
+  const pedirSaida = () => {
+    if (sujo) setConfirmandoSaida(true);
+    else closeForm();
   };
 
   const handleSave = async () => {
@@ -427,7 +468,8 @@ export function TermosManager() {
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={closeForm}
+              onClick={pedirSaida}
+              disabled={saving}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#e2e8f0] px-3 text-[13px] font-medium text-[#0f172a] hover:bg-[#f8fafc]"
             >
               <ArrowLeft className="h-4 w-4" strokeWidth={2} />
@@ -491,7 +533,7 @@ export function TermosManager() {
                   editavel
                   titulo={titulo}
                   conteudo={conteudo}
-                  onChangeConteudo={setConteudo}
+                  onChangeConteudo={aoMudarConteudo}
                   onChangeTitulo={setTitulo}
                   tituloError={!!formErrors.titulo}
                   quillRef={quillRef}
@@ -507,10 +549,14 @@ export function TermosManager() {
               open={helpOpen}
               onToggle={() => setHelpOpen((v) => !v)}
               onInsertToken={insertToken}
-              onInsertIntro={(intro) => setConteudo((prev) => intro + prev)}
+              onInsertIntro={(intro) => {
+                textoMexidoRef.current = true;
+                setConteudo((prev) => intro + prev);
+              }}
               showTemplateLgpd={editingId == null && !conteudo}
               onUseLgpdTemplate={() => {
                 const lgpd = MODELOS_TERMO[0];
+                textoMexidoRef.current = true;
                 setTitulo((t) => t || lgpd.titulo);
                 setConteudo(corpoModeloParaHtml(lgpd.corpo) || INTRO_LGPD);
                 setNaturezaCodigo(NATUREZA_INSTITUCIONAL);
@@ -532,7 +578,16 @@ export function TermosManager() {
           salvando={saving}
           semComparacao
           onSalvar={handleSave}
-          onCancelar={() => closeForm()}
+          onCancelar={pedirSaida}
+        />
+        <UnsavedChangesModal
+          isOpen={confirmandoSaida}
+          message="Você tem alterações não salvas neste termo. Deseja sair sem salvar?"
+          onContinue={() => setConfirmandoSaida(false)}
+          onDiscard={() => {
+            setConfirmandoSaida(false);
+            closeForm();
+          }}
         />
       </div>
     );

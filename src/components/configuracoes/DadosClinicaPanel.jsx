@@ -16,6 +16,7 @@ import { useFusoClinica } from '../hooks/useFusoClinica.js';
 import { textoFusoUf } from '../../utils/fusoUf.js';
 import { ConfigFormSectionsSkeleton } from '../shared/ConfigPanelSkeletons';
 import { BarraSalvarConfig } from './BarraSalvarConfig.jsx';
+import { useAvisoNaoSalvo } from './useAvisoNaoSalvo.js';
 
 function pick(obj, ...keys) {
   for (const k of keys) {
@@ -121,9 +122,10 @@ function mapRowToForm(row) {
  * @param {{
  *   getAuthHeaders: () => Record<string, string>,
  *   onClinicaAtualizada?: (nome: string, logoUrl: string) => void,
+ *   onDirtyChange?: (sujo: boolean) => void,
  * }} props
  */
-export function DadosClinicaPanel({ getAuthHeaders, onClinicaAtualizada }) {
+export function DadosClinicaPanel({ getAuthHeaders, onClinicaAtualizada, onDirtyChange }) {
   const toast = useToast();
   const { orgId } = useOrg();
   const { recarregarFuso } = useFusoClinica();
@@ -360,6 +362,7 @@ export function DadosClinicaPanel({ getAuthHeaders, onClinicaAtualizada }) {
     setSaving(true);
     try {
       await organizacaoApi.atualizar(orgId, patchDto);
+      setMarco(fotoAtual);
       recarregarFuso();
       toast.success('Dados da clínica salvos com sucesso.');
       await loadOrganizacao({ silent: true });
@@ -377,30 +380,30 @@ export function DadosClinicaPanel({ getAuthHeaders, onClinicaAtualizada }) {
   };
 
   const dis = !isAdmin;
-  const sujo =
-    marco !== null &&
-    fotoDosCampos({
-      razaoSocial,
-      nomeFantasia,
-      cnpjDisplay,
-      inscricaoEstadual,
-      inscricaoMunicipal,
-      telefonePrincipal,
-      whatsapp,
-      email,
-      siteUrl,
-      instagramHandle,
-      cep,
-      enderecoLogradouro,
-      enderecoNumero,
-      enderecoComplemento,
-      enderecoBairro,
-      enderecoCidade,
-      enderecoEstado,
-      enderecoPais,
-      responsavelTecnicoNome,
-      responsavelTecnicoRegistro,
-    }) !== marco;
+  const fotoAtual = fotoDosCampos({
+    razaoSocial,
+    nomeFantasia,
+    cnpjDisplay,
+    inscricaoEstadual,
+    inscricaoMunicipal,
+    telefonePrincipal,
+    whatsapp,
+    email,
+    siteUrl,
+    instagramHandle,
+    cep,
+    enderecoLogradouro,
+    enderecoNumero,
+    enderecoComplemento,
+    enderecoBairro,
+    enderecoCidade,
+    enderecoEstado,
+    enderecoPais,
+    responsavelTecnicoNome,
+    responsavelTecnicoRegistro,
+  });
+  const sujo = marco !== null && fotoAtual !== marco;
+  useAvisoNaoSalvo(sujo && !dis && !loading && !loadError, onDirtyChange, 'dados-clinica');
   const readonlyInputClass =
     'w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[14px] font-medium text-slate-600 outline-none cursor-not-allowed';
 
