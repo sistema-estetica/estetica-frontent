@@ -1528,6 +1528,12 @@ export function PatientProfileView({
 
   const { alertasAnamnese, alertasPerfil } = alertasClinicos;
   const alertasSemResposta = alertasClinicos.erro === true;
+  // as duas buscas do cartão Alertas falharam: um aviso só, com um botão que refaz as duas
+  const falhaNosDoisAlertas = manualAlertsErro && !manualAlertsLoading && alertasSemResposta;
+  const recarregarTodosAlertas = () => {
+    reloadManualAlerts();
+    alertasClinicos.recarregar?.();
+  };
   useEffect(() => {
     const pacienteId = selectedPatient?.id;
     // busca com falha: a lista vazia não é resposta, não sobrescreve o que o paciente já tem
@@ -2803,7 +2809,7 @@ export function PatientProfileView({
             </div>
             <div className="space-y-2 bg-white p-2.5">
               {/* Alertas manuais (CRUD) — paralelo aos alertas de anamnese */}
-              <div className="space-y-1.5 border-b border-slate-100 pb-2.5">
+              <div className={falhaNosDoisAlertas ? 'space-y-1.5' : 'space-y-1.5 border-b border-slate-100 pb-2.5'}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wide text-[#64748b]">
                     Alertas manuais
@@ -2833,9 +2839,15 @@ export function PatientProfileView({
                   <>
                     {manualAlertsErro ? (
                       <AvisoFalhaAlertas
-                        titulo="Não foi possível carregar os alertas manuais."
-                        texto="Isso não quer dizer que o paciente não tem alerta. Tente de novo antes de qualquer procedimento."
-                        onTentarNovamente={reloadManualAlerts}
+                        titulo={
+                          falhaNosDoisAlertas
+                            ? 'Não foi possível carregar os alertas manuais nem os da anamnese.'
+                            : 'Não foi possível carregar os alertas manuais.'
+                        }
+                        texto={`Isso não quer dizer que o paciente não tem ${
+                          falhaNosDoisAlertas ? 'alerta ou alergia' : 'alerta'
+                        }. Tente de novo antes de qualquer procedimento.`}
+                        onTentarNovamente={falhaNosDoisAlertas ? recarregarTodosAlertas : reloadManualAlerts}
                       />
                     ) : manualAlerts.length === 0 ? (
                       <p className="text-[11px] font-medium leading-snug text-[#64748b]">Nenhum alerta manual.</p>
@@ -2887,21 +2899,23 @@ export function PatientProfileView({
                 )}
               </div>
 
-              <AlertasClinicosPanel
-                variant="sidebar"
-                isLoading={alertasClinicos.isLoading}
-                erro={alertasClinicos.erro}
-                onTentarNovamente={alertasClinicos.recarregar}
-                temAnamneseVigente={alertasClinicos.temAnamneseVigente}
-                vigenteEm={alertasClinicos.vigenteEm}
-                vigenteAssinada={alertasClinicos.vigenteAssinada}
-                pendenteAssinatura={Boolean(alertasClinicos.resumo?.pendenteAssinaturaId)}
-                alertasPerfil={alertasPerfil}
-                alertasAnamnese={alertasAnamnese}
-                onVerTodos={() => setAlertasModalOpen(true)}
-                onVerFicha={irPara && (canStartAnamnese || canSeeRespostasAnamnese) ? () => irPara(caminhos.paciente(selectedPatient.id, 'anamnese')) : undefined}
-                onSolicitarAnamnese={canStartAnamnese ? () => { setSolicitacaoAnamneseMontada(true); abrirSolicitacaoAnamnese(); } : undefined}
-              />
+              {falhaNosDoisAlertas ? null : (
+                <AlertasClinicosPanel
+                  variant="sidebar"
+                  isLoading={alertasClinicos.isLoading}
+                  erro={alertasClinicos.erro}
+                  onTentarNovamente={alertasClinicos.recarregar}
+                  temAnamneseVigente={alertasClinicos.temAnamneseVigente}
+                  vigenteEm={alertasClinicos.vigenteEm}
+                  vigenteAssinada={alertasClinicos.vigenteAssinada}
+                  pendenteAssinatura={Boolean(alertasClinicos.resumo?.pendenteAssinaturaId)}
+                  alertasPerfil={alertasPerfil}
+                  alertasAnamnese={alertasAnamnese}
+                  onVerTodos={() => setAlertasModalOpen(true)}
+                  onVerFicha={irPara && (canStartAnamnese || canSeeRespostasAnamnese) ? () => irPara(caminhos.paciente(selectedPatient.id, 'anamnese')) : undefined}
+                  onSolicitarAnamnese={canStartAnamnese ? () => { setSolicitacaoAnamneseMontada(true); abrirSolicitacaoAnamnese(); } : undefined}
+                />
+              )}
             </div>
           </div>
 
