@@ -77,15 +77,15 @@ function ModalAdicionar({ data, setData, nome, setNome, onClose, onConfirm, savi
   );
 }
 
-function ModalSugestoes({ sugestoes, feriados, onAdicionar, onClose, hojeIso }) {
+/** Mesmo dia e mês no ano seguinte; serve só para comparar datas ISO. */
+function umAnoDepois(iso) {
+  return `${Number(iso.slice(0, 4)) + 1}${iso.slice(4)}`;
+}
+
+function ModalSugestoes({ sugestoes, feriados, onAdicionar, onClose }) {
   const datasJaCadastradas = useMemo(
     () => new Set((feriados || []).map((f) => f.data)),
     [feriados],
-  );
-
-  const sugestoesFuturas = useMemo(
-    () => (Array.isArray(sugestoes) ? sugestoes.filter((s) => s?.data && s.data >= hojeIso) : []),
-    [sugestoes, hojeIso],
   );
 
   return (
@@ -93,13 +93,13 @@ function ModalSugestoes({ sugestoes, feriados, onAdicionar, onClose, hojeIso }) 
       <div className="max-h-[80vh] overflow-y-auto p-6">
         <h2 id="feriado-sugestoes-titulo" className="mb-2 text-lg font-bold text-[#0f172a]">Feriados nacionais</h2>
         <p className="mb-4 text-[13px] text-[#64748b]">Clique para adicionar individualmente</p>
-        {sugestoesFuturas.length === 0 ? (
+        {sugestoes.length === 0 ? (
           <p className="rounded-lg border border-dashed border-[#e2e8f0] bg-[#f8fafc] p-4 text-center text-[13px] text-[#64748b]">
-            Não há mais sugestões nacionais para o restante do ano. Adicione manualmente se precisar.
+            Carregando sugestões...
           </p>
         ) : (
           <ul className="space-y-2">
-            {sugestoesFuturas.map((s, idx) => {
+            {sugestoes.map((s, idx) => {
               const jaCadastrado = datasJaCadastradas.has(s.data);
               return (
                 <li key={`${s.data}-${idx}`}>
@@ -160,7 +160,8 @@ export function FeriadosPanel() {
     if (!ano) return;
     setLoading(true);
     try {
-      const lista = await feriadosApi.listar(`${ano}-01-01`, `${ano}-12-31`);
+      // Sem teto de ano: o cadastro aceita qualquer data futura, e a lista tem de mostrar o que foi salvo.
+      const lista = await feriadosApi.listar(`${ano}-01-01`, '9999-12-31');
       setFeriados(Array.isArray(lista) ? lista : []);
     } catch (e) {
       toastError(getApiErrorToastMessage(e, 'Erro ao carregar feriados'));
@@ -207,9 +208,12 @@ export function FeriadosPanel() {
   const handleAbrirSugestoes = async () => {
     setShowSugestoes(true);
     try {
-      const lista = await feriadosApi.sugestoesNacionais(ano);
-      setSugestoes(Array.isArray(lista) ? lista : []);
+      // A próxima ocorrência de cada feriado: em dezembro, quase todas caem no ano que vem.
+      const listas = await Promise.all([ano, ano + 1].map((a) => feriadosApi.sugestoesNacionais(a)));
+      const limite = umAnoDepois(hojeIso);
+      setSugestoes(listas.flat().filter((s) => s?.data >= hojeIso && s.data < limite));
     } catch (e) {
+      setShowSugestoes(false);
       toastError(getApiErrorToastMessage(e, 'Erro ao carregar sugestoes'));
     }
   };
@@ -231,7 +235,7 @@ export function FeriadosPanel() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-[15px] font-bold text-[#0f172a]">Feriados de {ano}</h3>
+        <h3 className="text-[15px] font-bold text-[#0f172a]">Feriados</h3>
         <div className="flex gap-2">
           <button
             type="button"
@@ -308,7 +312,6 @@ export function FeriadosPanel() {
           feriados={feriados}
           onAdicionar={handleAdicionarSugestao}
           onClose={() => setShowSugestoes(false)}
-          hojeIso={hojeIso}
         />
       )}
 
