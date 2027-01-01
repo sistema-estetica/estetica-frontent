@@ -811,7 +811,7 @@ describe("estado: excluir", () => {
     instalarFetch();
     await abrirClinica();
     auth.signInWithPassword.mockResolvedValue({
-      error: { message: "Invalid" },
+      error: { code: "invalid_credentials" },
     });
     let d = await confirmar("errada");
     expect(await within(d).findByRole("alert")).toHaveTextContent(

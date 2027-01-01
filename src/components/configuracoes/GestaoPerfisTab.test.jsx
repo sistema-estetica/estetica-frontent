@@ -780,7 +780,7 @@ describe("Onda 4: excluir perfil", () => {
   it("senha errada mostra a mensagem e não chama o DELETE", async () => {
     const { chamadas } = await abrirParaExcluir();
     auth.signInWithPassword.mockResolvedValue({
-      error: { message: "Invalid" },
+      error: { code: "invalid_credentials" },
     });
     const dialog = await confirmarCom("errada");
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(

@@ -308,31 +308,25 @@ export function useEquipeDados({
     onDisponibilidadeInvalidate?.({ scope: "role", roleUserId: pessoa.id });
   };
 
-  const handleDeactivate = async (pessoa) => {
-    if (!canDeleteUsers || String(pessoa.id) === String(currentRoleUserId))
-      return;
-    if (pessoa.perfilAcessoCodigo === "DONO") return;
-    const nome = pessoa.nomeCompleto || pessoa.usuarioNome || "esta pessoa";
-    // eslint-disable-next-line no-alert
-    if (!window.confirm(`Desativar o acesso de ${nome}?`)) return;
+  // Quem confirma é a janela com senha. O erro sobe para ela, que continua aberta e o mostra.
+  const handleDeactivate = async (pessoa, motivo) => {
+    if (
+      !canDeleteUsers ||
+      String(pessoa.id) === String(currentRoleUserId) ||
+      pessoa.perfilAcessoCodigo === "DONO"
+    )
+      throw new Error("Você não pode inativar esta pessoa.");
     try {
-      const res = await fetch(resolveApiUrl(`/api/v1/equipe/${pessoa.id}`), {
-        method: "DELETE",
-        headers: await fetchHeaders(),
-        credentials: "include",
-      });
-      if (!res.ok) {
-        const corpo = await res.json().catch(() => ({}));
-        throw new Error(
-          corpo.message || corpo.detail || "Erro ao desativar acesso.",
-        );
-      }
-      toast.success("Acesso desativado com sucesso.");
-      await loadData();
-      onEquipeInvalidate?.();
+      await equipeApi.inativar(pessoa.id, motivo ? { motivo } : {});
     } catch (err) {
-      toast.error(err?.message || "Erro ao desativar acesso.");
+      throw new Error(
+        getApiErrorToastMessage(err, "Erro ao desativar acesso."),
+        { cause: err },
+      );
     }
+    toast.success("Acesso desativado com sucesso.");
+    await loadData();
+    onEquipeInvalidate?.();
   };
 
   // O Dono logado (as opções de agenda dele ficam na faixa do perfil Dono).

@@ -4,7 +4,7 @@ import { resolveApiUrl } from "../../../config/apiEnv";
 import { equipeApi, getApiErrorDetail } from "../../../services/api";
 import { useToast } from "../../../contexts/useToast";
 import { menuParaFuncoes } from "../../layout/navGrupos";
-import { conferirSenha } from "../conferirSenhaAtual";
+import { conferirSenha, erroDaConferencia } from "../conferirSenhaAtual";
 import {
   FUNCOES_PEDEM_SENHA,
   catalogFunctionTotal,
@@ -702,15 +702,9 @@ export function useEditorPerfil(opcoes = {}) {
     setExcluindo(true);
     setErroExcluir("");
     try {
-      const conferida = await conferirSenha(senha);
-      if (conferida === "errada") {
-        setErroExcluir("Senha incorreta. Verifique e tente novamente.");
-        return;
-      }
-      if (conferida !== "ok") {
-        setErroExcluir(
-          "Não foi possível conferir sua senha. Entre de novo e tente outra vez.",
-        );
+      const erroSenha = erroDaConferencia(await conferirSenha(senha));
+      if (erroSenha) {
+        setErroExcluir(erroSenha);
         return;
       }
       const equipe = await equipeApi.list();

@@ -54,6 +54,17 @@ describe("AuditoriaDetailsModal - detalhe do registro", () => {
     expect(screen.getByText("Status")).toBeInTheDocument();
   });
 
+  it("colaborador inativado: o motivo aparece nas alterações", () => {
+    mostrar({
+      ...base,
+      acao: "DESATIVAR_PROFISSIONAL",
+      dadosAntigos: '{"ativo":true}',
+      dadosNovos: '{"ativo":false,"motivo":"Saiu da clínica"}',
+    });
+    expect(screen.getByText("Motivo")).toBeInTheDocument();
+    expect(screen.getByText("Saiu da clínica")).toBeInTheDocument();
+  });
+
   it("textos fixos, rótulos, grupos e data no fuso da clínica", () => {
     mostrar(base);
     const d = screen.getByRole("dialog", { name: "Detalhes do registro" });
