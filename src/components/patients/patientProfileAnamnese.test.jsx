@@ -126,6 +126,28 @@ describe('AnamneseTab — F4 (P1-02)', () => {
     expect(apiMocks.getPaciente).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['com outra assinada', true],
+    ['sozinho', false],
+  ])('pedido cancelado em branco, %s: não diz que aguarda o paciente', async (_, comAssinada) => {
+    const cancelado = {
+      id: 'pedido-cancelado', anamneseId: 'tpl-1', anamneseNome: 'Ficha A', status: 'cancelada',
+      preenchidoPorPaciente: true, quantidadeRespostas: 0, dataHora: '2026-12-20T15:00:00Z',
+    };
+    const assinada = {
+      id: 'assinada-1', anamneseId: 'tpl-2', anamneseNome: 'Ficha B', status: 'finalizada',
+      preenchidoPorPaciente: true, quantidadeRespostas: 2, assinaturaPaciente: 'data:image/png;base64,a',
+      dataHora: '2026-12-20T15:01:00Z',
+    };
+    apiMocks.listPaciente.mockResolvedValue(comAssinada ? [assinada, cancelado] : [cancelado]);
+
+    render(<AnamneseTab pacienteId="pac-c" roleUserId="role-1" />);
+
+    if (comAssinada) expect(await screen.findByTestId('anamnese-doc-view')).toHaveTextContent('pac-c:assinada-1');
+    else expect(await screen.findByText('Nenhuma anamnese preenchida')).toBeInTheDocument();
+    expect(screen.queryByText(/aguardando/i)).not.toBeInTheDocument();
+  });
+
   it('ao trocar de paciente sem desmontar: limpa estado anterior e não vaza escolhidaLocal', async () => {
     let resolverPacB;
     apiMocks.listPaciente.mockImplementation((pacId) => {

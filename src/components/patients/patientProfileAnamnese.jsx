@@ -10,6 +10,7 @@ import { anamneseApi } from "../../services/api";
 import {
   historicoTimestamp,
   isPreenchimentoEmBrancoDoPaciente,
+  resolveStatusCodigo,
   semPreenchimentosEmBranco,
 } from "../journey/step2Vigente.js";
 import { useToast } from "../../contexts/useToast.js";
@@ -53,6 +54,11 @@ function idDoTemplate(detalhe, linha) {
     linha?.anamneseFichaId;
   return achado != null && achado !== "" ? String(achado) : null;
 }
+
+/** Pedido em branco já cancelado, recusado ou vencido: não há o que esperar do paciente. */
+const ehPedidoCancelado = (linha) =>
+  isPreenchimentoEmBrancoDoPaciente(linha) &&
+  resolveStatusCodigo(linha).toLowerCase() === "cancelada";
 
 function Carregando({ texto }) {
   return (
@@ -220,7 +226,7 @@ export function AnamneseTab({
   const [estadoLista, setEstadoLista] = useState({ pacienteId: null, itens: [] });
   const mesmoPaciente = estadoLista.pacienteId === (pacienteId ?? null);
   const anamneses = useMemo(
-    () => (mesmoPaciente ? estadoLista.itens : []),
+    () => (mesmoPaciente ? estadoLista.itens.filter((a) => !ehPedidoCancelado(a)) : []),
     [mesmoPaciente, estadoLista.itens],
   );
   const anamnesesValidas = useMemo(
