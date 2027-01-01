@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { lerAnamneseEstetica, perfilParaFicha } from './patientProfileFicha.js';
+import { calcSessoesPlano } from '../../utils/planejamentoProfileMetrics.js';
+import {
+  documentosParaFicha,
+  lerAnamneseEstetica,
+  perfilParaFicha,
+  planoAtivoParaFicha,
+} from './patientProfileFicha.js';
 
 describe('patientProfileFicha — F3 (P1-01)', () => {
   it('não adiciona a chave declaracoesAnamnese quando resumoClinico está ausente ou vazio', () => {
@@ -87,5 +93,60 @@ describe('patientProfileFicha — F3 (P1-01)', () => {
       queixaPrincipal: 'Manchas faciais',
       dataAtualizacaoDisplay: '10/12/2026',
     });
+  });
+});
+
+describe('documentosParaFicha: só o termo assinado sai como "Assinado"', () => {
+  const situacaoDe = (doc) => documentosParaFicha([doc], 'America/Sao_Paulo', () => '')[0].situacao;
+
+  it.each([
+    ['ASSINADO', 'Assinado'],
+    ['PENDENTE', 'Aguardando assinatura'],
+    ['RECUSADO', 'Recusado'],
+    ['CANCELADO', 'Cancelado'],
+    ['assinado', 'Assinado'],
+  ])('%s sai como "%s"', (statusCodigo, esperado) => {
+    expect(situacaoDe({ titulo: 'Termo', statusCodigo })).toBe(esperado);
+  });
+
+  it('termo assinado que já venceu ou foi utilizado continua "Assinado"', () => {
+    expect(
+      situacaoDe({ statusCodigo: 'ASSINADO', vigente: false, expiradaEm: '2026-12-01T10:00:00Z' }),
+    ).toBe('Assinado');
+  });
+
+  it('recusa registrada vale mesmo sem o código do estado', () => {
+    expect(situacaoDe({ recusadoEm: '2026-12-01T10:00:00Z' })).toBe('Recusado');
+  });
+
+  it('estado ausente ou desconhecido nunca vira "Assinado"', () => {
+    expect(situacaoDe({ titulo: 'Termo' })).toBe('Não informada');
+    expect(situacaoDe({ titulo: 'Termo', statusCodigo: 'OUTRO' })).toBe('Não informada');
+  });
+});
+
+describe('planoAtivoParaFicha: sessões com o plano no formato do servidor', () => {
+  // GET /planejamentos manda o estado do item em statusProcedimentoCodigo (PlanejamentoItemResumoDTO).
+  const plano = (itens) => [{ planejamentoId: 'pl', statusCodigo: 'ativo', itens }];
+  const item = (statusProcedimentoCodigo, sessoes = []) => ({
+    planejamentoItemId: 'i',
+    statusProcedimentoCodigo,
+    sessoes,
+  });
+  const ficha = (itens) => planoAtivoParaFicha(plano(itens), calcSessoesPlano, () => '');
+
+  it('plano com tudo feito mostra 2 de 2 (100%)', () => {
+    expect(ficha([item('finalizado'), item('finalizado')])).toMatchObject({
+      sessoesFeitas: 2,
+      sessoesTotal: 2,
+      percentualDisplay: '100%',
+    });
+  });
+
+  it('item cancelado sai da conta, pendente fica e retorno feito soma', () => {
+    const retorno = { statusCodigo: 'realizado', tipoProcedimentoCodigo: 'retorno' };
+    expect(
+      ficha([item('finalizado', [retorno]), item('pendente'), item(null), item('cancelado')]),
+    ).toMatchObject({ sessoesFeitas: 2, sessoesTotal: 4, percentualDisplay: '50%' });
   });
 });

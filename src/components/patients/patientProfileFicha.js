@@ -198,13 +198,26 @@ export function historicoParaFicha({
     });
 }
 
+const SITUACAO_DO_TERMO = {
+  ASSINADO: "Assinado",
+  PENDENTE: "Aguardando assinatura",
+  RECUSADO: "Recusado",
+  CANCELADO: "Cancelado",
+};
+
+/** Só o estado ASSINADO vira "Assinado": estado ausente ou novo nunca é dado como assinatura. */
+function situacaoDoTermo(d) {
+  if (d.recusadoEm) return SITUACAO_DO_TERMO.RECUSADO;
+  const codigo = aparar(d.statusCodigo).toUpperCase();
+  return SITUACAO_DO_TERMO[codigo] ?? "Não informada";
+}
+
 export function documentosParaFicha(docs, fuso, formatarData) {
   return emLista(docs).map((d) => ({
     dataDisplay: d.dataAssinatura ? formatarData(d.dataAssinatura, fuso) : "",
     titulo: d.titulo,
     tipo: "Termo",
-    situacao:
-      d.statusCodigo === "RECUSADO" || d.recusadoEm ? "Recusado" : "Assinado",
+    situacao: situacaoDoTermo(d),
   }));
 }
 
