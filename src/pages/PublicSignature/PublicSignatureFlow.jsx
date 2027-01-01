@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { resolveApiUrl } from '../../config/apiEnv';
 import { generateTermoPdf } from '../../utils/pdfGenerator';
 import { replaceTermVariables } from '../../utils/replaceTermVariables';
+import { normalizarEspacosHtml } from '../../components/termos/modelosTermo.js';
 import { AssinaturaPublicaLeitura } from './assinaturaPublicaLeitura';
 import {
   AssinaturaPublicaCaptura,
@@ -534,10 +535,12 @@ export function PublicSignatureFlow() {
     );
   }
 
+  const textoCru = normalizarEspacosHtml(sessaoData?.conteudoSnapshot);
+  const preservarHtml = /<\/?(p|div|ul|ol|li|h[1-6]|br)\b/i.test(textoCru);
   const html = replaceTermVariables(
-    String(sessaoData?.conteudoSnapshot || ''),
+    textoCru,
     variaveisDoTermo(sessaoData),
-    { omitirVazios: true },
+    { omitirVazios: true, ...(preservarHtml ? { preservarHtml: true } : {}) },
   );
 
   const irParaSelfie = () => {

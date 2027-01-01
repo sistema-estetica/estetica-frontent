@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Activity, BookOpen, ChevronRight, ClipboardList, FileText, PanelRight, Sparkles, X } from 'lucide-react';
+import { Activity, BookOpen, ChevronRight, ClipboardList, FileText, Images, PanelRight, Sparkles, X } from 'lucide-react';
 import { PatientProfileView } from '../patients/PatientProfileView.jsx';
 import { usePapel } from '../../hooks/usePapel.js';
 
@@ -9,6 +9,7 @@ const LARGURA_PAINEL = 'lg:w-[360px] xl:w-[400px]';
 const ABAS = [
   { key: 'planos', rotulo: 'Planos', titulo: 'Planos & Evolução', icon: BookOpen, permissao: (p) => p.canSeeOrcamentos },
   { key: 'avulsos', rotulo: 'Sem plano', titulo: 'Atendimentos Sem Plano', icon: Sparkles, permissao: () => true },
+  { key: 'galeria', rotulo: 'Galeria', titulo: 'Galeria de Fotos', icon: Images, permissao: (p) => Boolean(p.canSeeGaleria) },
   { key: 'prontuario', rotulo: 'Prontuário', titulo: 'Prontuário', icon: ClipboardList, permissao: (p) => p.canSeeProntuario },
   {
     key: 'anamnese',
@@ -66,7 +67,7 @@ export function PerfilLateralConsulta({
         inert={!aberto}
         data-aberto={String(aberto)}
         className={`z-30 flex-col overflow-hidden border-l border-app-border bg-[#f8fbfb] max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:right-14 sm:max-lg:right-[76px] lg:relative lg:flex lg:shrink-0 lg:transition-[width] lg:duration-200 lg:ease-out motion-reduce:transition-none ${
-          aberto ? `flex ${LARGURA_PAINEL}` : 'max-lg:hidden lg:w-0 lg:border-l-0'
+          aberto ? `flex border-r border-app-border ${LARGURA_PAINEL}` : 'max-lg:hidden lg:w-0 lg:border-l-0'
         }`}
       >
         <div className={`flex min-h-0 w-full flex-1 flex-col ${LARGURA_PAINEL}`}>
@@ -105,46 +106,52 @@ export function PerfilLateralConsulta({
         </div>
       </aside>
 
-      <nav
-        aria-label="Atalhos do perfil do paciente"
-        className="z-30 flex w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto border-l border-app-border bg-white px-1 py-2 sm:w-[76px]"
+      <div
+        className={`flex w-14 shrink-0 flex-col justify-start sm:w-[76px] ${
+          aberto ? 'max-lg:z-30 max-lg:border-l max-lg:border-app-border max-lg:bg-[#f8fbfb]' : ''
+        }`}
       >
-        <button
-          type="button"
-          onClick={alternar}
-          aria-expanded={aberto}
-          aria-controls={idPainel}
-          title={aberto ? 'Recolher o perfil do paciente' : 'Abrir o perfil do paciente'}
-          aria-label={aberto ? 'Recolher o perfil do paciente' : 'Abrir o perfil do paciente'}
-          className={`flex min-h-[52px] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold ${
-            aberto ? 'bg-[#e6f7f4] text-[#007F6B]' : 'text-slate-700 hover:bg-slate-100'
-          }`}
+        <nav
+          aria-label="Atalhos do perfil do paciente"
+          className="custom-scrollbar z-30 my-2 flex max-h-[calc(100%-1rem)] w-14 shrink-0 flex-col items-center gap-1 self-start overflow-y-auto rounded-l-2xl border-y border-l border-app-border bg-white px-1 py-2 shadow-sm sm:my-3 sm:max-h-[calc(100%-1.5rem)] sm:w-[76px]"
         >
-          {aberto ? <ChevronRight className="h-5 w-5" aria-hidden /> : <PanelRight className="h-5 w-5" aria-hidden />}
-          {aberto ? 'Fechar' : 'Perfil'}
-        </button>
-        <span className="my-1 h-px w-8 bg-app-border" aria-hidden />
-        {abasVisiveis.map(({ key, rotulo, titulo, icon }) => {
-          const Icone = icon;
-          const ativa = aberto && aba === key;
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => abrirNaAba(key)}
-              aria-pressed={ativa}
-              title={titulo}
-              aria-label={titulo}
-              className={`flex min-h-[52px] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] px-0.5 text-center text-[10.5px] font-semibold leading-tight ${
-                ativa ? 'bg-[#e6f7f4] text-[#007F6B]' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
-              }`}
-            >
-              <Icone className="h-5 w-5 shrink-0" aria-hidden />
-              <span className="max-sm:sr-only">{rotulo}</span>
-            </button>
-          );
-        })}
-      </nav>
+          <button
+            type="button"
+            onClick={alternar}
+            aria-expanded={aberto}
+            aria-controls={idPainel}
+            title={aberto ? 'Recolher o perfil do paciente' : 'Abrir o perfil do paciente'}
+            aria-label={aberto ? 'Recolher o perfil do paciente' : 'Abrir o perfil do paciente'}
+            className={`flex min-h-[52px] w-full shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold ${
+              aberto ? 'bg-[#e6f7f4] text-[#007F6B]' : 'text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            {aberto ? <ChevronRight className="h-5 w-5" aria-hidden /> : <PanelRight className="h-5 w-5" aria-hidden />}
+            {aberto ? 'Fechar' : 'Perfil'}
+          </button>
+          <span className="my-1 h-px w-8 shrink-0 bg-app-border" aria-hidden />
+          {abasVisiveis.map(({ key, rotulo, titulo, icon }) => {
+            const Icone = icon;
+            const ativa = aberto && aba === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => abrirNaAba(key)}
+                aria-pressed={ativa}
+                title={titulo}
+                aria-label={titulo}
+                className={`flex min-h-[52px] w-full shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] px-0.5 text-center text-[10.5px] font-semibold leading-tight ${
+                  ativa ? 'bg-[#e6f7f4] text-[#007F6B]' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                }`}
+              >
+                <Icone className="h-5 w-5 shrink-0" aria-hidden />
+                <span className="max-sm:sr-only">{rotulo}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
     </div>
   );
 }

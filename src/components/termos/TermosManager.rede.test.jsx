@@ -135,4 +135,102 @@ describe("rede · termos", () => {
     expect(await screen.findByText(/sem termo vinculado/i)).toBeTruthy();
     expect(screen.getByText("Limpeza de Pele")).toBeTruthy();
   });
+
+  it.each([
+    {
+      menu: "TCLE Toxina Botulínica",
+      titulo: "TCLE - Toxina Botulínica",
+      natureza: "PROCEDIMENTO",
+      esperado: [
+        "<strong>TERMO DE CONSENTIMENTO LIVRE E ESCLARECIDO — TOXINA BOTULÍNICA</strong>",
+        "(que promove o relaxamento dos músculos)",
+        "Sensação de fraqueza ao mastigar",
+        "<ul><li>",
+        "Data de nascimento: [DATA DE NASCIMENTO DO PACIENTE] · Contato:",
+      ],
+    },
+    {
+      menu: "TCLE Preenchimento",
+      titulo: "TCLE - Preenchimento com Ácido Hialurônico",
+      natureza: "PROCEDIMENTO",
+      esperado: [
+        "<strong>TERMO DE CONSENTIMENTO LIVRE E ESCLARECIDO — PREENCHIMENTO COM ÁCIDO HIALURÔNICO</strong>",
+        "Formação de nódulos e/ou fibrose na região de aplicação;",
+        "<ul><li>",
+        "Paciente: [NOME DO PACIENTE] · Data de nascimento:",
+      ],
+    },
+    {
+      menu: "Consentimento de Imagem",
+      titulo: "Termo de Consentimento de Uso de Imagem",
+      natureza: "INSTITUCIONAL",
+      esperado: [
+        "<strong>TERMO DE CONSENTIMENTO DE USO DE IMAGEM</strong>",
+        "CPF: [CPF DO PACIENTE] · Data de nascimento: [DATA DE NASCIMENTO DO PACIENTE]",
+        "Profissional: [NOME DO PROFISSIONAL]",
+      ],
+    },
+    {
+      menu: "Template LGPD",
+      titulo: "Termo de Consentimento LGPD",
+      natureza: "INSTITUCIONAL",
+      esperado: [
+        "1. O que é coletado",
+        "2. Para que serve",
+        "3. Onde fica",
+        "4. O que posso pedir",
+        "Aceito este termo.",
+      ],
+    },
+  ])(
+    "aplicarModelo ($menu) carrega e salva o corpo completo formatado sem &nbsp;",
+    async ({ menu, titulo, natureza, esperado }) => {
+      termosApi.create.mockClear();
+      montar("/configuracoes/termos");
+      fireEvent.click(
+        await screen.findByRole("button", { name: /Usar Template/i }),
+      );
+      fireEvent.click(screen.getByText(menu));
+      expect(await screen.findByDisplayValue(titulo)).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: /^Salvar$/ }));
+      await waitFor(() => expect(termosApi.create).toHaveBeenCalled());
+      const payload = termosApi.create.mock.calls.at(-1)[0];
+      expect(payload.titulo).toBe(titulo);
+      expect(payload.naturezaCodigo).toBe(natureza);
+      expect(payload.conteudo).not.toContain("&nbsp;");
+      expect(payload.conteudo).not.toContain("\u00A0");
+      for (const trecho of esperado) {
+        expect(payload.conteudo).toContain(trecho);
+      }
+    },
+  );
+
+  it("onUseLgpdTemplate limpa erros do formulário e salva o corpo completo do LGPD", async () => {
+    termosApi.create.mockClear();
+    montar("/configuracoes/termos/novo");
+    await screen.findByRole("heading", { name: /Novo Termo/i });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Salvar$/ }));
+    expect(await screen.findByText("Título obrigatório")).toBeTruthy();
+    expect(screen.getByText("Conteúdo obrigatório")).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Usar Template LGPD/i }),
+    );
+    expect(screen.queryByText("Título obrigatório")).toBeNull();
+    expect(screen.queryByText("Conteúdo obrigatório")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Salvar$/ }));
+    await waitFor(() => expect(termosApi.create).toHaveBeenCalled());
+    const payload = termosApi.create.mock.calls.at(-1)[0];
+    expect(payload.titulo).toBe("Termo de Consentimento LGPD");
+    expect(payload.naturezaCodigo).toBe("INSTITUCIONAL");
+    expect(payload.conteudo).toContain("1. O que é coletado");
+    expect(payload.conteudo).toContain("4. O que posso pedir");
+    expect(payload.conteudo).toContain("Aceito este termo.");
+    expect(payload.conteudo).not.toContain("<strong>");
+    expect(payload.conteudo).not.toContain("&nbsp;");
+    expect(payload.conteudo).not.toContain("\u00A0");
+  });
 });

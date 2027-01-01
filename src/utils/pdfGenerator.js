@@ -2,6 +2,7 @@ import { FUSO_PADRAO, formatarInstante, hojeDaClinica } from './datasClinica';
 import { formatarCpf, formatarTelefone } from './formatters';
 import jsPDF from 'jspdf';
 import { replaceTermVariables } from './replaceTermVariables';
+import { normalizarEspacosHtml } from '../components/termos/modelosTermo.js';
 import { desenharFicha } from './pdf/fichaPacientePdf';
 import { desenharTermo } from './pdf/termoPdf';
 import {
@@ -63,8 +64,10 @@ export async function generateTermoPdf(entrada = {}, contextoExtra = {}) {
   const pedido = normalizarPedidoTermo(combinado);
   const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
   const atoOuNome = pedido.procedimentoCtx || pedido.nomeProcedimento;
+  const textoCru = normalizarEspacosHtml(pedido.conteudo);
+  const preservarHtml = /<\/?(p|div|ul|ol|li|h[1-6]|br)\b/i.test(textoCru);
   const html = replaceTermVariables(
-    String(pedido.conteudo || ''),
+    textoCru,
     {
       pac: pedido.pacienteCtx,
       clinica: pedido.clinicaCtx,
@@ -73,7 +76,7 @@ export async function generateTermoPdf(entrada = {}, contextoExtra = {}) {
       nomeProcedimento: pedido.nomeProcedimento,
       procedimentos: pedido.procedimentos,
     },
-    { omitirVazios: true }
+    { omitirVazios: true, ...(preservarHtml ? { preservarHtml: true } : {}) }
   );
 
   const paragrafos = htmlParaParagrafos(html);
