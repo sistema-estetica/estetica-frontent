@@ -65,7 +65,7 @@ describe("AnamnesePage: a clínica editou a ficha com o paciente respondendo", (
   ])("mudou %s: mostra a versão nova sem pedir CPF e código, guarda o digitado e exige assinar de novo", async (_, aviso) => {
     servidor(
       [ficha("m1", [texto(10, "Queixa")]), ficha("m2", [texto(10, "Queixa principal")])],
-      [resp({ message: aviso }, 409), resp({})],
+      [resp({ title: "Conflict", status: 409, detail: aviso }, 409), resp({})],
     );
     await abrir();
     await userEvent.type(screen.getByRole("textbox"), "manchas");
@@ -91,7 +91,7 @@ describe("AnamnesePage: a clínica editou a ficha com o paciente respondendo", (
         ficha("m1", [escolha([{ opcaoId: "o1", texto: "Seca" }, { opcaoId: "o2", texto: "Oleosa" }])]),
         ficha("m2", [escolha([{ opcaoId: "o2", texto: "Oleosa" }])]),
       ],
-      [resp({ message: FICHA_MUDOU }, 409)],
+      [resp({ title: "Conflict", status: 409, detail: FICHA_MUDOU }, 409)],
     );
     await abrir();
     await userEvent.click(screen.getByText("Seca"));

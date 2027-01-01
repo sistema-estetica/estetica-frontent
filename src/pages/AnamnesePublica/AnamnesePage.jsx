@@ -92,7 +92,8 @@ function somenteDigitos(valor) {
 async function lerMensagemDeErro(res) {
   try {
     const corpoErro = await res.json();
-    return corpoErro?.message || '';
+    // o servidor manda o motivo em `detail` (ProblemDetail) ou em `error`, conforme quem trata o erro
+    return corpoErro?.message || corpoErro?.detail || corpoErro?.error || '';
   } catch {
     return '';
   }
