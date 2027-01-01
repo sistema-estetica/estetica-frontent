@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   byRange: vi.fn(),
+  semAgendamento: vi.fn(),
   update: vi.fn(),
   buscar: vi.fn(),
 }));
@@ -13,7 +14,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../services/api", () => ({
   authHeadersForFetch: async () => ({ "X-Org-Id": "1" }),
   getApiErrorToastMessage: (err, padrao) => err?.message || padrao,
-  agendasApi: { byRange: mocks.byRange },
+  agendasApi: {
+    byRange: mocks.byRange,
+    atendimentosSemAgendamento: mocks.semAgendamento,
+  },
   equipeApi: { update: mocks.update },
   perfilApi: { buscar: mocks.buscar },
 }));
@@ -102,6 +106,7 @@ beforeEach(() => {
   };
   status = {};
   mocks.byRange.mockReset().mockResolvedValue([]);
+  mocks.semAgendamento.mockReset().mockResolvedValue([]);
   mocks.update.mockReset().mockResolvedValue({});
   mocks.buscar.mockReset();
   instalarFetch();
@@ -247,6 +252,40 @@ describe("useEquipeDados: agenda", () => {
     await waitFor(() => expect(mocks.byRange).toHaveBeenCalledTimes(1));
     act(() => r.result.current.recarregarAgenda());
     await waitFor(() => expect(mocks.byRange).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("useEquipeDados: atendimentos sem agendamento", () => {
+  it("busca as consultas sem agendamento do mesmo período da agenda e guarda a lista", async () => {
+    mocks.semAgendamento.mockResolvedValue([{ id: "c1", semAgendamento: true }]);
+    const r = montar({ canSeeAgenda: true });
+    await waitFor(() =>
+      expect(r.result.current.atendimentosSemAgendamento).toEqual([
+        { id: "c1", semAgendamento: true },
+      ]),
+    );
+    const [inicio, fim, opcoes] = mocks.semAgendamento.mock.calls[0];
+    expect([inicio, fim]).toEqual(mocks.byRange.mock.calls[0].slice(0, 2));
+    expect(opcoes.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("quem não vê agenda não consulta", async () => {
+    const r = montar({ canSeeAgenda: false });
+    await act(async () => {});
+    expect(mocks.semAgendamento).not.toHaveBeenCalled();
+    expect(r.result.current.atendimentosSemAgendamento).toEqual([]);
+  });
+
+  it("falha da rota não mostra erro nem mexe na agenda: a lista só fica vazia", async () => {
+    mocks.byRange.mockResolvedValue([{ id: "a1" }]);
+    mocks.semAgendamento.mockRejectedValue(new Error("404"));
+    const r = montar({ canSeeAgenda: true });
+    await waitFor(() =>
+      expect(r.result.current.agenda).toEqual([{ id: "a1" }]),
+    );
+    await act(async () => {});
+    expect(r.result.current.atendimentosSemAgendamento).toEqual([]);
+    expect(r.result.current.agendaError).toBe("");
   });
 });
 

@@ -15,6 +15,7 @@ import { effectiveProfilePermissions } from "./equipePrototypeUtils";
 const PERFIL_PERSONALIZADO = "Perfil Personalizado";
 const INTERVALO_RELOGIO_MS = 60000;
 const PERIODO_INICIAL = "mes";
+const SEM_ATENDIMENTOS = [];
 
 // Nome técnico de perfil personalizado nunca vai para a tela.
 const ehPersonalizado = (nome) => /^CST_/i.test(String(nome ?? "").trim());
@@ -157,6 +158,21 @@ export function MeuPerfilConfigPanel({
       });
     },
   });
+  // Consultas fechadas sem agendamento: não têm agenda, mas contam como atendimento do mês.
+  // Se a rota falhar (servidor antigo), a ficha segue só com a agenda.
+  const [semAgendamentoCarga] = useCarga({
+    ativo: Boolean(canSeeAgenda && roleUserId && hojeIso),
+    chave: chaveAgenda,
+    mensagemDeErro: "",
+    aoCarregar: comoLista,
+    buscar: async (signal) => {
+      const { inicio, fim } = janelaDaAgenda(hojeIso, periodo);
+      return agendasApi.atendimentosSemAgendamento(inicio, fim, {
+        profissionalRoleUserId: roleUserId,
+        signal,
+      });
+    },
+  });
   const tentarDeNovo = useCallback(() => setReload((n) => n + 1), []);
 
   const catalogo = useMemo(() => funcoesCarga?.dados ?? [], [funcoesCarga]);
@@ -211,6 +227,7 @@ export function MeuPerfilConfigPanel({
   const propsDaFicha = {
     agenda: agendaCarga?.dados ?? [],
     agendaError: agendaCarga?.erro,
+    atendimentosSemAgendamento: semAgendamentoCarga?.dados ?? SEM_ATENDIMENTOS,
     backLabel: "Configurações",
     canDeleteUsers: false,
     canManageDisponibilidade: Boolean(

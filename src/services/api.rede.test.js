@@ -890,6 +890,17 @@ const CASOS = [
     null,
   ],
   [
+    "agendasApi.atendimentosSemAgendamento",
+    ["2026-01-01", "2026-01-31", { profissionalRoleUserId: "ru-1" }],
+    null,
+    "/api/v1/agendas/atendimentos-sem-agendamento?start=2026-01-01&end=2026-01-31&profissionalRoleUserId=ru-1",
+    true,
+    true,
+    "application/json",
+    {},
+    null,
+  ],
+  [
     "agendasApi.ocupacoes",
     ["2026-01-01", "2026-01-31", "ru-1", { excluirCancelado: true }],
     null,
@@ -2818,6 +2829,7 @@ const METODOS = {
   agendaDisponibilidadeApi: ["diasDoMes", "slotsDoDia"],
   agendasApi: [
     "adiantar",
+    "atendimentosSemAgendamento",
     "atualizarStatus",
     "bloquearPeriodo",
     "byDate",

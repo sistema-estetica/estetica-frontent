@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   perfil: vi.fn(),
   cat: vi.fn(),
   rng: vi.fn(),
+  semAg: vi.fn(),
 }));
 vi.mock("../../contexts/OrgContext", () => ({ useOrg: () => m.org }));
 vi.mock("../../hooks/usePapel", async (importOriginal) => ({
@@ -40,7 +41,10 @@ vi.mock("./EquipePessoaView", () => {
 vi.mock("../../services/api", () => ({
   perfilApi: { buscar: (...a) => m.perfil(...a) },
   permissoesApi: { list: (...a) => m.cat(...a) },
-  agendasApi: { byRange: (...a) => m.rng(...a) },
+  agendasApi: {
+    byRange: (...a) => m.rng(...a),
+    atendimentosSemAgendamento: (...a) => m.semAg(...a),
+  },
   getApiErrorToastMessage: (erro, padrao) => erro?.message || padrao,
 }));
 import { MeuPerfilConfigPanel } from "./MeuPerfilConfigPanel";
@@ -97,6 +101,7 @@ beforeEach(() => {
   m.perfil.mockReset().mockResolvedValue(CADASTRO);
   m.cat.mockReset().mockResolvedValue([FUNCAO, FUNCAO_OUTRA]);
   m.rng.mockReset().mockResolvedValue([{ id: "ag-1" }]);
+  m.semAg.mockReset().mockResolvedValue([]);
 });
 
 describe("MeuPerfilConfigPanel rede: carga e pedidos", () => {
@@ -134,6 +139,32 @@ describe("MeuPerfilConfigPanel rede: carga e pedidos", () => {
     expect(opts.signal).toBeInstanceOf(AbortSignal);
     expect(opts.profissionalRoleUserId).toBe("self-role");
     expect(opts.excluirCancelado).toBe(true);
+  });
+
+  it("consultas sem agendamento: mesma janela e mesma pessoa da agenda, entregues a ficha", async () => {
+    m.semAg.mockResolvedValue([{ id: "c-1", semAgendamento: true }]);
+    montar();
+    await pronta();
+    expect(m.semAg).toHaveBeenCalledTimes(1);
+    const [de, ate, opts] = m.semAg.mock.calls[0];
+    expect([de, ate]).toEqual(["2026-10-01", "2026-10-31"]);
+    expect(opts.signal).toBeInstanceOf(AbortSignal);
+    expect(opts.profissionalRoleUserId).toBe("self-role");
+    await waitFor(() =>
+      expect(ultima().atendimentosSemAgendamento).toEqual([
+        { id: "c-1", semAgendamento: true },
+      ]),
+    );
+  });
+
+  it("rota das consultas sem agendamento fora do ar: a ficha abre so com a agenda, sem erro", async () => {
+    m.semAg.mockRejectedValue(new Error("404"));
+    montar();
+    await pronta();
+    await waitFor(() => expect(m.semAg).toHaveBeenCalledTimes(1));
+    expect(ultima().atendimentosSemAgendamento).toEqual([]);
+    expect(ultima().agenda).toEqual([{ id: "ag-1" }]);
+    expect(ultima().agendaError).toBeUndefined();
   });
 
   it("periodo 3m e ano mudam so o inicio; virada de ano e bissexto", async () => {
@@ -249,6 +280,7 @@ describe("MeuPerfilConfigPanel rede: props do filho", () => {
     const p = ultima();
     expect(Object.keys(p).sort()).toEqual(
       [
+        "atendimentosSemAgendamento",
         "isSelf",
         "pessoa",
         "perfil",

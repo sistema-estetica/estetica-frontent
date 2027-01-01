@@ -11,6 +11,7 @@ import { effectiveProfilePermissions } from "./equipePrototypeUtils";
 import { intervaloDaAgenda } from "./filtrosEquipe";
 
 // A API devolve lista pura ou página `{ content: [...] }`.
+const SEM_LINHAS = [];
 const listaDe = (corpo) =>
   Array.isArray(corpo) ? corpo : (corpo?.content ?? []);
 
@@ -67,6 +68,8 @@ export function useEquipeDados({
   );
   const [permissionsByProfile, setPermissionsByProfile] = useState({});
   const [dadosAgenda, setDadosAgenda] = useState({ itens: null, erro: "" });
+  // Consultas fechadas sem agendamento do mesmo período (não são agenda: só entram nas contagens de atendimento).
+  const [atendimentosSemAgendamento, setAtendimentosSemAgendamento] = useState(SEM_LINHAS);
   const { itens: agenda, erro: agendaError } = dadosAgenda;
   const [agendaRodada, setAgendaRodada] = useState(0);
   const [estadoCarga, setEstadoCarga] = useState({ ocupado: true, erro: "" });
@@ -193,6 +196,18 @@ export function useEquipeDados({
     const { inicio, fim } = intervaloDaAgenda(hojeIso, periodo);
     const guardar = (dados) => descartada || setDadosAgenda(dados);
     setDadosAgenda({ itens: null, erro: "" });
+    setAtendimentosSemAgendamento(SEM_LINHAS);
+    // Falha aqui não derruba a tela: a contagem fica só com a agenda (servidor antigo não tem a rota).
+    Promise.resolve()
+      .then(() =>
+        agendasApi.atendimentosSemAgendamento(inicio, fim, {
+          signal: controle.signal,
+        }),
+      )
+      .then(
+        (itens) => descartada || setAtendimentosSemAgendamento(listaDe(itens)),
+        () => {},
+      );
     Promise.resolve(
       agendasApi.byRange(inicio, fim, {
         excluirCancelado: true,
@@ -371,6 +386,7 @@ export function useEquipeDados({
     permissionsByProfile,
     setPermissionsByProfile,
     agenda,
+    atendimentosSemAgendamento,
     agendaError,
     recarregarAgenda,
     loading,

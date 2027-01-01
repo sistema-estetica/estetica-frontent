@@ -228,6 +228,37 @@ it("mostra as seis abas, só a agenda da própria pessoa e o realizado que o ser
   expect(semTexto("Joana")).not.toBeInTheDocument();
 });
 
+const cartao = (rotulo) => texto(rotulo).closest("div");
+it("atendimento sem agendamento da pessoa conta no mês, nos pacientes e no histórico, sem entrar em Hoje", async () => {
+  const semAgendar = (id, pacienteId, nome, dia, extra = {}) => ({
+    ...atendido(id, pacienteId, nome, dia, extra),
+    atendimentoId: id,
+    semAgendamento: true,
+  });
+  render(
+    <EquipePessoaView
+      {...props}
+      agenda={[atendido("a1", "pac1", "Maria", "2026-10-02")]}
+      atendimentosSemAgendamento={[
+        semAgendar("c1", "pac3", "Paciente Sem Hora", "2026-10-05"),
+        semAgendar("c2", "pac4", "Paciente Da Colega", "2026-10-03", {
+          profissionalRoleUserId: "outro-profissional",
+        }),
+        semAgendar("c3", "pac5", "Paciente De Setembro", "2026-09-30"),
+      ]}
+    />,
+  );
+  await waitFor(() =>
+    expect(cartao("Atendimentos neste mês")).toHaveTextContent("2"),
+  );
+  expect(cartao("Pacientes atendidos")).toHaveTextContent("2");
+  // "Hoje" é a agenda do dia: a consulta sem agendamento de hoje (c1) não entra.
+  expect(cartao("Hoje")).toHaveTextContent("0");
+  irParaAba("Atendimentos");
+  expect(texto("Paciente Sem Hora")).toBeInTheDocument();
+  expect(semTexto("Paciente Da Colega")).not.toBeInTheDocument();
+});
+
 it("quem não aparece na agenda não ganha agenda nem números inventados", () => {
   render(
     <EquipePessoaView
