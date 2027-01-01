@@ -1018,6 +1018,25 @@ const CASOS = [
     null,
   ],
   [
+    "agendaDisponibilidadeApi.slotsDoDia",
+    [
+      {
+        data: "2026-01-01",
+        roleUserId: "ru-1",
+        especialidadeId: "e-1",
+        duracaoMinutos: 45,
+        ignorarAgendaIds: ["ag-1", "ag-2"],
+      },
+    ],
+    null,
+    "/api/v1/agenda/disponibilidade/dia?data=2026-01-01&roleUserId=ru-1&especialidadeId=e-1&duracaoMinutos=45&ignorarAgendaIds=ag-1%2Cag-2",
+    true,
+    true,
+    "application/json",
+    {},
+    null,
+  ],
+  [
     "agendaDisponibilidadeApi.diasDoMes",
     [{ ano: 2026, mes: 3, roleUserId: "ru-1", especialidadeId: "e-1" }],
     null,

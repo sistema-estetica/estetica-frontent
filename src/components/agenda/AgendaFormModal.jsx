@@ -1175,6 +1175,7 @@ export function AgendaFormModal({ agenda }) {
                       diaSelecionado={agenda.form.data}
                       dayModel={dayModelForSlots}
                       roleUserIdFiltro={roleUserIdFiltro}
+                      ignorarAgendaIds={agenda.idsQueSaemDoLugar}
                       horaInicio={agenda.form.horaInicio}
                       horaFimSlot={agenda.form.horaFimSlot}
                       rangePhase={rangePhase}
@@ -1296,6 +1297,7 @@ export function AgendaFormModal({ agenda }) {
           diaSelecionado={agenda.form.data}
           dayModel={dayModelForSlots}
           roleUserIdFiltro={roleUserIdFiltro}
+          ignorarAgendaIds={agenda.idsQueSaemDoLugar}
           horaInicio={agenda.form.horaInicio}
           horaFimSlot={agenda.form.horaFimSlot}
           rangePhase={rangePhase}

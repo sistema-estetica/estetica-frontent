@@ -3451,6 +3451,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     selectDispSlot,
     handleRangeSlotClick,
     clearRangeSelection,
+    idsQueSaemDoLugar,
     saveAppointment,
     saveBloqueio,
     selectDay,

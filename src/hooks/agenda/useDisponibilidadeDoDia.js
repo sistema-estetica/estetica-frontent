@@ -4,9 +4,10 @@ import { agendaDisponibilidadeApi } from '../../services/api.js';
 import { normalizeApiList } from '../../utils/agendaDashboardMapping.js';
 
 /**
- * @param {{ data?: string, roleUserId?: string, especialidadeId?: string, enabled?: boolean }} opts
+ * @param {{ data?: string, roleUserId?: string, especialidadeId?: string, ignorarAgendaIds?: string[], enabled?: boolean }} opts
  */
-export function useDisponibilidadeDoDia({ data, roleUserId, especialidadeId, enabled = true }) {
+export function useDisponibilidadeDoDia({ data, roleUserId, especialidadeId, ignorarAgendaIds, enabled = true }) {
+  const ignorar = (ignorarAgendaIds || []).join(',');
   const { revision } = useDisponibilidadeRevision();
   const [slots, setSlots] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -17,14 +18,14 @@ export function useDisponibilidadeDoDia({ data, roleUserId, especialidadeId, ena
     setLoading(true);
     setError(null);
     agendaDisponibilidadeApi
-      .slotsDoDia({ data, roleUserId, especialidadeId, duracaoMinutos: 30 })
+      .slotsDoDia({ data, roleUserId, especialidadeId, duracaoMinutos: 30, ignorarAgendaIds: ignorar ? ignorar.split(',') : undefined })
       .then((raw) => setSlots(normalizeApiList(raw)))
       .catch((e) => {
         setError(e);
         setSlots([]);
       })
       .finally(() => setLoading(false));
-  }, [data, roleUserId, especialidadeId, enabled]);
+  }, [data, roleUserId, especialidadeId, ignorar, enabled]);
 
   useEffect(() => {
     if (!data || !enabled) return undefined;
@@ -32,7 +33,7 @@ export function useDisponibilidadeDoDia({ data, roleUserId, especialidadeId, ena
     setLoading(true);
     setError(null);
     agendaDisponibilidadeApi
-      .slotsDoDia({ data, roleUserId, especialidadeId, duracaoMinutos: 30 })
+      .slotsDoDia({ data, roleUserId, especialidadeId, duracaoMinutos: 30, ignorarAgendaIds: ignorar ? ignorar.split(',') : undefined })
       .then((raw) => {
         if (!cancelled) setSlots(normalizeApiList(raw));
       })
@@ -48,7 +49,7 @@ export function useDisponibilidadeDoDia({ data, roleUserId, especialidadeId, ena
     return () => {
       cancelled = true;
     };
-  }, [data, roleUserId, especialidadeId, enabled, revision]);
+  }, [data, roleUserId, especialidadeId, ignorar, enabled, revision]);
 
   return { slots, loading, error, reload };
 }

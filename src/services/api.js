@@ -1302,13 +1302,14 @@ function buildDisponibilidadeQuery(params) {
   if (params.roleUserId) qs.set('roleUserId', String(params.roleUserId));
   if (params.especialidadeId) qs.set('especialidadeId', String(params.especialidadeId));
   if (params.duracaoMinutos != null) qs.set('duracaoMinutos', String(params.duracaoMinutos));
+  if (params.ignorarAgendaIds?.length) qs.set('ignorarAgendaIds', params.ignorarAgendaIds.join(','));
   return qs.toString();
 }
 
 /** Disponibilidade agregada de slots (Agenda V2 — granularidade 1h). */
 export const agendaDisponibilidadeApi = {
-  slotsDoDia: ({ data, roleUserId, especialidadeId, duracaoMinutos = 30 } = {}) => {
-    const q = buildDisponibilidadeQuery({ data, roleUserId, especialidadeId, duracaoMinutos });
+  slotsDoDia: ({ data, roleUserId, especialidadeId, duracaoMinutos = 30, ignorarAgendaIds } = {}) => {
+    const q = buildDisponibilidadeQuery({ data, roleUserId, especialidadeId, duracaoMinutos, ignorarAgendaIds });
     return request(`/api/v1/agenda/disponibilidade/dia?${q}`);
   },
   diasDoMes: ({ ano, mes, roleUserId, especialidadeId } = {}) => {

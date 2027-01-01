@@ -140,6 +140,7 @@ export function PainelA_SlotsHorario({
   diaSelecionado,
   dayModel,
   roleUserIdFiltro,
+  ignorarAgendaIds,
   horaInicio,
   horaFimSlot,
   rangePhase = 'idle',
@@ -159,6 +160,7 @@ export function PainelA_SlotsHorario({
   const { slots: apiSlots, loading: apiLoading, error: apiError, reload } = useDisponibilidadeDoDia({
     data: diaSelecionado || '',
     roleUserId: roleUserIdFiltro || undefined,
+    ignorarAgendaIds,
     enabled: apiEnabled,
   });
 
