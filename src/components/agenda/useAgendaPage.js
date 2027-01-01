@@ -51,7 +51,13 @@ import {
   toDateKey,
   weekContainsIso,
 } from '../../utils/agendaDateUtils';
-import { diaDaSemana, hojeDaClinica, somarDias } from '../../utils/datasClinica.js';
+import {
+  agoraDaClinica,
+  diaDaSemana,
+  hojeDaClinica,
+  obterFormatter,
+  somarDias,
+} from '../../utils/datasClinica.js';
 import { formatDataPt } from '../../utils/planejamentoDraftUtils.js';
 import {
   fetchKpiDrilldownRows,
@@ -84,7 +90,7 @@ import {
   divideDuracaoEntreProcedimentos,
   isRangeContiguous,
 } from '../../utils/agendaRangeSelection.js';
-import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
+import { useHojeDaClinica } from '../hooks/useAgoraDaClinica.js';
 import { useConfirmacaoForaDisp } from './ConfirmacaoForaDispModal';
 import { executarComBypassDisp } from '../../services/agendasHelpers';
 import { addMinutesToTime } from '../../utils/agendaMapping';
@@ -147,7 +153,7 @@ export function formatLongDate(iso, options = {}) {
   if (!iso) return '';
   const [year, month, day] = iso.split('-').map(Number);
   const date = new Date(year, month - 1, day);
-  return new Intl.DateTimeFormat('pt-BR', {
+  return obterFormatter('pt-BR', {
     day: 'numeric',
     month: 'long',
     ...options,
@@ -231,7 +237,9 @@ export function procedimentosQueFicamAoTrocarPaciente(ids, planoItemPorCatalogo)
   return lista.filter((id) => !mapa[String(id)]);
 }
 
-export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva = true, onAgendaPatientSync } = {}) {
+const EMPTY_PATIENTS = [];
+
+export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, agendaAtiva = true, onAgendaPatientSync } = {}) {
   const { orgId, roleUserId } = useOrg();
   const orgIdStr = String(orgId || '');
   const orgIdStrRef = useRef(orgIdStr);
@@ -245,7 +253,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
   const canDeleteAgenda = papelDaSessao.canDeleteAgenda;
   const canAparecerNaAgenda = papelDaSessao.canAparecerNaAgenda;
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
-  const { hojeIso: todayIso, minutos: nowMinutes, fuso: fusoClinica } = useAgoraDaClinica();
+  const { hojeIso: todayIso, fuso: fusoClinica } = useHojeDaClinica();
   // Estados que partem de "hoje" nascem null: o hook monta antes do gate do shell (fuso ainda não carregado).
   const [monthDate, setMonthDate] = useState(null);
   const [selectedDay, setSelectedDay] = useState(null);
@@ -276,7 +284,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
   const [slotDuracaoMin, setSlotDuracaoMinState] = useState(30);
   const [daySheetOpen, setDaySheetOpen] = useState(false);
   const [hojeSessionCount, setHojeSessionCount] = useState(0);
-  const [weekGridAppointments, setWeekGridAppointments] = useState([]);
+  const [fetchedWeekAppointments, setFetchedWeekAppointments] = useState([]);
   const [disponibilidades, setDisponibilidades] = useState({});
   const [clinicaHorarios, setClinicaHorarios] = useState([]);
   const feriadosMountedRef = useRef(true);
@@ -327,6 +335,8 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
   const dispMonthCacheRef = useRef({});
   const monthLoadAbortRef = useRef(null);
   const monthLoadGenRef = useRef(0);
+  const weekLoadAbortRef = useRef(null);
+  const weekLoadGenRef = useRef(0);
   const hojeLoadAbortRef = useRef(null);
   /** Callback one-shot após save bem-sucedido (fluxo planejamento Step3). */
   const onAgendaSavedRef = useRef(null);
@@ -387,6 +397,9 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
   useEffect(() => {
     feriadosCacheRef.current = { orgId: orgIdStr, carregados: new Set(), emVoo: new Set() };
     setFeriadosPorIso({});
+    weekLoadAbortRef.current?.abort();
+    weekLoadGenRef.current += 1;
+    setFetchedWeekAppointments([]);
   }, [orgIdStr]);
 
   const formDataIsoFeriado = toDateKey(form.data);
@@ -1531,6 +1544,19 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     else setSlotDuracaoMin(30);
   }, [form.horaInicio, form.horaFimSlot, setSlotDuracaoMin]);
 
+  const [modalNowMs, setModalNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!modalMode) return undefined;
+    setModalNowMs(Date.now());
+    const id = setInterval(() => setModalNowMs(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, [modalMode]);
+
+  const dispNowMinutes = useMemo(() => {
+    if (!modalMode || !fusoClinica) return null;
+    return agoraDaClinica(fusoClinica, modalNowMs).minutos;
+  }, [modalMode, fusoClinica, modalNowMs]);
+
   const dispDaySlots = useMemo(() => {
     if (!modalMode) return null;
     const role = String(roleUserIdAgenda || '').trim();
@@ -1548,7 +1574,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
       selectedFormHora: form.horaInicio,
       selectedRangeFimSlot: form.horaFimSlot,
       todayIso,
-      currentMinutes: nowMinutes,
+      currentMinutes: dispNowMinutes,
     });
   }, [
     modalMode,
@@ -1561,7 +1587,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     editingAppointment?.agendaId,
     roleUserIdAgenda,
     todayIso,
-    nowMinutes,
+    dispNowMinutes,
   ]);
 
   const clearRangeSelection = useCallback(() => {
@@ -1657,6 +1683,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
         Number(form.duracaoMin) ||
         30;
 
+      const currentMinutes = fusoClinica ? agoraDaClinica(fusoClinica).minutos : null;
       const result = findNextFreeSlotAcrossDays({
         startIso: dispCalendarioDia || form.data || todayIso,
         startHora: form.horaInicio,
@@ -1664,7 +1691,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
         dtos,
         disponibilidade: disp,
         todayIso,
-        nowMinutes,
+        nowMinutes: currentMinutes,
         excludeAgendaId: editingAppointment?.agendaId,
         profissionalRoleUserId: role,
         monthDates: [monthCursor],
@@ -1695,7 +1722,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     form.horaFimSlot,
     form.duracaoMin,
     todayIso,
-    nowMinutes,
+    fusoClinica,
     editingAppointment?.agendaId,
     roleUserIdAgenda,
     ensureDispMonthLoaded,
@@ -1709,6 +1736,32 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
 
   const weekEndIso = useMemo(() => (weekStartIso ? addDaysIso(weekStartIso, 6) : ''), [weekStartIso]);
 
+  const monthBounds = useMemo(() => (monthDate ? monthRangeIso(monthDate) : null), [monthDate]);
+
+  const semanaDentroDoMes = Boolean(
+    monthBounds &&
+      weekStartIso &&
+      weekEndIso &&
+      weekStartIso >= monthBounds.start &&
+      weekEndIso <= monthBounds.end,
+  );
+
+  const semanaCobertaPeloMes = Boolean(
+    authEnabled &&
+      monthDate &&
+      !loading &&
+      !monthStaleRef.current &&
+      monthLoadedKeyRef.current === `${orgIdStr}|${monthKey(monthDate)}` &&
+      semanaDentroDoMes,
+  );
+
+  const weekGridAppointments = useMemo(() => {
+    if (semanaCobertaPeloMes) {
+      return appointments.filter((row) => weekContainsIso(weekStartIso, weekEndIso, row.data));
+    }
+    return fetchedWeekAppointments;
+  }, [semanaCobertaPeloMes, appointments, weekStartIso, weekEndIso, fetchedWeekAppointments]);
+
   const weekDayIsos = useMemo(
     () => (weekStartIso ? Array.from({ length: 7 }, (_, i) => addDaysIso(weekStartIso, i)) : []),
     [weekStartIso]
@@ -1720,49 +1773,82 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
   );
 
   useEffect(() => {
-    if (!authEnabled || !deveCarregarAgenda || viewMode !== 'semana') {
-      if (!authEnabled) setWeekGridAppointments([]);
-      return;
+    if (!authEnabled) {
+      weekLoadAbortRef.current?.abort();
+      weekLoadGenRef.current += 1;
+      setFetchedWeekAppointments([]);
+      return undefined;
     }
-    if (!weekStartIso) return;
-    let cancelled = false;
+    if (!deveCarregarAgenda || viewMode !== 'semana' || !weekStartIso || !weekEndIso) {
+      return undefined;
+    }
+    if (semanaCobertaPeloMes || (loading && semanaDentroDoMes)) {
+      return undefined;
+    }
+    weekLoadAbortRef.current?.abort();
+    const controller = new AbortController();
+    weekLoadAbortRef.current = controller;
+    const gen = ++weekLoadGenRef.current;
     (async () => {
       try {
-        const rows = await fetchDashboardAppointmentsForRange(weekStartIso, weekEndIso, {});
-        if (!cancelled) setWeekGridAppointments(rows);
-      } catch {
-        if (!cancelled) setWeekGridAppointments([]);
+        const rows = await fetchDashboardAppointmentsForRange(weekStartIso, weekEndIso, {
+          signal: controller.signal,
+        });
+        if (gen !== weekLoadGenRef.current) return;
+        setFetchedWeekAppointments(rows);
+      } catch (e) {
+        if (isAbortError(e) || gen !== weekLoadGenRef.current) return;
+        setFetchedWeekAppointments([]);
       }
     })();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [authEnabled, deveCarregarAgenda, viewMode, weekStartIso, weekEndIso]);
+  }, [
+    authEnabled,
+    deveCarregarAgenda,
+    orgIdStr,
+    viewMode,
+    weekStartIso,
+    weekEndIso,
+    semanaCobertaPeloMes,
+    semanaDentroDoMes,
+    loading,
+  ]);
 
   const refreshWeekGrid = useCallback(async (opts) => {
-    if (!authEnabled || viewMode !== 'semana' || !weekStartIso) return;
+    if (!authEnabled || viewMode !== 'semana' || !weekStartIso || !weekEndIso) return;
+    if (semanaCobertaPeloMes) return;
+    weekLoadAbortRef.current?.abort();
+    const controller = new AbortController();
+    weekLoadAbortRef.current = controller;
+    const gen = ++weekLoadGenRef.current;
     try {
       const rows = await fetchDashboardAppointmentsForRange(
         weekStartIso,
-        addDaysIso(weekStartIso, 6),
-        {},
+        weekEndIso,
+        { signal: controller.signal },
       );
-      setWeekGridAppointments(rows);
-    } catch {
-      if (opts?.silencioso !== true) setWeekGridAppointments([]);
+      if (gen !== weekLoadGenRef.current) return;
+      setFetchedWeekAppointments(rows);
+    } catch (e) {
+      if (isAbortError(e) || gen !== weekLoadGenRef.current) return;
+      if (opts?.silencioso !== true) setFetchedWeekAppointments([]);
     }
-  }, [authEnabled, viewMode, weekStartIso]);
+  }, [authEnabled, viewMode, weekStartIso, weekEndIso, semanaCobertaPeloMes]);
 
   /**
-   * Recarrega lista do mês e grade semanal (no-op na semana se viewMode !== 'semana').
+   * Recarrega lista do mês e grade semanal (no-op na semana se viewMode !== 'semana' ou coberta pelo mês).
    * `{ silencioso: true }`: sem loading e, em erro, mantém os dados atuais na tela.
    */
   const refreshDashboard = useCallback(async (opts) => {
     const silenciosa = opts?.silencioso === true ? { silencioso: true } : undefined;
     dispMonthCacheRef.current = {};
-    await loadMonth(undefined, silenciosa);
-    await refreshWeekGrid(silenciosa);
-    await refreshHojeIfOffCurrentMonth(silenciosa);
+    await Promise.all([
+      loadMonth(undefined, silenciosa),
+      refreshWeekGrid(silenciosa),
+      refreshHojeIfOffCurrentMonth(silenciosa),
+    ]);
   }, [loadMonth, refreshWeekGrid, refreshHojeIfOffCurrentMonth]);
 
   const recarregarPorAviso = useCallback((msg) => {
@@ -1792,13 +1878,12 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
           toastSuccess(opts.successToast || 'Agendamento cancelado');
         }
         if (!opts.skipDashboardRefresh) {
-          await loadMonth();
-          await refreshWeekGrid();
-          const painelDoCancelamento = true;
-          if (painelDoCancelamento) {
-            await refreshHojeIfOffCurrentMonth();
-            notifyAgendaPatientSync();
-          }
+          await Promise.all([
+            loadMonth(),
+            refreshWeekGrid(),
+            refreshHojeIfOffCurrentMonth(),
+          ]);
+          notifyAgendaPatientSync();
         }
         setError('');
         return true;
@@ -2129,12 +2214,18 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
       const nextMonthDate = primeiroDoMes(data);
       setSelectedDay(data);
       if (resolveMonthRefreshAction(monthDate, nextMonthDate) === 'loadMonth') {
-        await loadMonth(nextMonthDate);
+        await Promise.all([
+          loadMonth(nextMonthDate),
+          refreshWeekGrid(),
+          refreshHojeIfOffCurrentMonth(),
+        ]);
       } else {
         setMonthDate(nextMonthDate);
+        await Promise.all([
+          refreshWeekGrid(),
+          refreshHojeIfOffCurrentMonth(),
+        ]);
       }
-      await refreshWeekGrid();
-      await refreshHojeIfOffCurrentMonth();
       closeBloqueioModal();
       setError('');
       setBloqueioConflitosResyncMessage('');
@@ -2218,12 +2309,14 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
             String(row.agendaId) === String(agendaId) ? { ...row, status: 'confirmado' } : row,
           );
         });
-        setWeekGridAppointments((prev) => {
-          weekGridSnapshot = prev;
-          return prev.map((row) =>
-            String(row.agendaId) === String(agendaId) ? { ...row, status: 'confirmado' } : row,
-          );
-        });
+        if (!semanaCobertaPeloMes) {
+          setFetchedWeekAppointments((prev) => {
+            weekGridSnapshot = prev;
+            return prev.map((row) =>
+              String(row.agendaId) === String(agendaId) ? { ...row, status: 'confirmado' } : row,
+            );
+          });
+        }
       }
 
       try {
@@ -2236,17 +2329,18 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
           );
         }
         if (!opts.skipDashboardRefresh) {
-          await loadMonth();
-          await refreshWeekGrid();
-          const painelDoStatus = true;
-          if (painelDoStatus) await refreshHojeIfOffCurrentMonth();
+          await Promise.all([
+            loadMonth(),
+            refreshWeekGrid(),
+            refreshHojeIfOffCurrentMonth(),
+          ]);
         }
         setError('');
         return true;
       } catch (e) {
         if (codigo === 'confirmado') {
           if (appointmentsSnapshot) setAppointments(appointmentsSnapshot);
-          if (weekGridSnapshot) setWeekGridAppointments(weekGridSnapshot);
+          if (weekGridSnapshot) setFetchedWeekAppointments(weekGridSnapshot);
         }
         const msg = formatAgendamentoApiError(e);
         toastError(e?.body?.message || msg || 'Erro ao atualizar status');
@@ -2254,7 +2348,15 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
         return false;
       }
     },
-    [isNivel1, loadMonth, refreshWeekGrid, toastSuccess, toastError, refreshHojeIfOffCurrentMonth],
+    [
+      isNivel1,
+      semanaCobertaPeloMes,
+      loadMonth,
+      refreshWeekGrid,
+      toastSuccess,
+      toastError,
+      refreshHojeIfOffCurrentMonth,
+    ],
   );
 
   const handleReagendar = useCallback(
@@ -2274,13 +2376,12 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
           toastSuccess(opts.successToast || 'Agendamento reagendado');
         }
         if (!opts.skipDashboardRefresh) {
-          await loadMonth();
-          await refreshWeekGrid();
-          const painelDoReagendamento = true;
-          if (painelDoReagendamento) {
-            await refreshHojeIfOffCurrentMonth();
-            notifyAgendaPatientSync();
-          }
+          await Promise.all([
+            loadMonth(),
+            refreshWeekGrid(),
+            refreshHojeIfOffCurrentMonth(),
+          ]);
+          notifyAgendaPatientSync();
         }
         setError('');
         return true;
@@ -2833,13 +2934,11 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
           break;
         }
       }
-    } else if (
-      form.data === todayIso &&
-      form.horaInicio &&
-      nowMinutes != null &&
-      parseHhmmToMinutes(form.horaInicio) < nowMinutes - 5
-    ) {
-      nextErrors.horaInicio = 'Este horário já passou. Selecione um horário futuro.';
+    } else if (form.data === todayIso && form.horaInicio) {
+      const currentMinutes = fusoClinica ? agoraDaClinica(fusoClinica).minutos : null;
+      if (currentMinutes != null && parseHhmmToMinutes(form.horaInicio) < currentMinutes - 5) {
+        nextErrors.horaInicio = 'Este horário já passou. Selecione um horário futuro.';
+      }
     }
     if (!form.horaInicio || !form.horaFimSlot) {
       nextErrors.horaInicio = nextErrors.horaInicio || 'Selecione início e término do atendimento (2 cliques).';
@@ -2853,7 +2952,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     }
     setFormErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
-  }, [form, todayIso, modalMode, roleUserIdAgenda, retornosVinculadosReagendar, nowMinutes]);
+  }, [form, todayIso, modalMode, roleUserIdAgenda, retornosVinculadosReagendar, fusoClinica]);
 
   const saveAppointment = useCallback(async ({ onConflictResult } = {}) => {
     if (!validateForm()) return false;
@@ -3152,13 +3251,13 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
         .map(mapAgendaDtoToDashboardRow)
         .filter(Boolean)
         .filter(isAgendaVisibleOnDashboard);
-      const monthBounds = monthRangeIso(nextMonthDate);
+      const monthBoundsNext = monthRangeIso(nextMonthDate);
       setAppointments((prev) =>
-        mergeDashboardRows(prev, mappedRows, { startIso: monthBounds.start, endIso: monthBounds.end }),
+        mergeDashboardRows(prev, mappedRows, { startIso: monthBoundsNext.start, endIso: monthBoundsNext.end }),
       );
-      if (viewMode === 'semana') {
+      if (viewMode === 'semana' && !semanaCobertaPeloMes) {
         const weekRows = mappedRows.filter((r) => weekContainsIso(weekStartIso, weekEndIso, r.data));
-        setWeekGridAppointments((prev) =>
+        setFetchedWeekAppointments((prev) =>
           mergeDashboardRows(prev, weekRows, {
             startIso: weekStartIso,
             endIso: weekEndIso,
@@ -3168,12 +3267,18 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
 
       setSelectedDay(form.data);
       if (resolveMonthRefreshAction(monthDate, nextMonthDate) === 'loadMonth') {
-        await loadMonth(nextMonthDate);
+        await Promise.all([
+          loadMonth(nextMonthDate),
+          refreshWeekGrid(),
+          refreshHojeIfOffCurrentMonth(),
+        ]);
       } else {
         setMonthDate(nextMonthDate);
+        await Promise.all([
+          refreshWeekGrid(),
+          refreshHojeIfOffCurrentMonth(),
+        ]);
       }
-      await refreshWeekGrid();
-      await refreshHojeIfOffCurrentMonth();
       notifyAgendaPatientSync();
       if (agendaSavedPayload && onAgendaSavedRef.current) {
         const cb = onAgendaSavedRef.current;
@@ -3190,6 +3295,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     }
   }, [
     abrirConfirmacaoForaDisp,
+    canEncaixarForaDisp,
     closeModal,
     editingAppointment,
     form,
@@ -3203,6 +3309,7 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     refreshWeekGrid,
     refreshHojeIfOffCurrentMonth,
     roleUserIdAgenda,
+    semanaCobertaPeloMes,
     dispCacheKey,
     notifyAgendaPatientSync,
     toastSuccess,
@@ -3260,145 +3367,285 @@ export function useAgendaPage({ patients = [], authEnabled = false, agendaAtiva 
     setSelectedDay(todayIso);
   }, [todayIso]);
 
-  return {
-    appointments,
-    appointmentsByDate,
-    appointmentsByDateRaw,
-    monthVisibleCount,
-    monthDate,
-    todayIso,
-    nowMinutes,
-    calendarCells,
-    currentYm,
-    daySheetOpen,
-    openDaySheet,
-    closeDaySheet,
-    disponibilidades: disponibilidadesNormalizadas,
-    clinicaHorarios,
-    invalidateDisponibilidade,
-    editingAppointment,
-    foraDispModal,
-    abrirConfirmacaoForaDisp,
-    error,
-    form,
-    formErrors,
-    goNextMonth,
-    goPrevMonth,
-    goToToday,
-    goWeekNext,
-    goWeekPrev,
-    groupedAppointments,
-    handleAtualizarStatus,
-    handleMarcarNaoCompareceu,
-    bloqueioCalendarioHeatmap,
-    bloqueioForm,
-    bloqueioFormErrors,
-    bloqueioModalOpen,
-    bloqueioConflitosCount,
-    bloqueioConflitosLoading,
-    bloqueioConflitosFetchError,
-    bloqueioConflitosResyncMessage,
-    bloqueioSubmitVerifying,
-    closeBloqueioModal,
-    handleCancelar,
-    handleRemoverBloqueio,
-    handleEnviarWhatsApp,
-    handleReagendar,
-    horarioConflita,
-    horarioConflitoCom,
-    isHorarioOcupado,
-    selectPaciente,
-    clearPacienteSelection,
-    setTipoAtendimento,
-    pacienteContext,
-    pacienteContextLoading,
-    loading,
-    modalMode,
-    monthLabel,
-    moveSelectedDay,
-    openBloqueioModal,
-    openCreateModal,
-    openCreateModalAtSlot,
-    openCreateModalForPatient,
-    openCreateModalForProfissional,
-    openReagendarModal,
-    grupoReagendarDuracoes,
-    setPlanejamentoItemIdPorCatalogo,
-    itensPlanoDisponiveis: planoAgendavel,
-    planoAgendavelLoading,
-    planoItemEscolhidoPorCatalogo,
-    setPlanoItemEscolhidoPorCatalogo,
-    closeModal,
-    removePlanejamentoItemLoteAtIndex,
-    patientSelectLocked,
-    retornosVinculadosReagendar,
-    isModoPlanejamento: Object.keys(planejamentoItemIdPorCatalogo).length > 0,
-    retornoTemVinculoPlano: Boolean(String(planejamentoItemIdVinculoRef.current ?? '').trim()),
-    retornoPaiPreselecionado: Boolean(form.retornoPaiLocked),
-    selecionarRetornoOrigemPlano,
-    selecionarRetornoOrigemHistorico,
-    limparVinculoRetornoPlano,
-    patientOptions,
-    procedimentoOptions,
-    dispCalendarioDia,
-    dispDaySlots,
-    slotDuracaoMin,
-    setSlotDuracaoMin,
-    dispHeatmap,
-    dispCalendarioHeatmap,
-    feriadoSelecionado,
-    dispMonthError,
-    dispMonthLoading,
-    retryDispMonth,
-    retryBloqueioDispMonth,
-    goDispNextMonth,
-    goDispPrevMonth,
-    selectBloqueioDia,
-    handleProximoHorarioLivre,
-    refreshDashboard,
-    selectDispCalendarioDia,
-    selectDispSlot,
-    handleRangeSlotClick,
-    clearRangeSelection,
-    saveAppointment,
-    saveBloqueio,
-    selectDay,
-    submittingBloqueio,
-    submittingRemoverBloqueioId,
-    updateBloqueioForm,
-    selectedDay,
-    selectedDayAppointments,
-    setDaySheetOpen,
-    setViewMode,
-    slotsOcupados,
-    slotsOcupadosLoading,
-    roleUserIdAgenda,
-    setRoleUserIdAgenda: setRoleUserIdAgendaPublic,
-    ensureEquipeLoaded,
-    canSeeAgendaPropria,
-    canEncaixarForaDisp,
-    canDeleteAgenda,
-    canAparecerNaAgenda,
-    equipeList,
-    equipeLoading,
-    equipeError,
-    loadKpiDrilldownRows,
-    stats,
-    submittingReagendar,
-    syncWeekFromSelection,
-    statusLabels: STATUS_LABELS,
-    updateForm,
-    updateStatus,
-    viewMode,
-    weekDayIsos,
-    weekGridAppointments,
-    filteredWeekGridAppointments,
-    weekRangeLabel,
-    weekStartIso,
-    statusFilters,
-    toggleStatusFilter,
-    toggleAllStatusFilters,
-    statusFilterCounts,
-    allStatusFiltersActive,
-  };
+  const isModoPlanejamento = Object.keys(planejamentoItemIdPorCatalogo).length > 0;
+  const retornoTemVinculoPlano = Boolean(String(planejamentoItemIdVinculoRef.current ?? '').trim());
+  const retornoPaiPreselecionado = Boolean(form.retornoPaiLocked);
+
+  return useMemo(
+    () => ({
+      appointments,
+      appointmentsByDate,
+      appointmentsByDateRaw,
+      monthVisibleCount,
+      monthDate,
+      todayIso,
+      calendarCells,
+      currentYm,
+      daySheetOpen,
+      openDaySheet,
+      closeDaySheet,
+      disponibilidades: disponibilidadesNormalizadas,
+      clinicaHorarios,
+      invalidateDisponibilidade,
+      editingAppointment,
+      foraDispModal,
+      abrirConfirmacaoForaDisp,
+      error,
+      form,
+      formErrors,
+      goNextMonth,
+      goPrevMonth,
+      goToToday,
+      goWeekNext,
+      goWeekPrev,
+      groupedAppointments,
+      handleAtualizarStatus,
+      handleMarcarNaoCompareceu,
+      bloqueioCalendarioHeatmap,
+      bloqueioForm,
+      bloqueioFormErrors,
+      bloqueioModalOpen,
+      bloqueioConflitosCount,
+      bloqueioConflitosLoading,
+      bloqueioConflitosFetchError,
+      bloqueioConflitosResyncMessage,
+      bloqueioSubmitVerifying,
+      closeBloqueioModal,
+      handleCancelar,
+      handleRemoverBloqueio,
+      handleEnviarWhatsApp,
+      handleReagendar,
+      horarioConflita,
+      horarioConflitoCom,
+      isHorarioOcupado,
+      selectPaciente,
+      clearPacienteSelection,
+      setTipoAtendimento,
+      pacienteContext,
+      pacienteContextLoading,
+      loading,
+      modalMode,
+      monthLabel,
+      moveSelectedDay,
+      openBloqueioModal,
+      openCreateModal,
+      openCreateModalAtSlot,
+      openCreateModalForPatient,
+      openCreateModalForProfissional,
+      openReagendarModal,
+      grupoReagendarDuracoes,
+      setPlanejamentoItemIdPorCatalogo,
+      itensPlanoDisponiveis: planoAgendavel,
+      planoAgendavelLoading,
+      planoItemEscolhidoPorCatalogo,
+      setPlanoItemEscolhidoPorCatalogo,
+      closeModal,
+      removePlanejamentoItemLoteAtIndex,
+      patientSelectLocked,
+      retornosVinculadosReagendar,
+      isModoPlanejamento,
+      retornoTemVinculoPlano,
+      retornoPaiPreselecionado,
+      selecionarRetornoOrigemPlano,
+      selecionarRetornoOrigemHistorico,
+      limparVinculoRetornoPlano,
+      patientOptions,
+      procedimentoOptions,
+      dispCalendarioDia,
+      dispDaySlots,
+      slotDuracaoMin,
+      setSlotDuracaoMin,
+      dispHeatmap,
+      dispCalendarioHeatmap,
+      feriadoSelecionado,
+      dispMonthError,
+      dispMonthLoading,
+      retryDispMonth,
+      retryBloqueioDispMonth,
+      goDispNextMonth,
+      goDispPrevMonth,
+      selectBloqueioDia,
+      handleProximoHorarioLivre,
+      refreshDashboard,
+      selectDispCalendarioDia,
+      selectDispSlot,
+      handleRangeSlotClick,
+      clearRangeSelection,
+      saveAppointment,
+      saveBloqueio,
+      selectDay,
+      submittingBloqueio,
+      submittingRemoverBloqueioId,
+      updateBloqueioForm,
+      selectedDay,
+      selectedDayAppointments,
+      setDaySheetOpen,
+      setViewMode,
+      slotsOcupados,
+      slotsOcupadosLoading,
+      roleUserIdAgenda,
+      setRoleUserIdAgenda: setRoleUserIdAgendaPublic,
+      ensureEquipeLoaded,
+      canSeeAgendaPropria,
+      canEncaixarForaDisp,
+      canDeleteAgenda,
+      canAparecerNaAgenda,
+      equipeList,
+      equipeLoading,
+      equipeError,
+      loadKpiDrilldownRows,
+      stats,
+      submittingReagendar,
+      syncWeekFromSelection,
+      statusLabels: STATUS_LABELS,
+      updateForm,
+      updateStatus,
+      viewMode,
+      weekDayIsos,
+      weekGridAppointments,
+      filteredWeekGridAppointments,
+      weekRangeLabel,
+      weekStartIso,
+      statusFilters,
+      toggleStatusFilter,
+      toggleAllStatusFilters,
+      statusFilterCounts,
+      allStatusFiltersActive,
+    }),
+    [
+      appointments,
+      appointmentsByDate,
+      appointmentsByDateRaw,
+      monthVisibleCount,
+      monthDate,
+      todayIso,
+      calendarCells,
+      currentYm,
+      daySheetOpen,
+      openDaySheet,
+      closeDaySheet,
+      disponibilidadesNormalizadas,
+      clinicaHorarios,
+      invalidateDisponibilidade,
+      editingAppointment,
+      foraDispModal,
+      abrirConfirmacaoForaDisp,
+      error,
+      form,
+      formErrors,
+      goNextMonth,
+      goPrevMonth,
+      goToToday,
+      goWeekNext,
+      goWeekPrev,
+      groupedAppointments,
+      handleAtualizarStatus,
+      handleMarcarNaoCompareceu,
+      bloqueioCalendarioHeatmap,
+      bloqueioForm,
+      bloqueioFormErrors,
+      bloqueioModalOpen,
+      bloqueioConflitosCount,
+      bloqueioConflitosLoading,
+      bloqueioConflitosFetchError,
+      bloqueioConflitosResyncMessage,
+      bloqueioSubmitVerifying,
+      closeBloqueioModal,
+      handleCancelar,
+      handleRemoverBloqueio,
+      handleEnviarWhatsApp,
+      handleReagendar,
+      horarioConflita,
+      horarioConflitoCom,
+      isHorarioOcupado,
+      selectPaciente,
+      clearPacienteSelection,
+      setTipoAtendimento,
+      pacienteContext,
+      pacienteContextLoading,
+      loading,
+      modalMode,
+      monthLabel,
+      moveSelectedDay,
+      openBloqueioModal,
+      openCreateModal,
+      openCreateModalAtSlot,
+      openCreateModalForPatient,
+      openCreateModalForProfissional,
+      openReagendarModal,
+      grupoReagendarDuracoes,
+      planoAgendavel,
+      planoAgendavelLoading,
+      planoItemEscolhidoPorCatalogo,
+      closeModal,
+      removePlanejamentoItemLoteAtIndex,
+      patientSelectLocked,
+      retornosVinculadosReagendar,
+      isModoPlanejamento,
+      retornoTemVinculoPlano,
+      retornoPaiPreselecionado,
+      selecionarRetornoOrigemPlano,
+      selecionarRetornoOrigemHistorico,
+      limparVinculoRetornoPlano,
+      patientOptions,
+      procedimentoOptions,
+      dispCalendarioDia,
+      dispDaySlots,
+      slotDuracaoMin,
+      setSlotDuracaoMin,
+      dispHeatmap,
+      dispCalendarioHeatmap,
+      feriadoSelecionado,
+      dispMonthError,
+      dispMonthLoading,
+      retryDispMonth,
+      retryBloqueioDispMonth,
+      goDispNextMonth,
+      goDispPrevMonth,
+      selectBloqueioDia,
+      handleProximoHorarioLivre,
+      refreshDashboard,
+      selectDispCalendarioDia,
+      selectDispSlot,
+      handleRangeSlotClick,
+      clearRangeSelection,
+      saveAppointment,
+      saveBloqueio,
+      selectDay,
+      submittingBloqueio,
+      submittingRemoverBloqueioId,
+      updateBloqueioForm,
+      selectedDay,
+      selectedDayAppointments,
+      slotsOcupados,
+      slotsOcupadosLoading,
+      roleUserIdAgenda,
+      setRoleUserIdAgendaPublic,
+      ensureEquipeLoaded,
+      canSeeAgendaPropria,
+      canEncaixarForaDisp,
+      canDeleteAgenda,
+      canAparecerNaAgenda,
+      equipeList,
+      equipeLoading,
+      equipeError,
+      loadKpiDrilldownRows,
+      stats,
+      submittingReagendar,
+      syncWeekFromSelection,
+      updateForm,
+      updateStatus,
+      viewMode,
+      weekDayIsos,
+      weekGridAppointments,
+      filteredWeekGridAppointments,
+      weekRangeLabel,
+      weekStartIso,
+      statusFilters,
+      toggleStatusFilter,
+      toggleAllStatusFilters,
+      statusFilterCounts,
+      allStatusFiltersActive,
+    ],
+  );
 }

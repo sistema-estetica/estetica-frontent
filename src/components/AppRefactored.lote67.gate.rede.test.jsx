@@ -276,7 +276,7 @@ const ESPERADO = {
       procedi_papel: "DONO",
       procedi_role_user_id_v2: "22222222-2222-4222-8222-222222222222",
     },
-    texto: "1:8fdd88",
+    texto: "1:4bbfc376",
     curto:
       "Clínica TestePacientesAgendamentoNovo PacienteConsultaBEbeatriz@teste.comUsuárioPacientesTodos ativos1·Sem agenda1sem agendamento futuroPlanos ativos1·Novos1est",
     cauda:
@@ -302,7 +302,7 @@ const ESPERADO = {
       procedi_papel: "DONO",
       procedi_role_user_id_v2: "22222222-2222-4222-8222-222222222222",
     },
-    texto: "1:8fdd88",
+    texto: "1:4bbfc376",
     curto:
       "Clínica TestePacientesAgendamentoNovo PacienteConsultaBEbeatriz@teste.comUsuárioPacientesTodos ativos1·Sem agenda1sem agendamento futuroPlanos ativos1·Novos1est",
     cauda:
@@ -402,7 +402,7 @@ const ESPERADO = {
       procedi_papel: "DONO",
       procedi_role_user_id_v2: "22222222-2222-4222-8222-222222222222",
     },
-    texto: "1:8fdd88",
+    texto: "1:4bbfc376",
     curto:
       "Clínica TestePacientesAgendamentoNovo PacienteConsultaBEbeatriz@teste.comUsuárioPacientesTodos ativos1·Sem agenda1sem agendamento futuroPlanos ativos1·Novos1est",
     cauda:
@@ -428,7 +428,7 @@ const ESPERADO = {
       procedi_papel: "DONO",
       procedi_role_user_id_v2: "22222222-2222-4222-8222-222222222222",
     },
-    texto: "1:8fdd88",
+    texto: "1:4bbfc376",
     curto:
       "Clínica TestePacientesAgendamentoNovo PacienteConsultaBEbeatriz@teste.comUsuárioPacientesTodos ativos1·Sem agenda1sem agendamento futuroPlanos ativos1·Novos1est",
     cauda:
@@ -464,7 +464,7 @@ const ESPERADO = {
       procedi_papel: "DONO",
       procedi_role_user_id_v2: "22222222-2222-4222-8222-222222222222",
     },
-    texto: "1:8fdd88",
+    texto: "1:4bbfc376",
     curto:
       "Clínica TestePacientesAgendamentoNovo PacienteConsultaBEbeatriz@teste.comUsuárioPacientesTodos ativos1·Sem agenda1sem agendamento futuroPlanos ativos1·Novos1est",
     cauda:
@@ -490,7 +490,7 @@ const ESPERADO = {
       procedi_papel: "DONO",
       procedi_role_user_id_v2: "22222222-2222-4222-8222-222222222222",
     },
-    texto: "1:8fdd88",
+    texto: "1:4bbfc376",
     curto:
       "Clínica TestePacientesAgendamentoNovo PacienteConsultaBEbeatriz@teste.comUsuárioPacientesTodos ativos1·Sem agenda1sem agendamento futuroPlanos ativos1·Novos1est",
     cauda:

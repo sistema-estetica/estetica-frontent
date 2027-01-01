@@ -1,4 +1,4 @@
-import { hojeDaClinica, instanteMs, isoDeParts } from './datasClinica.js';
+import { hojeDaClinica, instanteMs, isoDeParts, obterFormatter } from './datasClinica.js';
 
 /** Normaliza data (YYYY-MM-DD ou ISO com hora) para comparação e filtros. */
 export function toDateKey(value) {
@@ -87,6 +87,6 @@ export function buildCalendarCells(monthDate, hojeIso) {
 }
 
 export function formatMonthYearLabel(monthDate) {
-  const label = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(monthDate);
+  const label = obterFormatter('pt-BR', { month: 'long', year: 'numeric' }).format(monthDate);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }

@@ -235,7 +235,7 @@ describe('A1 — AgendaFormModal portal, z-index, Escape e scroll lock', () => {
 });
 
 describe('B5 — WeekTimeGrid em 7 colunas a partir de md (tablet)', () => {
-  it('exibe grade de 7 dias em md:flex e carrossel mobile apenas em md:hidden', () => {
+  it('monta apenas grade de 7 dias em md (>= 768px) e apenas carrossel mobile abaixo de md', () => {
     const dias = [
       '2026-10-19',
       '2026-10-20',
@@ -245,22 +245,56 @@ describe('B5 — WeekTimeGrid em 7 colunas a partir de md (tablet)', () => {
       '2026-10-24',
       '2026-10-25',
     ];
-    const { container } = render(
-      <WeekTimeGrid
-        weekDayIsos={dias}
-        appointments={[]}
-        todayIso="2026-10-21"
-        onOpenSlotDetail={vi.fn()}
-        onClickEmptySlot={vi.fn()}
-        disponibilidades={[]}
-      />,
-    );
+    const originalMatchMedia = window.matchMedia;
+    try {
+      window.matchMedia = vi.fn().mockImplementation((query) => ({
+        matches: query === '(min-width: 768px)',
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
 
-    const root = container.firstElementChild;
-    const [gridDesktopTablet, carrosselMobile] = root.children;
-    expect(gridDesktopTablet.className).toContain('md:flex');
-    expect(gridDesktopTablet.className).not.toContain('lg:flex');
-    expect(carrosselMobile.className).toContain('md:hidden');
-    expect(carrosselMobile.className).not.toContain('lg:hidden');
+      const { container, unmount } = render(
+        <WeekTimeGrid
+          weekDayIsos={dias}
+          appointments={[]}
+          todayIso="2026-10-21"
+          onOpenSlotDetail={vi.fn()}
+          onClickEmptySlot={vi.fn()}
+          disponibilidades={[]}
+        />,
+      );
+
+      const rootDesktop = container.firstElementChild;
+      expect(rootDesktop.children).toHaveLength(1);
+      expect(rootDesktop.innerHTML).toContain('repeat(7, minmax(0, 1fr))');
+      expect(rootDesktop.innerHTML).not.toContain('w-[min(92vw,360px)]');
+      unmount();
+
+      window.matchMedia = vi.fn().mockImplementation((query) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+
+      const mobileRender = render(
+        <WeekTimeGrid
+          weekDayIsos={dias}
+          appointments={[]}
+          todayIso="2026-10-21"
+          onOpenSlotDetail={vi.fn()}
+          onClickEmptySlot={vi.fn()}
+          disponibilidades={[]}
+        />,
+      );
+
+      const rootMobile = mobileRender.container.firstElementChild;
+      expect(rootMobile.children).toHaveLength(1);
+      expect(rootMobile.innerHTML).toContain('w-[min(92vw,360px)]');
+      expect(rootMobile.innerHTML).not.toContain('repeat(7, minmax(0, 1fr))');
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

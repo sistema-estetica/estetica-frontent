@@ -161,16 +161,16 @@ describe("rede 9T-29 - painel lateral", () => {
     saida.passado = foto({
       entradasHoje: entradas([ag("z", { status: "confirmado" })]),
     });
-    // status/grupo/vazia: prévia usa compact={false}; classes responsivas atualizadas em PulseSidebar (w-full / xl:sticky).
+    // status/grupo/vazia: prévia usa compact={false}; classes responsivas atualizadas em PulseSidebar (w-full / xl:sticky); fetchPhotoById removido de AgendaRow.
     expect(saida).toEqual({
-      status: "62629b501c",
-      grupo: "1562f3c9e6",
-      semAgenda: "ba54833d14",
+      status: "b40ef9aa8d",
+      grupo: "f9246d4a71",
+      semAgenda: "605246e950",
       semAgendaRail: 0,
-      vazia: "a3e55eacae",
+      vazia: "f1da83a061",
       vaziaRail: 2,
-      outroPapel: "ce9f5c5d36",
-      passado: "4e7e89f712",
+      outroPapel: "a564a678f1",
+      passado: "fe59ccde31",
     });
   });
 

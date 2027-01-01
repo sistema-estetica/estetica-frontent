@@ -22,6 +22,7 @@ import { AgendaWeekStrip } from './AgendaWeekStrip.jsx';
 import { AgendaKbdHint } from './AgendaKbdHint.jsx';
 import { agendaEnterClass } from './agendaEnterClasses.js';
 import { useAgendaKeyboardShortcuts } from './hooks/useAgendaKeyboardShortcuts.js';
+import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { useToast } from '../../contexts/useToast.js';
 import { usePapel } from '../../hooks/usePapel.js';
@@ -307,6 +308,9 @@ export function AgendaDashboard({
   const pessoasNaAgenda = (agenda.equipeList || []).filter((pessoa) => pessoa?.apareceNaAgenda !== false);
   const showProfissional = agenda.canSeeAgendaMulti === true && pessoasNaAgenda.length > 1;
 
+  const { minutos: localNowMinutes } = useAgoraDaClinica(30000);
+  const effectiveNowMinutes = agenda.nowMinutes ?? localNowMinutes;
+
   const todayAppointments = React.useMemo(() => {
     return agenda.appointments.filter((item) => String(item.data) === String(agenda.todayIso));
   }, [agenda.appointments, agenda.todayIso]);
@@ -314,11 +318,11 @@ export function AgendaDashboard({
   const nextAppointment = React.useMemo(() => {
     const entries = groupConsecutiveAppointments(todayAppointments);
     const nextEntry = getNextAppointmentEntry(entries, {
-      nowMinutes: agenda.nowMinutes,
+      nowMinutes: effectiveNowMinutes,
       todayIso: agenda.todayIso,
     });
     return getEntryPrimaryAppointment(nextEntry);
-  }, [todayAppointments, agenda.todayIso, agenda.nowMinutes]);
+  }, [todayAppointments, agenda.todayIso, effectiveNowMinutes]);
 
   const handleAdvanceClick = React.useCallback((appointment, offer) => {
     if (!appointment || !offer?.targetHoraInicio || agenda.isNivel1) return;

@@ -69,10 +69,9 @@ describe('lista de pacientes lida do endereço', () => {
     const m = montar('/pacientes');
     await act(async () => {});
     act(() => m.result.current.setPatientSearchQuery('pac'));
-    await act(async () => {});
+    await waitFor(() => expect(m.result.current.patientListMeta.totalPages).toBe(2));
     act(() => m.result.current.setPatientListPage(9));
-    await act(async () => {});
-    await act(async () => {});
+    await waitFor(() => expect(m.result.current.patientListPage).toBe(1));
     const tamanho = window.history.length;
     const loc0 = m.roteador().state.location;
     expect(m.result.current.patientListMeta.totalPages).toBe(2);

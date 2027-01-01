@@ -1166,7 +1166,9 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   roleUserId,
   pacienteNome,
   procedimentosFeitos,
-  galeriaFotosInicial = EMPTY_ARRAY,
+  galeriaFotosInicial,
+  onGaleriaChange,
+  onPlanosChange,
   avaliacoes = EMPTY_ARRAY,
   onAgendarItem,
   onAgendarRetornoItem,
@@ -1220,7 +1222,13 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
     salvarPlano: salvarPlanoApi,
     clearError,
     hasLoaded,
-  } = usePlanosPaciente({ pacienteId, roleUserId });
+  } = usePlanosPaciente({ pacienteId, roleUserId, swr: true });
+
+  useEffect(() => {
+    if (hasLoaded && typeof onPlanosChange === 'function') {
+      onPlanosChange(planos);
+    }
+  }, [hasLoaded, planos, onPlanosChange]);
 
   // Ponto único das gravações da aba: bloqueado, nenhuma chega à API e o catch de cada ação mostra o motivo.
   const gravar = useMemo(() => {
@@ -1266,7 +1274,11 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   const [editItemState, setEditItemState] = useState(null);
   const [concluirRetornoModal, setConcluirRetornoModal] = useState(null);
   const [encerrarModalPlanoId, setEncerrarModalPlanoId] = useState(null);
-  const [galeriaFotos, setGaleriaFotos] = useState(galeriaFotosInicial || []);
+  const controlaGaleriaExternamente = galeriaFotosInicial !== undefined;
+  const [galeriaFotosInternas, setGaleriaFotosInternas] = useState(EMPTY_ARRAY);
+  const galeriaFotos = controlaGaleriaExternamente
+    ? (Array.isArray(galeriaFotosInicial) ? galeriaFotosInicial : EMPTY_ARRAY)
+    : galeriaFotosInternas;
   const [filtroStatus, setFiltroStatus] = useState('todos'); // 'todos', 'ativo', 'concluido', 'avulsos'
 
   // Seleção múltipla para ações em lote ("Agendar juntos", "Fazer agora")
@@ -1333,17 +1345,20 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
 
 
 
-  const [pacienteData, setPacienteData] = useState(null);
+  const pidAtualStr = String(pacienteId ?? '').trim();
+  const pacienteJaFornecido = Boolean(
+    pidAtualStr && paciente && paciente.id != null && String(paciente.id).trim() === pidAtualStr,
+  );
+  const [pacienteFetched, setPacienteFetched] = useState(null);
   const [termosFaltantes, setTermosFaltantes] = useState([]);
 
   useEffect(() => {
+    if (!pidAtualStr || pacienteJaFornecido) return undefined;
     let cancel = false;
     const carregarPaciente = async () => {
-      const pid = String(pacienteId ?? '').trim();
-      if (!pid) return;
       try {
-        const p = await pacientesApi.get(pid);
-        if (!cancel) setPacienteData(mapBackendPatient(p, { fuso, hojeIso: hojeDaClinica(fuso) }));
+        const p = await pacientesApi.get(pidAtualStr);
+        if (!cancel) setPacienteFetched(mapBackendPatient(p, { fuso, hojeIso: hojeDaClinica(fuso) }));
       } catch (err) {
         console.warn('Erro ao carregar dados cadastrais do paciente:', err);
       }
@@ -1352,31 +1367,33 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
     return () => {
       cancel = true;
     };
-  }, [pacienteId, fuso]);
+  }, [pidAtualStr, pacienteJaFornecido, fuso]);
 
-
-
-  useEffect(() => {
-    if (Array.isArray(galeriaFotosInicial) && galeriaFotosInicial.length > 0) {
-      setGaleriaFotos(galeriaFotosInicial);
-    }
-  }, [galeriaFotosInicial]);
+  const pacienteData = pacienteJaFornecido
+    ? paciente
+    : (pacienteFetched && String(pacienteFetched.id ?? '').trim() === pidAtualStr ? pacienteFetched : null);
 
   const carregarGaleria = useCallback(async () => {
+    if (controlaGaleriaExternamente) {
+      await onGaleriaChange?.();
+      return;
+    }
     const pid = String(pacienteId ?? '').trim();
     if (!pid) return;
     try {
       const res = await pacientesGaleriaApi.list(pid);
       const list = normalizePacienteGaleriaResponse(res);
-      setGaleriaFotos(list);
+      setGaleriaFotosInternas(list);
     } catch {
-      setGaleriaFotos([]);
+      setGaleriaFotosInternas(EMPTY_ARRAY);
     }
-  }, [pacienteId]);
+  }, [controlaGaleriaExternamente, onGaleriaChange, pacienteId]);
 
   useEffect(() => {
+    if (controlaGaleriaExternamente) return undefined;
     carregarGaleria();
-  }, [carregarGaleria]);
+    return undefined;
+  }, [controlaGaleriaExternamente, carregarGaleria]);
 
   const controlaFeitosExternamente = Array.isArray(procedimentosFeitos);
   const [internalProcedimentosFeitos, setInternalProcedimentosFeitos] = useState(EMPTY_ARRAY);
