@@ -136,23 +136,23 @@ describe('CancelarAgendaModal: retornos vinculados e botões', () => {
     { agendaId: 'r-2', data: '2026-03-17', horaInicio: '10:30' },
   ];
 
-  it('avisa dos retornos e os envia junto por padrão', async () => {
+  it('avisa dos retornos e só os envia junto se a pessoa marcar', async () => {
     const { onConfirm } = abrir({ retornosVinculados: retornos });
     await screen.findByText('Paciente desistiu');
     expect(screen.getByText('Retorno vinculado detectado')).toBeInTheDocument();
     expect(screen.getByText(/2 retornos agendados/)).toBeInTheDocument();
-    expect(screen.getByRole('checkbox')).toBeChecked();
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByLabelText('Paciente desistiu'));
     fireEvent.click(botaoConfirmar());
     await waitFor(() => expect(onConfirm).toHaveBeenCalled());
     expect(onConfirm.mock.calls[0][0].cancelarRetornos).toEqual(retornos);
   });
 
-  it('desmarcar a caixa manda a lista de retornos vazia', async () => {
+  it('sem marcar a caixa, manda a lista de retornos vazia', async () => {
     const { onConfirm } = abrir({ retornosVinculados: retornos.slice(0, 1) });
     await screen.findByText('Paciente desistiu');
     expect(screen.getByText(/1 retorno agendado/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByLabelText('Paciente desistiu'));
     fireEvent.click(botaoConfirmar());
     await waitFor(() => expect(onConfirm).toHaveBeenCalled());
@@ -164,6 +164,21 @@ describe('CancelarAgendaModal: retornos vinculados e botões', () => {
     await screen.findByText('Paciente desistiu');
     expect(screen.queryByText('Retorno vinculado detectado')).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('enquanto confere os retornos, não deixa confirmar mas deixa voltar', async () => {
+    const { onConfirm } = abrir({ buscandoRetornos: true });
+    fireEvent.click(await screen.findByLabelText('Paciente desistiu'));
+    expect(screen.getByRole('button', { name: 'Conferindo retorno…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Voltar' })).toBeEnabled();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('se não deu para conferir, avisa e deixa cancelar', async () => {
+    abrir({ falhaRetornos: true });
+    fireEvent.click(await screen.findByLabelText('Paciente desistiu'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível conferir');
+    expect(botaoConfirmar()).toBeEnabled();
   });
 
   it('Voltar chama onClose', async () => {

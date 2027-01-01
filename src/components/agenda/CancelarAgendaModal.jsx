@@ -21,6 +21,8 @@ export default function CancelarAgendaModal({
   onClose,
   onConfirm,
   isSubmitting = false,
+  buscandoRetornos = false,
+  falhaRetornos = false,
 }) {
   const papelAtual = papelDaSessao();
   const podeApagarAgenda = papelAtual?.canDeleteAgenda !== false;
@@ -29,7 +31,7 @@ export default function CancelarAgendaModal({
   const [loading, setLoading] = useState(true);
   const [motivoId, setMotivoId] = useState('');
   const [texto, setTexto] = useState('');
-  const [cancelarRetornoJunto, setCancelarRetornoJunto] = useState(true);
+  const [cancelarRetornoJunto, setCancelarRetornoJunto] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -115,6 +117,12 @@ export default function CancelarAgendaModal({
           </div>
         )}
 
+        {falhaRetornos ? (
+          <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            Não foi possível conferir se há retorno marcado para este procedimento. Confira na agenda do paciente.
+          </div>
+        ) : null}
+
         <p className="mb-4 text-sm text-gray-600">Por favor, informe o motivo do cancelamento.</p>
 
         {loading ? (
@@ -183,10 +191,10 @@ export default function CancelarAgendaModal({
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={!podeConfirmar || isSubmitting || loading}
+            disabled={!podeConfirmar || isSubmitting || loading || buscandoRetornos}
             className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
           >
-            {isSubmitting ? 'Cancelando...' : 'Confirmar cancelamento'}
+            {isSubmitting ? 'Cancelando...' : buscandoRetornos ? 'Conferindo retorno…' : 'Confirmar cancelamento'}
           </button>
         </div>
       </div>
