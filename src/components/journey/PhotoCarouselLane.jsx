@@ -29,6 +29,8 @@ export function PhotoCarouselLane({
   onUpload,
   onRemove,
   onAnnotate,
+  /** Texto do botão sobre a foto: "Ver foto" quando ela abre só para ver. */
+  rotuloAnotar = 'Anotar',
   /** F5: (photo) => path /arquivo da foto no servidor; o card nunca põe URL /api/ crua no <img>. */
   urlArquivoReserva = null,
   showUpload = true,
@@ -72,7 +74,7 @@ export function PhotoCarouselLane({
                   className="absolute inset-0 z-[1] flex items-center justify-center bg-black/35 opacity-100 transition-all sm:bg-black/0 sm:opacity-0 sm:group-hover:bg-black/45 sm:group-hover:opacity-100"
                 >
                   <span className="rounded-lg bg-white px-3 py-2 text-[12px] font-bold text-[#0f172a] shadow sm:py-1.5">
-                    Anotar
+                    {rotuloAnotar}
                   </span>
                 </button>
               )}

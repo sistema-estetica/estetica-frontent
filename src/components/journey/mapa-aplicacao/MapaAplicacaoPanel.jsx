@@ -120,7 +120,6 @@ export function MapaAplicacaoPanel({
   onOpenCamera,
   onEnsureProcedimento,
   onMudarCorProcedimento,
-  onAdicionarProcedimento,
   onRemoverProcedimento,
   disabled = false,
   disabledHint = 'Preencha o nome do procedimento (com item do catálogo) para habilitar o mapa.',
@@ -225,19 +224,8 @@ export function MapaAplicacaoPanel({
   const [procedimentoArmadoId, setProcedimentoArmadoId] = useState(() => {
     return listaProcedimentosSessao[0]?.id || (catalogoId ? String(catalogoId) : null);
   });
-  const pendingArmProcIdRef = useRef(null);
 
   useEffect(() => {
-    const pendente = pendingArmProcIdRef.current;
-    if (pendente) {
-      const encontrouPendente = listaProcedimentosSessao.some((p) => String(p.id) === String(pendente));
-      if (encontrouPendente) {
-        setProcedimentoArmadoId(pendente);
-        pendingArmProcIdRef.current = null;
-        return;
-      }
-      return;
-    }
     if (listaProcedimentosSessao.length > 0) {
       const existe = listaProcedimentosSessao.some((p) => p.id === procedimentoArmadoId);
       if (!existe) {
@@ -245,18 +233,6 @@ export function MapaAplicacaoPanel({
       }
     }
   }, [listaProcedimentosSessao, procedimentoArmadoId]);
-
-  const handleAdicionarProcedimentoNoMapa = useCallback(
-    (proc) => {
-      const cid = String(proc?.catalogoProcedimentoSaudeId || proc?.catalogoId || proc?.id || '').trim();
-      if (cid) {
-        pendingArmProcIdRef.current = cid;
-        setProcedimentoArmadoId(cid);
-      }
-      onAdicionarProcedimento?.(proc);
-    },
-    [onAdicionarProcedimento]
-  );
 
   const procedimentoArmado = useMemo(() => {
     const proc = listaProcedimentosSessao.find((p) => p.id === procedimentoArmadoId);
@@ -806,9 +782,8 @@ export function MapaAplicacaoPanel({
         onSelectVista={mapaState.setVistaAtual}
         foto={fotoAtual}
         procedimentoArmado={procedimentoArmado}
-        hideProcedimentoPicker={false}
+        hideProcedimentoPicker
         onArmar={(proc) => setProcedimentoArmadoId(proc?.id)}
-        onAdicionarProcedimento={handleAdicionarProcedimentoNoMapa}
         onRemoverProcedimento={onRemoverProcedimento}
         procedimentosUsados={listaProcedimentosSessao}
         pontosVista={gruposPontos}
