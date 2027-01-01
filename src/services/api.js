@@ -1138,6 +1138,8 @@ export const equipeApi = {
   get: (id) => request(`/api/v1/equipe/${id}`),
   create: (data) => request('/api/v1/equipe', enviaJson('POST', data)),
   update: (id, data) => request(`/api/v1/equipe/${id}`, enviaJson('PUT', data)),
+  /** Corpo: `{ motivo }` (opcional), guardado na auditoria. */
+  inativar: (id, dados) => request(`/api/v1/equipe/${id}/inativar`, enviaJson('POST', dados ?? {})),
 };
 
 export const usuariosApi = {

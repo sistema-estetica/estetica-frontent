@@ -2972,7 +2972,7 @@ const METODOS = {
     "tiposResposta",
   ],
   disponibilidadeApi: ["atualizar", "buscar"],
-  equipeApi: ["create", "get", "list", "update"],
+  equipeApi: ["create", "get", "inativar", "list", "update"],
   estoqueApi: [
     "createItem",
     "createLote",

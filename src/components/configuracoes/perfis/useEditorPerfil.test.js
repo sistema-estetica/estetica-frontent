@@ -853,7 +853,9 @@ describe("excluir perfil", () => {
   });
 
   it("senha errada", async () => {
-    m.signIn.mockResolvedValue({ error: new Error("x") });
+    m.signIn.mockResolvedValue({
+      error: { code: "invalid_credentials" },
+    });
     const v = await aberto();
     await digitar(v, "errada");
     await confirmar(v);

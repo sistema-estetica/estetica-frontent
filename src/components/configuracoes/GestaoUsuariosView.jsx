@@ -484,8 +484,8 @@ export function GestaoUsuariosView({
         onSelectPatient={onSelectPatient}
         onNavigateAgenda={onNavigateAgenda}
         onDisponibilidadeInvalidate={onDisponibilidadeInvalidate}
-        onDesativar={(alvo) =>
-          dados.handleDeactivate(alvo?.id ? alvo : pessoaDaFicha)
+        onDesativar={(alvo, motivo) =>
+          dados.handleDeactivate(alvo?.id ? alvo : pessoaDaFicha, motivo)
         }
         onEquipeInvalidate={() => {
           recarregarContextoOrg?.();
