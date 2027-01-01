@@ -23,6 +23,9 @@ const MSG_ERRO_ENVIO = 'Erro ao enviar respostas. Tente novamente.';
 // Ficha sem declaração própria usa o texto padrão (decisão do Johnn, 06/12): o paciente sempre declara antes de assinar.
 export const DECLARACAO_PADRAO = 'Declaro que as informações prestadas são verdadeiras e completas.';
 const declaracaoDaFicha = (modelo) => (modelo?.textoDeclaracao?.trim() ? modelo.textoDeclaracao : DECLARACAO_PADRAO);
+const MSG_FICHA_ATUALIZADA = 'A clínica atualizou esta ficha enquanto você respondia. Suas respostas foram mantidas: confira a versão atual e assine de novo.';
+// 409 em que o servidor pede para recarregar: a ficha ou a declaração mudou depois que o paciente abriu.
+const pedeRecarregar = (status, mensagem) => status === 409 && /recarregue a página/i.test(mensagem);
 const MSG_CPF_INVALIDO = 'CPF inválido. Digite 11 números.';
 // O servidor responde igual para código errado e para CPF sem pedido: a mensagem cobre os dois.
 const MSG_CODIGO_INCORRETO = 'Código incorreto ou pedido encerrado. Confira os 6 dígitos ou peça um novo à recepção.';
@@ -93,6 +96,22 @@ async function lerMensagemDeErro(res) {
   } catch {
     return '';
   }
+}
+
+// Alternativa que a clínica retirou não pode seguir marcada sem aparecer na tela.
+function semAlternativasRetiradas(respostas, modelo) {
+  const limpas = { ...respostas };
+  (modelo?.categorias || []).flatMap((cat) => cat.perguntas || []).forEach((p) => {
+    const atual = limpas[p.perguntaId];
+    if (!atual) return;
+    const existe = (id) => (p.opcoes || []).some((o) => String(o.opcaoId) === String(id));
+    if (p.tipo === 'escolha_unica' && atual.perguntaOpcaoId && !existe(atual.perguntaOpcaoId)) {
+      delete limpas[p.perguntaId];
+    } else if (p.tipo === 'multipla_escolha' && Array.isArray(atual.opcoesSelecionadas)) {
+      limpas[p.perguntaId] = { ...atual, opcoesSelecionadas: atual.opcoesSelecionadas.filter(existe) };
+    }
+  });
+  return limpas;
 }
 
 function respostaDa(respostas, pergunta) {
@@ -376,10 +395,13 @@ export function AnamnesePage() {
       const preenchimentoId = data.preenchimentoId;
       apagarRascunhosDeOutros(preenchimentoId);
       const local = preenchimentoId && !data.modoConfirmacao ? lerRascunho(preenchimentoId) : null;
-      setRespostas(local?.respostas ? { ...hidratado.respostas, ...local.respostas } : hidratado.respostas);
+      setRespostas(local?.respostas
+        ? semAlternativasRetiradas({ ...hidratado.respostas, ...local.respostas }, data.modelo)
+        : hidratado.respostas);
       if (Array.isArray(local?.vinculosReacao)) setVinculosReacao(local.vinculosReacao);
       setHydrationStatus(hidratado.hydrationStatus);
       setEstado(data.status === 'INEXISTENTE' ? 'SEM_SOLICITACAO' : 'FORMULARIO');
+      return data.status !== 'INEXISTENTE';
     } catch (falha) {
       setErrorMsg(String(falha.message));
     } finally {
@@ -515,6 +537,12 @@ export function AnamnesePage() {
       });
       if (!res.ok) {
         const doServidor = await lerMensagemDeErro(res);
+        if (pedeRecarregar(res.status, doServidor)) {
+          setAceiteTermo(false);
+          const recarregou = await continuar(codigo);
+          if (recarregou) setErrorMsg(MSG_FICHA_ATUALIZADA);
+          return;
+        }
         let msg = doServidor || MSG_ERRO_ENVIO;
         if (doServidor === 'HYDRATION_INCOMPLETA') {
           msg = 'Não foi possível confirmar o carregamento das respostas da entrevista. Recarregue a página e tente novamente.';

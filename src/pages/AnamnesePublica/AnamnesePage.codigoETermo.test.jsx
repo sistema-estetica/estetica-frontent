@@ -221,7 +221,7 @@ describe("AnamnesePage codigo e termo", () => {
 
   it.each([
     [403, "Código incorreto ou pedido encerrado."],
-    [409, "O texto do termo mudou. Recarregue a página e leia o termo novamente."],
+    [409, "Não há solicitação ativa de anamnese."],
   ])("10. responder %i mostra a mensagem do servidor e nao vai ao sucesso", async (status, message) => {
     montarFetch({ responder: resp({ message }, status) });
     renderizar();
