@@ -785,12 +785,32 @@ export function PlanoVisitasTimeline({
         if (!pfId || pfPlanItemId !== basePlanejamentoItemId) return;
         const dia = pf.criadoEm ? diaDoInstante(pf.criadoEm, fuso) : null;
         if (!dia) return;
-        const jaRepresentado = sessoesRetorno.some(
-          (s) =>
-            String(s?.procedimentoFeitoId || '').trim() === pfId ||
-            (s?.isSynthetic && String(s.dataAgendamento || '').slice(0, 10) === dia),
+        const jaTemSessao = sessoesRetorno.some(
+          (s) => String(s?.procedimentoFeitoId || '').trim() === pfId,
         );
-        if (jaRepresentado) return;
+        if (jaTemSessao) return;
+        // A sessão montada acima pelas fotos nasce sem o registro: ela vale por UM retorno daquele dia.
+        // O primeiro registro do dia assume essa sessão; um segundo retorno no mesmo dia vira outra visita.
+        const pfAtendimentoId = String(pf.atendimentoId || '').trim();
+        const idxDasFotos = sessoesRetorno.findIndex((s) => {
+          if (!s?.isSynthetic || String(s?.procedimentoFeitoId || '').trim()) return false;
+          if (String(s.dataAgendamento || '').slice(0, 10) !== dia) return false;
+          const sAtendimentoId = String(s.atendimentoId || '').trim();
+          return !sAtendimentoId || !pfAtendimentoId || sAtendimentoId === pfAtendimentoId;
+        });
+        if (idxDasFotos >= 0) {
+          sessoesRetorno = sessoesRetorno.map((s, i) =>
+            i === idxDasFotos
+              ? {
+                  ...s,
+                  atendimentoId: s.atendimentoId || pf.atendimentoId || null,
+                  procedimentoFeitoId: pfId,
+                  procedimentoFeitoOrigemId: pf.procedimentoFeitoOrigemId || null,
+                }
+              : s,
+          );
+          return;
+        }
         sessoesRetorno = [
           ...sessoesRetorno,
           {
