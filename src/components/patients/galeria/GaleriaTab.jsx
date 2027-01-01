@@ -666,11 +666,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
           rotuloPlano={rotuloPlano}
           pacienteId={pacienteId}
           onFechar={() => setComparar(null)}
-          onTrocar={(i, f) => setComparar((c) => {
-            const nova = [...c];
-            nova[i] = f;
-            return nova;
-          })}
+          onTrocar={(i, f) => setComparar((c) => (i === 0 ? ordenarParaComparar(f, c[1]) : ordenarParaComparar(c[0], f)))}
           onExportar={(ajustes) => setExportar({ fotos: comparar, ajustes, voltar: () => {} })}
         />
       )}

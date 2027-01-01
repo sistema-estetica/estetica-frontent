@@ -457,6 +457,18 @@ export function formatPacienteGaleriaError(err) {
   return base || 'Erro ao usar a galeria.';
 }
 
+/**
+ * Legenda em minúsculas para decidir em que grupo a foto entra. Foto com tipo e categoria (`[antes] ...`)
+ * usa só a categoria: o resto é texto livre da profissional e não pode mudar a foto de grupo. Mapa e foto sem tipo ou
+ * sem categoria seguem pela legenda inteira, que é do sistema.
+ */
+export function legendaParaAgrupar(foto) {
+  const legenda = String(foto?.legenda || foto?.descricaoLegenda || '').toLowerCase();
+  const tipo = String(foto?.tipoFotoCodigo || foto?.tipo_foto_codigo || '').toUpperCase().trim();
+  if (!tipo || tipo === 'MAPA') return legenda;
+  return legenda.match(/^\s*\[[^\]]+\]/)?.[0].trim() ?? legenda;
+}
+
 /** Foto de referência da avaliação no atendimento; a foto da vista do mapa sobe como MAPA e não conta. */
 export function ehFotoReferenciaAvaliacao(foto, atendimentoId) {
   if (!foto || !atendimentoId) return false;
@@ -467,6 +479,6 @@ export function ehFotoReferenciaAvaliacao(foto, atendimentoId) {
   const tipoMapa = String(foto.mapaOverlay?.tipoMapaCodigo || '').toLowerCase();
   if (tipoMapa === 'procedimento' || tipoMapa === 'retorno') return false;
   if (code === 'AVALIACAO' || code === 'PLANEJAMENTO') return true;
-  const leg = String(foto.legenda || foto.descricaoLegenda || '').toUpperCase();
+  const leg = legendaParaAgrupar(foto).toUpperCase();
   return leg.includes('AVALIAÇÃO') || leg.includes('AVALIACAO');
 }

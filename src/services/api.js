@@ -1482,6 +1482,12 @@ export const atendimentosApi = {
       body: fd,
     });
   },
+  /** Texto da legenda da foto do procedimento (a categoria é do servidor); vazio limpa. */
+  legendaDaFoto: (id, fotoId, texto) =>
+    request(atendimentoPath(id, `/fotos/${encodeURIComponent(fotoId)}/legenda`), {
+      method: 'PATCH',
+      body: JSON.stringify({ texto }),
+    }),
   salvarMapa: (id, itemId, data) =>
     request(atendimentoPath(id, `/itens/${encodeURIComponent(itemId)}/mapa`), {
       method: 'PUT',

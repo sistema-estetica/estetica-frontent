@@ -11,7 +11,7 @@ import {
 import { legendaDaFotoDaVista } from './useMapaRascunhoAutosave.js';
 
 vi.mock('../../services/api', () => ({
-  atendimentosApi: { removerFoto: vi.fn(), anotarFoto: vi.fn() },
+  atendimentosApi: { removerFoto: vi.fn(), anotarFoto: vi.fn(), legendaDaFoto: vi.fn() },
   pacientesGaleriaApi: { upload: vi.fn(), list: vi.fn() },
 }));
 vi.mock('../../utils/imageUtils.js', () => ({ convertToWebP: vi.fn(async (b) => b) }));
@@ -886,4 +886,76 @@ describe('concorrência e cancelamento na fila de upload', () => {
     expect(pacientesGaleriaApi.upload).toHaveBeenCalledTimes(4);
     expect(avisarErro).not.toHaveBeenCalled();
   });
+});
+
+describe('legenda da foto do procedimento', () => {
+  const escrever = (result, texto) =>
+    act(() => result.current.setProcedimento((prev) =>
+      prev.map((f, i) => (i === 0 ? { ...f, meta: { ...f.meta, legendaTexto: texto, legendaEditada: true } } : f))));
+  const esperarGravar = () => act(async () => { await new Promise((r) => setTimeout(r, 700)); });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    pacientesGaleriaApi.upload.mockReset().mockResolvedValue({ id: 'f-1' });
+    atendimentosApi.legendaDaFoto.mockReset().mockResolvedValue(null);
+  });
+
+  it('grava o texto uma vez, quando a pessoa para de digitar', async () => {
+    const { result } = montar();
+    act(() => result.current.setProcedimento([foto('p', { categoria: 'antes' })]));
+    await assentar();
+    escrever(result, 'Lado');
+    escrever(result, 'Lado esquerdo ');
+    await esperarGravar();
+    await act(() => result.current.envio.aguardarPendentes());
+    expect(atendimentosApi.legendaDaFoto.mock.calls).toEqual([['c-1', 'f-1', 'Lado esquerdo']]);
+  });
+
+  it('encerrar logo depois de digitar, com a foto ainda subindo, espera a foto e grava a legenda', async () => {
+    const subindo = adiado();
+    pacientesGaleriaApi.upload.mockReturnValue(subindo.promessa);
+    const { result } = montar();
+    act(() => result.current.setProcedimento([foto('p', { categoria: 'antes' })]));
+    await assentar();
+    escrever(result, 'Nariz');
+    let fim;
+    act(() => { fim = result.current.envio.aguardarPendentes(); });
+    expect(atendimentosApi.legendaDaFoto).not.toHaveBeenCalled();
+    await act(async () => { subindo.resolver({ id: 'f-1' }); await fim; });
+    expect(atendimentosApi.legendaDaFoto.mock.calls).toEqual([['c-1', 'f-1', 'Nariz']]);
+  });
+
+  it('falhou: avisa, e a próxima espera tenta de novo', async () => {
+    atendimentosApi.legendaDaFoto.mockRejectedValueOnce(erro(400));
+    const { result, avisarErro } = montar();
+    act(() => result.current.setProcedimento([foto('p', { categoria: 'antes' })]));
+    await assentar();
+    escrever(result, 'Testa');
+    await esperarGravar();
+    expect(avisarErro).toHaveBeenCalledWith(expect.stringContaining('legenda'));
+    await act(() => result.current.envio.aguardarPendentes());
+    expect(atendimentosApi.legendaDaFoto).toHaveBeenCalledTimes(2);
+  });
+
+  it('depois de recarregar, a legenda volta do servidor sem a categoria e não é regravada', async () => {
+    pacientesGaleriaApi.list.mockResolvedValue({ fotos: [
+      { id: 'f-9', url: '/f9', tipoFotoCodigo: 'ANTES', legenda: '[antes] Lado direito' },
+    ] });
+    const { result } = montar({ consulta: { ...CONSULTA, fotos: [{ id: 'f-9', atendimentoItemId: 'item-1', tipoFotoCodigo: 'ANTES' }] } });
+    await assentar();
+    expect(result.current.procedimento[0].meta).toMatchObject({ fotoId: 'f-9', categoria: 'antes', legendaTexto: 'Lado direito' });
+    await esperarGravar();
+    expect(atendimentosApi.legendaDaFoto).not.toHaveBeenCalled();
+  });
+});
+
+it('Anotar devolve a mesma foto: o arquivo original do servidor não é regravado', async () => {
+  vi.clearAllMocks();
+  pacientesGaleriaApi.upload.mockReset().mockResolvedValue({ id: 'f-1' });
+  const { result } = montar();
+  act(() => result.current.setProcedimento([foto('p', { categoria: 'antes' })]));
+  await assentar();
+  const f = result.current.procedimento[0];
+  await expect(result.current.envio.fotoAnotada(f, f.blob, 'procedimento')).resolves.toMatchObject({ estado: 'salva' });
+  expect(atendimentosApi.anotarFoto).not.toHaveBeenCalled();
 });

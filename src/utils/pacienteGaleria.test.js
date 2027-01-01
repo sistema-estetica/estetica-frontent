@@ -143,3 +143,14 @@ describe('formatPacienteGaleriaError · sem prefixo [HTTP n]', () => {
     expect(casos).toBe(statuses.length * corpos.length * reasons.length * 2);
   });
 });
+
+describe('legendaParaAgrupar', () => {
+  it('o texto escrito pela profissional nunca muda a foto de grupo', async () => {
+    const { legendaParaAgrupar, ehFotoReferenciaAvaliacao } = await import('./pacienteGaleria.js');
+    const livre = { tipoFotoCodigo: 'ANTES', legenda: '[antes] Pós-imediato da avaliação, resultado', atendimentoId: 'a1' };
+    expect(legendaParaAgrupar(livre)).toBe('[antes]');
+    expect(ehFotoReferenciaAvaliacao(livre, 'a1')).toBe(false);
+    expect(legendaParaAgrupar({ tipoFotoCodigo: 'MAPA', legenda: '[mapa] Mapa de retorno' })).toContain('mapa de retorno');
+    expect(legendaParaAgrupar({ legenda: '[outro] Nota' })).toBe('[outro] nota');
+  });
+});
