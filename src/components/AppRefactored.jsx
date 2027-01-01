@@ -221,6 +221,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
   const { roleUserId, setRoleUserId, setOrgId, orgId, setRoleNome, roleNome, contextStatus, recarregarContextoOrg, clearOrgSession } = useOrg();
   const papelDoUsuario = usePapel();
   const { canSeePacientes, canStartAtendimento, canDeleteAgenda, isRecepcionista } = papelDoUsuario;
+  const { canManageAtendimentoProcedimento } = papelDoUsuario;
   const { canSeeConfig, canSeeMeuPerfil } = papelDoUsuario;
   const { canSeeConfigEquipe, canSeeConfigAuditoria, canSeeConfigClinica, canSeeConfigAgenda } = papelDoUsuario;
   const { canSeeConfigAnamnese, canSeeConfigProcedimentos, canSeeConfigTermos } = papelDoUsuario;
@@ -5183,6 +5184,11 @@ function AppRefactoredInner({ onCanalAvisos }) {
       await handleConcluirRetorno();
       return;
     }
+    // O servidor recusa (403): avisa antes, porque com plano o retorno é agendado antes do encerrar.
+    if (!canManageAtendimentoProcedimento) {
+      toast.error('Você não tem permissão para encerrar a consulta: seu perfil não executa procedimento.');
+      return;
+    }
     if (finishJourneyLockRef.current) return;
     finishJourneyLockRef.current = true;
     setIsFinishing(true);
@@ -5240,6 +5246,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
     journeyState.nomeProcedimentoCatalogoId,
     journeyState.procedimentosSessao,
     setIsFinishing,
+    canManageAtendimentoProcedimento,
     termosExecucaoBloqueio.resolucao,
     toast,
   ]);
