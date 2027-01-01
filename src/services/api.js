@@ -1263,6 +1263,17 @@ export const agendasApi = {
     if (opts?.excluirCancelado) url += '&excluirCancelado=true';
     return request(url, { signal: opts?.signal });
   },
+  /**
+   * Consultas fechadas SEM agendamento do período, no formato das linhas de agenda (não são agendas e não
+   * entram na tela da Agenda). Servem às contagens de atendimento por profissional.
+   */
+  atendimentosSemAgendamento: (start, end, opts = {}) => {
+    let url = `/api/v1/agendas/atendimentos-sem-agendamento?start=${start}&end=${end}`;
+    if (opts?.profissionalRoleUserId) {
+      url += `&profissionalRoleUserId=${encodeURIComponent(String(opts.profissionalRoleUserId).trim())}`;
+    }
+    return request(url, { signal: opts?.signal });
+  },
   /** Ocupações do período para um profissional. */
   ocupacoes: (start, end, profissionalRoleUserId) =>
     request(

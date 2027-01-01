@@ -228,6 +228,7 @@ export function GestaoUsuariosView({
     permissoes,
     permissionsByProfile,
     agenda,
+    atendimentosSemAgendamento,
     loading,
     loadError,
   } = dados;
@@ -252,8 +253,9 @@ export function GestaoUsuariosView({
 
   const nomeMes = nomeDoMes(hojeIso);
   const stats = useMemo(
-    () => calcularStats(usuarios, agenda, hojeIso),
-    [usuarios, agenda, hojeIso],
+    () =>
+      calcularStats(usuarios, agenda, hojeIso, atendimentosSemAgendamento),
+    [usuarios, agenda, hojeIso, atendimentosSemAgendamento],
   );
   const listaFiltrada = useMemo(
     () =>
@@ -265,6 +267,7 @@ export function GestaoUsuariosView({
         selectedAtendimentoFilters: filtros.atendimentoMarcados,
         statusFilter: filtros.statusLegado,
         agenda,
+        semAgendamento: atendimentosSemAgendamento,
         hojeIso,
         sortOption: filtros.ordem,
         perfisAcesso,
@@ -280,6 +283,7 @@ export function GestaoUsuariosView({
       filtros.atendimentoMarcados,
       filtros.statusLegado,
       agenda,
+      atendimentosSemAgendamento,
       hojeIso,
       filtros.ordem,
       perfisAcesso,
@@ -465,6 +469,7 @@ export function GestaoUsuariosView({
         fuso={fuso}
         hojeIso={hojeIso}
         agenda={agenda ?? []}
+        atendimentosSemAgendamento={atendimentosSemAgendamento}
         agendaError={dados.agendaError}
         loadingAgenda={Boolean(canSeeAgenda) && agenda === null}
         loadingPermissoes={dados.previewLoading}
@@ -527,6 +532,7 @@ export function GestaoUsuariosView({
       filteredUsers={listaFiltrada}
       stats={stats}
       agenda={agenda}
+      semAgendamento={atendimentosSemAgendamento}
       agendaError={dados.agendaError}
       previewError={dados.previewError}
       onTentarNovamenteDados={recarregarTudo}

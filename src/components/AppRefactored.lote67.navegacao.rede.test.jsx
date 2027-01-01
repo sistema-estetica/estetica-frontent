@@ -189,7 +189,7 @@ const PEGADA_LEITURAS = {
   agenda: "14:e1db8837",
   notificacoes: "11:1ece9d54",
   configuracoes: "11:8eddab83",
-  "gestao-equipe": "15:186a09dd",
+  "gestao-equipe": "16:89c1e95",
   auditoria: "12:ec403034",
   consulta: "21:2e3bb563",
 };
