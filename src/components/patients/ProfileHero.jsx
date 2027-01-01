@@ -82,6 +82,7 @@ export function ProfileHero({
   onAddAddress,
   onAddResponsavel,
   onGerarPdf,
+  podeGerarPdf = true,
   gerarPdfBusy,
   profileNav,
   onNavigatePrev,
@@ -349,19 +350,21 @@ export function ProfileHero({
               <span className="truncate">Cadastro</span>
             </button>
           ) : null}
-          <button type="button" onClick={onGerarPdf}
-            disabled={Boolean(gerarPdfBusy) || !patient?.id}
-            aria-busy={!!gerarPdfBusy}
-            className={botaoSecundario}
-            >{gerarPdfBusy ? (
-              <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden />
-            ) : (
-              <Download className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-            )}
-            <span className="truncate">
-              {gerarPdfBusy ? 'Gerando...' : 'Gerar PDF'}
-            </span>
-          </button>
+          {podeGerarPdf ? (
+            <button type="button" onClick={onGerarPdf}
+              disabled={Boolean(gerarPdfBusy) || !patient?.id}
+              aria-busy={!!gerarPdfBusy}
+              className={botaoSecundario}
+              >{gerarPdfBusy ? (
+                <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden />
+              ) : (
+                <Download className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+              )}
+              <span className="truncate">
+                {gerarPdfBusy ? 'Gerando...' : 'Gerar PDF'}
+              </span>
+            </button>
+          ) : null}
         </div>
       </div>
     </section>

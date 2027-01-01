@@ -14,6 +14,8 @@ vi.mock('../../services/api', () => ({
   termosApi: { list: vi.fn(async () => [{ id: 7, titulo: 'Termo Sete', conteudo: '<p>x</p>', ativo: true }]), update: vi.fn(async () => ({})), create: vi.fn(async () => ({})) },
   anamneseApi: { listFichas: vi.fn(async () => [{ id: 5, nome: 'Ficha Cinco', totalPerguntas: 1 }]) },
 }));
+const papel = vi.hoisted(() => ({ pode: true }));
+vi.mock('../../hooks/usePapel', () => ({ usePapel: () => ({ canEditConfigTermos: papel.pode, hasPerm: () => papel.pode, PERMISSOES: {} }) }));
 vi.mock('../../hooks/useProcedimentosOptions', () => ({ useProcedimentosOptions: () => ({ options: [], loading: false }) }));
 vi.mock('../../components/anamnese/AnamneseDocumentoEditor.jsx', () => ({
   AnamneseDocumentoEditor: ({ fichaId }) => <div>editor-ficha-{String(fichaId)}</div>,
@@ -28,7 +30,24 @@ const aqui = () => roteador.state.location.pathname;
 
 window.matchMedia ??= () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); papel.pode = true; });
+
+describe('quem só vê os modelos', () => {
+  it('não recebe botão de criar, editar nem excluir', async () => {
+    papel.pode = false;
+    montar(<TermosManager />, '/configuracoes/termos');
+    await screen.findByText('Termo Sete');
+    for (const nome of [/Novo Termo/, 'Editar', 'Excluir', 'Menu do termo']) {
+      expect(screen.queryByRole('button', { name: nome })).toBeNull();
+    }
+    cleanup();
+    montar(<AnamneseFichasHome />, '/configuracoes/fichas');
+    await screen.findByText('Ficha Cinco');
+    for (const nome of [/Nova Ficha/, 'Editar', 'Duplicar', 'Desativar']) {
+      expect(screen.queryByRole('button', { name: nome })).toBeNull();
+    }
+  });
+});
 
 describe('termos e fichas pelo endereço', () => {
   it('F5 em /configuracoes/termos/7 abre o termo', async () => {

@@ -493,7 +493,7 @@ export function PatientProfileView({
   avisoPlanosSomenteLeitura,
 }) {
   const toast = useToast();
-  const { canEditPacientes, canInativarPacientes, canStartAnamnese, canSeeRespostasAnamnese, canSeeProntuario, canCreateNotaPaciente, canSeeGaleria, canSeeDocumentos, canSeeOrcamentos } = usePapel();
+  const { canEditPacientes, canInativarPacientes, canStartAnamnese, canSeeRespostasAnamnese, canSeeProntuario, canCreateNotaPaciente, canSeeGaleria, canSeeDocumentos, canSeeOrcamentos, canExportPdf } = usePapel();
   const [abaLocal, setAbaLocal] = useState('planos');
   const abaPedida = embutido ? (abaEmbutida ?? abaLocal) : patientDetailTabRota;
   const abaPadraoEmbutida = canSeeOrcamentos ? 'planos'
@@ -1918,6 +1918,7 @@ export function PatientProfileView({
               onAddResponsavel={openEditProfile}
               gerarPdfBusy={gerarPdfBusy}
               onGerarPdf={handleGerarPdf}
+              podeGerarPdf={canExportPdf}
               profileNav={embutido ? null : profileNav}
               onNavigatePrev={onProfileNavigatePrev}
               onNavigateNext={onProfileNavigateNext}

@@ -28,6 +28,7 @@ import { useRotaAtual } from "../../rotas/useRotaAtual";
 import { caminhos } from "../../rotas/caminhos";
 import NaoEncontrado from "../../rotas/NaoEncontrado";
 import { useToast } from "../../contexts/useToast.js";
+import { usePapel } from "../../hooks/usePapel";
 import { useProcedimentosOptions } from "../../hooks/useProcedimentosOptions";
 import { TermoFolha } from "./TermoFolha";
 import { BuscaProcedimentoTermo } from "./BuscaProcedimentoTermo";
@@ -88,6 +89,8 @@ function htmlDaIntro(tipo) {
 
 export function TermosManager() {
   const { success: toastSuccess, error: toastError } = useToast();
+  const { canEditConfigTermos, hasPerm, PERMISSOES } = usePapel();
+  const canDeleteConfigTermos = hasPerm(PERMISSOES.TERMO_MODELO_EXCLUIR);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -397,14 +400,16 @@ export function TermosManager() {
               Ativo
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => openEdit(viewingRow)}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#00a88e] px-4 text-[13px] font-semibold text-white"
-          >
-            <Pencil className="h-4 w-4" strokeWidth={2} />
-            Editar
-          </button>
+          {canEditConfigTermos ? (
+            <button
+              type="button"
+              onClick={() => openEdit(viewingRow)}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#00a88e] px-4 text-[13px] font-semibold text-white"
+            >
+              <Pencil className="h-4 w-4" strokeWidth={2} />
+              Editar
+            </button>
+          ) : null}
         </div>
 
         <TermoFolha
@@ -554,15 +559,17 @@ export function TermosManager() {
           />
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <MenuModeloTermo onEscolher={aplicarModelo} />
-          <button
-            type="button"
-            onClick={openNew}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#00a88e] px-4 text-[13px] font-semibold text-white"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden />
-            Novo Termo
-          </button>
+          {canEditConfigTermos ? <MenuModeloTermo onEscolher={aplicarModelo} /> : null}
+          {canEditConfigTermos ? (
+            <button
+              type="button"
+              onClick={openNew}
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#00a88e] px-4 text-[13px] font-semibold text-white"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden />
+              Novo Termo
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -615,7 +622,7 @@ export function TermosManager() {
               ? "Tente outro termo na busca."
               : "Crie termos de consentimento para cada procedimento que realiza"}
           </p>
-          {emptyNoData ? (
+          {emptyNoData && canEditConfigTermos ? (
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <button
                 type="button"
@@ -659,49 +666,55 @@ export function TermosManager() {
                     aria-hidden
                   />
                 </div>
-                <div className="relative shrink-0">
-                  <button
-                    type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[#64748b] hover:bg-[#f1f5f9]"
-                    aria-label="Menu do termo"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMenuOpenId((id) => (id === row.id ? null : row.id));
-                    }}
-                  >
-                    <MoreVertical className="h-4 w-4" strokeWidth={2} />
-                  </button>
-                  {menuOpenId === row.id ? (
-                    <div
-                      className="absolute right-0 top-full z-10 mt-1 w-40 rounded-lg border border-[#e2e8f0] bg-white py-1 shadow-lg"
-                      onClick={(e) => e.stopPropagation()}
+                {canEditConfigTermos || canDeleteConfigTermos ? (
+                  <div className="relative shrink-0">
+                    <button
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[#64748b] hover:bg-[#f1f5f9]"
+                      aria-label="Menu do termo"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMenuOpenId((id) => (id === row.id ? null : row.id));
+                      }}
                     >
-                      <button
-                        type="button"
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-[#0f172a] hover:bg-[#f8fafc]"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setMenuOpenId(null);
-                          openEdit(row);
-                        }}
+                      <MoreVertical className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                    {menuOpenId === row.id ? (
+                      <div
+                        className="absolute right-0 top-full z-10 mt-1 w-40 rounded-lg border border-[#e2e8f0] bg-white py-1 shadow-lg"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-red-600 hover:bg-red-50"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRemoveClick(row);
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-                        Excluir
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
+                        {canEditConfigTermos ? (
+                          <button
+                            type="button"
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-[#0f172a] hover:bg-[#f8fafc]"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setMenuOpenId(null);
+                              openEdit(row);
+                            }}
+                          >
+                            <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+                            Editar
+                          </button>
+                        ) : null}
+                        {canDeleteConfigTermos ? (
+                          <button
+                            type="button"
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-red-600 hover:bg-red-50"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRemoveClick(row);
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                            Excluir
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
 
               <p className="text-[15px] font-semibold text-[#0f172a]">
@@ -746,28 +759,32 @@ export function TermosManager() {
                   )}
                 </div>
                 <div className="flex shrink-0 gap-1">
-                  <button
-                    type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[#64748b] hover:bg-[#f1f5f9] hover:text-[#00a88e]"
-                    aria-label="Editar"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openEdit(row);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" strokeWidth={2} />
-                  </button>
-                  <button
-                    type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[#64748b] hover:bg-[#f1f5f9] hover:text-[#dc2626]"
-                    aria-label="Excluir"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleRemoveClick(row);
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" strokeWidth={2} />
-                  </button>
+                  {canEditConfigTermos ? (
+                    <button
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[#64748b] hover:bg-[#f1f5f9] hover:text-[#00a88e]"
+                      aria-label="Editar"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEdit(row);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                  ) : null}
+                  {canDeleteConfigTermos ? (
+                    <button
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[#64748b] hover:bg-[#f1f5f9] hover:text-[#dc2626]"
+                      aria-label="Excluir"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveClick(row);
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                  ) : null}
                 </div>
               </div>
             </div>

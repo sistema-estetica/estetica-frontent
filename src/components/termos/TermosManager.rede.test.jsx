@@ -29,6 +29,9 @@ vi.mock("../../services/api", () => ({
   },
 }));
 
+vi.mock("../../hooks/usePapel", () => ({
+  usePapel: () => ({ canEditConfigTermos: true, hasPerm: () => true, PERMISSOES: {} }),
+}));
 vi.mock("../../hooks/useProcedimentosOptions", () => ({
   useProcedimentosOptions: () => ({
     options: [

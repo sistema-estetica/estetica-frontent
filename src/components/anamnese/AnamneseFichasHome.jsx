@@ -14,6 +14,7 @@ import { useRotaAtual } from '../../rotas/useRotaAtual';
 import { caminhos } from '../../rotas/caminhos';
 import NaoEncontrado from '../../rotas/NaoEncontrado';
 import { useToast } from '../../contexts/useToast';
+import { usePapel } from '../../hooks/usePapel';
 import { ConfigTableSkeleton } from '../shared/ConfigPanelSkeletons';
 import { ViewportDialog } from '../shared/ViewportDialog.jsx';
 import { AnamneseDocumentoEditor } from './AnamneseDocumentoEditor.jsx';
@@ -32,15 +33,21 @@ function FichaAcoes({ onEditar, onDuplicar, onDesativar }) {
   const btn = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#64748b]';
   return (
     <div className="fichas-home__actions" onClick={(e) => e.stopPropagation()}>
-      <button type="button" onClick={onEditar} title="Editar" aria-label="Editar" className={`${btn} hover:bg-[#f0fdfa] hover:text-[#00a88e]`}>
-        <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
-      </button>
-      <button type="button" onClick={onDuplicar} title="Duplicar" aria-label="Duplicar" className={`${btn} hover:bg-violet-50 hover:text-violet-600`}>
-        <Copy className="h-3.5 w-3.5" strokeWidth={2} />
-      </button>
-      <button type="button" onClick={onDesativar} title="Desativar" aria-label="Desativar" className={`${btn} hover:bg-red-50 hover:text-red-500`}>
-        <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-      </button>
+      {onEditar ? (
+        <button type="button" onClick={onEditar} title="Editar" aria-label="Editar" className={`${btn} hover:bg-[#f0fdfa] hover:text-[#00a88e]`}>
+          <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
+      ) : null}
+      {onDuplicar ? (
+        <button type="button" onClick={onDuplicar} title="Duplicar" aria-label="Duplicar" className={`${btn} hover:bg-violet-50 hover:text-violet-600`}>
+          <Copy className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
+      ) : null}
+      {onDesativar ? (
+        <button type="button" onClick={onDesativar} title="Desativar" aria-label="Desativar" className={`${btn} hover:bg-red-50 hover:text-red-500`}>
+          <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -79,6 +86,10 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
   ref,
 ) {
   const toast = useToast();
+  const { hasPerm, PERMISSOES } = usePapel();
+  const canConfigModelosAnamnese = hasPerm(PERMISSOES.ANAMNESE_MODELO_EDITAR);
+  const canCreateModelosAnamnese = hasPerm(PERMISSOES.ANAMNESE_MODELO_CRIAR);
+  const canDeleteModelosAnamnese = hasPerm(PERMISSOES.ANAMNESE_MODELO_EXCLUIR);
   const [fichas, setFichas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busca, setBusca] = useState('');
@@ -258,14 +269,16 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
               className="w-full rounded-xl border border-slate-200 bg-[#f8fbfb] py-2.5 pl-11 pr-4 text-base font-medium outline-none focus:border-[#00a88e] focus:ring-4 focus:ring-[#00a88e]/20 sm:text-[14px]"
             />
           </div>
-          <button
-            type="button"
-            onClick={handleNovaFicha}
-            className="fichas-home__nova flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-[#00a88e] px-5 py-2.5 text-[13px] font-bold text-white shadow-md hover:bg-[#00967f]"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2.5} />
-            Nova Ficha
-          </button>
+          {canCreateModelosAnamnese ? (
+            <button
+              type="button"
+              onClick={handleNovaFicha}
+              className="fichas-home__nova flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-[#00a88e] px-5 py-2.5 text-[13px] font-bold text-white shadow-md hover:bg-[#00967f]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.5} />
+              Nova Ficha
+            </button>
+          ) : null}
         </div>
 
         {fichasFiltradas.length === 0 ? (
@@ -274,7 +287,7 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
             <p className="text-[14px] font-medium">
               {busca ? `Nenhuma ficha coincide com "${busca}"` : 'Nenhuma ficha cadastrada'}
             </p>
-            {!busca && (
+            {!busca && canCreateModelosAnamnese && (
               <button
                 type="button"
                 onClick={handleNovaFicha}
@@ -318,9 +331,9 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
                       <FichaPerguntasLabel total={totalPerguntas} />
                     </div>
                     <FichaAcoes
-                      onEditar={() => openEditor(ficha.id)}
-                      onDuplicar={(e) => handleDuplicar(ficha.id, e)}
-                      onDesativar={() => setFichaParaExcluir(ficha.id)}
+                      onEditar={canConfigModelosAnamnese ? () => openEditor(ficha.id) : undefined}
+                      onDuplicar={canCreateModelosAnamnese ? (e) => handleDuplicar(ficha.id, e) : undefined}
+                      onDesativar={canDeleteModelosAnamnese ? () => setFichaParaExcluir(ficha.id) : undefined}
                     />
                   </div>
                 );

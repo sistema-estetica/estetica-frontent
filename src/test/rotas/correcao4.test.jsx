@@ -13,6 +13,10 @@ import { TermosManager } from '../../components/termos/TermosManager.jsx';
 import { ultimoRoteador } from './montarComRoteador.jsx';
 
 vi.mock('../../lib/supabaseClient.js', async () => (await import('../encerrar/servidorEncerrarFalso.js')).supabaseFalso());
+vi.mock('../../hooks/usePapel', async (original) => {
+  const real = await original();
+  return { ...real, usePapel: () => ({ ...real.usePapel(), canEditConfigTermos: true, hasPerm: () => true }) };
+});
 vi.mock('../../contexts/AvisosProvider.jsx', async () => (await import('../consulta/canalAvisosTeste.jsx')).avisosProviderFalso());
 vi.mock('../../hooks/useProcedimentosOptions', () => ({ useProcedimentosOptions: () => ({ options: [], loading: false }) }));
 vi.mock('../../components/anamnese/AnamneseDocumentoEditor.jsx', () => ({
