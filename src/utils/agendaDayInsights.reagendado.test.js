@@ -1,6 +1,7 @@
 // Remarcar encostando no horário atual: o antigo (reagendado) e o novo não podem virar um cartão só.
 import { describe, expect, it } from 'vitest';
 import { groupConsecutiveAppointments } from './agendaDayInsights.js';
+import { getGroupedRailStripeClass, getGroupedStatusBadgePresentation } from './agendaRailHelpers.js';
 
 const ag = (id, horaInicio, horaFim, status) => ({
   id, horaInicio, horaFim, status, duracaoMin: 30, data: '2027-01-13', pacienteId: 'p1', profissionalRoleUserId: 'd1',
@@ -22,5 +23,11 @@ describe('groupConsecutiveAppointments com agenda reagendada', () => {
 
   it('continua juntando procedimentos seguidos que valem', () => {
     expect(cartoes([ag('x', '14:00', '14:30', 'confirmado'), ag('y', '14:30', '15:00', 'pendente')])).toEqual(['x+y']);
+  });
+
+  it('o cartão antigo diz "Reagendado", sem faixa de pendente', () => {
+    const antigas = [ag('a1', '14:00', '14:30', 'reagendado'), ag('a2', '14:30', '15:00', 'reagendado')];
+    expect(getGroupedStatusBadgePresentation(antigas).label).toBe('Reagendado');
+    expect(getGroupedRailStripeClass(antigas)).toBe('bg-ink-300');
   });
 });
