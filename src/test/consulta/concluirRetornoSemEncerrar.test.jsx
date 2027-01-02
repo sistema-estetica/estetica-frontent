@@ -37,6 +37,7 @@ const ENCERRAR = new RegExp(`^/api/v1/atendimentos/${ATENDIMENTO_ID}/encerrar$`)
 const MODULO = new RegExp(`^/api/v1/atendimentos/${ATENDIMENTO_ID}/modulo$`);
 const PATCH_ITEM = new RegExp(`^/api/v1/atendimentos/${ATENDIMENTO_ID}/itens/i-1$`);
 const GALERIA = /^\/api\/v1\/pacientes\/[^/]+\/galeria$/;
+const LIGAR_FOTO = /\/fotos\/[^/]+\/procedimento$/;
 const FINALIZAR = /\/procedimentos\/[^/]+\/finalizar$/;
 const PROCEDIMENTOS = /^\/api\/v1\/procedimentos/;
 const MAPAS = /^\/api\/v1\/mapas$/;
@@ -207,7 +208,9 @@ function contar(srv) {
     procedimentos: de('POST', PROCEDIMENTOS),
     mapa: persistirMapaAplicacao.mock.calls.length,
     mapasPost: de('POST', MAPAS),
-    galeria: de('POST', GALERIA),
+    // A foto sobe na hora (com a consulta); o concluir só a liga ao procedimento.
+    galeria: escritasDe(srv, 'POST', GALERIA).length + de('POST', GALERIA),
+    ligarFoto: escritasDe(srv, 'PATCH', LIGAR_FOTO).length,
     finalizar: de('PATCH', FINALIZAR),
     encerrar: escritasDe(srv, 'POST', ENCERRAR).length,
   };
@@ -257,7 +260,7 @@ describe('"Concluir Retorno" sem encerrar a consulta (B-42 rodada 4)', () => {
 
     await concluirRetorno();
     const depoisDoPrimeiro = contar(srv);
-    expect(depoisDoPrimeiro).toMatchObject({ galeria: 1, finalizar: 1, encerrar: 1 });
+    expect(depoisDoPrimeiro).toMatchObject({ galeria: 1, ligarFoto: 1, finalizar: 1, encerrar: 1 });
     expect(depoisDoPrimeiro.procedimentos).toBeGreaterThanOrEqual(1);
     expect(await screen.findByText(AVISO_CONEXAO)).toBeTruthy();
     aindaNoRetorno();
@@ -269,9 +272,10 @@ describe('"Concluir Retorno" sem encerrar a consulta (B-42 rodada 4)', () => {
       mapa: depoisDoSegundo.mapa - depoisDoPrimeiro.mapa,
       mapasPost: depoisDoSegundo.mapasPost - depoisDoPrimeiro.mapasPost,
       galeria: depoisDoSegundo.galeria - depoisDoPrimeiro.galeria,
+      ligarFoto: depoisDoSegundo.ligarFoto - depoisDoPrimeiro.ligarFoto,
       finalizar: depoisDoSegundo.finalizar - depoisDoPrimeiro.finalizar,
       encerrar: depoisDoSegundo.encerrar - depoisDoPrimeiro.encerrar,
-    }).toEqual({ procedimentos: 0, mapa: 0, mapasPost: 0, galeria: 0, finalizar: 0, encerrar: 1 });
+    }).toEqual({ procedimentos: 0, mapa: 0, mapasPost: 0, galeria: 0, ligarFoto: 0, finalizar: 0, encerrar: 1 });
     expect(await screen.findByText(SUCESSO)).toBeTruthy();
     expect(emConsulta()).toBe(false);
     expect(botaoConcluir()).toEqual([]);

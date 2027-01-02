@@ -81,6 +81,7 @@ import { authHeadersForFetch } from '../services/api.js';
 import {
   agendasApi,
   anamneseApi,
+  atendimentosApi,
   catalogosApi,
   getApiErrorDetail,
   getApiErrorToastMessage,
@@ -183,7 +184,7 @@ import {
 } from './hooks/useAtendimentoServidor.js';
 import { AlteracoesNaoEntraram } from './consulta/AlteracoesNaoEntraram.jsx';
 import { useTermosConsulta } from './hooks/useTermosConsulta.js';
-import { useEnvioFotosConsulta } from './hooks/useEnvioFotosConsulta.js';
+import { comTentativas, useEnvioFotosConsulta } from './hooks/useEnvioFotosConsulta.js';
 import { useAnotacaoFotoProcedimento } from './hooks/useAnotacaoFotoProcedimento.js';
 import { useMapaRascunhoAutosave } from './hooks/useMapaRascunhoAutosave.js';
 import {
@@ -1794,15 +1795,17 @@ function AppRefactoredInner({ onCanalAvisos }) {
     () => [...(cameraState.evaluationCapturedPhotos || []), ...(cameraState.procedureCapturedPhotos || [])],
     [cameraState.evaluationCapturedPhotos, cameraState.procedureCapturedPhotos],
   );
+  // No Retorno as fotos do resultado ocupam o lugar das de avaliação.
+  const consultaEhRetorno = String(consultaDasFotos?.tipoProcedimentoCodigo || '').toLowerCase() === 'retorno';
   const envioFotos = useEnvioFotosConsulta({
     consulta: consultaDasFotos,
     roleUserId: roleUserId || null,
-    fotosAvaliacao: cameraState.evaluationCapturedPhotos,
+    fotosAvaliacao: consultaEhRetorno ? retornoResultadoPhotos : cameraState.evaluationCapturedPhotos,
     fotosProcedimento: cameraState.procedureCapturedPhotos,
     procedimentosSessao: journeyState.procedimentosSessao,
     itemDoProcedimentoAtivo,
     aparelho: {
-      setEvaluationCapturedPhotos: cameraState.setEvaluationCapturedPhotos,
+      setEvaluationCapturedPhotos: consultaEhRetorno ? setRetornoResultadoPhotos : cameraState.setEvaluationCapturedPhotos,
       setProcedureCapturedPhotos: cameraState.setProcedureCapturedPhotos,
       setProcedimentosSessao: journeyState.setProcedimentosSessao,
     },
@@ -1858,6 +1861,35 @@ function AppRefactoredInner({ onCanalAvisos }) {
       cameraState.removeProcedurePhoto(idx);
     },
     [fotoRemovida, cameraState],
+  );
+  const removerFotoDoResultado = (idx) => {
+    fotoRemovida(retornoResultadoPhotos[idx]);
+    removerFotoRetornoResultado(idx);
+  };
+  // Retorno reaberto com fotos de retoque já enviadas: a chave "Houve retoque" volta ligada, uma vez por consulta.
+  const retoqueRestauradoRef = React.useRef(null);
+  const { setHouveRetoque } = journeyState;
+  React.useEffect(() => {
+    const id = consultaEhRetorno ? consultaDasFotos?.id : null;
+    if (!id || retoqueRestauradoRef.current === id) return;
+    if (!(cameraState.procedureCapturedPhotos || []).some((f) => f?.meta?.source === 'servidor')) return;
+    retoqueRestauradoRef.current = id;
+    setHouveRetoque(true);
+  }, [consultaEhRetorno, consultaDasFotos?.id, cameraState.procedureCapturedPhotos, setHouveRetoque]);
+  /** Foto do retorno que já subiu: liga ao procedimento e devolve true; a que não subiu devolve false (envia agora). */
+  const ligarFotoDoRetorno = React.useCallback(
+    async (foto, dados) => {
+      const fotoId = obterFotoIdConsulta(foto);
+      if (!consultaEhRetorno || !consultaDasFotos?.id || !fotoId) return false;
+      try {
+        await comTentativas(() => atendimentosApi.ligarFoto(consultaDasFotos.id, fotoId, dados));
+      } catch (e) {
+        console.error('Foto do retorno não ligada ao procedimento:', e);
+        toast.error('Uma foto ficou na galeria do paciente, mas não foi ligada a este retorno.');
+      }
+      return true;
+    },
+    [consultaEhRetorno, consultaDasFotos?.id, obterFotoIdConsulta, toast],
   );
   const { salvar: salvarFotoProcedimentoAnotada, carregarMapas: carregarMapasDasFotos } = useAnotacaoFotoProcedimento({
     cameraState,
@@ -4507,6 +4539,28 @@ function AppRefactoredInner({ onCanalAvisos }) {
           MAX_CONCURRENT_PHOTO_UPLOADS,
           async (foto) => {
             try {
+              const categoria = String(foto.meta?.categoria || GALERIA_CATEGORIA.DEPOIS).toLowerCase();
+              const tipoFotoCodigo =
+                categoria === 'antes' || categoria === GALERIA_CATEGORIA.ANTES
+                  ? 'ANTES'
+                  : categoria === 'pos_imediato' || categoria === GALERIA_CATEGORIA.POS_IMEDIATO
+                    ? 'POS_IMEDIATO'
+                    : categoria === 'depois' || categoria === GALERIA_CATEGORIA.DEPOIS
+                      ? 'DEPOIS'
+                      : categoria === 'mapa' || categoria === GALERIA_CATEGORIA.MAPA
+                        ? 'MAPA'
+                        : categoria === 'produto_etiqueta' ||
+                            categoria === GALERIA_CATEGORIA.PRODUTO_ETIQUETA ||
+                            categoria === 'outro' ||
+                            categoria === GALERIA_CATEGORIA.OUTRO
+                          ? 'PRODUTO_ETIQUETA'
+                          : 'POS_IMEDIATO';
+              const legendaTexto =
+                foto.meta?.legendaTexto?.trim() ? foto.meta.legendaTexto : categoria === 'depois' || categoria === GALERIA_CATEGORIA.DEPOIS
+                  ? 'Resultado do retorno'
+                  : journeyState.nomeProcedimento.trim() || 'Foto do procedimento';
+              const legenda = formatGaleriaLegendaForUpload(categoria, legendaTexto);
+              if (await ligarFotoDoRetorno(foto, { procedimentoFeitoId: ids[0], agendaId: targetAgendaId, legenda })) return true;
               let fileToUpload = foto.blob;
               if (!fileToUpload && foto.url) {
                 const resp = await fetch(foto.url);
@@ -4523,30 +4577,10 @@ function AppRefactoredInner({ onCanalAvisos }) {
               );
               const pidPrincipal = ids[0];
               try {
-                const categoria = String(foto.meta?.categoria || GALERIA_CATEGORIA.DEPOIS).toLowerCase();
-                const tipoFotoCodigo =
-                  categoria === 'antes' || categoria === GALERIA_CATEGORIA.ANTES
-                    ? 'ANTES'
-                    : categoria === 'pos_imediato' || categoria === GALERIA_CATEGORIA.POS_IMEDIATO
-                      ? 'POS_IMEDIATO'
-                      : categoria === 'depois' || categoria === GALERIA_CATEGORIA.DEPOIS
-                        ? 'DEPOIS'
-                        : categoria === 'mapa' || categoria === GALERIA_CATEGORIA.MAPA
-                          ? 'MAPA'
-                          : categoria === 'produto_etiqueta' ||
-                              categoria === GALERIA_CATEGORIA.PRODUTO_ETIQUETA ||
-                              categoria === 'outro' ||
-                              categoria === GALERIA_CATEGORIA.OUTRO
-                            ? 'PRODUTO_ETIQUETA'
-                            : 'POS_IMEDIATO';
-                const legendaTexto =
-                  foto.meta?.legendaTexto?.trim() ? foto.meta.legendaTexto : categoria === 'depois' || categoria === GALERIA_CATEGORIA.DEPOIS
-                    ? 'Resultado do retorno'
-                    : journeyState.nomeProcedimento.trim() || 'Foto do procedimento';
                 const uploadOpts = {
                   roleUserId: ridUpload,
                   procedimentoFeitoId: pidPrincipal,
-                  legenda: formatGaleriaLegendaForUpload(categoria, legendaTexto),
+                  legenda,
                   dataReferencia: dataRefSessao,
                 };
                 if (targetAgendaId) uploadOpts.agendaId = targetAgendaId;
@@ -4583,7 +4617,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
         );
       }
     },
-    [cameraState, journeyState.agendaId, journeyState.nomeProcedimento, roleUserId, toast]
+    [cameraState, journeyState.agendaId, journeyState.nomeProcedimento, ligarFotoDoRetorno, roleUserId, toast]
   );
 
   const handleConcluirRetorno = React.useCallback(async () => {
@@ -4735,6 +4769,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
         journeyState.setObservacoesExecucao(
           formatRetornoAvaliacaoTexto(journeyState.retornoAvaliacao),
         );
+        // Foto que ainda subia ganha o id antes de ser ligada (senão iria em dobro).
+        await aguardarFotosPendentes();
         const ridUpload = roleUserId;
         const ridOk = Boolean(ridUpload && /^[0-9a-f-]{36}$/i.test(String(ridUpload)));
         if (retornoResultadoPhotos.length > 0 && paciente?.id && ridOk) {
@@ -4745,6 +4781,13 @@ function AppRefactoredInner({ onCanalAvisos }) {
             MAX_CONCURRENT_PHOTO_UPLOADS,
             async (foto) => {
               try {
+                const legenda = formatGaleriaLegendaForUpload(
+                  GALERIA_CATEGORIA.DEPOIS,
+                  'Resultado do retorno',
+                  { isAvulso: !isPlanoRetorno }
+                );
+                const agendaId = targetAgendaIdOk ? String(targetAgendaId) : null;
+                if (await ligarFotoDoRetorno(foto, { procedimentoFeitoId: listaPids[0], agendaId, legenda })) return true;
                 let fileToUpload = foto.cleanBlob || foto.blob;
                 if (!fileToUpload && (foto.cleanUrl || foto.url)) {
                   const resp = await fetch(foto.cleanUrl || foto.url);
@@ -4762,18 +4805,14 @@ function AppRefactoredInner({ onCanalAvisos }) {
                 const uploadOpts = {
                   roleUserId: ridUpload,
                   procedimentoFeitoId: listaPids[0],
-                  legenda: formatGaleriaLegendaForUpload(
-                    GALERIA_CATEGORIA.DEPOIS,
-                    'Resultado do retorno',
-                    { isAvulso: !isPlanoRetorno }
-                  ),
+                  legenda,
                   dataReferencia: hojeDaClinica(fusoClinica),
                   tipoFotoCodigo: 'DEPOIS',
                 };
                 if (cleanPlanejamentoItemId) {
                   uploadOpts.planejamentoItemId = cleanPlanejamentoItemId;
                 }
-                if (targetAgendaIdOk) uploadOpts.agendaId = String(targetAgendaId);
+                if (agendaId) uploadOpts.agendaId = agendaId;
                 await pacientesGaleriaApi.upload(paciente.id, webp, uploadOpts);
                 return true;
               } catch (e) {
@@ -4879,6 +4918,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
     catalogoIdsConsulta,
     loteProcedimentosFeitosIds,
     validarTermosDoCatalogo,
+    aguardarFotosPendentes,
+    ligarFotoDoRetorno,
     registrarResolucaoTermos,
     finalizarAtendimentoNavegacao,
     iniciarProcedimentoRetorno,
@@ -6221,7 +6262,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     evaluationCapturedPhotos={retornoResultadoPhotos}
                     evaluationPhotoMax={cameraState.EVALUATION_PHOTO_MAX}
                     onEvaluationUploadFiles={uploadRetornoResultadoFiles}
-                    onEvaluationRemovePhoto={removerFotoRetornoResultado}
+                    onEvaluationRemovePhoto={removerFotoDoResultado}
                     procedureCapturedPhotos={cameraState.procedureCapturedPhotos ?? []}
                     onProcedureUploadFiles={(files, cat) => cameraState.uploadProcedureFiles(files, cat)}
                     onProcedureRemovePhoto={removerFotoProcedimento}

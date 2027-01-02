@@ -15,6 +15,7 @@ import {
   assentarMuito,
   clicarBotao,
   consultaDto,
+  escritasDe,
   iniciarPelaAgenda,
   montarApp,
 } from './appConsulta.jsx';
@@ -25,6 +26,7 @@ vi.mock('../../contexts/AvisosProvider.jsx', async () => (await import('./canalA
 const ENCERRAR = new RegExp(`^/api/v1/atendimentos/${ATENDIMENTO_ID}/encerrar$`);
 const MODULO = new RegExp(`^/api/v1/atendimentos/${ATENDIMENTO_ID}/modulo$`);
 const GALERIA = /^\/api\/v1\/pacientes\/[^/]+\/galeria$/;
+const LIGAR_FOTO = /\/fotos\/[^/]+\/procedimento$/;
 const PF_ORIGEM = '99999999-9999-4999-8999-999999999991';
 const AGENDA_ORIGEM = '99999999-9999-4999-8999-999999999992';
 const AGENDA_RETORNO = '99999999-9999-4999-8999-999999999993';
@@ -99,9 +101,14 @@ async function abrirRetorno({ falhar = () => false, fotos = [], fotosRetoque = [
         estado.dto = retorno;
         return retorno;
       }],
+      // `falhar(k)`: a k-ésima foto enviada na hora falha; o envio do concluir falha se todas falham.
+      ['FOTO_DA_CONSULTA', GALERIA, () => {
+        estado.naHora = (estado.naHora ?? 0) + 1;
+        return falhar(estado.naHora) ? { status: 422, corpo: { message: 'Falhou' } } : null;
+      }],
       ['POST', GALERIA, () => {
         estado.postsGaleria += 1;
-        return falhar(estado.postsGaleria) ? { status: 500, corpo: { message: 'Falhou' } } : { id: `foto-${estado.postsGaleria}` };
+        return falhar(99) ? { status: 422, corpo: { message: 'Falhou' } } : { id: `foto-${estado.postsGaleria}` };
       }],
       ['GET', /^\/api\/v1\/planejamentos$/, () => [plano]],
       ['GET', /^\/api\/v1\/planejamentos\/[^/]+$/, () => plano],
@@ -152,7 +159,7 @@ describe('Testador T4: fotos do Retorno que não subiram (ramo procedimento e fa
     await assentarMuito(6);
 
     expect(postsGaleria(srv)).toHaveLength(n);
-    expect(await screen.findByText(texto)).toBeTruthy();
+    expect((await screen.findAllByText(texto)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/continuam\s+salvas/)).toBeNull();
     expect(screen.queryByText(/de avaliação/)).toBeNull();
   }, TIMEOUT);
@@ -164,7 +171,9 @@ describe('Testador T4: fotos do Retorno que não subiram (ramo procedimento e fa
     clicarBotao(/^Concluir Retorno$/);
     await assentarMuito(6);
 
-    expect(postsGaleria(srv)).toHaveLength(2);
+    // A que falhou na hora sobe no concluir; a outra já estava no servidor e só é ligada.
+    expect(postsGaleria(srv)).toHaveLength(1);
+    expect(escritasDe(srv, 'PATCH', LIGAR_FOTO)).toHaveLength(1);
     expect(await screen.findByText('Não foi possível enviar 1 foto do resultado. Ela não fica guardada: envie de novo.')).toBeTruthy();
     expect(screen.queryByText(/2 fotos/)).toBeNull();
   }, TIMEOUT);
@@ -176,7 +185,9 @@ describe('Testador T4: fotos do Retorno que não subiram (ramo procedimento e fa
     clicarBotao(/^Concluir Retorno$/);
     await assentarMuito(6);
 
-    expect(postsGaleria(srv)).toHaveLength(2);
+    // A que falhou na hora sobe no concluir; a outra já estava no servidor e só é ligada.
+    expect(postsGaleria(srv)).toHaveLength(1);
+    expect(escritasDe(srv, 'PATCH', LIGAR_FOTO)).toHaveLength(1);
     expect(await screen.findByText('Não foi possível enviar 1 foto do procedimento. Ela não fica guardada: envie de novo.')).toBeTruthy();
     expect(screen.queryByText(/2 fotos/)).toBeNull();
   }, TIMEOUT);

@@ -1534,6 +1534,12 @@ export const atendimentosApi = {
       method: 'PATCH',
       body: JSON.stringify({ texto }),
     }),
+  /** Concluir retorno: liga a foto já enviada ao procedimento do retorno (agenda e legenda finais). */
+  ligarFoto: (id, fotoId, { procedimentoFeitoId, agendaId = null, legenda = null }) =>
+    request(atendimentoPath(id, `/fotos/${encodeURIComponent(fotoId)}/procedimento`), {
+      method: 'PATCH',
+      body: JSON.stringify({ procedimentoFeitoId, agendaId, legenda }),
+    }),
   salvarMapa: (id, itemId, data) =>
     request(atendimentoPath(id, `/itens/${encodeURIComponent(itemId)}/mapa`), {
       method: 'PUT',

@@ -53,6 +53,7 @@ import {
   calculateAgeFromISODate,
 } from '../utils/formatters';
 import {
+  assinaturaDoProcedimento,
   contextoPacienteFicha,
   documentosParaFicha,
   etilismoDosAntecedentes,
@@ -62,6 +63,7 @@ import {
   pedidoTermoPdf,
   perfilParaFicha,
   planoAtivoParaFicha,
+  seloDoTermo,
 } from './patientProfileFicha.js';
 import { AnamneseTab, DEBOUNCE_AVISO_PERFIL_MS } from './patientProfileAnamnese.jsx';
 import { PatientForm } from './PatientForm.jsx';
@@ -219,6 +221,13 @@ async function exportarTermoPdf(dados) {
   };
   return generateTermoPdf(base, contextoExtra);
 }
+
+const CORES_DO_SELO_DO_TERMO = {
+  verde: 'border-emerald-200/80 bg-emerald-50 text-emerald-700',
+  vermelho: 'border-red-200 bg-red-50 text-red-700',
+  ambar: 'border-amber-200 bg-amber-50 text-amber-800',
+  cinza: 'border-slate-200 bg-slate-100 text-slate-600',
+};
 
 function ProntuarioSessionPhotos({ fotosProc, onPreviewPhoto, selectedPatientId }) {
   const { canSeeGaleria } = usePapel();
@@ -2404,13 +2413,8 @@ export function PatientProfileView({
                               !envioOrientacaoProc && procIdStr
                                 ? orientacoesLegadoPorProcId[procIdStr]
                                 : undefined;
-                            const assinaturaVinculada = (assinaturas || []).find(
-                              (a) =>
-                                a &&
-                                a.procedimentoFeitoId != null &&
-                                procId != null &&
-                                String(a.procedimentoFeitoId) === String(procId),
-                            );
+                            const assinaturaVinculada = assinaturaDoProcedimento(assinaturas, procId);
+                            const selo = assinaturaVinculada ? seloDoTermo(assinaturaVinculada) : null;
                             const tituloTermoAssinado =
                               assinaturaVinculada?.termoTitulo ??
                               assinaturaVinculada?.termo?.titulo ??
@@ -2473,10 +2477,10 @@ export function PatientProfileView({
                                             {fotosProc.length} {fotosProc.length === 1 ? 'foto' : 'fotos'}
                                           </span>
                                         )}
-                                        {assinaturaVinculada && (
-                                          <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200/80 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                                            <FileText className="h-3 w-3 text-emerald-600" />
-                                            Termo assinado
+                                        {selo && (
+                                          <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${CORES_DO_SELO_DO_TERMO[selo.tom]}`}>
+                                            <FileText className="h-3 w-3" />
+                                            {selo.texto}
                                           </span>
                                         )}
                                         {envioOrientacaoProc ? (
@@ -2598,7 +2602,7 @@ export function PatientProfileView({
                                           <div className="mb-3 flex items-center justify-between">
                                             <div className="flex items-center gap-2 text-[13px] font-bold text-[#0f172a]">
                                               <FileText className="h-4 w-4 shrink-0 text-[#00a88e]" strokeWidth={2} aria-hidden />
-                                              Termo Assinado
+                                              {selo.tom === 'verde' ? 'Termo Assinado' : selo.texto}
                                             </div>
                                             <button
                                               type="button"

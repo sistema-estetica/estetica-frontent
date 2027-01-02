@@ -490,11 +490,53 @@ describe('useEnvioFotosConsulta (C3, B5, P5)', () => {
     expect(pacientesGaleriaApi.upload.mock.calls[0][2].atendimentoId).toBe('c-1');
   });
 
-  it('consulta de retorno fica de fora (o fluxo do Retorno envia como hoje)', async () => {
-    const { result } = montar({ consulta: { ...CONSULTA, tipoProcedimentoCodigo: 'RETORNO' } });
-    act(() => result.current.setAvaliacao([foto('ret')]));
-    await assentar();
-    expect(pacientesGaleriaApi.upload).not.toHaveBeenCalled();
+  describe('Retorno: as fotos sobem na hora e voltam depois do F5', () => {
+    const RETORNO = { ...CONSULTA, tipoProcedimentoCodigo: 'RETORNO' };
+
+    it('a do resultado sobe como DEPOIS e a de retoque com o tipo dela, as duas sem item', async () => {
+      pacientesGaleriaApi.upload.mockResolvedValueOnce({ id: 'f-r' }).mockResolvedValueOnce({ id: 'f-q' });
+      const { result } = montar({ consulta: RETORNO });
+
+      act(() => result.current.setAvaliacao([foto('ret')]));
+      await assentar();
+      act(() => result.current.setProcedimento([foto('pre', { categoria: 'antes' })]));
+      await assentar();
+
+      const opcoes = pacientesGaleriaApi.upload.mock.calls.map((c) => c[2]);
+      expect(opcoes[0]).toMatchObject({
+        atendimentoId: 'c-1', atendimentoItemId: null, tipoFotoCodigo: 'DEPOIS', legenda: '[depois] Resultado do retorno',
+      });
+      expect(opcoes[1]).toMatchObject({
+        atendimentoId: 'c-1', atendimentoItemId: null, tipoFotoCodigo: 'ANTES', legenda: '[antes]',
+      });
+      expect(result.current.avaliacao[0].meta.fotoId).toBe('f-r');
+    });
+
+    it('recarregar: cada foto volta para a sua lista, sem subir de novo', async () => {
+      pacientesGaleriaApi.list.mockResolvedValue({
+        fotos: [
+          { id: 'f-r', url: '/g/f-r', legenda: '[depois] Resultado do retorno' },
+          { id: 'f-a', url: '/g/f-a', legenda: '[antes]' },
+          { id: 'f-p', url: '/g/f-p', legenda: '[pos_imediato]' },
+        ],
+      });
+      const { result } = montar({
+        consulta: {
+          ...RETORNO,
+          fotos: [
+            { id: 'f-r', atendimentoItemId: null, tipoFotoCodigo: 'DEPOIS' },
+            { id: 'f-a', atendimentoItemId: null, tipoFotoCodigo: 'ANTES' },
+            { id: 'f-p', atendimentoItemId: null, tipoFotoCodigo: 'POS_IMEDIATO' },
+          ],
+        },
+      });
+      await assentar();
+
+      expect(result.current.avaliacao.map((f) => f.meta.fotoId)).toEqual(['f-r']);
+      expect(result.current.procedimento.map((f) => [f.meta.fotoId, f.meta.categoria]))
+        .toEqual([['f-a', 'antes'], ['f-p', 'pos_imediato']]);
+      expect(pacientesGaleriaApi.upload).not.toHaveBeenCalled();
+    });
   });
 
   it('Y11: foto do servidor (F5 ou outro aparelho) entra no aparelho pela URL da galeria, sem subir de novo', async () => {

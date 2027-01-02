@@ -42,6 +42,7 @@ export function tipoDaFotoDoProcedimento(meta) {
  */
 export function legendaDaFoto(origem, meta) {
   if (origem === 'avaliacao') return formatGaleriaLegendaForUpload(GALERIA_CATEGORIA.AVALIACAO);
+  if (origem === 'resultado') return formatGaleriaLegendaForUpload(GALERIA_CATEGORIA.DEPOIS, LEGENDA_DO_RESULTADO);
   return formatGaleriaLegendaForUpload(String(meta?.categoria || GALERIA_CATEGORIA.DEPOIS).toLowerCase());
 }
 
@@ -111,8 +112,11 @@ const fotoIdDe = (foto, fotoIdPorBlob) =>
   foto?.meta?.fotoId ?? (foto?.blob ? fotoIdPorBlob.get(foto.blob) : null) ?? null;
 
 const ehRetorno = (consulta) => String(consulta?.tipoProcedimentoCodigo || '').toLowerCase() === 'retorno';
+const LEGENDA_DO_RESULTADO = 'Resultado do retorno';
+const ehResultado = (f) => String(f?.tipoFotoCodigo || '').toUpperCase() === 'DEPOIS';
 const ehAvaliacao = (f) => String(f?.tipoFotoCodigo || '').toUpperCase() === 'AVALIACAO';
 
+const TIPO_DA_ORIGEM = { avaliacao: 'AVALIACAO', resultado: 'DEPOIS' };
 const SEM_LINHAS = [];
 /** Dona da foto do servidor quando é a aba ativa (lista ao vivo); as outras abas são o índice da linha. */
 const ABA_ATIVA = 'ativa';
@@ -148,7 +152,8 @@ const PENDENTE = Object.freeze({ estado: 'pendente' });
  * B5: remover e anotar foto já enviada viram ações do servidor (só com `fotoId`, P4).
  * P5: a fila mora no nível do AppRefactored e cada envio leva a consulta de quando a foto foi tirada; se a consulta
  * já fechou, o servidor guarda a foto só na galeria.
- * A consulta de retorno fica de fora: o fluxo do Retorno continua com o envio de hoje (ND12).
+ * Retorno: a lista `fotosAvaliacao` é a das fotos do resultado (tipo DEPOIS) e nenhuma foto leva item, porque o
+ * procedimento só nasce no "Concluir Retorno", que liga cada foto a ele (`atendimentosApi.ligarFoto`).
  *
  * @param {{
  *   consulta: { id: string, pacienteId: string, tipoProcedimentoCodigo?: string, itens?: object[] } | null,
@@ -181,7 +186,7 @@ export function useEnvioFotosConsulta({
   /** Fotos cujo envio falhou (depois das tentativas): continuam só no aparelho. */
   const naoEnviadasRef = useRef(new WeakSet());
   /** Lote por origem: envios em andamento e falhas; o aviso sai uma vez, quando o último envio da origem termina. */
-  const loteRef = useRef({ avaliacao: { emAndamento: 0, falhas: 0 }, procedimento: { emAndamento: 0, falhas: 0 } });
+  const loteRef = useRef({ avaliacao: { emAndamento: 0, falhas: 0 }, procedimento: { emAndamento: 0, falhas: 0 }, resultado: { emAndamento: 0, falhas: 0 } });
   const aparelhoRef = useRef(aparelho);
   const avisarRef = useRef(avisarErro);
   const esperasRef = useRef(esperasMs);
@@ -309,10 +314,10 @@ export function useEnvioFotosConsulta({
           if (envio.removida) throw new UploadAbortadoPorRemocao();
           return comTentativas(() => pacientesGaleriaApi.upload(base.pacienteId, webp, {
             roleUserId: base.roleUserId,
-            tipoFotoCodigo: origem === 'avaliacao' ? 'AVALIACAO' : tipoDaFotoDoProcedimento(foto.meta),
+            tipoFotoCodigo: TIPO_DA_ORIGEM[origem] ?? tipoDaFotoDoProcedimento(foto.meta),
             legenda: legendaDaFoto(origem, foto.meta),
             atendimentoId: base.atendimentoId,
-            atendimentoItemId: origem === 'procedimento' ? base.itemId : null,
+            atendimentoItemId: origem === 'procedimento' && !base.retorno ? base.itemId : null,
           }), esperasRef.current, () => envio.removida);
         });
         const fotoId = dto?.id;
@@ -352,11 +357,12 @@ export function useEnvioFotosConsulta({
     })());
   }, [anotarNoServidor, gravarFotoId, rastrear, removerNoServidor]);
 
-  const consultaId = consulta && !ehRetorno(consulta) ? consulta.id : null;
+  const consultaId = consulta?.id ?? null;
+  const retorno = ehRetorno(consulta);
   const consultaPacienteId = consulta?.pacienteId ?? null;
   useEffect(() => {
     if (!consultaId || !consultaPacienteId) return;
-    const base = { atendimentoId: consultaId, pacienteId: consultaPacienteId, roleUserId };
+    const base = { atendimentoId: consultaId, pacienteId: consultaPacienteId, roleUserId, retorno };
     const novas = (lista, origem) => {
       for (const foto of Array.isArray(lista) ? lista : []) {
         const blob = foto?.blob;
@@ -366,9 +372,9 @@ export function useEnvioFotosConsulta({
         enviar(foto, origem, { ...base, itemId: itemAtivoRef.current });
       }
     };
-    novas(fotosAvaliacao, 'avaliacao');
+    novas(fotosAvaliacao, retorno ? 'resultado' : 'avaliacao');
     novas(fotosProcedimento, 'procedimento');
-  }, [consultaId, consultaPacienteId, roleUserId, fotosAvaliacao, fotosProcedimento, enviar]);
+  }, [consultaId, consultaPacienteId, retorno, roleUserId, fotosAvaliacao, fotosProcedimento, enviar]);
 
   // Y11: a rebusca (F5, outro aparelho, aviso GALERIA) junta as fotos do servidor por fotoId. Cada foto do
   // procedimento vai para a aba do seu item (`atendimentoItemId`): a ativa na lista ao vivo, as outras no
@@ -393,6 +399,7 @@ export function useEnvioFotosConsulta({
   useEffect(() => {
     if (!consultaId || !consultaPacienteId || !Array.isArray(fotosServidor)) return undefined;
     let cancelado = false;
+    const daPrimeiraLista = retorno ? ehResultado : ehAvaliacao;
     const anteriores = idsServidorRef.current.consultaId === consultaId ? idsServidorRef.current.ids : new Set();
     const itemAtivo = itemDoProcedimentoAtivo != null ? String(itemDoProcedimentoAtivo) : null;
     const abas = chaveAbas.split('|').map((id) => id || null);
@@ -422,7 +429,7 @@ export function useEnvioFotosConsulta({
       return Boolean(local) && Boolean(f.arquivoAtualizadoEm) && local !== f.arquivoAtualizadoEm;
     };
     const faltam = fotosServidor.some((f) => (!noAparelho.has(String(f.id)) && !foraDasFaixas.has(String(f.id))
-      && (ehAvaliacao(f) || donaDa(f) !== null)) || versaoMudou(f));
+      && (daPrimeiraLista(f) || donaDa(f) !== null)) || versaoMudou(f));
     const avaliacoesSemOverlayLocal = fotosServidor.some((f) => {
       if (!ehAvaliacao(f)) return false;
       const fid = String(f.id);
@@ -469,7 +476,7 @@ export function useEnvioFotosConsulta({
       const daAba = (aba) => ({
         idsAnteriores: anteriores,
         urlDe,
-        entra: (f) => !ehAvaliacao(f) && donaDa(f) === aba && !noAparelho.has(String(f.id))
+        entra: (f) => !daPrimeiraLista(f) && donaDa(f) === aba && !noAparelho.has(String(f.id))
           && !foraDasFaixas.has(String(f.id)),
         legendaDe: (f) => textoDaLegenda(f.tipoFotoCodigo, legendas.get(String(f.id))),
         categoriaDe: (f) => categoriaDaFotoDoServidor(f.tipoFotoCodigo, legendas.get(String(f.id)) ?? null),
@@ -480,7 +487,7 @@ export function useEnvioFotosConsulta({
         idsAnteriores: anteriores,
         urlDe,
         overlayDe,
-        entra: ehAvaliacao,
+        entra: daPrimeiraLista,
         pacienteId: consultaPacienteId,
       }));
       ap.setProcedureCapturedPhotos((prev) => mergeFotosPorId(prev, fotosServidor, daAba(ABA_ATIVA)));
@@ -502,7 +509,7 @@ export function useEnvioFotosConsulta({
     return () => {
       cancelado = true;
     };
-  }, [consultaId, consultaPacienteId, fotosServidor, itemDoProcedimentoAtivo, chaveAbas]);
+  }, [consultaId, consultaPacienteId, retorno, fotosServidor, itemDoProcedimentoAtivo, chaveAbas]);
 
   // Sincronização em tempo real via SSE (GALERIA_FOTO_ANOTADA):
   // Quando uma aba salva anotações no mapa, hidrata o mapaOverlay e pontos nas fotos da avaliação no outro aparelho
@@ -633,7 +640,7 @@ export function useEnvioFotosConsulta({
    * - foto ainda subindo: guarda o blob anotado para subir com o envio e resolve `{ estado: 'pendente' }`;
    * - foto cujo envio falhou (ou sem envio): o blob anotado vai subir como foto nova quando entrar na lista
    *   (decisão 2: exceção ao F5, a tela avisa) e resolve `{ estado: 'pendente' }`.
-   * Fora da consulta (retorno, sem consulta) resolve `{ estado: 'pendente' }`: a foto sobe pelo fluxo de hoje.
+   * Sem consulta resolve `{ estado: 'pendente' }`: a foto sobe pelo fluxo de hoje.
    * @returns {Promise<{ estado: 'salva' | 'pendente', arquivoAtualizadoEm?: string | null }>}
    */
   const fotoAnotada = useCallback((foto, blobNovo, origem) => {

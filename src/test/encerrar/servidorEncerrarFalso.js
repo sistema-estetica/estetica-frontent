@@ -539,8 +539,10 @@ export function criarServidorEncerrarFalso({ permissoes, rotas = [], estado = nu
     // C3: a foto enviada na hora pela consulta não entra no roteiro do encerrar de hoje nem consome os marcadores.
     const fotoDaConsulta = method === 'POST' && /^\/api\/v1\/pacientes\/[^/]+\/galeria$/.test(path)
       && Boolean(body?.__multipart?.atendimentoId);
+    // Cenário em que o envio na hora falha: rota com o método FOTO_DA_CONSULTA.
+    const falhaDaFoto = fotoDaConsulta ? rotas.find(([m]) => m === 'FOTO_DA_CONSULTA')?.[2]?.() : null;
     let resposta = fotoDaConsulta
-      ? { status: 200, corpo: { id: idFotoConsulta(), atendimentoId: body.__multipart.atendimentoId } }
+      ? falhaDaFoto || { status: 200, corpo: { id: idFotoConsulta(), atendimentoId: body.__multipart.atendimentoId } }
       : null;
     const comEstado = estado ? rotasComEstado(estado) : [];
     for (const [m, re, handler] of fotoDaConsulta ? [] : [...rotas, ...comEstado, ...rotasConsulta, ...padrao]) {
