@@ -178,10 +178,17 @@ export function HorarioClinicaPanel({ onDisponibilidadeInvalidate, onDirtyChange
 
   // ── Dirty detection ────────────────────────────────────────────────────────
   const isDirty = useMemo(() => sortedSnapshot(diasConfig) !== marco, [diasConfig, marco]);
+  const onDirtyChangeRef = useRef(onDirtyChange);
+
+  useEffect(() => {
+    onDirtyChangeRef.current = onDirtyChange;
+  }, [onDirtyChange]);
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
+
+  useEffect(() => () => onDirtyChangeRef.current?.(false), []);
 
   // ── beforeunload: cobre fechar aba / refresh ──────────────────────────────
   useEffect(() => {

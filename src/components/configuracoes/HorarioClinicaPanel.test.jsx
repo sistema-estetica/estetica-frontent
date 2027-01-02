@@ -142,6 +142,15 @@ describe('painel de horários da clínica', () => {
     expect(dubles.toast.success).toHaveBeenCalledWith(SALVO);
     expect(screen.queryByText(PENDENTE)).toBeNull();
   });
+
+  it('zera o estado dirty ao desmontar enquanto há alterações não salvas', async () => {
+    const sujo = vi.fn();
+    const tela = await abrirELigarTerca({ onDirtyChange: sujo });
+    expect(sujo).toHaveBeenLastCalledWith(true);
+
+    tela.unmount();
+    expect(sujo).toHaveBeenLastCalledWith(false);
+  });
 });
 
 describe('painel de horários e a trava de atualização do PWA', () => {

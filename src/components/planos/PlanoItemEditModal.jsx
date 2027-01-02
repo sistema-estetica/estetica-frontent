@@ -19,6 +19,7 @@ function PlanoItemEditForm({ item, catalogoOptions, catalogoLoading, mutating, o
   const [nome, setNome] = useState(item.catalogoNome ?? '');
   const [catalogoId, setCatalogoId] = useState(String(item.catalogoProcedimentoSaudeId ?? '').trim());
   const [valorDisplay, setValorDisplay] = useState(valorBrlDisplayFromNumber(item.valorOrcado));
+  const [valorNegativoErro, setValorNegativoErro] = useState(false);
   const [data, setData] = useState(item.dataPlanejada ? String(item.dataPlanejada).slice(0, 10) : '');
 
   const escolherCatalogo = (texto, id) => {
@@ -56,12 +57,23 @@ function PlanoItemEditForm({ item, catalogoOptions, catalogoLoading, mutating, o
           onCommit={escolherCatalogo}
           placeholder="Buscar procedimento…"
         />
-        <ValorOrcadoInput
-          value={valorDisplay}
-          disabled={mutating}
-          onChange={setValorDisplay}
-          className={CLASSE_VALOR}
-        />
+        <div>
+          <ValorOrcadoInput
+            value={valorDisplay}
+            disabled={mutating}
+            onChange={(proximoValor) => {
+              setValorDisplay(proximoValor);
+              setValorNegativoErro(false);
+            }}
+            onNegativeAttempt={() => setValorNegativoErro(true)}
+            className={CLASSE_VALOR}
+          />
+          {valorNegativoErro ? (
+            <p role="alert" className="mt-1.5 text-[12px] font-medium text-red-600">
+              O valor orçado não pode ser negativo.
+            </p>
+          ) : null}
+        </div>
         <AppDateInput value={data} disabled={mutating} onChange={(e) => setData(e.target.value)} />
       </div>
 

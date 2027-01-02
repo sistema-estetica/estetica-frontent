@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { LoginForm } from "./LoginForm";
 
 const base = {
@@ -49,7 +49,46 @@ describe("LoginForm estados", () => {
     expect(
       screen.getByRole("button", { name: /Tente de novo em 0:(30|29)/ }),
     ).toBeDisabled();
-    expect(screen.getByRole("status")).toHaveTextContent("Muitas tentativas.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Muitas tentativas.");
+  });
+
+  it("após ficar 74s na tela, bloqueio exibe 0:30 imediatamente e nunca 1:44", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+      const { rerender } = render(
+        <StrictMode>
+          <LoginForm {...base} loginSubmitting={false} loginError="" loginBloqueadoAte={0} />
+        </StrictMode>,
+      );
+
+      act(() => {
+        vi.advanceTimersByTime(74_000);
+      });
+
+      rerender(
+        <StrictMode>
+          <LoginForm
+            {...base}
+            loginError="Muitas tentativas."
+            loginTentativas={5}
+            loginBloqueadoAte={Date.now() + 30_000}
+          />
+        </StrictMode>,
+      );
+
+      const botao = screen.getByRole("button", { name: /Tente de novo em 0:(30|29)/ });
+      expect(botao).toBeDisabled();
+      expect(botao).not.toHaveTextContent("1:44");
+      expect(screen.getByRole("alert")).toHaveTextContent("Muitas tentativas.");
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("erro mostra a frase de senha incorreta", () => {

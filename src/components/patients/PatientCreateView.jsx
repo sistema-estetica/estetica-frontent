@@ -151,6 +151,11 @@ export function PatientCreateView({
   const handleFotoChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size <= 0) {
+      toast.error('O arquivo selecionado está vazio (0 bytes). Escolha uma imagem válida.');
+      e.target.value = '';
+      return;
+    }
     if (!file.type.startsWith('image/')) {
       toast.error('Selecione um arquivo de imagem.');
       e.target.value = '';

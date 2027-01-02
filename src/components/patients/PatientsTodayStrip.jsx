@@ -55,7 +55,7 @@ export function PatientsTodayStrip({ kpi = null, loading = false, onSelectPatien
 
   return (
     <div
-      className="lg:hidden flex items-center gap-3 overflow-x-auto whitespace-nowrap px-4 py-2.5 bg-white border-b border-[#e2e8f0] text-sm custom-scrollbar"
+      className="lg:hidden flex items-center gap-3 overflow-x-auto whitespace-nowrap px-4 py-2.5 bg-white border-b border-[#e2e8f0] text-sm no-scrollbar"
       role="region"
       aria-label="Resumo de hoje"
     >

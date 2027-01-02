@@ -5474,6 +5474,14 @@ function AppRefactoredInner({ onCanalAvisos }) {
     onEnvioLimpo: () => anamneseRef.current?.registrarEnvioSolicitacao?.(null),
     onRespondido: handleSolicitacaoRespondida,
   });
+  const handleCompletarPerfilComplete = React.useCallback(() => {
+    // Re-dispara o effect de descoberta (deps incluem orgDiscoveryNonce).
+    // /me já terá nomeCompleto → não volta a profile; evita hardcode cadastrar-clinica.
+    invalidateAuthMeCache();
+    setPostLoginGate('checking');
+    setOrgDiscoveryNonce((n) => n + 1);
+  }, []);
+
   const isAgendaView = activeView === 'agenda';
   const isPaginaPublica =
     typeof window !== 'undefined' && window.location.pathname.startsWith('/c/');
@@ -5533,13 +5541,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
     return (
       <CompletarPerfil
         email={authUser?.email}
-        onComplete={() => {
-          // Re-dispara o effect de descoberta (deps incluem orgDiscoveryNonce).
-          // /me já terá nomeCompleto → não volta a profile; evita hardcode cadastrar-clinica.
-          invalidateAuthMeCache();
-          setPostLoginGate('checking');
-          setOrgDiscoveryNonce((n) => n + 1);
-        }}
+        onComplete={handleCompletarPerfilComplete}
       />
     );
   }
@@ -6832,6 +6834,18 @@ function AppRefactoredInner({ onCanalAvisos }) {
                       canSeeEquipe={canSeeConfigEquipe}
                       configSection={configSection}
                       irParaSecao={irParaSecao}
+                      onAcessoPublicoAtualizado={({ slug, anamnesePadraoId } = {}) => {
+                        setClinicaInfo((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                slug: String(slug ?? '').trim(),
+                                anamnesePadraoId: anamnesePadraoId ?? null,
+                              }
+                            : prev,
+                        );
+                        void recarregarClinicaInfo();
+                      }}
                       onClinicaAtualizada={(nome, logoUrl) => {
                         setClinicaInfo((prev) => ({
                           ...prev,

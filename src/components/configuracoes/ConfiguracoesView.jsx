@@ -26,6 +26,7 @@ export function ConfiguracoesView({
   canSeeTermos = false,
   configSection,
   irParaSecao,
+  onAcessoPublicoAtualizado,
   onClinicaAtualizada,
   onDirtyFichaChange,
   onDirtyHorariosChange,
@@ -118,6 +119,7 @@ export function ConfiguracoesView({
             categoryKey={displayCategory}
             configSection={configSection}
             irParaSecao={irParaSecao}
+            onAcessoPublicoAtualizado={onAcessoPublicoAtualizado}
             onBackToHub={handleBackToHub}
             onClinicaAtualizada={onClinicaAtualizada}
             onDirtyFichaChange={onDirtyFichaChange}

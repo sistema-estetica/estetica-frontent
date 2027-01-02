@@ -852,6 +852,20 @@ describe("ficha · cadastro e foto", () => {
     );
     expect(api.pacientesApi.uploadFotoPerfil).not.toHaveBeenCalled();
   });
+
+  it("foto de perfil com 0 bytes: rejeita com aviso e não envia ao servidor", async () => {
+    await abrir();
+    const entrada = document.querySelector('input[type="file"]');
+    fireEvent.change(entrada, {
+      target: { files: [new File([], "vazio.jpg", { type: "" })] },
+    });
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "O arquivo selecionado está vazio (0 bytes). Escolha uma imagem válida.",
+      ),
+    );
+    expect(api.pacientesApi.uploadFotoPerfil).not.toHaveBeenCalled();
+  });
 });
 
 describe("ficha · avisos do canal", () => {

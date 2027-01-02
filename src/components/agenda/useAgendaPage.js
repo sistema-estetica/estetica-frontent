@@ -280,6 +280,28 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
   const formRef = useRef(form);
   formRef.current = form;
   const [formErrors, setFormErrors] = useState({});
+  const limparErrosCampos = useCallback((...campos) => {
+    setFormErrors((prev) => {
+      let mudou = prev?._global !== undefined;
+      if (!mudou) {
+        for (const campo of campos) {
+          if (prev?.[campo] !== undefined) {
+            mudou = true;
+            break;
+          }
+        }
+      }
+      if (!mudou) return prev;
+      const next = { ...prev, _global: undefined };
+      for (const campo of campos) {
+        next[campo] = undefined;
+      }
+      return next;
+    });
+  }, []);
+  const clearGlobalFormError = useCallback(() => {
+    setFormErrors((prev) => (prev?._global === undefined ? prev : { ...prev, _global: undefined }));
+  }, []);
   /** Duração total para grade de slots (sync unidirecional do AgendaFormModal). */
   const [slotDuracaoMin, setSlotDuracaoMinState] = useState(30);
   const [daySheetOpen, setDaySheetOpen] = useState(false);
@@ -1184,12 +1206,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
           ? []
           : procedimentosQueFicamAoTrocarPaciente(prev.catalogoProcedimentoSaudeIds, mapaPlano),
       }));
-      setFormErrors((prev) => ({
-        ...prev,
-        pacienteId: undefined,
-        procedimentoFeitoOrigemId: undefined,
-        catalogoProcedimentoSaudeIds: undefined,
-      }));
+      limparErrosCampos('pacienteId', 'procedimentoFeitoOrigemId', 'catalogoProcedimentoSaudeIds');
       setPlanoItemEscolhidoPorCatalogo({});
       if (!isRetorno && Object.keys(mapaPlano).length > 0) {
         toastInfo?.(AVISO_ITENS_DO_PLANO_RETIRADOS);
@@ -1210,6 +1227,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       carregarProcedimentosRaiz,
       carregarPlanoAgendavel,
       form.tipoAtendimento,
+      limparErrosCampos,
       planoItemEscolhidoPorCatalogo,
       toastInfo,
     ],
@@ -1241,13 +1259,8 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
     setPlanoAgendavelLoading(false);
     setPlanoItemEscolhidoPorCatalogo({});
     planoLoadTokenRef.current += 1;
-    setFormErrors((prev) => ({
-      ...prev,
-      pacienteId: undefined,
-      procedimentoFeitoOrigemId: undefined,
-      catalogoProcedimentoSaudeIds: undefined,
-    }));
-  }, [form.tipoAtendimento, planoItemEscolhidoPorCatalogo, toastInfo]);
+    limparErrosCampos('pacienteId', 'procedimentoFeitoOrigemId', 'catalogoProcedimentoSaudeIds');
+  }, [form.tipoAtendimento, limparErrosCampos, planoItemEscolhidoPorCatalogo, toastInfo]);
 
   const setTipoAtendimento = useCallback(
     (nextTipo) => {
@@ -1286,11 +1299,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
 
         return next;
       });
-      setFormErrors((prev) => ({
-        ...prev,
-        catalogoProcedimentoSaudeIds: undefined,
-        procedimentoFeitoOrigemId: undefined,
-      }));
+      limparErrosCampos('catalogoProcedimentoSaudeIds', 'procedimentoFeitoOrigemId');
       setPlanejamentoItemIdPorCatalogo({});
       setPlanoItemEscolhidoPorCatalogo({});
 
@@ -1311,6 +1320,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       form.pacienteId,
       form.tipoAtendimento,
       form.tipoAtendimentoLocked,
+      limparErrosCampos,
     ],
   );
 
@@ -1329,11 +1339,8 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       retornoHoraPai: item?.horaInicio || item?.hora || null,
       retornoStatusPai: item?.jaRealizado ? 'realizado' : (item?.jaAgendado ? 'agendado' : 'planejado'),
     }));
-    setFormErrors((prev) => ({
-      ...prev,
-      procedimentoFeitoOrigemId: undefined,
-    }));
-  }, []);
+    limparErrosCampos('procedimentoFeitoOrigemId');
+  }, [limparErrosCampos]);
 
   const selecionarRetornoOrigemHistorico = useCallback((item) => {
     const procId = String(item?.id || item?.procedimentoFeitoOrigemId || '').trim();
@@ -1351,11 +1358,8 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       retornoHoraPai: item?.hora || null,
       retornoStatusPai: 'realizado',
     }));
-    setFormErrors((prev) => ({
-      ...prev,
-      procedimentoFeitoOrigemId: undefined,
-    }));
-  }, []);
+    limparErrosCampos('procedimentoFeitoOrigemId');
+  }, [limparErrosCampos]);
 
   const limparVinculoRetornoPlano = useCallback(() => {
     planejamentoItemIdVinculoRef.current = null;
@@ -1593,8 +1597,8 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
   const clearRangeSelection = useCallback(() => {
     setForm((prev) => ({ ...prev, horaInicio: '', horaFimSlot: '', duracaoMin: 30 }));
     setSlotDuracaoMinState(30);
-    setFormErrors((prev) => ({ ...prev, horaInicio: undefined }));
-  }, []);
+    limparErrosCampos('horaInicio');
+  }, [limparErrosCampos]);
 
   const handleRangeSlotClick = useCallback(
     ({ hora, profissional }) => {
@@ -1629,15 +1633,15 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
 
       if (nextForm) {
         setForm((prev) => ({ ...prev, ...nextForm }));
-        setFormErrors((prev) => ({ ...prev, horaInicio: nextError }));
+        limparErrosCampos('horaInicio');
         return { rangeComplete: Boolean(nextForm.horaFimSlot) };
       }
       if (nextError) {
-        setFormErrors((prev) => ({ ...prev, horaInicio: nextError }));
+        setFormErrors((prev) => ({ ...prev, _global: undefined, horaInicio: nextError }));
       }
       return { rangeComplete: false };
     },
-    [dispDaySlots]
+    [dispDaySlots, limparErrosCampos]
   );
 
   const selectDispCalendarioDia = useCallback((iso) => {
@@ -1655,8 +1659,8 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       horaFimSlot: '',
       duracaoMin: 30,
     }));
-    setFormErrors((prev) => ({ ...prev, data: undefined, horaInicio: undefined }));
-  }, []);
+    limparErrosCampos('data', 'horaInicio');
+  }, [limparErrosCampos]);
 
   const goDispPrevMonth = useCallback(() => {
     setDispMonthDate((prev) => (prev ? new Date(prev.getFullYear(), prev.getMonth() - 1, 1) : prev));
@@ -1707,7 +1711,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
           horaFimSlot: addMinutesToTime(result.hhmm, 30),
           duracaoMin: 30,
         }));
-        setFormErrors((prev) => ({ ...prev, data: undefined, horaInicio: undefined }));
+        limparErrosCampos('data', 'horaInicio');
         return;
       }
 
@@ -1727,6 +1731,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
     roleUserIdAgenda,
     ensureDispMonthLoaded,
     dispProfissionalDisponibilidade,
+    limparErrosCampos,
   ]);
 
   const isHorarioOcupado = useCallback(
@@ -2523,9 +2528,9 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
 
   const setRoleUserIdAgendaPublic = useCallback((id) => {
     setRoleUserIdAgenda(String(id ?? '').trim());
-    setFormErrors((prev) => ({ ...prev, profissional: undefined }));
+    limparErrosCampos('profissional');
     setBloqueioFormErrors((prev) => ({ ...prev, profissional: undefined }));
-  }, []);
+  }, [limparErrosCampos]);
 
   const applyProfissionalPreselect = useCallback(() => {
     const sessionRole = String(roleUserId || '').trim();
@@ -2554,7 +2559,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
         }
         return next;
       });
-      setFormErrors((prev) => ({ ...prev, [field]: undefined }));
+      limparErrosCampos(field);
 
       if (field === 'pacienteId') {
         setPlanoItemEscolhidoPorCatalogo({});
@@ -2577,7 +2582,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
         }
       }
     },
-    [patientOptions, carregarPlanoAgendavel, planoItemEscolhidoPorCatalogo]
+    [patientOptions, carregarPlanoAgendavel, planoItemEscolhidoPorCatalogo, limparErrosCampos]
   );
 
   const openCreateModal = useCallback((dateOrOpts, maybeOpts) => {
@@ -3290,7 +3295,9 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       toastSuccess(modalMode === 'reagendar' ? 'Agendamento reagendado.' : 'Agendamento salvo.');
       return true;
     } catch (e) {
-      setError(formatAgendamentoApiError(e, { podeEncaixar: canEncaixarForaDisp }));
+      const msg = formatAgendamentoApiError(e, { podeEncaixar: canEncaixarForaDisp });
+      setFormErrors((prev) => ({ ...prev, _global: msg }));
+      setError('');
       return false;
     }
   }, [
@@ -3393,6 +3400,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       error,
       form,
       formErrors,
+      clearGlobalFormError,
       goNextMonth,
       goPrevMonth,
       goToToday,
@@ -3533,6 +3541,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       error,
       form,
       formErrors,
+      clearGlobalFormError,
       goNextMonth,
       goPrevMonth,
       goToToday,

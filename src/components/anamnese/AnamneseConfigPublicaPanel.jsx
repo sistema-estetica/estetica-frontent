@@ -135,7 +135,7 @@ function formDaResposta(resposta) {
 }
 
 // Carga, edição e gravação das preferências do portal.
-function usePreferenciasPortal(podeEditar) {
+function usePreferenciasPortal(podeEditar, onConfigSalva) {
   const avisos = useToast();
   const [form, setForm] = useState(INICIAL);
   const [salvo, setSalvo] = useState(INICIAL);
@@ -177,12 +177,17 @@ function usePreferenciasPortal(podeEditar) {
     if (salvando || !podeEditar) return;
     setSalvando(true);
     try {
-      await acessoPublicoApi.atualizar({
+      const resposta = await acessoPublicoApi.atualizar({
         ...form,
         validadeAnamneseDias: Number(form.validadeAnamneseDias),
         anamnesePadraoId: form.anamnesePadraoId || null,
       });
       setSalvo(form);
+      onConfigSalva?.({
+        slug: resposta?.slug ?? form.slug,
+        anamnesePadraoId:
+          resposta?.anamnesePadraoId ?? (form.anamnesePadraoId || null),
+      });
       avisos.success("Configurações salvas com sucesso!");
     } catch {
       avisos.error("Erro ao salvar as configurações.");
@@ -428,11 +433,11 @@ function Cabecalho({ travado, link }) {
   );
 }
 
-export function AnamneseConfigPublicaPanel() {
+export function AnamneseConfigPublicaPanel({ onConfigSalva } = {}) {
   const { hasPerm } = usePapel();
   const podeEditar = hasPerm(PERMISSOES.ANAMNESE_MODELO_EDITAR);
   const { form, fichas, carregando, salvando, sujo, mudar, salvar, descartar } =
-    usePreferenciasPortal(podeEditar);
+    usePreferenciasPortal(podeEditar, onConfigSalva);
   const { slug } = form;
   const link = slug ? `${window.location.origin}/anamnese?clinic=${slug}` : "";
   const [copiado, copiar] = useCopiaDeLink(link);

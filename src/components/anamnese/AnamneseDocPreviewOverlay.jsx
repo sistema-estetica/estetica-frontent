@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnamneseFillLayout } from './AnamneseFillLayout.jsx';
+import { aplicarMudancaResposta, perguntaFilhaVisivel } from './anamneseCondicional.js';
 import { computeDocStats } from './editorTipoMeta.js';
 
 const SEGMENTS = [
@@ -10,10 +11,28 @@ const SEGMENTS = [
 ];
 
 function fichaToPreviewItens(secoes) {
+  const idParaKey = new Map();
+  for (const sec of secoes || []) {
+    for (const q of sec.perguntas || []) {
+      if (q.id != null && q.id !== '') {
+        idParaKey.set(String(q.id), q.clientKey);
+      }
+    }
+  }
+
   const itens = [];
-  for (const sec of secoes) {
-    for (const q of sec.perguntas) {
+  for (const sec of secoes || []) {
+    for (const q of sec.perguntas || []) {
       if (!q.descricao?.trim()) continue;
+      const perguntaPaiId =
+        q.perguntaPaiClientKey ||
+        (q.perguntaPaiId != null && q.perguntaPaiId !== ''
+          ? idParaKey.get(String(q.perguntaPaiId)) ?? String(q.perguntaPaiId)
+          : null);
+      const alternativas = (q.alternativas || []).map((a, idx) => ({
+        ...a,
+        id: a.id ?? a.clientKey ?? `${q.clientKey}-alt-${idx}`,
+      }));
       itens.push({
         id: q.clientKey,
         ordem: q.ordem,
@@ -23,7 +42,8 @@ function fichaToPreviewItens(secoes) {
           descricao: q.descricao,
           tipoResposta: q.tipoRespostaCodigo,
           prioridade: q.prioridade,
-          alternativas: q.alternativas || [],
+          perguntaPaiId,
+          alternativas,
         },
       });
     }
@@ -69,23 +89,34 @@ function DocModePlaceholder({ state }) {
   );
 }
 
-export function AnamneseDocPreviewOverlay({ open, onClose, state }) {
+function AnamneseDocPreviewBody({ state, onClose }) {
   const [segment, setSegment] = useState('cel');
+  const [previewRespostas, setPreviewRespostas] = useState({});
   const previewItens = useMemo(() => fichaToPreviewItens(state.secoes || []), [state.secoes]);
+  const previewPerguntas = useMemo(() => previewItens.map((it) => it.pergunta), [previewItens]);
+  const itensVisiveis = useMemo(
+    () => previewItens.filter((it) => perguntaFilhaVisivel(it.pergunta, previewRespostas)),
+    [previewItens, previewRespostas]
+  );
   const activeSeg = SEGMENTS.find((s) => s.id === segment) || SEGMENTS[0];
+  const temRespostas = Object.keys(previewRespostas).length > 0;
+
+  const handleRespostaChange = useCallback(
+    (nextResp) => {
+      setPreviewRespostas((prev) => aplicarMudancaResposta(prev, previewPerguntas, nextResp));
+    },
+    [previewPerguntas]
+  );
 
   useEffect(() => {
-    if (!open) return;
     const onKey = (e) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [onClose]);
 
-  if (!open) return null;
-
-  return createPortal(
+  return (
     <div
       className="anamnese-sora fixed inset-0 z-[150] bg-[radial-gradient(ellipse_at_center,#1e293b_0%,#0f172a_70%)]"
       onClick={(e) => {
@@ -113,6 +144,15 @@ export function AnamneseDocPreviewOverlay({ open, onClose, state }) {
             </button>
           ))}
         </div>
+        {temRespostas ? (
+          <button
+            type="button"
+            onClick={() => setPreviewRespostas({})}
+            className="inline-flex min-h-11 items-center rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/15 hover:text-white sm:min-h-0 sm:py-1.5"
+          >
+            Limpar respostas
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onClose}
@@ -133,13 +173,21 @@ export function AnamneseDocPreviewOverlay({ open, onClose, state }) {
           {!activeSeg.wide ? (
             <div className="absolute left-1/2 top-2 z-10 h-[22px] w-[100px] -translate-x-1/2 rounded-full bg-[#1e293b]" />
           ) : null}
-          <div className={`h-full overflow-hidden ${activeSeg.wide ? '' : 'pt-6'}`}>
+          <div
+            data-testid="anamnese-preview-viewport"
+            className={
+              segment === 'doc'
+                ? 'h-full overflow-hidden'
+                : `h-full overflow-y-auto ${activeSeg.wide ? 'p-5' : 'px-4 pb-6 pt-10'}`
+            }
+          >
             {segment === 'doc' ? (
               <DocModePlaceholder state={state} />
             ) : (
               <AnamneseFillLayout
-                itens={previewItens}
-                respostas={{}}
+                itens={itensVisiveis}
+                respostas={previewRespostas}
+                onChange={handleRespostaChange}
                 readOnly={false}
                 layout={activeSeg.layout}
               />
@@ -147,7 +195,19 @@ export function AnamneseDocPreviewOverlay({ open, onClose, state }) {
           </div>
         </div>
       </div>
-    </div>,
+    </div>
+  );
+}
+
+export function AnamneseDocPreviewOverlay({ open, onClose, state }) {
+  if (!open) return null;
+
+  return createPortal(
+    <AnamneseDocPreviewBody
+      key={state.fichaId ?? 'nova'}
+      state={state}
+      onClose={onClose}
+    />,
     document.body
   );
 }

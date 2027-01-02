@@ -25,6 +25,7 @@ const VIEW_MODULES = { toolbar: false };
  */
 export function TermoFolha({
   editavel = false,
+  omitirVazios = true,
   titulo,
   conteudo,
   onChangeConteudo,
@@ -87,11 +88,12 @@ export function TermoFolha({
         procedimentos,
         nomeProcedimento,
       },
-      { omitirVazios: true, ...(preservarHtml ? { preservarHtml: true } : {}) }
+      { omitirVazios, ...(preservarHtml ? { preservarHtml: true } : {}) }
     );
     return DOMPurify.sanitize(substituido, { ADD_ATTR: ['class'] });
   }, [
     editavel,
+    omitirVazios,
     conteudo,
     pacienteCtx,
     clinicaCtx,

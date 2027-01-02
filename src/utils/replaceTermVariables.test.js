@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as termo from "./replaceTermVariables";
 
 const preencher = (texto, dados = { pac: { nome: "Bia Rocha" } }) =>
@@ -135,6 +135,44 @@ describe("preenchimento das variáveis do termo", () => {
     ],
   ])("[%s] busca o nome na fonte informada", (chave, dados, nome) => {
     expect(preencher(`[${chave}]`, dados)).toBe(nome);
+  });
+
+  it("substitui [CPF] formatado com máscara", () => {
+    expect(
+      preencher("CPF informado: [CPF]", { pac: { cpf: "12345678901" } }),
+    ).toBe("CPF informado: 123.456.789-01");
+  });
+
+  it("substitui [DATA], [DATA ATUAL] e [DATA DE HOJE] com dataAtual explícita", () => {
+    const modelo = "Assinado em [DATA] ([DATA ATUAL] / [DATA DE HOJE]).";
+    expect(preencher(modelo, { dataAtual: "15/03/2025" })).toBe(
+      "Assinado em 15/03/2025 (15/03/2025 / 15/03/2025).",
+    );
+  });
+
+  it("substitui [DATA], [DATA ATUAL] e [DATA DE HOJE] via fuso da clínica", () => {
+    vi.useFakeTimers();
+    try {
+      // 2026-05-11 01:30 UTC é 2026-05-10 22:30 em America/Sao_Paulo
+      vi.setSystemTime(new Date("2026-05-11T01:30:00Z"));
+      const modelo = "Data: [DATA] | [DATA ATUAL] | [DATA DE HOJE]";
+      expect(
+        preencher(modelo, { clinica: { fusoHorario: "America/Sao_Paulo" } }),
+      ).toBe("Data: 10/05/2026 | 10/05/2026 | 10/05/2026");
+      expect(preencher(modelo, { fuso: "UTC" })).toBe(
+        "Data: 11/05/2026 | 11/05/2026 | 11/05/2026",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("com omitirVazios: false preserva placeholders de paciente, RG, procedimento e data no preview", () => {
+    const modelo =
+      "Eu, [NOME DO PACIENTE], portador do RG [RG DO PACIENTE] e CPF [CPF], farei [PROCEDIMENTO] em [DATA] ([DATA ATUAL] / [DATA DE HOJE]).";
+    expect(
+      termo.replaceTermVariables(modelo, {}, { omitirVazios: false }),
+    ).toBe(modelo);
   });
 });
 

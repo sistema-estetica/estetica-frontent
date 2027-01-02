@@ -194,6 +194,124 @@ describe('reconcileDocumentoFromApi', () => {
     expect(reconciled.secoes[0].perguntas[0].id).toBe('server-id');
     expect(reconciled.dirty).toBe(false);
   });
+
+  it('SAVE_SUCCESS com seção vazia local zera dirty e carimba IDs das seções não-vazias', () => {
+    const qPai = {
+      ...emptyPergunta(1, 'booleano'),
+      clientKey: 'ck-pai',
+      id: null,
+      descricao: 'Usa medicamentos?',
+    };
+    const qFilha = {
+      ...emptyPergunta(2, 'texto'),
+      clientKey: 'ck-filha',
+      id: null,
+      descricao: 'Quais?',
+      perguntaPaiClientKey: null,
+    };
+    const qExistente = {
+      ...emptyPergunta(1, 'escolha_unica'),
+      clientKey: 'ck-existente',
+      id: 'q-old',
+      descricao: 'Turno preferido',
+      alternativas: [
+        { alternativa: 'Manhã', ordem: 1 },
+        { alternativa: 'Tarde', ordem: 2 },
+      ],
+    };
+    const state = {
+      ...createInitialEditorState(),
+      fichaId: 'ficha-1',
+      dirty: true,
+      secoes: [
+        { ...emptySecao(1), clientKey: 'sec-vazia', id: null, nome: 'Seção vazia', perguntas: [] },
+        {
+          ...emptySecao(2),
+          clientKey: 'sec-nova',
+          id: null,
+          nome: 'Medicamentos',
+          perguntas: [qPai, qFilha],
+        },
+        {
+          ...emptySecao(3),
+          clientKey: 'sec-id',
+          id: 'cat-existente',
+          nome: 'Preferências',
+          perguntas: [qExistente],
+        },
+      ],
+    };
+    const fichaApi = {
+      id: 'ficha-1',
+      nome: 'Ficha Salva',
+      itens: [
+        {
+          ordem: 1,
+          pergunta: {
+            id: 'srv-existente',
+            descricao: 'Turno preferido',
+            tipoResposta: 'escolha_unica',
+            categoriaId: 'cat-existente',
+            categoriaNome: 'Preferências',
+            alternativas: [
+              { id: 'alt-1', alternativa: 'Manhã', ordem: 1 },
+              { id: 'alt-2', alternativa: 'Tarde', ordem: 2 },
+            ],
+          },
+        },
+        {
+          ordem: 2,
+          pergunta: {
+            id: 'srv-pai',
+            descricao: 'Usa medicamentos?',
+            tipoResposta: 'booleano',
+            categoriaId: 'cat-med',
+            categoriaNome: 'Medicamentos',
+          },
+        },
+        {
+          ordem: 3,
+          pergunta: {
+            id: 'srv-filha',
+            descricao: 'Quais?',
+            tipoResposta: 'texto',
+            categoriaId: 'cat-med',
+            categoriaNome: 'Medicamentos',
+            perguntaPaiId: 'srv-pai',
+          },
+        },
+      ],
+    };
+
+    // REPLACE_FROM_API (sem markClean) preserva dirty quando há divergência no nº de seções
+    const replaced = editorDocumentoReducer(state, {
+      type: EDITOR_ACTIONS.REPLACE_FROM_API,
+      ficha: fichaApi,
+    });
+    expect(replaced.dirty).toBe(true);
+
+    // SAVE_SUCCESS (com markClean: true) limpa dirty e carimba IDs das não-vazias
+    const saved = editorDocumentoReducer(state, {
+      type: EDITOR_ACTIONS.SAVE_SUCCESS,
+      ficha: fichaApi,
+    });
+    expect(saved.dirty).toBe(false);
+    expect(saved.secoes).toHaveLength(3);
+    expect(saved.secoes[0].clientKey).toBe('sec-vazia');
+    expect(saved.secoes[0].perguntas).toHaveLength(0);
+
+    // Seção nova pareada por ordem entre não-vazias restantes
+    expect(saved.secoes[1].id).toBe('cat-med');
+    expect(saved.secoes[1].perguntas[0].id).toBe('srv-pai');
+    expect(saved.secoes[1].perguntas[1].id).toBe('srv-filha');
+    expect(saved.secoes[1].perguntas[1].perguntaPaiId).toBe('srv-pai');
+    expect(saved.secoes[1].perguntas[1].perguntaPaiClientKey).toBe('ck-pai');
+
+    // Seção existente pareada por id mesmo vindo em ordem diferente na API
+    expect(saved.secoes[2].id).toBe('cat-existente');
+    expect(saved.secoes[2].perguntas[0].id).toBe('srv-existente');
+    expect(saved.secoes[2].perguntas[0].alternativas.map((a) => a.id)).toEqual(['alt-1', 'alt-2']);
+  });
 });
 
 describe('isSaveGenerationCurrent', () => {

@@ -47,6 +47,17 @@ function linhaDoPaciente(paciente) {
   return pedacos.join(' — ');
 }
 
+function extrairDataAssinatura(valor, fuso) {
+  if (valor == null) return '';
+  const texto = String(valor).trim();
+  if (!texto) return '';
+  const formatada = formatarInstante(texto, fuso, 'data');
+  if (formatada) return formatada;
+  const br = /^(\d{2}\/\d{2}\/\d{4})/.exec(texto);
+  if (br) return br[1];
+  return '';
+}
+
 export async function generateTermoPdf(entrada = {}, contextoExtra = {}) {
   const combinado =
     contextoExtra && typeof contextoExtra === 'object' && Object.keys(contextoExtra).length > 0
@@ -66,6 +77,17 @@ export async function generateTermoPdf(entrada = {}, contextoExtra = {}) {
   const atoOuNome = pedido.procedimentoCtx || pedido.nomeProcedimento;
   const textoCru = normalizarEspacosHtml(pedido.conteudo);
   const preservarHtml = /<\/?(p|div|ul|ol|li|h[1-6]|br)\b/i.test(textoCru);
+  const instanteAssinatura =
+    combinado?.assinadoEm ??
+    combinado?.metadados?.assinadoEm ??
+    combinado?.dataAssinatura ??
+    combinado?.documento?.assinadoEm ??
+    combinado?.documento?.dataAssinatura ??
+    combinado?.metadados?.dataHora ??
+    combinado?.pacienteAssinouEm ??
+    combinado?.profissionalAssinouEm ??
+    '';
+  const dataAtualAssinatura = extrairDataAssinatura(instanteAssinatura, pedido.fuso);
   const html = replaceTermVariables(
     textoCru,
     {
@@ -75,6 +97,8 @@ export async function generateTermoPdf(entrada = {}, contextoExtra = {}) {
       procedimento: atoOuNome,
       nomeProcedimento: pedido.nomeProcedimento,
       procedimentos: pedido.procedimentos,
+      fuso: pedido.fuso,
+      ...(dataAtualAssinatura ? { dataAtual: dataAtualAssinatura } : {}),
     },
     { omitirVazios: true, ...(preservarHtml ? { preservarHtml: true } : {}) }
   );

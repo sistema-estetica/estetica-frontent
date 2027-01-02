@@ -7,10 +7,27 @@ const DEFAULT_CLASS =
 export function ValorOrcadoInput({
   value,
   onChange,
+  onNegativeAttempt,
   disabled = false,
   placeholder = 'Valor orçado (R$)',
   className = DEFAULT_CLASS,
 }) {
+  const handleKeyDown = (e) => {
+    if (e.key === '-') {
+      e.preventDefault();
+      onNegativeAttempt?.();
+    }
+  };
+
+  const handleChange = (e) => {
+    const raw = String(e.target.value ?? '');
+    if (raw.includes('-')) {
+      onNegativeAttempt?.();
+      return;
+    }
+    onChange?.(maskValorBrlInput(raw));
+  };
+
   return (
     <input
       type="text"
@@ -18,7 +35,8 @@ export function ValorOrcadoInput({
       value={value}
       disabled={disabled}
       placeholder={placeholder}
-      onChange={(e) => onChange?.(maskValorBrlInput(e.target.value))}
+      onKeyDown={handleKeyDown}
+      onChange={handleChange}
       className={className}
       autoComplete="off"
     />

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Loader2, User } from 'lucide-react';
 import { resolveApiUrl } from '../../config/apiEnv';
 import { authHeadersForFetch } from '../../services/api';
@@ -6,6 +6,7 @@ import { formatBrNationalParentheses } from '../../utils/phoneUtils';
 import { supabase } from '../../lib/supabaseClient.js';
 
 const MENSAGEM_FALHA_SALVAR = 'Não foi possível salvar seu perfil. Tente de novo.';
+const completarPerfilInFlight = new Map();
 
 /** Nome digitado no Cadastre-se (vai em user_metadata.nome_completo). */
 async function nomeDoCadastro() {
@@ -18,19 +19,46 @@ async function nomeDoCadastro() {
   }
 }
 
-async function enviarPerfil({ nomeCompleto, email, telefone }) {
-  const res = await fetch(resolveApiUrl('/api/auth/completar-perfil'), {
-    method: 'POST',
+async function buscarNomeCompletoNoMe() {
+  const res = await fetch(resolveApiUrl('/api/auth/me'), {
     credentials: 'include',
-    headers: {
-      ...(await authHeadersForFetch({ needsOrg: false })),
-      'Content-Type': 'application/json',
-    },
-    /** Backend: sempre as três chaves; telefone opcional → null ou "" */
-    body: JSON.stringify({ nomeCompleto, email, telefone }),
+    headers: { ...(await authHeadersForFetch({ needsOrg: false })) },
   });
-  const corpo = await res.json().catch(() => ({}));
-  return res.ok ? null : corpo.message || corpo.detail || MENSAGEM_FALHA_SALVAR;
+  const data = await res.json().catch(() => ({}));
+  const nome = res.ok
+    ? data?.nomeCompleto ?? data?.nome_completo ?? data?.user?.nomeCompleto ?? data?.user?.nome_completo
+    : null;
+  return nome && String(nome).trim() ? String(nome).trim() : null;
+}
+
+function enviarPerfil({ nomeCompleto, email, telefone }) {
+  const chave = `${email}|${nomeCompleto}`;
+  const emVoo = completarPerfilInFlight.get(chave);
+  if (emVoo) return emVoo;
+
+  const promessa = (async () => {
+    const res = await fetch(resolveApiUrl('/api/auth/completar-perfil'), {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        ...(await authHeadersForFetch({ needsOrg: false })),
+        'Content-Type': 'application/json',
+      },
+      /** Backend: sempre as três chaves; telefone opcional → null ou "" */
+      body: JSON.stringify({ nomeCompleto, email, telefone }),
+    });
+    const corpo = await res.json().catch(() => ({}));
+    return {
+      ok: res.ok,
+      status: res.status,
+      message: res.ok ? null : corpo.message || corpo.detail || MENSAGEM_FALHA_SALVAR,
+    };
+  })().finally(() => {
+    completarPerfilInFlight.delete(chave);
+  });
+
+  completarPerfilInFlight.set(chave, promessa);
+  return promessa;
 }
 
 /**
@@ -43,47 +71,62 @@ export function CompletarPerfil({ onComplete, email }) {
   const [nomeCompleto, setNomeCompleto] = useState('');
   const [telefone, setTelefone] = useState('');
   const [error, setError] = useState('');
+  const onCompleteRef = useRef(onComplete);
 
-  const checkPerfil = useCallback(async () => {
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  const checkPerfil = useCallback(async (isCancelled = () => false) => {
     setLoading(true);
     setError('');
     // Seguindo adiante, a tela fica no carregando até o pai trocar de portão (sem piscar o formulário).
     let seguiu = false;
     try {
-      const res = await fetch(resolveApiUrl('/api/auth/me'), {
-        credentials: 'include',
-        headers: { ...(await authHeadersForFetch({ needsOrg: false })) },
-      });
-      const data = await res.json().catch(() => ({}));
-      const nome = res.ok
-        ? data?.nomeCompleto ?? data?.nome_completo ?? data?.user?.nomeCompleto ?? data?.user?.nome_completo
-        : null;
-      if (nome && String(nome).trim()) {
+      const nome = await buscarNomeCompletoNoMe();
+      if (isCancelled()) return;
+      if (nome) {
         seguiu = true;
-        if (typeof onComplete === 'function') onComplete();
+        if (typeof onCompleteRef.current === 'function') onCompleteRef.current();
         return;
       }
       // Quem se cadastrou com nome não vê esta tela: o perfil é gravado com o nome do cadastro.
       const nomeCadastro = await nomeDoCadastro();
+      if (isCancelled()) return;
       const emailStr = String(email || '').trim();
       if (nomeCadastro && emailStr) {
-        const falha = await enviarPerfil({ nomeCompleto: nomeCadastro, email: emailStr, telefone: null });
-        if (!falha) {
+        const resultado = await enviarPerfil({ nomeCompleto: nomeCadastro, email: emailStr, telefone: null });
+        if (isCancelled()) return;
+        if (resultado.ok) {
           seguiu = true;
-          if (typeof onComplete === 'function') onComplete();
+          if (typeof onCompleteRef.current === 'function') onCompleteRef.current();
           return;
+        }
+        if (resultado.status === 409) {
+          const nomeConfirmado = await buscarNomeCompletoNoMe().catch(() => null);
+          if (isCancelled()) return;
+          if (nomeConfirmado) {
+            seguiu = true;
+            if (typeof onCompleteRef.current === 'function') onCompleteRef.current();
+            return;
+          }
+          setError(resultado.message || MENSAGEM_FALHA_SALVAR);
         }
         setNomeCompleto(nomeCadastro);
       }
     } catch {
-      setError('Não foi possível verificar seu cadastro.');
+      if (!isCancelled()) setError('Não foi possível verificar seu cadastro.');
     } finally {
-      if (!seguiu) setLoading(false);
+      if (!isCancelled() && !seguiu) setLoading(false);
     }
-  }, [onComplete, email]);
+  }, [email]);
 
   useEffect(() => {
-    checkPerfil();
+    let cancelled = false;
+    void checkPerfil(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
   }, [checkPerfil]);
 
   const handleSubmit = async (e) => {
@@ -102,12 +145,19 @@ export function CompletarPerfil({ onComplete, email }) {
     setSaving(true);
     setError('');
     try {
-      const falha = await enviarPerfil({ nomeCompleto: nome, email: emailStr, telefone: telDigits || null });
-      if (falha) {
-        setError(falha);
+      const resultado = await enviarPerfil({ nomeCompleto: nome, email: emailStr, telefone: telDigits || null });
+      if (resultado.ok) {
+        if (typeof onCompleteRef.current === 'function') onCompleteRef.current();
         return;
       }
-      if (typeof onComplete === 'function') onComplete();
+      if (resultado.status === 409) {
+        const nomeConfirmado = await buscarNomeCompletoNoMe().catch(() => null);
+        if (nomeConfirmado) {
+          if (typeof onCompleteRef.current === 'function') onCompleteRef.current();
+          return;
+        }
+      }
+      setError(resultado.message || MENSAGEM_FALHA_SALVAR);
     } catch {
       setError(MENSAGEM_FALHA_SALVAR);
     } finally {

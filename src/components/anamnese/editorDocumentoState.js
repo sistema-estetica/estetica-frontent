@@ -194,53 +194,94 @@ export function computeCounts(secoes) {
   return { totalPerguntas: total, criticas, alertas, alimentamProntuario: prontuario };
 }
 
+function stampSecaoFromApi(localSec, apiSec) {
+  const localPerguntas = localSec.perguntas || [];
+  const apiPerguntas = apiSec?.perguntas || [];
+
+  if (localPerguntas.length !== apiPerguntas.length) {
+    return localSec;
+  }
+
+  const perguntas = localPerguntas.map((localQ, qi) => {
+    const apiQ = apiPerguntas[qi];
+    const apiAlts = apiQ?.alternativas;
+    return {
+      ...localQ,
+      id: apiQ?.id ?? localQ.id,
+      tipoRespostaId: apiQ?.tipoRespostaId ?? localQ.tipoRespostaId,
+      perguntaPaiId: apiQ?.perguntaPaiId ?? localQ.perguntaPaiId,
+      perguntaPaiClientKey: localQ.perguntaPaiClientKey ?? null,
+      outrasFichasCount: apiQ?.outrasFichasCount ?? localQ.outrasFichasCount,
+      alternativas: Array.isArray(apiAlts) ? apiAlts : localQ.alternativas ?? [],
+    };
+  });
+
+  return {
+    ...localSec,
+    id: apiSec?.id ?? localSec.id,
+    perguntas,
+  };
+}
+
 /**
  * Reconcilia resposta do PUT/GET preservando clientKeys locais e carimbando IDs do servidor.
  */
-export function reconcileDocumentoFromApi(state, ficha) {
+export function reconcileDocumentoFromApi(state, ficha, { markClean = false } = {}) {
   const apiSecoes = groupItensToSecoes(ficha);
   const localSecoes = state.secoes || [];
 
   if (localSecoes.length !== apiSecoes.length) {
+    const usedApiIndices = new Set();
+    const matchedApiByLocalIdx = new Map();
+
+    // 1ª passada: parear seções locais não-vazias contra apiSecoes por id
+    for (let li = 0; li < localSecoes.length; li += 1) {
+      const localSec = localSecoes[li];
+      if (!(localSec.perguntas || []).length || localSec.id == null || localSec.id === '') continue;
+      const ai = apiSecoes.findIndex(
+        (apiSec, idx) =>
+          !usedApiIndices.has(idx) &&
+          apiSec?.id != null &&
+          apiSec.id !== '' &&
+          String(apiSec.id) === String(localSec.id)
+      );
+      if (ai >= 0) {
+        usedApiIndices.add(ai);
+        matchedApiByLocalIdx.set(li, apiSecoes[ai]);
+      }
+    }
+
+    // 2ª passada: parear não-vazias restantes por ordem contra apiSecoes restantes
+    const remainingApi = apiSecoes.filter((_, idx) => !usedApiIndices.has(idx));
+    let remCursor = 0;
+    for (let li = 0; li < localSecoes.length; li += 1) {
+      const localSec = localSecoes[li];
+      if (!(localSec.perguntas || []).length || matchedApiByLocalIdx.has(li)) continue;
+      if (remCursor < remainingApi.length) {
+        matchedApiByLocalIdx.set(li, remainingApi[remCursor]);
+        remCursor += 1;
+      }
+    }
+
+    const secoes = localSecoes.map((localSec, li) => {
+      const apiSec = matchedApiByLocalIdx.get(li);
+      return apiSec ? stampSecaoFromApi(localSec, apiSec) : localSec;
+    });
+
+    linkPerguntaPaiClientKeys(secoes);
+
     return {
       ...state,
       fichaId: ficha.id ?? state.fichaId,
       nome: ficha.nome ?? state.nome,
       especialidadeId: ficha.especialidadeId ?? state.especialidadeId,
       textoDeclaracao: ficha.textoDeclaracao ?? state.textoDeclaracao,
-      dirty: state.dirty,
+      secoes,
+      dirty: markClean ? false : state.dirty,
     };
   }
 
-  const secoes = localSecoes.map((localSec, si) => {
-    const apiSec = apiSecoes[si];
-    const localPerguntas = localSec.perguntas || [];
-    const apiPerguntas = apiSec?.perguntas || [];
-
-    if (localPerguntas.length !== apiPerguntas.length) {
-      return localSec;
-    }
-
-    const perguntas = localPerguntas.map((localQ, qi) => {
-      const apiQ = apiPerguntas[qi];
-      const apiAlts = apiQ?.alternativas;
-      return {
-        ...localQ,
-        id: apiQ?.id ?? localQ.id,
-        tipoRespostaId: apiQ?.tipoRespostaId ?? localQ.tipoRespostaId,
-        perguntaPaiId: apiQ?.perguntaPaiId ?? localQ.perguntaPaiId,
-        perguntaPaiClientKey: apiQ?.perguntaPaiClientKey ?? localQ.perguntaPaiClientKey,
-        outrasFichasCount: apiQ?.outrasFichasCount ?? localQ.outrasFichasCount,
-        alternativas: Array.isArray(apiAlts) ? apiAlts : localQ.alternativas ?? [],
-      };
-    });
-
-    return {
-      ...localSec,
-      id: apiSec?.id ?? localSec.id,
-      perguntas,
-    };
-  });
+  const secoes = localSecoes.map((localSec, si) => stampSecaoFromApi(localSec, apiSecoes[si]));
 
   linkPerguntaPaiClientKeys(secoes);
 

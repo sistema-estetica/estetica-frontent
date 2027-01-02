@@ -390,7 +390,7 @@ export function editorDocumentoReducer(state, action) {
       return reconcileDocumentoFromApi(state, ficha);
     }
     case EDITOR_ACTIONS.SAVE_SUCCESS: {
-      return reconcileDocumentoFromApi(state, action.ficha);
+      return reconcileDocumentoFromApi(state, action.ficha, { markClean: true });
     }
     default:
       return state;
