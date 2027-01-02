@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { normalizePlano } from '../../utils/planejamentoNormalize.js';
 import {
   createTempId,
+  draftItemSemNome,
   draftToPutItens,
   enriquecerDraftItemTipo,
   isRealUuid,
@@ -64,6 +65,22 @@ export function usePlanoDraft() {
     }));
 
     return snapshot;
+  }, [setDraftByPlanoId]);
+
+  /** O catálogo chegou depois do plano: dá o nome certo só a quem ficou sem, sem tocar no que foi editado. */
+  const nomearItens = useCallback((catalogoOptions) => {
+    if (!catalogoOptions?.length) return;
+    const nomear = (itens) =>
+      itens.map((item) => (draftItemSemNome(item) ? enriquecerDraftItemTipo(item, catalogoOptions) : item));
+    setDraftByPlanoId((prev) => {
+      if (!Object.values(prev).some((d) => d.itens.some(draftItemSemNome))) return prev;
+      return Object.fromEntries(
+        Object.entries(prev).map(([id, d]) => [
+          id,
+          { ...d, itens: nomear(d.itens), baseline: { ...d.baseline, itens: nomear(d.baseline.itens) } },
+        ]),
+      );
+    });
   }, [setDraftByPlanoId]);
 
   const initEmptyDraft = useCallback((planoId) => {
@@ -280,6 +297,7 @@ export function usePlanoDraft() {
     draftByPlanoId,
     getDraft,
     hydrateFromPlano,
+    nomearItens,
     initEmptyDraft,
     setObservacao,
     addItem,

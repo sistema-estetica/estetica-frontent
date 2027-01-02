@@ -149,6 +149,8 @@ import { criarItemProcedimentoSessao, criarLoteProcedimentosSessao } from '../ut
 import { JourneyPatientContextHeader } from './journey/JourneyView';
 import { ConsultaModuleHeader } from './consulta/ConsultaModuleHeader.jsx';
 import { ConsultaViewShell } from './consulta/ConsultaViewShell.jsx';
+import { faltaOrigem, lembrarOrigens, resolverOrigens } from '../utils/origensDoRetorno.js';
+import { formatProcedimentoRaizData } from './agenda/retornoOrigemUtils.js';
 import { ConsultaRetornoOrigemModal } from './consulta/ConsultaRetornoOrigemModal.jsx';
 import { formatRetornoAvaliacaoTexto } from './consulta/consultaRetornoUtils.js';
 import { ConsultaEncerrarFooter } from './consulta/ConsultaEncerrarFooter.jsx';
@@ -1818,6 +1820,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
     aguardarPendentes: aguardarFotosPendentes,
     obterFotoId: obterFotoIdConsulta,
   } = envioFotos;
+  React.useEffect(() => {
+    if (consultaEhRetorno) lembrarOrigens(journeyState.procedimentosSessao);
+  }, [consultaEhRetorno, journeyState.procedimentosSessao]);
   const listaPidsRetorno = React.useMemo(() => {
     return (journeyState.procedimentosSessao || [])
       .flatMap((p) => [p.id, p.procedimentoFeitoId, p.procedimentoFeitoOrigemId])
@@ -3975,7 +3980,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
         item.tipo === 'retorno'
       );
       const catId = String(item.catalogoProcedimentoSaudeId || item.catalogoId || '').trim() || null;
-      const nome = item.catalogoNome || 'Procedimento';
       const planoItemId = idDoItemDoPlano(item);
       const agendaId = item.sessaoAtiva?.agendaId || null;
       const planoId = plano?.id || item.planejamentoId || null;
@@ -3999,6 +4003,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
         }
       }
       const isRetorno = dto ? String(dto.tipoProcedimentoCodigo || '').toLowerCase() === 'retorno' : pedeRetorno;
+      // O nome do servidor vale mais: a tela pode ter aberto o plano antes de o catálogo chegar.
+      const nome = dto?.itens?.[0]?.procedimentoNome || item.catalogoNome || 'Procedimento';
       const origemRetornoId = dto ? dto.procedimentoFeitoOrigemId : origemDoItem;
       if (!isRetorno && journeyState.isAgendaRetorno) sairDoRetornoRef.current(dto);
 
@@ -4699,9 +4705,34 @@ function AppRefactoredInner({ onCanalAvisos }) {
           return;
         }
 
-        const procs = (Array.isArray(journeyState.procedimentosSessao) && journeyState.procedimentosSessao.length > 0)
+        let procs = (Array.isArray(journeyState.procedimentosSessao) && journeyState.procedimentosSessao.length > 0)
           ? journeyState.procedimentosSessao
           : [null];
+
+        // Consulta reaberta: só a origem do primeiro procedimento volta do servidor; a dos outros é achada aqui.
+        if (faltaOrigem(procs)) {
+          let historico;
+          try {
+            const raw = await procedimentosApi.byPaciente(paciente.id);
+            historico = Array.isArray(raw) ? raw : raw?.content ?? [];
+          } catch (e) {
+            console.warn('Falha ao carregar os procedimentos originais do retorno:', e);
+            toast.error('Não foi possível carregar os procedimentos originais. Tente concluir novamente.');
+            return;
+          }
+          const { linhas, emDuvida } = resolverOrigens({
+            linhas: procs,
+            procedimentos: historico,
+            origemDaConsulta: journeyState.procedimentoFeitoOrigemId,
+            atendimentoId: atendimentoAcompanhadoId,
+          });
+          procs = linhas;
+          for (const { linha, origem } of emDuvida) {
+            const nome = linha.nomeProcedimento || linha.procedimentoNome || 'Procedimento';
+            const data = formatProcedimentoRaizData(origem.horaInicio || origem.criadoEm, fusoClinica);
+            toast.info(`${nome}: o retorno foi ligado ao atendimento mais recente, de ${data}.`);
+          }
+        }
 
         const listaPids = [];
         const sharedAgendaId = journeyState.agendaId || agendaPrincipalRetorno || null;
