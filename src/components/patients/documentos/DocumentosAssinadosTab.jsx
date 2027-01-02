@@ -222,12 +222,22 @@ function tudoMaiusculo(texto) {
   return letras !== "" && letras === letras.toUpperCase();
 }
 
-function contextoDoTermo(doc, paciente, clinicaInfo) {
+function dataAssinaturaDoTermo(doc, fuso) {
+  const instante =
+    doc?.assinadoEm || doc?.dataAssinatura || doc?.profissionalAssinouEm;
+  if (!instante) return "";
+  return formatarInstante(instante, fuso, "data");
+}
+
+function contextoDoTermo(doc, paciente, clinicaInfo, fuso) {
+  const dataAtual = dataAssinaturaDoTermo(doc, fuso);
   return {
     pac: buildPacienteCtx(paciente),
     clinica: clinicaInfo || {},
     prof: { nome: doc.profissionalNome || "" },
     procedimento: nomesProcedimentos(doc).join(", "),
+    fuso,
+    ...(dataAtual ? { dataAtual } : {}),
   };
 }
 
@@ -266,12 +276,12 @@ function separarTituloPuro(texto) {
   return { titulo, resto: partes.slice(indice + 1).join("\n\n") };
 }
 
-function prepararConteudo(doc, paciente, clinicaInfo) {
+function prepararConteudo(doc, paciente, clinicaInfo, fuso) {
   const snapshot = doc.conteudoSnapshot;
   const longo = textoVisivel(snapshot).length > LIMITE_TERMO;
   const preenchido = replaceTermVariables(
     limparExibicao(snapshot),
-    contextoDoTermo(doc, paciente, clinicaInfo),
+    contextoDoTermo(doc, paciente, clinicaInfo, fuso),
     { preservarHtml: true, escapar: true, marcar: true },
   );
   if (!TAG_HTML.test(snapshot)) {
@@ -814,7 +824,7 @@ function Cartao({
     aberto &&
     typeof doc.conteudoSnapshot === "string" &&
     doc.conteudoSnapshot !== ""
-      ? prepararConteudo(doc, paciente, clinicaInfo)
+      ? prepararConteudo(doc, paciente, clinicaInfo, fuso)
       : null;
 
   return (

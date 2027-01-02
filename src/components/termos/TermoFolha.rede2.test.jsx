@@ -221,4 +221,15 @@ describe("rede2 - TermoFolha modos", () => {
       "Segundo paragrafo.",
     ]);
   });
+
+  it("com omitirVazios={false} preserva [NOME DO PACIENTE], [RG DO PACIENTE], [PROCEDIMENTO] e [DATA]", () => {
+    const html =
+      "<p>Eu, [NOME DO PACIENTE], portador do RG [RG DO PACIENTE] e CPF [CPF], farei [PROCEDIMENTO] em [DATA].</p>";
+    const { container } = render(
+      <TermoFolha conteudo={html} omitirVazios={false} />,
+    );
+    expect(texto(container)).toBe(
+      "Eu, [NOME DO PACIENTE], portador do RG [RG DO PACIENTE] e CPF [CPF], farei [PROCEDIMENTO] em [DATA].",
+    );
+  });
 });

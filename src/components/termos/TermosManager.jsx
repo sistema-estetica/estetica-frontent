@@ -74,6 +74,10 @@ const CAMPOS_AUTOMATICOS = [
     token: "[NOME DO PROCEDIMENTO]",
     desc: "Nome do procedimento",
   },
+  {
+    token: "[DATA ATUAL]",
+    desc: "Data da assinatura (DD/MM/AAAA)",
+  },
 ];
 
 const INTRO_BASICA =
@@ -409,6 +413,7 @@ export function TermosManager() {
 
         <TermoFolha
           editavel={false}
+          omitirVazios={false}
           titulo={viewingRow.titulo ?? viewingRow.title}
           conteudo={viewingRow.conteudo ?? viewingRow.content ?? ""}
         />

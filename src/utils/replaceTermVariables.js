@@ -1,3 +1,4 @@
+import { FUSO_PADRAO, hojeDaClinica } from "./datasClinica";
 import { formatarCpf, formatarTelefone } from "./formatters";
 
 const CHAVES_PROCEDIMENTO = [
@@ -69,15 +70,29 @@ function resolverProcedimento(ctx) {
     nomeVindoDaLista(ctx?.procedimentos),
   ]);
 }
-function montarValores(ctx) {
+function montarValores(ctx, opcoes) {
   const { pac = {}, clinica = {}, prof = {} } = ctx || {};
   const doPac = pac || {};
   const daClinica = clinica || {};
   const doProf = prof || {};
   const procedimento = resolverProcedimento(ctx || {});
+  const cpfFormatado = formatarCpf(primeiroPreenchido([doPac.cpf]));
+  const modoPreviewMolde = opcoes?.omitirVazios === false;
+  const dataExplicita =
+    ctx?.dataAtual != null ? String(ctx.dataAtual).trim() : "";
+  const dataAtual = dataExplicita
+    ? dataExplicita
+    : modoPreviewMolde
+      ? ""
+      : formatDateBR(
+          hojeDaClinica(
+            ctx?.fuso || daClinica.fusoHorario || daClinica.fuso || FUSO_PADRAO,
+          ),
+        );
   const valores = {
     "NOME DO PACIENTE": primeiroPreenchido([doPac.nome, doPac.nomeCompleto]),
-    "CPF DO PACIENTE": formatarCpf(primeiroPreenchido([doPac.cpf])),
+    "CPF DO PACIENTE": cpfFormatado,
+    CPF: cpfFormatado,
     "RG DO PACIENTE": primeiroPreenchido([doPac.rg]),
     "DATA DE NASCIMENTO DO PACIENTE": formatDateBR(doPac.dataNascimento),
     "TELEFONE DO PACIENTE": formatarTelefone(primeiroPreenchido([doPac.telefone])),
@@ -88,6 +103,9 @@ function montarValores(ctx) {
     "NOME DO PROFISSIONAL": primeiroPreenchido([doProf.nome]),
     "CPF DO PROFISSIONAL": formatarCpf(primeiroPreenchido([doProf.cpf])),
     "CPF/CRM DO PROFISSIONAL": formatarCpf(primeiroPreenchido([doProf.cpf, doProf.crm])),
+    DATA: dataAtual,
+    "DATA ATUAL": dataAtual,
+    "DATA DE HOJE": dataAtual,
   };
   CHAVES_PROCEDIMENTO.forEach((chave) => {
     valores[chave] = procedimento;
@@ -166,6 +184,7 @@ function inserirValor(valor, original, emBranco, conhecida, opcoes) {
 
 function trocarColchetes(html, valores, opcoes) {
   const indice = indiceSemEspaco(valores);
+  const modoPreviewMolde = opcoes?.omitirVazios === false;
   let cursor = 0;
   let saida = "";
   while (cursor < html.length) {
@@ -184,7 +203,10 @@ function trocarColchetes(html, valores, opcoes) {
       const conhecida = indice.has(chave);
       const valor = conhecida ? indice.get(chave) : "";
       const emBranco =
-        !valor && conhecida && PROCEDIMENTO_SEM_ESPACO.has(chave);
+        !modoPreviewMolde &&
+        !valor &&
+        conhecida &&
+        PROCEDIMENTO_SEM_ESPACO.has(chave);
       // Sem valor (ou variável desconhecida), o trecho original fica como estava.
       const original = html.slice(abre, lido.fim);
       saida += inserirValor(valor, original, emBranco, conhecida, opcoes);
@@ -291,9 +313,12 @@ export function normalizeTermHtml(inputHtml) {
 }
 export function replaceTermVariables(html, ctx, opcoes) {
   if (html == null || html === "") return "";
-  const valores = montarValores(ctx);
+  const modoPreviewMolde = opcoes?.omitirVazios === false;
+  const valores = montarValores(ctx, opcoes);
   let trabalho = String(html);
-  if (!valores["RG DO PACIENTE"]) trabalho = omitirRgAusente(trabalho);
+  if (!modoPreviewMolde && !valores["RG DO PACIENTE"]) {
+    trabalho = omitirRgAusente(trabalho);
+  }
   const trocado = trocarColchetes(trabalho, valores, opcoes);
   if (opcoes?.preservarHtml) return trocado;
   return normalizeTermHtml(trocado);
