@@ -134,12 +134,88 @@ describe('useMapaRascunhoAutosave (C4)', () => {
     expect(result.current.mapa.getDirtyVistas()).toEqual([]);
   });
 
+  describe('mudança antes de o mapa do servidor terminar de carregar', () => {
+    const GUARDADO = {
+      mapaId: 'm-1',
+      fotoGaleriaIdPorVista: { PERFIL: 'foto-perfil' },
+      marcacoes: [0.6, 0.7].map((posX) => ({
+        anguloFotoCodigo: 'FRONTAL', tipoGeometria: 'ponto', quantidade: 2, vertices: [{ ordem: 1, posX, posY: 0.5 }],
+      })),
+    };
+    const ultimoCorpo = () => atendimentosApi.salvarMapa.mock.calls.at(-1)[2];
+    const comBuscaPresa = () => {
+      let soltar;
+      atendimentosApi.buscarMapa.mockImplementationOnce(() => new Promise((r) => { soltar = r; }));
+      return () => act(async () => soltar(GUARDADO));
+    };
+
+    it('foto nova não apaga os pontos que já estavam salvos', async () => {
+      pacientesGaleriaApi.upload.mockResolvedValue({ id: 'foto-nova' });
+      pacientesGaleriaApi.list.mockResolvedValue([]);
+      const soltar = comBuscaPresa();
+      const { result } = montar();
+      act(() => result.current.mapa.setFotoVista('FRONTAL', {
+        displayUrl: 'blob:x', blob: new Blob(['x'], { type: 'image/png' }), source: 'upload',
+      }));
+      await assentar();
+      expect(atendimentosApi.salvarMapa).not.toHaveBeenCalled();
+
+      await soltar();
+      await assentar();
+      for (const [, , corpo] of atendimentosApi.salvarMapa.mock.calls) expect(corpo.marcacoes).toHaveLength(2);
+      expect(ultimoCorpo().fotoGaleriaIdPorVista).toEqual({ FRONTAL: 'foto-nova', PERFIL: 'foto-perfil' });
+      expect(result.current.mapa.pontosPorVista.FRONTAL).toHaveLength(2);
+      expect(result.current.mapa.getDirtyVistas()).toEqual([]);
+    });
+
+    it('ponto novo soma com os salvos, sem repetir', async () => {
+      pacientesGaleriaApi.list.mockResolvedValue([]);
+      const soltar = comBuscaPresa();
+      const { result } = montar();
+      act(() => result.current.mapa.adicionarPonto('FRONTAL', ponto(0.1)));
+      await assentar();
+      await soltar();
+      await assentar();
+      for (const [, , corpo] of atendimentosApi.salvarMapa.mock.calls) expect(corpo.marcacoes).toHaveLength(3);
+      expect(result.current.mapa.pontosPorVista.FRONTAL).toHaveLength(3);
+    });
+
+    it('se a leitura falha, não grava por cima: avisa e deixa a vista pendente', async () => {
+      atendimentosApi.buscarMapa.mockRejectedValue(erro(503));
+      const { result, avisarErro } = montar();
+      act(() => result.current.mapa.adicionarPonto('FRONTAL', ponto(0.1)));
+      await assentar(150);
+      expect(atendimentosApi.salvarMapa).not.toHaveBeenCalled();
+      expect(avisarErro).toHaveBeenCalled();
+      expect(result.current.mapa.getDirtyVistas()).toEqual(['FRONTAL']);
+
+      atendimentosApi.buscarMapa.mockResolvedValue(GUARDADO);
+      pacientesGaleriaApi.list.mockResolvedValue([]);
+      act(() => result.current.mapa.adicionarPonto('FRONTAL', ponto(0.2)));
+      await assentar(150);
+      expect(ultimoCorpo().marcacoes).toHaveLength(4);
+    });
+
+    it('trocar de item com a leitura em curso ainda soma os pontos do item deixado', async () => {
+      const soltar = comBuscaPresa();
+      const { result, rerender } = montar();
+      act(() => result.current.mapa.adicionarPonto('FRONTAL', ponto(0.1)));
+      await act(async () => rerender({ consultaAtual: CONSULTA, itemAtual: 'item-2' }));
+      await soltar();
+      await assentar();
+      const doPrimeiro = atendimentosApi.salvarMapa.mock.calls.filter((c) => c[1] === 'item-1');
+      expect(doPrimeiro.at(-1)[2].marcacoes).toHaveLength(3);
+    });
+  });
+
   it('a rebusca nunca sobrescreve vista suja', async () => {
+    const { result } = montar();
+    await assentar();
     let soltarBusca;
     atendimentosApi.buscarMapa.mockImplementationOnce(() => new Promise((r) => {
       soltarBusca = r;
     }));
-    const { result } = montar();
+    await act(async () => aviso.handler({}));
 
     act(() => result.current.mapa.adicionarPonto('FRONTAL', ponto(0.9, 7)));
     await act(async () => soltarBusca({
