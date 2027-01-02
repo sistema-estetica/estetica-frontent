@@ -218,6 +218,8 @@ import { AtalhoConsulta } from './layout/AtalhoConsulta.jsx';
 import SessionTimeoutWarningModal from './session/SessionTimeoutWarningModal';
 import PresencaConsultaModal from './consulta/PresencaConsultaModal';
 
+const SEM_CATALOGOS = [];
+
 function AppRefactoredInner({ onCanalAvisos }) {
   const { roleUserId, setRoleUserId, setOrgId, orgId, setRoleNome, roleNome, contextStatus, recarregarContextoOrg, clearOrgSession } = useOrg();
   const papelDoUsuario = usePapel();
@@ -1030,6 +1032,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
   // Retorno só de avaliação não pede termo; com retoque é ato novo e pede (1 consentimento = 1 ato).
   const exigirFilaTermos = !journeyState.isAgendaRetorno || Boolean(journeyState.houveRetoque);
+  /** Sem termo a pedir, o hub e a aba Termos não recebem o procedimento de origem (nem avisos nem selos dele). */
+  const catalogoIdsDosTermos = exigirFilaTermos ? catalogoIdsConsulta : SEM_CATALOGOS;
 
   const pfIdCatalogoAtivo = pfIdNestaSessaoParaCatalogo(
     journeyState.nomeProcedimentoCatalogoId,
@@ -3901,6 +3905,31 @@ function AppRefactoredInner({ onCanalAvisos }) {
     trocarModuloPeloUsuario('hub');
   }, [trocarModuloPeloUsuario, aguardarFilaDaAvaliacao]);
 
+  /** Item normal do plano no meio de um retorno: a consulta deixa de ser retorno. As fotos já tiradas ficam nela. */
+  const sairDoRetorno = (dto) => {
+    journeyState.setTipoAtendimento('consulta');
+    journeyState.setProcedimentoFeitoOrigemId(null);
+    journeyState.setRetornoAvaliacao({ satisfacao: null, simetria: '', dor: null });
+    journeyState.setHouveRetoque(false);
+    journeyState.setAgendaId(dto?.agendaPrincipalId ?? null);
+    journeyState.setTermosPendentesIds([]);
+    limparResolucoesTermos();
+    mapaRetornoState.resetMapa();
+    mapaRetornoCaptureVistaRef.current = null;
+    setPendingMapaRetornoCapture(null);
+    const fotos = retornoResultadoPhotos;
+    retornoPhotosCountRef.current = 0;
+    setRetornoResultadoPhotos([]);
+    if (fotos.length > 0) {
+      cameraState.setProcedureCapturedPhotos((prev) => {
+        const ids = new Set((prev || []).map((f) => f?.meta?.fotoId).filter(Boolean));
+        return [...(prev || []), ...fotos.filter((f) => !ids.has(f?.meta?.fotoId))];
+      });
+    }
+  };
+  const sairDoRetornoRef = React.useRef(sairDoRetorno);
+  sairDoRetornoRef.current = sairDoRetorno;
+
   const usarItemDoPlano = React.useCallback(
     async (item, plano) => {
       if (!item) return;
@@ -3939,6 +3968,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
       }
       const isRetorno = dto ? String(dto.tipoProcedimentoCodigo || '').toLowerCase() === 'retorno' : pedeRetorno;
       const origemRetornoId = dto ? dto.procedimentoFeitoOrigemId : origemDoItem;
+      if (!isRetorno && journeyState.isAgendaRetorno) sairDoRetornoRef.current(dto);
 
       if (catId) journeyState.setNomeProcedimentoCatalogoId(catId);
       if (nome) journeyState.setNomeProcedimento(nome);
@@ -3997,7 +4027,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
         const planejamentoItemId = idDoItemDoPlano(item);
         if (planejamentoItemId) {
           // O mapa que ainda espera para subir sobe antes, para a pergunta enxergá-lo.
-          await aguardarMapaRascunho();
+          await Promise.all([aguardarMapaRascunho(), aguardarMapaRetorno()]);
           const perdas = perdasAoUsarItemDoPlano({
             procedimentosSessao: journeyState.procedimentosSessao,
             consulta: consultaDasFotos,
@@ -4020,6 +4050,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
       consultaDeOutroPaciente,
       toast,
       aguardarMapaRascunho,
+      aguardarMapaRetorno,
       journeyState.procedimentosSessao,
       journeyState.observacoesExecucao,
       consultaDasFotos,
@@ -6187,9 +6218,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     onConcluirRetorno={handleConcluirRetorno}
                     concluindoRetorno={isSalvandoRetorno}
                     getPatientInitials={getPatientInitials}
-                    catalogoIds={catalogoIdsConsulta}
-                    planejamentoItemIds={planejamentoItemIdsDaSessao(catalogoIdsConsulta, journeyState.procedimentosSessao)}
-                    catalogosAvulsosMistos={catalogosAvulsosMistosConsulta}
+                    catalogoIds={catalogoIdsDosTermos}
+                    planejamentoItemIds={planejamentoItemIdsDaSessao(catalogoIdsDosTermos, journeyState.procedimentosSessao)}
+                    catalogosAvulsosMistos={exigirFilaTermos ? catalogosAvulsosMistosConsulta : SEM_CATALOGOS}
                     exigirFilaVinculo={exigirFilaTermos}
                     nomeProcedimento={journeyState.nomeProcedimento}
                     atoJaIniciado={Boolean(pfIdCatalogoAtivo)}
@@ -6384,9 +6415,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     procedimentoFeitoId={loteProcedimentosFeitosIds[0] ?? null}
                     roleUserId={roleUserId ?? null}
                     onAssinaturaSalva={handleTermoAssinaturaSalva}
-                    catalogoIds={catalogoIdsConsulta}
-                    planejamentoItemIds={planejamentoItemIdsDaSessao(catalogoIdsConsulta, journeyState.procedimentosSessao)}
-                    catalogosAvulsosMistos={catalogosAvulsosMistosConsulta}
+                    catalogoIds={catalogoIdsDosTermos}
+                    planejamentoItemIds={planejamentoItemIdsDaSessao(catalogoIdsDosTermos, journeyState.procedimentosSessao)}
+                    catalogosAvulsosMistos={exigirFilaTermos ? catalogosAvulsosMistosConsulta : SEM_CATALOGOS}
                     exigirFilaVinculo={exigirFilaTermos}
                     termoFocoId={termoFocoId}
                     onAbrirMetodosAssinatura={handleNavigateToMetodosAssinatura}
