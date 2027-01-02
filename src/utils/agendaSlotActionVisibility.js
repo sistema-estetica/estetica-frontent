@@ -44,7 +44,7 @@ export function getAgendaSlotActionVisibility(status, opts = {}) {
       showRealizado: false,
       showNaoCompareceu: false,
       showWhatsApp: false,
-      showReagendar: true,
+      showReagendar: false,
       showCancelar: false,
       showRemoverBloqueio: false,
     };

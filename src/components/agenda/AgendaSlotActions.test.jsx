@@ -95,10 +95,10 @@ describe('AgendaSlotActions: demais botões e estados', () => {
     botoes.forEach((b) => expect(b).toBeDisabled());
   });
 
-  it('agenda realizada mostra o aviso de finalizado e só o Reagendar', () => {
+  it('agenda realizada mostra o aviso de finalizado e nenhum botão', () => {
     desenhar({ status: 'realizado' }, { onReagendar: vi.fn() });
     expect(screen.getByText('Atendimento finalizado')).toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Reagendar']);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
   it('agenda cancelada mostra o motivo e nenhum botão', () => {
@@ -106,6 +106,24 @@ describe('AgendaSlotActions: demais botões e estados', () => {
     expect(screen.getByText('Cancelado')).toBeInTheDocument();
     expect(screen.getByText(/Motivo: Paciente desistiu/)).toBeInTheDocument();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('agenda cancelada mostra o texto escrito em "Outro motivo"', () => {
+    desenhar({
+      status: 'cancelado',
+      motivoCancelamentoNome: 'Outro motivo',
+      motivoCancelamentoObservacao: 'Viagem de última hora',
+    });
+    expect(screen.getByText(/Motivo: Outro motivo: Viagem de última hora/)).toBeInTheDocument();
+  });
+
+  it('sem texto próprio, o motivo não aparece repetido', () => {
+    desenhar({
+      status: 'cancelado',
+      motivoCancelamentoNome: 'Paciente desistiu',
+      motivoCancelamentoObservacao: 'Paciente desistiu',
+    });
+    expect(screen.getByText('Motivo: Paciente desistiu')).toBeInTheDocument();
   });
 
   it('cancelamento pelo código de no-show vira rótulo próprio', () => {

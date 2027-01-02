@@ -39,6 +39,11 @@ function aplicarAndamento(actions, andamento) {
   };
 }
 
+/** O servidor recusa reagendar o realizado; o reagendado já tem o agendamento novo. O cancelado pode. */
+function podeReagendar(status) {
+  return status !== 'realizado' && status !== 'reagendado';
+}
+
 /**
  * Matriz de ações do Day Rail (Rich card + Next-up).
  * @param {string} status
@@ -53,7 +58,8 @@ export function getRailCardActions(status, canStartAnamnese, canCancelar = true,
   const isConfirmed = s === 'confirmado';
 
   const principal = isPending ? 'confirmar' : isConfirmed && canStartAnamnese ? 'iniciar' : null;
-  const secundarias = ['anamnese', 'whatsapp', 'reagendar'];
+  const secundarias = ['anamnese', 'whatsapp'];
+  if (podeReagendar(s)) secundarias.push('reagendar');
   if ((isPending || isConfirmed) && canCancelar !== false) secundarias.push('cancelar');
   return aplicarAndamento({
     primary: principal,
@@ -84,7 +90,8 @@ export function getGroupedRailCardActions(statuses, canStartAnamnese, canCancela
   );
 
   const principal = hasPending ? 'confirmar' : allConfirmed && canStartAnamnese ? 'iniciar' : null;
-  const secundarias = ['anamnese', 'whatsapp', 'reagendar'];
+  const secundarias = ['anamnese', 'whatsapp'];
+  if (list.length === 0 || list.some(podeReagendar)) secundarias.push('reagendar');
   if (anyActive && canCancelar !== false) secundarias.push('cancelar');
   return aplicarAndamento({ primary: principal, secondary: secundarias }, andamento);
 }

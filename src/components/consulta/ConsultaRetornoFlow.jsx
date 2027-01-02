@@ -192,6 +192,16 @@ export function ConsultaRetornoFlow({
     }];
   }, [procedimentosSessao, catalogoIdPai, nomeProcedimentoPai, parentMeta]);
 
+  /** Retorno de vários procedimentos: o cartão do original cita todos, não só o primeiro. */
+  const nomesOriginais = useMemo(() => {
+    const comOrigem = (Array.isArray(procedimentosSessao) ? procedimentosSessao : [])
+      .filter((p) => p?.procedimentoFeitoOrigemId)
+      .map((p) => String(p.nomeProcedimento || p.procedimentoNome || p.nome || '').replace(/^Retorno\s*[·:-]\s*/i, '').trim())
+      .filter((nome) => nome && !/^Procedimento\s*\d*$/i.test(nome));
+    const unicos = [...new Set([nomeProcedimentoPai, ...comOrigem])];
+    return unicos.join(' + ');
+  }, [procedimentosSessao, nomeProcedimentoPai]);
+
   const blocosOrientacoesRetorno = useMemo(() => {
     const baseLista =
       Array.isArray(listaProcedimentosSessao) && listaProcedimentosSessao.length > 0
@@ -729,7 +739,7 @@ export function ConsultaRetornoFlow({
                 <dl className="mb-4 space-y-2 text-[13px]">
                   <div>
                     <dt className="font-semibold text-[#64748b]">Procedimento</dt>
-                    <dd className="font-bold text-[#0f172a]">{nomeProcedimentoPai}</dd>
+                    <dd className="font-bold text-[#0f172a]">{nomesOriginais}</dd>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>

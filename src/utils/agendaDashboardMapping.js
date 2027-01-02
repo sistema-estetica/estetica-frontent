@@ -86,6 +86,7 @@ export function mapAgendaDtoToDashboardRow(dto) {
     motivoCancelamentoId: dto.motivoCancelamentoId != null ? String(dto.motivoCancelamentoId) : null,
     motivoCancelamentoCodigo: dto.motivoCancelamentoCodigo ?? null,
     motivoCancelamentoNome: dto.motivoCancelamentoNome ?? null,
+    motivoCancelamentoObservacao: dto.motivoCancelamentoObservacao ?? null,
     profissionalRoleUserId,
     roleUserId: profissionalRoleUserId,
     corHex: '#00a88e',
