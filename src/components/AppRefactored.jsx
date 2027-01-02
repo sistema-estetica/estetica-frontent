@@ -148,7 +148,7 @@ import { criarItemProcedimentoSessao, criarLoteProcedimentosSessao } from '../ut
 import { JourneyPatientContextHeader } from './journey/JourneyView';
 import { ConsultaModuleHeader } from './consulta/ConsultaModuleHeader.jsx';
 import { ConsultaViewShell } from './consulta/ConsultaViewShell.jsx';
-import { faltaOrigem, lembrarOrigens, resolverOrigens } from '../utils/origensDoRetorno.js';
+import { faltaOrigem, lembrarOrigens, registrosJaFeitos, resolverOrigens } from '../utils/origensDoRetorno.js';
 import { formatProcedimentoRaizData } from './agenda/retornoOrigemUtils.js';
 import { ConsultaRetornoOrigemModal } from './consulta/ConsultaRetornoOrigemModal.jsx';
 import { formatRetornoAvaliacaoTexto } from './consulta/consultaRetornoUtils.js';
@@ -4642,14 +4642,16 @@ function AppRefactoredInner({ onCanalAvisos }) {
       // B-42 rodada 4: o retorno desta consulta já foi finalizado e só o encerrar falhou: este clique só encerra
       // (nada é criado, enviado nem finalizado de novo). Outra consulta acompanhada, ou nenhuma, não usa a ref.
       const atendimentoAcompanhadoId = consultaDasFotos?.id ?? null;
-      const jaFinalizado =
+      let jaFinalizado =
         atendimentoAcompanhadoId != null && retornoFinalizadoRef.current?.atendimentoId === atendimentoAcompanhadoId
           ? retornoFinalizadoRef.current
           : null;
-      let dtoFinalizar;
-      if (jaFinalizado) {
-        dtoFinalizar = jaFinalizado.dtoFinalizar;
-      } else {
+      const sharedAgendaId = journeyState.agendaId || agendaPrincipalRetorno || null;
+      let procs = (Array.isArray(journeyState.procedimentosSessao) && journeyState.procedimentosSessao.length > 0)
+        ? journeyState.procedimentosSessao
+        : [null];
+      let jaFeitos = procs.map(() => null);
+      if (!jaFinalizado) {
         // Item 1 (B-42): com alteração da consulta que ainda não chegou ao servidor, o Retorno não segue (nada é
         // criado, enviado ou finalizado) e fica na tela; a fila continua tentando.
         try {
@@ -4660,48 +4662,77 @@ function AppRefactoredInner({ onCanalAvisos }) {
           return;
         }
 
-        // Antes de criar qualquer registro: retoque sem termo novo para aqui, com a janela que leva aos Termos.
-        if (
-          journeyState.houveRetoque &&
-          loteProcedimentosFeitosIds.length === 0 &&
-          !(await validarTermosDoCatalogo(catalogoIdsConsulta, journeyState.nomeProcedimento, { retoque: true }))
-        ) {
-          return;
-        }
-
-        let procs = (Array.isArray(journeyState.procedimentosSessao) && journeyState.procedimentosSessao.length > 0)
-          ? journeyState.procedimentosSessao
-          : [null];
-
-        // Consulta reaberta: só a origem do primeiro procedimento volta do servidor; a dos outros é achada aqui.
-        if (faltaOrigem(procs)) {
+        // Consulta reaberta: a tela não lembra a origem de cada procedimento nem o que já gravou; o servidor sim.
+        if (atendimentoAcompanhadoId != null || faltaOrigem(procs)) {
           let historico;
           try {
             const raw = await procedimentosApi.byPaciente(paciente.id);
             historico = Array.isArray(raw) ? raw : raw?.content ?? [];
           } catch (e) {
-            console.warn('Falha ao carregar os procedimentos originais do retorno:', e);
-            toast.error('Não foi possível carregar os procedimentos originais. Tente concluir novamente.');
+            console.warn('Falha ao carregar os procedimentos do paciente no retorno:', e);
+            toast.error('Não foi possível carregar os procedimentos do paciente. Tente concluir novamente.');
             return;
           }
-          const { linhas, emDuvida } = resolverOrigens({
+          let emDuvida = [];
+          if (faltaOrigem(procs)) {
+            const resolvido = resolverOrigens({
+              linhas: procs,
+              procedimentos: historico,
+              origemDaConsulta: journeyState.procedimentoFeitoOrigemId,
+              atendimentoId: atendimentoAcompanhadoId,
+            });
+            procs = resolvido.linhas;
+            emDuvida = resolvido.emDuvida;
+          }
+          jaFeitos = registrosJaFeitos({
             linhas: procs,
             procedimentos: historico,
             origemDaConsulta: journeyState.procedimentoFeitoOrigemId,
-            atendimentoId: atendimentoAcompanhadoId,
+            iniciadoEm: consultaDasFotos?.iniciadoEm,
+            roleUserId,
+            agendaId: sharedAgendaId,
+            isRetoque: journeyState.houveRetoque,
+            origemIncerta: emDuvida.map((d) => d.linha),
           });
-          procs = linhas;
           for (const { linha, origem } of emDuvida) {
+            if (jaFeitos[procs.indexOf(linha)]) continue;
             const nome = linha.nomeProcedimento || linha.procedimentoNome || 'Procedimento';
             const data = formatProcedimentoRaizData(origem.horaInicio || origem.criadoEm, fusoClinica);
             toast.info(`${nome}: o retorno foi ligado ao atendimento mais recente, de ${data}.`);
           }
         }
+        // Tudo já gravado e finalizado: falta só encerrar a consulta.
+        if (jaFeitos.every((p) => p?.horaFim)) {
+          jaFinalizado = {
+            atendimentoId: atendimentoAcompanhadoId,
+            pids: jaFeitos.map((p) => String(p.id)),
+            dtosFinalizar: jaFeitos,
+            dtoFinalizar: jaFeitos[0],
+          };
+          retornoFinalizadoRef.current = jaFinalizado;
+        }
+      }
+      let dtoFinalizar;
+      if (jaFinalizado) {
+        dtoFinalizar = jaFinalizado.dtoFinalizar;
+      } else {
+        // Antes de criar qualquer registro: retoque sem termo novo para aqui, com a janela que leva aos Termos.
+        if (
+          journeyState.houveRetoque &&
+          loteProcedimentosFeitosIds.length === 0 &&
+          jaFeitos.some((p) => !p) &&
+          !(await validarTermosDoCatalogo(catalogoIdsConsulta, journeyState.nomeProcedimento, { retoque: true }))
+        ) {
+          return;
+        }
 
         const listaPids = [];
-        const sharedAgendaId = journeyState.agendaId || agendaPrincipalRetorno || null;
         for (let i = 0; i < procs.length; i++) {
           const pItem = procs[i];
+          if (jaFeitos[i]) {
+            listaPids.push(String(jaFeitos[i].id));
+            continue;
+          }
           const pid = await iniciarProcedimentoRetorno(paciente, {
             isRetoque: journeyState.houveRetoque,
             procItem: pItem,
@@ -4871,8 +4902,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
         const dtosFinalizar = [];
         for (const p of listaPids) {
-          const dto = await procedimentosApi.finalizar(p);
-          dtosFinalizar.push(dto);
+          const pronto = jaFeitos.find((f) => f?.horaFim && String(f.id) === p);
+          dtosFinalizar.push(pronto || (await procedimentosApi.finalizar(p)));
         }
         dtoFinalizar = dtosFinalizar[0];
         retornoFinalizadoRef.current = { atendimentoId: atendimentoAcompanhadoId, pids: listaPids, dtosFinalizar, dtoFinalizar };
@@ -4969,6 +5000,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
     consultaEncerraNoServidor,
     consultaDeOutroPaciente,
     consultaDasFotos?.id,
+    consultaDasFotos?.iniciadoEm,
     confirmarEnviosDaConsulta,
     encerrarConsultaNoServidor,
   ]);

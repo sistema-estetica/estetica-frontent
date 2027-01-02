@@ -72,3 +72,35 @@ export function resolverOrigens({ linhas, procedimentos, origemDaConsulta = null
   });
   return { linhas: resolvidas, emDuvida };
 }
+
+/**
+ * Registro que esta consulta já gravou para cada linha do retorno (`null` = ainda não), pelo que está no servidor:
+ * depois de recarregar, a memória da tela se perde e concluir de novo duplicaria o retorno no histórico.
+ * É desta consulta o retorno do mesmo profissional, começado depois dela, com a mesma origem e o mesmo catálogo.
+ * Linha de origem incerta (adivinhada pelo histórico) casa só pelo catálogo: o registro já gravado é que está certo.
+ * Retoque marcado agora não aproveita registro sem retoque: é ato novo.
+ */
+export function registrosJaFeitos({ linhas, procedimentos, origemDaConsulta = null, iniciadoEm, roleUserId, agendaId = null, isRetoque = false, origemIncerta = [] }) {
+  const inicio = Date.parse(iniciadoEm || '');
+  if (!inicio) return linhas.map(() => null);
+  const usados = new Set();
+  return linhas.map((linha) => {
+    const origem = id(linha?.procedimentoFeitoOrigemId || origemDaConsulta);
+    const cat = catalogoDe(linha);
+    const achado = (procedimentos || []).find(
+      (p) =>
+        p?.id &&
+        !usados.has(p.id) &&
+        !/cancel/i.test(p.statusNome || '') &&
+        Date.parse(p.horaInicio || '') >= inicio &&
+        id(p.roleUserId) === id(roleUserId) &&
+        (origemIncerta.includes(linha)
+          ? Boolean(p.procedimentoFeitoOrigemId)
+          : origem ? id(p.procedimentoFeitoOrigemId) === origem : Boolean(agendaId) && id(p.agendaId) === id(agendaId)) &&
+        (!cat || !catalogoDe(p) || catalogoDe(p) === cat) &&
+        (!isRetoque || p.isRetoque === true),
+    );
+    if (achado) usados.add(achado.id);
+    return achado || null;
+  });
+}

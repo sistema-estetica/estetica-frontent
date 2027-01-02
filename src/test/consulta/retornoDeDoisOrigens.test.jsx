@@ -6,8 +6,9 @@ import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { limparAmbienteSnapshot } from '../snapshotConsulta.jsx';
 import { IDS } from '../encerrar/cenariosEncerrar.js';
-import { lembrarOrigens, resolverOrigens } from '../../utils/origensDoRetorno.js';
-import { ATENDIMENTO_ID, TIMEOUT, assentarMuito, clicarBotao, consultaDto, montarApp, resumoDto } from './appConsulta.jsx';
+import { lembrarOrigens, registrosJaFeitos, resolverOrigens } from '../../utils/origensDoRetorno.js';
+import { ROLE_USER_ID } from '../encerrar/servidorEncerrarFalso.js';
+import { ATENDIMENTO_ID, TIMEOUT, assentarMuito, clicarBotao, consultaDto, escritasDe, montarApp, resumoDto } from './appConsulta.jsx';
 
 vi.mock('../../lib/supabaseClient.js', async () => (await import('../encerrar/servidorEncerrarFalso.js')).supabaseFalso());
 vi.mock('../../contexts/AvisosProvider.jsx', async () => (await import('./canalAvisosTeste.jsx')).avisosProviderFalso());
@@ -38,7 +39,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-async function reabrirEConcluir(rotaHistorico) {
+async function reabrirEConcluirSrv(rotaHistorico) {
   const srv = await montarApp({
     rotas: [
       ['GET', /^\/api\/v1\/atendimentos\/minhas$/, () => [resumoDto(retorno)]],
@@ -50,8 +51,72 @@ async function reabrirEConcluir(rotaHistorico) {
   await assentarMuito(6);
   clicarBotao(/^Concluir Retorno$/);
   await assentarMuito(6);
-  return srv.escritas.filter((e) => e.method === 'POST' && /\/procedimentos\/iniciar$/.test(e.path));
+  return srv;
 }
+const iniciadosDe = (srv) => srv.escritas.filter((e) => e.method === 'POST' && /\/procedimentos\/iniciar$/.test(e.path));
+const finalizadosDe = (srv) => srv.escritas.filter((e) => e.method === 'PATCH' && /\/finalizar$/.test(e.path)).map((e) => e.path.split('/').at(-2));
+const encerradosDe = (srv) => escritasDe(srv, 'POST', /\/encerrar$/);
+const reabrirEConcluir = async (rotaHistorico) => iniciadosDe(await reabrirEConcluirSrv(rotaHistorico));
+
+/** Retorno gravado nesta consulta (aberta às 12:30 de 06/10). */
+const daConsulta = (n, catalogo, origem, extras = {}) => feito(n, catalogo, 10, {
+  horaInicio: '2026-10-06T12:50:00Z',
+  horaFim: '2026-10-06T12:51:00Z',
+  roleUserId: ROLE_USER_ID,
+  procedimentoFeitoOrigemId: origem,
+  isRetoque: false,
+  ...extras,
+});
+
+describe('retorno já gravado e consulta que não encerrou, depois de recarregar', () => {
+  it('tudo gravado: concluir de novo só encerra', async () => {
+    const srv = await reabrirEConcluirSrv(() => [
+      ...historico,
+      daConsulta(6, IDS.CATALOGO_1, PF(1)),
+      daConsulta(7, IDS.CATALOGO_2, PF(2)),
+    ]);
+    expect(iniciadosDe(srv)).toHaveLength(0);
+    expect(finalizadosDe(srv)).toEqual([]);
+    expect(encerradosDe(srv)).toHaveLength(1);
+  }, TIMEOUT);
+
+  it('origem incerta: vale a do registro já gravado, sem repetir nem avisar', async () => {
+    const srv = await reabrirEConcluirSrv(() => [
+      ...historico,
+      feito(3, IDS.CATALOGO_2, 20),
+      daConsulta(6, IDS.CATALOGO_1, PF(1)),
+      daConsulta(7, IDS.CATALOGO_2, PF(2)),
+    ]);
+    expect(iniciadosDe(srv)).toHaveLength(0);
+    expect(encerradosDe(srv)).toHaveLength(1);
+    expect(screen.queryByText(/foi ligado ao atendimento mais recente/)).toBeNull();
+  }, TIMEOUT);
+
+  it('gravação parada no meio: aproveita o primeiro e cria só o segundo', async () => {
+    const srv = await reabrirEConcluirSrv(() => [...historico, daConsulta(6, IDS.CATALOGO_1, PF(1), { horaFim: null })]);
+    expect(iniciadosDe(srv).map((e) => e.body.procedimentoFeitoOrigemId)).toEqual([PF(2)]);
+    expect(finalizadosDe(srv)).toHaveLength(2);
+    expect(finalizadosDe(srv)[0]).toBe(PF(6));
+    expect(encerradosDe(srv)).toHaveLength(1);
+  }, TIMEOUT);
+
+  it('não confunde com retorno de visita anterior, de outro profissional, cancelado ou sem o retoque de agora', () => {
+    const buscar = (p, isRetoque = false) => registrosJaFeitos({
+      linhas: [{ catalogoProcedimentoSaudeId: IDS.CATALOGO_1, procedimentoFeitoOrigemId: PF(1) }],
+      procedimentos: [p],
+      iniciadoEm: '2026-10-06T12:30:00Z',
+      roleUserId: ROLE_USER_ID,
+      isRetoque,
+    })[0];
+    const bom = daConsulta(6, IDS.CATALOGO_1, PF(1));
+    expect(buscar(bom)).toBe(bom);
+    expect(buscar({ ...bom, horaInicio: '2026-10-01T12:00:00Z' })).toBeNull();
+    expect(buscar({ ...bom, roleUserId: 'outro' })).toBeNull();
+    expect(buscar({ ...bom, statusNome: 'Cancelado' })).toBeNull();
+    expect(buscar(bom, true)).toBeNull();
+    expect(buscar({ ...bom, isRetoque: true }, true)).toBeTruthy();
+  });
+});
 
 describe('origem de cada procedimento no retorno reaberto', () => {
   it('o segundo registro leva a origem dele, não a do primeiro', async () => {
