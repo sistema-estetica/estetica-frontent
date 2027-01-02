@@ -23,6 +23,7 @@ import { perfilApi, getApiErrorToastMessage } from "../../services/api";
 import { perfilFotoDisplaySrc as resolveFotoSrc } from "../layout/identityDisplay";
 import { onlyDigitsCep } from "../../utils/cepUtils.js";
 import { formatCargoLabel } from "./gestaoUsuariosUtils.js";
+import { formatPerfilLabel } from "./perfis/regrasPerfil.js";
 import {
   calculateAgeFromISODate,
   formatBirthDigitsBR,
@@ -85,6 +86,9 @@ function mapPerfilFromDto(data) {
     estadoCivilId: txt("estadoCivilId", "estado_civil_id"),
     cargoNome: txt("cargoNome", "roleName"),
     perfilAcessoNome: txt("perfilAcessoNome"),
+    temPerfilAcesso: Boolean(
+      txt("perfilAcessoId", "perfilAcessoCodigo"),
+    ),
     cep: txt("cep"),
     logradouro: txt("logradouro"),
     numero: txt("numero"),
@@ -178,8 +182,9 @@ export function PerfilProfissionalPanel(props) {
   const [uf, setUf] = useState("");
   const [cargoNome, setCargoNome] = useState("");
   const [perfilAcessoNome, setPerfilAcessoNome] = useState("");
+  const [temPerfilAcesso, setTemPerfilAcesso] = useState(false);
 
-  /** URL persistida no servidor (vai no PUT quando o preview local é um blob). */
+  /** URL da foto que o servidor devolveu; vazia quando a pessoa pediu para remover. */
   const [fotoUrlServidor, setFotoUrlServidor] = useState("");
   /** O que a tela mostra: URL do servidor ou blob do arquivo escolhido. */
   const [fotoUrlPreview, setFotoUrlPreview] = useState("");
@@ -248,6 +253,7 @@ export function PerfilProfissionalPanel(props) {
     CAMPOS_ENDERECO.forEach((campo) => setters[campo](m[campo]));
     setCargoNome(m.cargoNome);
     setPerfilAcessoNome(m.perfilAcessoNome);
+    setTemPerfilAcesso(m.temPerfilAcesso);
   }, []);
 
   // Colaborador (não é o próprio) ou próprio perfil já carregado pelo pai: dados do pai, sem rede.
@@ -435,7 +441,9 @@ export function PerfilProfissionalPanel(props) {
       apelido: apelido.trim(),
       telefone: telefone.replace(/\D/g, ""),
       statusPresenca,
-      fotoUrl: fotoUrlServidor,
+      // A foto nova já foi gravada no envio do arquivo, e o endereço que a tela tem é temporário:
+      // só vai aqui o pedido de remover (vazio).
+      ...(fotoUrlServidor ? {} : { fotoUrl: "" }),
       cpf: cpf.replace(/\D/g, ""),
       dataNascimento: dataNascimentoIso,
       estadoCivilId,
@@ -461,6 +469,7 @@ export function PerfilProfissionalPanel(props) {
       setCpfUnlocked(false);
       onPerfilAtualizado?.({
         ...body,
+        fotoUrl: fotoUrlServidor,
         ...(salvo && typeof salvo === "object" ? salvo : {}),
       });
       if (!modal) void loadPerfil({ silent: true });
@@ -840,7 +849,7 @@ export function PerfilProfissionalPanel(props) {
         <div className="space-y-1">
           <dt className={rotulo("text-slate-500")}>Perfil de Acesso</dt>
           <dd className="text-[14px] font-semibold text-[#0f172a]">
-            {perfilAcessoNome || "Perfil Personalizado"}
+            {formatPerfilLabel(perfilAcessoNome, temPerfilAcesso)}
           </dd>
         </div>
       </dl>

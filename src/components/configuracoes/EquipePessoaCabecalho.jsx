@@ -6,10 +6,12 @@ import {
   formatarDataCalendario,
 } from "../../utils/datasClinica";
 import { formatCargoLabel } from "./gestaoUsuariosUtils";
+import { formatPerfilLabel } from "./perfis/regrasPerfil";
 import { profileType } from "./equipePrototypeUtils";
 import PrototypeIcon from "./PrototypeIcon";
 import { TABS, initials, status } from "./equipePessoaDados";
 import { numeroWhatsApp } from "../../utils/telefoneWhatsApp.js";
+import { formatarTelefone } from "../../utils/formatters.js";
 
 // Cada peça fixa a própria fonte/entrelinha: não herda nada de ancestral da ficha.
 const TEXTO_BASE = "text-sm leading-[1.45] text-app-ink";
@@ -31,19 +33,15 @@ const Icone = ({ name, ...resto }) => (
   <PrototypeIcon name={name} size="s" {...resto} />
 );
 
-// Nome técnico de perfil personalizado (CST_...) nunca vai para a tela.
-const ehNomeTecnico = (nome) => /^CST_/i.test(String(nome || "").trim());
-
 /**
  * Pílula do perfil: nome do perfil (ou o nome salvo na pessoa). Sem nome legível mas com perfil
  * atribuído mostra "Perfil Personalizado"; sem perfil, "Sem perfil". Coroa no Dono, escudo nos demais.
  */
 export function ProfileChip({ perfil, fallback = "", temPerfil = false }) {
-  const bruto = perfil?.nome || fallback;
-  const nome = bruto && !ehNomeTecnico(bruto) ? bruto : "";
-  const rotulo =
-    nome ||
-    (bruto || temPerfil || perfil ? "Perfil Personalizado" : "Sem perfil");
+  const rotulo = formatPerfilLabel(
+    perfil?.nome || fallback,
+    Boolean(temPerfil || perfil),
+  );
   const dono = profileType(perfil) === "dono";
   const modelo = !dono && perfil?.id != null && profileType(perfil) === "tpl";
   const cor = dono
@@ -67,6 +65,10 @@ const diaDe = (valor, fuso) => {
   const texto = String(valor);
   return /^\d{4}-\d{2}-\d{2}$/.test(texto) ? texto : diaDoInstante(texto, fuso);
 };
+
+// (11) 90000-0099, com ou sem o 55 do país no cadastro. Número de outro país fica como está.
+const telefoneNaTela = (telefone, digitos) =>
+  formatarTelefone(digitos.startsWith("55") ? digitos.slice(2) : telefone);
 
 function Migalha({ rotuloVoltar, aoVoltar, destino }) {
   return (
@@ -241,7 +243,10 @@ export default function EquipePessoaCabecalho({
   const modelo = !dono && perfil?.id != null && profileType(perfil) === "tpl";
   const telefone = String(pessoa.telefone || "").trim();
   const digitos = numeroWhatsApp(telefone);
-  const desde = formatarDataCalendario(diaDe(pessoa.criadoEm, fuso), "curta");
+  const desde = formatarDataCalendario(
+    diaDe(pessoa.entrouNaEquipeEm ?? pessoa.criadoEm, fuso),
+    "curta",
+  );
   const aniversario = formatarDataCalendario(
     diaDe(pessoa.dataNascimento, fuso),
     "diaMes",
@@ -250,12 +255,9 @@ export default function EquipePessoaCabecalho({
 
   const contatos = [
     ["mail", pessoa.email || "sem e-mail"],
-    ["phone", telefone || "sem telefone"],
-    [
-      "cal",
-      desde ? `Na equipe desde ${desde}` : "Na equipe desde data não informada",
-    ],
+    ["phone", telefone ? telefoneNaTela(telefone, digitos) : "sem telefone"],
   ];
+  if (desde) contatos.push(["cal", `Na equipe desde ${desde}`]);
   if (aniversario) contatos.push(["cal", `Aniversário ${aniversario}`]);
 
   const semPerfil = !isSelf && !pessoa.perfilAcessoId;

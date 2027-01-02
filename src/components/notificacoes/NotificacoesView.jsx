@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CalendarClock,
@@ -24,6 +24,10 @@ import {
 } from '../../utils/notificacaoFormat.js';
 import { ConfigCardStackSkeleton } from '../shared/ConfigPanelSkeletons';
 import { useFusoClinica } from '../hooks/useFusoClinica.js';
+import { useAviso } from '../../contexts/useAviso.js';
+import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
+
+const POR_PAGINA = 30;
 
 const GRUPO_ORDER = ['hoje', 'semana', 'anteriores'];
 
@@ -143,6 +147,18 @@ function devolverNaPosicao(atual, devolvidos, ordemAntes) {
     .sort((a, b) => (posicao.get(a.id) ?? -1) - (posicao.get(b.id) ?? -1));
 }
 
+const conteudoDe = (page) => (Array.isArray(page?.content) ? page.content : []);
+
+/** Ainda há notificação mais antiga no servidor depois desta página? */
+function temOutraPagina(page) {
+  if (typeof page?.last === 'boolean') return !page.last;
+  const total = page?.totalPages ?? page?.page?.totalPages;
+  const atual = page?.number ?? page?.page?.number ?? 0;
+  return typeof total === 'number' && atual + 1 < total;
+}
+
+const semRepetir = (lista) => [...new Map(lista.map((it) => [it.id, it])).values()];
+
 export default function NotificacoesView({
   onVoltar,
   onNavigateToCatalogo,
@@ -161,16 +177,33 @@ export default function NotificacoesView({
   const [deletandoIds, setDeletandoIds] = useState(() => new Set());
   const [limpandoLidas, setLimpandoLidas] = useState(false);
 
+  const [temMais, setTemMais] = useState(false);
+  const [carregandoMais, setCarregandoMais] = useState(false);
+
+  // O que a releitura precisa saber na hora em que roda, não na hora em que foi pedida.
+  const agoraRef = useRef({ items, deletandoIds, limpandoLidas });
+  useEffect(() => {
+    agoraRef.current = { items, deletandoIds, limpandoLidas };
+  });
+  // Uma leitura por vez: a releitura do aviso e o "Carregar mais" não se atropelam.
+  const filaRef = useRef(Promise.resolve());
+  const naFila = useCallback((ler) => {
+    const vez = filaRef.current.then(ler);
+    filaRef.current = vez.catch(() => {});
+    return vez;
+  }, []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [countRes, page] = await Promise.all([
         notificacoesApi.contarNaoLidas(),
-        notificacoesApi.listar({ page: 0, size: 100 }),
+        notificacoesApi.listar({ page: 0, size: POR_PAGINA }),
       ]);
       setNaoLidasCount(typeof countRes?.count === 'number' ? countRes.count : 0);
-      setItems(Array.isArray(page?.content) ? page.content : []);
+      setItems(conteudoDe(page));
+      setTemMais(temOutraPagina(page));
     } catch {
       setError('Não foi possível carregar as notificações.');
       toastError('Erro ao carregar notificações');
@@ -182,6 +215,56 @@ export default function NotificacoesView({
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Chegou aviso: relê, sem piscar, as páginas que já estão na tela.
+  const reler = useCallback(
+    () =>
+      naFila(async () => {
+        const paginas = Math.max(1, Math.ceil(agoraRef.current.items.length / POR_PAGINA));
+        const [countRes, ...lidas] = await Promise.all([
+          notificacoesApi.contarNaoLidas(),
+          ...Array.from({ length: paginas }, (_, page) => notificacoesApi.listar({ page, size: POR_PAGINA })),
+        ]);
+        // O que está sendo excluído agora não volta para a lista.
+        const { deletandoIds: saindo, limpandoLidas: limpando } = agoraRef.current;
+        setItems(
+          semRepetir(lidas.flatMap(conteudoDe)).filter((it) => !saindo.has(it.id) && !(limpando && it.lida)),
+        );
+        setTemMais(temOutraPagina(lidas[lidas.length - 1]));
+        setNaoLidasCount(typeof countRes?.count === 'number' ? countRes.count : 0);
+        setError(null);
+      }).catch(() => {
+        // Fica o que já estava na tela; o próximo aviso tenta de novo.
+      }),
+    [naFila],
+  );
+  useAviso(PREFIXO_AVISO.NOTIFICACAO, reler);
+
+  const handleCarregarMais = async () => {
+    if (carregandoMais) return;
+    setCarregandoMais(true);
+    try {
+      await naFila(async () => {
+        // Depois de excluir, a conta cai no meio de uma página: relê essa e a seguinte.
+        const naTela = agoraRef.current.items.length;
+        let page = Math.floor(naTela / POR_PAGINA);
+        const lidas = [await notificacoesApi.listar({ page, size: POR_PAGINA })];
+        if (naTela % POR_PAGINA !== 0 && temOutraPagina(lidas[0])) {
+          page += 1;
+          lidas.push(await notificacoesApi.listar({ page, size: POR_PAGINA }));
+        }
+        const { deletandoIds: saindo, limpandoLidas: limpando } = agoraRef.current;
+        const novas = lidas.flatMap(conteudoDe).filter((it) => !saindo.has(it.id) && !(limpando && it.lida));
+        // O que já está na tela vence: pode ter sido marcado como lido agora.
+        setItems((prev) => semRepetir([...prev, ...novas, ...prev]));
+        setTemMais(temOutraPagina(lidas[lidas.length - 1]));
+      });
+    } catch {
+      toastError('Erro ao carregar mais notificações');
+    } finally {
+      setCarregandoMais(false);
+    }
+  };
 
   const chipCounts = useMemo(() => countByChip(items), [items]);
 
@@ -268,6 +351,7 @@ export default function NotificacoesView({
     try {
       await notificacoesApi.limparLidas();
       onNotificacoesChanged?.();
+      if (temMais) reler();
     } catch {
       setItems((prev) => devolverNaPosicao(prev, prevItems.filter((it) => it.lida), prevItems));
       toastError('Erro ao limpar notificações lidas');
@@ -336,7 +420,7 @@ export default function NotificacoesView({
                   : 'border border-[#e2e8f0] bg-white text-[#475569] hover:bg-[#f8fafc]'
               }`}
             >
-              {chip.label} ({count})
+              {chip.label} ({count}{temMais ? '+' : ''})
             </button>
           );
         })}
@@ -388,6 +472,20 @@ export default function NotificacoesView({
               </section>
             );
           })}
+        </div>
+      ) : null}
+
+      {!loading && !error && temMais ? (
+        <div className="mt-5 flex justify-center">
+          <button
+            type="button"
+            onClick={handleCarregarMais}
+            disabled={carregandoMais}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-app-border bg-white px-4 text-[13px] font-semibold text-[#64748b] transition-colors hover:bg-app-nav-hover disabled:opacity-50"
+          >
+            {carregandoMais ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} aria-hidden /> : null}
+            {carregandoMais ? 'Carregando…' : 'Carregar mais'}
+          </button>
         </div>
       ) : null}
     </div>

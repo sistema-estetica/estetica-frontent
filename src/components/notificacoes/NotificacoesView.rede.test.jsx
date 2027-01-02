@@ -54,9 +54,9 @@ describe("rede · NotificacoesView", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("pede contagem e página 0 de 100", async () => {
+  it("pede contagem e página 0 de 30", async () => {
     await montar([N("1", "agenda_cancelada")]);
-    expect(api.listar).toHaveBeenCalledWith({ page: 0, size: 100 });
+    expect(api.listar).toHaveBeenCalledWith({ page: 0, size: 30 });
     expect(api.contarNaoLidas).toHaveBeenCalledTimes(1);
   });
 

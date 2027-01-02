@@ -79,7 +79,7 @@ export function UsuarioIdentityCard({
         >
           {shortName || displayName}
         </h2>
-        <p className="truncate text-[12px] font-medium text-app-accent">{roleLabel}</p>
+        <p title={roleLabel} className="truncate text-[12px] font-medium text-app-accent">{roleLabel}</p>
       </div>
     </>
   );

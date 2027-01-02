@@ -1,4 +1,6 @@
 import { resolveApiUrl } from '../../config/apiEnv';
+import { formatCargoLabel } from '../configuracoes/gestaoUsuariosUtils';
+import { iniciaisDoNome, primeiroNome } from '../../utils/iniciaisNome.js';
 
 export function clinicaLogoDisplaySrc(u) {
   if (u == null || typeof u !== 'string') return '';
@@ -14,16 +16,20 @@ export function perfilFotoDisplaySrc(u) {
 }
 
 export function displayInitials(name) {
-  if (!name || typeof name !== 'string') return 'U';
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'U';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  return iniciaisDoNome(name, 'U');
 }
 
 export function displayRole(role) {
   if (!role || typeof role !== 'string') return 'Usuário';
   return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
+}
+
+/** "Médico · Dono": cargo e perfil de acesso juntos, sem repetir quando são iguais. Vazio sem nenhum dos dois. */
+export function rotuloCargoEPerfil(cargoNome, perfilNome) {
+  const cargo = formatCargoLabel(cargoNome);
+  const perfil = typeof perfilNome === 'string' && !/^CST_/i.test(perfilNome.trim()) ? perfilNome.trim() : '';
+  if (cargo.toLowerCase() === perfil.toLowerCase()) return perfil;
+  return [cargo, perfil].filter(Boolean).join(' · ');
 }
 
 /**
@@ -36,6 +42,8 @@ export function displayRole(role) {
  *   perfilApelido?: string,
  *   perfilFotoUrl?: string,
  *   authUser?: object,
+ *   cargoNome?: string,
+ *   perfilNome?: string,
  * }} params
  */
 export function resolveIdentity({
@@ -45,6 +53,8 @@ export function resolveIdentity({
   perfilApelido,
   perfilFotoUrl,
   authUser,
+  cargoNome,
+  perfilNome,
 } = {}) {
   const tituloClinica =
     (typeof clinicaNome === 'string' && clinicaNome.trim()) || 'Esteli';
@@ -57,9 +67,9 @@ export function resolveIdentity({
     'Usuário';
   const apelido = typeof perfilApelido === 'string' ? perfilApelido.trim() : '';
   const nomeCompleto = typeof perfilNomeCompleto === 'string' ? perfilNomeCompleto.trim() : '';
-  const shortName = apelido || (nomeCompleto && nomeCompleto.split(/\s+/)[0]) || displayName;
+  const shortName = apelido || primeiroNome(nomeCompleto) || displayName;
   const perfilFotoResolved =
     perfilFotoUrl && String(perfilFotoUrl).trim() ? perfilFotoDisplaySrc(perfilFotoUrl) : '';
-  const roleLabel = displayRole(authUser?.role);
+  const roleLabel = rotuloCargoEPerfil(cargoNome, perfilNome) || displayRole(authUser?.role);
   return { tituloClinica, clinicaLogoResolved, displayName, shortName, perfilFotoResolved, roleLabel };
 }

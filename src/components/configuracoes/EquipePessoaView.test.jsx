@@ -408,7 +408,7 @@ it("salvar o cadastro atualiza o topo sem trocar a identidade do membro", async 
   expect(
     await screen.findByRole("heading", { name: /Bruno Atualizado/ }),
   ).toBeInTheDocument();
-  expect(texto("11999999999")).toBeInTheDocument();
+  expect(texto("(11) 99999-9999")).toBeInTheDocument();
   expect(texto("Aniversário 03/02")).toBeInTheDocument();
   expect(texto("1 de 1 atendidos")).toBeInTheDocument();
 });

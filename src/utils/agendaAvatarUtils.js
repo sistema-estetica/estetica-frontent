@@ -1,3 +1,5 @@
+import { iniciaisDoNome } from './iniciaisNome.js';
+
 const AVATAR_GRADIENTS = [
   { from: '#7F77DD', to: '#5B53C4' },
   { from: '#1D9E75', to: '#127A57' },
@@ -14,8 +16,5 @@ export function hashAvatarGradient(name) {
 }
 
 export function initialsFromName(fullName) {
-  const parts = String(fullName || 'Paciente').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'P';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  return iniciaisDoNome(fullName || 'Paciente', 'P');
 }

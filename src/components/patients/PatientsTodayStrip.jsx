@@ -2,11 +2,7 @@ import React, { useMemo } from 'react';
 import { Cake, CalendarDays } from 'lucide-react';
 import { getPatientNextBirthdayInfo } from '../../utils/patientBirthdayList.js';
 import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
-
-function primeiroNome(nome) {
-  if (!nome) return '';
-  return String(nome).trim().split(/\s+/)[0];
-}
+import { primeiroNome } from '../../utils/iniciaisNome.js';
 
 function DotSep() {
   return <span className="shrink-0 text-[#e2e8f0]" aria-hidden>·</span>;

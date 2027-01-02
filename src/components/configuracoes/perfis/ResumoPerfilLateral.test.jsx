@@ -22,7 +22,7 @@ describe("ResumoPerfilLateral: avatares", () => {
       .getAllByTestId("resumo-avatar")
       .map((e) => e.textContent);
     expect(avatares).toHaveLength(6);
-    expect(avatares.slice(0, 2)).toEqual(["MD", "BL"]);
+    expect(avatares.slice(0, 2)).toEqual(["MS", "BL"]);
   });
   it("nome completo vazio cai no nome", () => {
     render(
@@ -31,6 +31,6 @@ describe("ResumoPerfilLateral: avatares", () => {
         modoNovo={false}
       />,
     );
-    expect(screen.getByTestId("resumo-avatar").textContent).toBe("A");
+    expect(screen.getByTestId("resumo-avatar").textContent).toBe("AN");
   });
 });

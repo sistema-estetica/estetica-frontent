@@ -1,6 +1,7 @@
 // Cartão "Resumo do perfil" da coluna direita. Somente leitura, tudo vem por props.
 import React from "react";
 import { CalendarCheck, CalendarX } from "lucide-react";
+import { iniciaisDoNome } from "../../../utils/iniciaisNome";
 
 const PILULA_NIVEL = {
   0: "bg-slate-100 text-slate-500",
@@ -10,14 +11,8 @@ const PILULA_NIVEL = {
   c: "bg-amber-100 text-amber-800",
 };
 
-const doisPrimeiros = (pessoa) =>
-  String(pessoa.completo || pessoa.nome)
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((palavra) => palavra[0])
-    .join("")
-    .toUpperCase();
+const iniciaisDaPessoa = (pessoa) =>
+  iniciaisDoNome(pessoa.completo || pessoa.nome, "");
 
 function BarraProgresso({ percentual }) {
   return (
@@ -53,7 +48,7 @@ function BlocoMembros({ membros }) {
             title={m.nome}
             className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-white bg-app-accent text-[11px] font-bold text-white"
           >
-            {doisPrimeiros(m)}
+            {iniciaisDaPessoa(m)}
           </span>
         ))}
         <span className="text-xs text-slate-500">

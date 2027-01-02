@@ -6,6 +6,7 @@ import { isValidAdvanceOffer } from '../../utils/agendaAdvanceOffer.js';
 import { getGroupedStatusBadgePresentation } from '../../utils/agendaRailHelpers.js';
 import { usePapel } from '../../hooks/usePapel.js';
 import { ConsultaEmAndamentoChip } from './AgendaRailCardActions.jsx';
+import { initialsFromName } from '../../utils/agendaAvatarUtils.js';
 
 const BTN_ACTION =
   'inline-flex max-w-[min(100%,14rem)] shrink-0 justify-center whitespace-normal text-center leading-tight';
@@ -43,13 +44,6 @@ function panelActionLabel(statuses, canStartAnamnese = true, andamento) {
   if (actions.primary === 'confirmar') return 'Confirmar';
   if (actions.primary === 'iniciar') return 'Iniciar';
   return 'Reagendar';
-}
-
-function initials(name) {
-  const parts = String(name || 'Paciente').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'P';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 const AVATAR_GRADIENTS = [
@@ -102,7 +96,7 @@ export function AgendaGroupedSummaryCard({
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[12px] font-black text-white"
               style={avatarStyle}
             >
-              {initials(group.pacienteNome)}
+              {initialsFromName(group.pacienteNome)}
             </div>
             <div className="min-w-0">
               <div className="truncate text-[13px] font-bold text-[#1A1A2E]">{group.pacienteNome}</div>

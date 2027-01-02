@@ -180,9 +180,9 @@ describe("EquipePessoaView em StrictMode", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Pacientes" }));
     await waitFor(() =>
-      expect(mocks.listInativos).toHaveBeenCalledWith({ size: 500 }),
+      expect(mocks.listInativos).toHaveBeenCalledWith({ page: 0, size: 100 }),
     );
-    expect(mocks.listar).toHaveBeenCalledWith({ size: 500 });
+    expect(mocks.listar).toHaveBeenCalledWith({ page: 0, size: 100 });
   });
 
   it("a ficha monta o topo e não repete as chamadas de API depois de assentar", async () => {

@@ -20,13 +20,15 @@ const temEmoji = (s) => EMOJI_REGEX.test(String(s ?? ''));
 
 const PLACEHOLDERS = ['{paciente_nome}', '{clinica}', '{data}', '{hora}', '{profissional}', '{link}'];
 
+// Os mesmos textos que o servidor usa quando a clínica não salvou o dela
+// (ConfirmacaoService.java e OrientacaoEnvioService.TEMPLATE_WHATSAPP_PADRAO).
 const DEFAULT_TEMPLATES = {
   confirmacao:
     'Oi {paciente_nome}! Tudo certo? Te lembrando que amanhã ({data}) às {hora} temos seu atendimento. Você pode confirmar sua presença aqui: {link}',
   lembrete:
     'Oi {paciente_nome}! Seu atendimento é HOJE às {hora}. Tô te esperando! Se precisar reagendar, é só clicar: {link}',
   orientacoes_pos:
-    'Oi {paciente_nome}! Suas orientações pós-procedimento de {data} na {clinica} estão disponíveis com segurança neste link: {link}',
+    'Olá {paciente_nome}! Suas orientações pós-atendimento da clínica {clinica} ({data}) estão disponíveis neste link: {link}',
 };
 
 function TemplateEditor({ titulo, descricao, valor, onChange }) {

@@ -356,7 +356,7 @@ export function DadosClinicaPanel({ getAuthHeaders, onClinicaAtualizada, onDirty
       enderecoPais: enderecoPais.trim() || 'Brasil',
       responsavelTecnicoNome: responsavelTecnicoNome.trim(),
       responsavelTecnicoRegistro: responsavelTecnicoRegistro.trim(),
-      logoUrl: logoUrlServidor.trim(),
+      // A logo não vai aqui: quem grava é o envio do arquivo. O endereço que a tela tem é temporário.
     };
 
     setSaving(true);

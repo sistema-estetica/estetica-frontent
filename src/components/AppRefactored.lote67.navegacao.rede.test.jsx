@@ -186,10 +186,11 @@ describe("AppRefactored (rede) — telas e rotas", () => {
 // Atualizado na Onda 1 e Onda 2 de performance:
 // - Onda 1: agendaAtiva/ativo sob demanda, KPIs consolidados, perfis batch, /me compartilhado.
 // - Onda 2: remove search('') duplicado no boot (todas as 7 telas) e fetchPhotoById cego na PulseSidebar (pacientes/consulta).
+// - Notificações (02/01): página de 30 em vez de 100; mesma quantidade de pedidos.
 const PEGADA_LEITURAS = {
   pacientes: "18:20b28eee",
   agenda: "13:a1d15d6d",
-  notificacoes: "10:5b5f214e",
+  notificacoes: "10:b1f1c89c",
   configuracoes: "10:d5f5d619",
   "gestao-equipe": "15:1d3ca84f",
   auditoria: "11:980e4fee",

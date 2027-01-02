@@ -250,7 +250,7 @@ describe("PerfilProfissionalPanel rede: carga", () => {
     await montar(<PerfilProfissionalPanel modal />);
     expect(
       [...document.querySelectorAll("dd")].map((d) => d.textContent),
-    ).toEqual(["Sem cargo atribuído", "Perfil Personalizado"]);
+    ).toEqual(["Sem cargo atribuído", "Sem perfil"]);
   });
 
   it("nomes em snake_case, foto resolvida, assinatura aparada e telefone mascarado", async () => {
@@ -677,7 +677,7 @@ describe("PerfilProfissionalPanel rede: cancelar", () => {
 });
 
 describe("PerfilProfissionalPanel rede: foto", () => {
-  it("sucesso: envia o arquivo, mostra a foto, avisa o pai e vai no salvar", async () => {
+  it("sucesso: envia o arquivo, mostra a foto, avisa o pai e não regrava o endereço no salvar", async () => {
     const onMedia = vi.fn();
     api.uploadFoto.mockResolvedValue({ fotoUrl: "/f/x.png" });
     await montar(<PerfilProfissionalPanel modal onMediaAtualizada={onMedia} />);
@@ -690,7 +690,7 @@ describe("PerfilProfissionalPanel rede: foto", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:abc");
     expect(document.querySelector("img").src.endsWith("/f/x.png")).toBe(true);
     await enviar();
-    expect(api.atualizar.mock.calls[0][0].fotoUrl).toBe("/f/x.png");
+    expect(api.atualizar.mock.calls[0][0]).not.toHaveProperty("fotoUrl");
   });
 
   it("aceita foto_url na resposta", async () => {
