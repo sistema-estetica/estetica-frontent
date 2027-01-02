@@ -284,6 +284,9 @@ describe('AvisosProvider', () => {
     const buscas = onBusca.mock.calls.length;
     await passar(30_010);
     expect(onBusca).toHaveBeenCalledTimes(buscas + 1);
+    // Sem espera crescente: o servidor não está com problema.
+    await passar(120_040);
+    expect(onBusca).toHaveBeenCalledTimes(buscas + 5);
 
     act(() => {
       window.dispatchEvent(new Event('focus'));

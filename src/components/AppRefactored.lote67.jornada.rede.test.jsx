@@ -114,6 +114,7 @@ describe("AppRefactored (rede) — jornada de atendimento", () => {
       expect(chaves(sessionStorage)).toEqual([
         "activeView",
         `procedi_consulta_fila_usr-1_${ATENDIMENTO_ID}`,
+        'procedi_consulta_pendencia_aba',
         "procedi_last_activity",
       ]);
       expect(chaves(localStorage)).toEqual([

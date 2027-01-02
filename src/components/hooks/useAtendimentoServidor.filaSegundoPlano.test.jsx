@@ -146,6 +146,98 @@ describe('useAtendimentoServidor: fila em segundo plano', () => {
     expect(sessionStorage.getItem(fila(USUARIO))).toBeNull();
   });
 
+  describe('procedimento adicionado logo antes de um F5', () => {
+    const PRINCIPAL = { ...ITEM_SERVIDOR, id: 'item-1', nomeLivre: 'Retorno' };
+    const SEGUNDO = { ...ITEM_SERVIDOR, id: 'item-2', ordem: 1, nomeLivre: 'Botox' };
+    const ENVIO = {
+      ...ENVIO_ITEM_NOVO,
+      chave: 'item:novo:1',
+      dados: {
+        indice: 1,
+        uid: 'uid-antes-do-f5',
+        corpo: { catalogoProcedimentoSaudeId: null, nomeLivre: 'Botox' },
+        hidratacao: 'antes-do-f5',
+        itensConhecidos: ['item-1'],
+      },
+    };
+    const linha = (item) => ({ _uid: `nova-${item.id}`, itemId: item.id, nomeProcedimento: item.nomeLivre });
+
+    beforeEach(() => {
+      atendimentosApi.removerItem = vi.fn().mockResolvedValue(null);
+      vi.mocked(atendimentosApi.alterarItem).mockResolvedValue(SEGUNDO);
+      vi.mocked(atendimentosApi.novoItem).mockResolvedValue(SEGUNDO);
+    });
+
+    async function voltarComServidor(itens, envio = ENVIO) {
+      sessionStorage.setItem(fila(USUARIO), JSON.stringify([envio]));
+      const r = montar();
+      await assentar();
+      r.rerender({ ...r.base, emConsulta: true, pacienteId: PACIENTE, procedimentosSessao: itens.map(linha) });
+      vi.mocked(atendimentosApi.detalhe).mockResolvedValue(dto({ itens: [PRINCIPAL, SEGUNDO] }));
+      act(() => r.result.current.adotar(dto({ itens })));
+      await assentar();
+      await esperar(900);
+      await assentar();
+      return r;
+    }
+
+    it('já tinha chegado ao servidor: não cria outro e não apaga', async () => {
+      await voltarComServidor([PRINCIPAL, SEGUNDO]);
+      expect(atendimentosApi.novoItem).not.toHaveBeenCalled();
+      expect(atendimentosApi.removerItem).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(fila(USUARIO))).toBeNull();
+    });
+
+    it('guardado por versão anterior, sem as marcas novas: também não apaga', async () => {
+      const { hidratacao: _h, itensConhecidos: _i, ...dados } = ENVIO.dados;
+      await voltarComServidor([PRINCIPAL, SEGUNDO], { ...ENVIO, dados });
+      expect(atendimentosApi.novoItem).not.toHaveBeenCalled();
+      expect(atendimentosApi.removerItem).not.toHaveBeenCalled();
+    });
+
+    it('não tinha chegado: cria, não apaga e aparece na tela', async () => {
+      const r = await voltarComServidor([PRINCIPAL]);
+      expect(atendimentosApi.novoItem).toHaveBeenCalledTimes(1);
+      expect(atendimentosApi.removerItem).not.toHaveBeenCalled();
+      expect(r.result.current.atual.itens.map((i) => i.id)).toEqual(['item-1', 'item-2']);
+    });
+
+    it('sair da consulta com o envio no ar também não apaga', async () => {
+      let responder;
+      vi.mocked(atendimentosApi.novoItem).mockReturnValue(new Promise((ok) => { responder = ok; }));
+      const r = montar({ emConsulta: true, pacienteId: PACIENTE, procedimentosSessao: [linha(PRINCIPAL)] });
+      await assentar();
+      act(() => r.result.current.adotar(dto({ itens: [PRINCIPAL] })));
+      await assentar();
+      r.rerender({
+        ...r.base, procedimentosSessao: [linha(PRINCIPAL), { _uid: 'u2', nomeProcedimento: 'Botox' }],
+      });
+      await esperar(900);
+      expect(atendimentosApi.novoItem).toHaveBeenCalledTimes(1);
+      r.rerender({ ...r.base, emConsulta: false, pacienteId: null, procedimentosSessao: [] });
+      await act(async () => responder(SEGUNDO));
+      await esperar(50);
+      expect(atendimentosApi.removerItem).not.toHaveBeenCalled();
+    });
+
+    it('a pessoa removeu o procedimento com o envio no ar: continua saindo do servidor', async () => {
+      let responder;
+      vi.mocked(atendimentosApi.novoItem).mockReturnValue(new Promise((ok) => { responder = ok; }));
+      const r = montar({ emConsulta: true, pacienteId: PACIENTE, procedimentosSessao: [linha(PRINCIPAL)] });
+      await assentar();
+      act(() => r.result.current.adotar(dto({ itens: [PRINCIPAL] })));
+      await assentar();
+      r.rerender({
+        ...r.base, procedimentosSessao: [linha(PRINCIPAL), { _uid: 'u2', nomeProcedimento: 'Botox' }],
+      });
+      await esperar(900);
+      r.rerender({ ...r.base, procedimentosSessao: [linha(PRINCIPAL)] });
+      await act(async () => responder(SEGUNDO));
+      await esperar(50);
+      expect(atendimentosApi.removerItem).toHaveBeenCalledWith('c-1', 'item-2');
+    });
+  });
+
   it('entrar na consulta depois do F5 usa a mesma fila: o envio em andamento não sai de novo', async () => {
     let responder;
     vi.mocked(atendimentosApi.alterarItem).mockReturnValue(new Promise((r) => {

@@ -88,12 +88,15 @@ export function AvisosProvider({
 
   const degradavel = Boolean(ativo && orgId) && visivel && STATUS_DEGRADAVEIS.has(statusLeitor);
 
+  // Aba trocada por outra só volta ao ganhar foco: o servidor não está com problema, então a releitura não se espaça.
+  const substituida = statusLeitor === STATUS_LEITOR.SUBSTITUIDA;
+
   useEffect(() => {
     if (!degradavel) return undefined;
     let timer = null;
     let vez = 0;
     const agendar = () => {
-      const fator = DEGRADADO_FATORES[Math.min(vez, DEGRADADO_FATORES.length - 1)];
+      const fator = substituida ? 1 : DEGRADADO_FATORES[Math.min(vez, DEGRADADO_FATORES.length - 1)];
       vez += 1;
       timer = setTimeout(() => {
         if (abaVisivel()) recarregarTodos();
@@ -102,7 +105,7 @@ export function AvisosProvider({
     };
     agendar();
     return () => clearTimeout(timer);
-  }, [degradavel, degradadoMs, recarregarTodos, aleatorio]);
+  }, [degradavel, substituida, degradadoMs, recarregarTodos, aleatorio]);
 
   const assinar = useCallback((receber) => {
     inscritosRef.current.add(receber);
