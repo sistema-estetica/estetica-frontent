@@ -21,7 +21,7 @@ describe('AnamneseCatalogoPicker', () => {
     );
 
     await user.type(screen.getByPlaceholderText('Buscar no catálogo…'), 'am');
-    await waitFor(() => expect(searchFn).toHaveBeenCalledWith('am'), { timeout: 2000 });
+    await waitFor(() => expect(searchFn).toHaveBeenCalledWith('am', { signal: expect.any(AbortSignal) }), { timeout: 2000 });
     await user.click(await screen.findByRole('button', { name: 'Amoxicilina' }));
 
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
@@ -49,6 +49,29 @@ describe('AnamneseCatalogoPicker', () => {
       catalogoItens: [expect.objectContaining({ id: 'a1' })],
       textosLivres: [expect.objectContaining({ texto: 'remédio amarelo', fonte: 'livre' })],
     }));
+  }, 15000);
+
+  it('resposta atrasada da busca anterior não troca a lista da busca atual', async () => {
+    const user = userEvent.setup();
+    const pedidos = {};
+    const searchFn = vi.fn((q, { signal }) => new Promise((resolver) => {
+      pedidos[q] = { resolver, signal };
+    }));
+    render(<AnamneseCatalogoPicker searchFn={searchFn} hideAusencia />);
+    const campo = screen.getByPlaceholderText('Buscar no catálogo…');
+
+    await user.type(campo, 'am');
+    await waitFor(() => expect(pedidos.am).toBeTruthy(), { timeout: 2000 });
+    await user.type(campo, 'o');
+    expect(pedidos.am.signal.aborted).toBe(true);
+    await waitFor(() => expect(pedidos.amo).toBeTruthy(), { timeout: 2000 });
+
+    pedidos.amo.resolver([{ id: '2', nome: 'Amoxicilina' }]);
+    expect(await screen.findByRole('button', { name: 'Amoxicilina' })).toBeInTheDocument();
+    pedidos.am.resolver([{ id: '1', nome: 'Ambroxol' }]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('button', { name: 'Ambroxol' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Amoxicilina' })).toBeInTheDocument();
   }, 15000);
 
   it('distinguie chip de catálogo e chip de texto', () => {

@@ -2,7 +2,6 @@ import { FUSO_PADRAO, formatarInstante } from '../../utils/datasClinica';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { resolveApiUrl } from '../../config/apiEnv';
-import { generateTermoPdf } from '../../utils/pdfGenerator';
 import { replaceTermVariables } from '../../utils/replaceTermVariables';
 import { normalizarEspacosHtml } from '../../components/termos/modelosTermo.js';
 import { AssinaturaPublicaLeitura } from './assinaturaPublicaLeitura';
@@ -17,6 +16,15 @@ import {
   possuiTracoValido,
   traduzirErroSessaoPublica,
 } from './assinaturaPublicaHelpers';
+
+// O gerador de PDF é pesado e só serve no fim: não atrasa a abertura do link no 4G.
+const carregarGeradorPdf = () => import('../../utils/pdfGenerator');
+
+// Localização pedida em segundo plano: pode demorar, porque ninguém espera por ela.
+const LIMITE_LOCALIZACAO_MS = 30000;
+const LOCALIZACAO_NEGADA = 1;
+// Maior lado da selfie enviada: rosto legível sem mandar foto enorme pelo 4G.
+const SELFIE_MAIOR_LADO = 1024;
 
 const CABECALHOS_JSON = { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
 
@@ -223,6 +231,8 @@ export function PublicSignatureFlow() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const montadoRef = useRef(true);
+  const localizacaoRef = useRef(null);
+  const localizacaoNegadaRef = useRef(false);
   const sessaoId = extrairSessaoUuid(window.location.pathname);
 
   useEffect(() => {
@@ -300,6 +310,32 @@ export function PublicSignatureFlow() {
     return undefined;
   }, [passo, foto, iniciarCamera, pararCamera]);
 
+  const localizar = useCallback(() => {
+    if (localizacaoNegadaRef.current) return;
+    try {
+      navigator.geolocation?.getCurrentPosition(
+        (posicao) => {
+          localizacaoRef.current = `${posicao.coords.latitude},${posicao.coords.longitude}`;
+        },
+        (falha) => {
+          if (falha?.code === LOCALIZACAO_NEGADA) localizacaoNegadaRef.current = true;
+        },
+        { timeout: LIMITE_LOCALIZACAO_MS },
+      );
+    } catch {
+      // Sem localização a assinatura segue valendo, como sempre foi.
+    }
+  }, []);
+
+  // Pede ao abrir o documento e de novo na hora de assinar: vai a posição mais recente, sem prender o botão.
+  useEffect(() => {
+    if (passo === 'documento' || passo === 'assinatura') localizar();
+  }, [passo, localizar]);
+
+  useEffect(() => {
+    if (passo === 'sucesso') carregarGeradorPdf().catch(() => {});
+  }, [passo]);
+
   useEffect(() => {
     if (!sessaoId) {
       setErro('Link de assinatura inválido. Solicite um novo link à clínica.');
@@ -361,10 +397,14 @@ export function PublicSignatureFlow() {
         setErroAcao('Código incorreto. Confira os 6 dígitos e tente novamente.');
         return;
       }
+      // O texto do termo só vem depois do código. Sem ele não avança: o paciente leria um documento vazio.
       const status = await fetch(urlDaSessao(sessaoId, 'status'));
-      if (status.ok) {
-        setSessaoData(normalizarSessaoPublica(await status.json()));
+      if (!status.ok) {
+        const msg = await lerMensagemErroResposta(status);
+        setErroAcao(traduzirErroSessaoPublica({ statusHttp: status.status, mensagemServidor: msg }));
+        return;
       }
+      setSessaoData(normalizarSessaoPublica(await status.json()));
       setPasso('documento');
     } catch {
       setErroAcao(traduzirErroSessaoPublica({ erroRede: true }));
@@ -391,8 +431,9 @@ export function PublicSignatureFlow() {
       return;
     }
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    const escala = Math.min(1, SELFIE_MAIOR_LADO / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * escala);
+    canvas.height = Math.round(video.videoHeight * escala);
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       setErroCamera('Não foi possível capturar a foto neste dispositivo.');
@@ -407,21 +448,6 @@ export function PublicSignatureFlow() {
     setFoto(jpeg);
     setErroCamera('');
     pararCamera();
-  }
-
-  async function localizar() {
-    try {
-      if (!navigator.geolocation) return null;
-      return await new Promise((resolver) => {
-        navigator.geolocation.getCurrentPosition(
-          (posicao) => resolver(`${posicao.coords.latitude},${posicao.coords.longitude}`),
-          () => resolver(null),
-          { timeout: 3000 },
-        );
-      });
-    } catch {
-      return null;
-    }
   }
 
   async function confirmarAssinatura() {
@@ -441,14 +467,13 @@ export function PublicSignatureFlow() {
     setAssinaturaImagem(imagem);
     setAssinaturaDataHora(formatarInstante(Date.now(), sessaoData?.fusoHorario ?? FUSO_PADRAO, 'dataHoraSeg'));
     try {
-      const geolocalizacao = await localizar();
       const resposta = await fetch(urlDaSessao(sessaoId, 'assinar'), {
         method: 'POST',
         headers: CABECALHOS_JSON,
         body: JSON.stringify({
           assinaturaBase64: imagem,
           selfieBase64: foto,
-          geolocalizacao,
+          geolocalizacao: localizacaoRef.current,
         }),
       });
       if (!resposta.ok) {
@@ -467,6 +492,7 @@ export function PublicSignatureFlow() {
   async function baixarPdf() {
     setErroAcao('');
     try {
+      const { generateTermoPdf } = await carregarGeradorPdf();
       await generateTermoPdf({
         sessao: sessaoData,
         titulo: sessaoData?.titulo,

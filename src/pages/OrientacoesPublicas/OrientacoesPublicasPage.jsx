@@ -15,7 +15,9 @@ import { orientacoesPublicasApi } from '../../services/api';
 import { extrairDetalheLimpoErro } from '../../utils/apiErrorFormat';
 import { FUSO_PADRAO, formatarInstante } from '../../utils/datasClinica';
 import { formatarTelefone } from '../../utils/formatters';
-import { baixarOrientacoesPdf } from '../../utils/pdf/orientacoesPdf';
+
+// O gerador de PDF é pesado: só baixa quando o paciente pede o arquivo.
+const carregarGeradorPdf = () => import('../../utils/pdf/orientacoesPdf');
 
 const TEXTO_DECLARACAO =
   'Declaro que li e recebi integralmente as orientações pós-procedimento acima.';
@@ -125,6 +127,7 @@ export function OrientacoesPublicasPage({ token: tokenProp }) {
 
   const [declaracaoAceita, setDeclaracaoAceita] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [erroPdf, setErroPdf] = useState('');
   const [erroConfirmar, setErroConfirmar] = useState('');
 
   useEffect(() => {
@@ -293,22 +296,28 @@ export function OrientacoesPublicasPage({ token: tokenProp }) {
   const concluido = statusAtual === 'CONCLUIDO' || Boolean(conteudo?.confirmadoEm);
   const confirmadoEmFormatado = formatarDataClinica(conteudo?.confirmadoEm, fuso);
 
-  const handleBaixarPdf = useCallback(() => {
-    baixarOrientacoesPdf({
-      clinicaNome,
-      clinicaTelefone: clinicaTelefoneBruto,
-      profissionalNome,
-      profissionalRegistro,
-      pacienteNome,
-      data: conteudo?.snapshot?.data || conteudo?.dataAtendimento || cabecalho?.dataAtendimento,
-      blocos,
-      status: concluido ? 'CONCLUIDO' : statusAtual,
-      confirmadoEm: conteudo?.confirmadoEm,
-      confirmadoIp: conteudo?.confirmadoIp,
-      visualizadoEm: conteudo?.visualizadoEm,
-      snapshotHash: conteudo?.snapshotHash,
-      fuso,
-    });
+  const handleBaixarPdf = useCallback(async () => {
+    setErroPdf('');
+    try {
+      const { baixarOrientacoesPdf } = await carregarGeradorPdf();
+      await baixarOrientacoesPdf({
+        clinicaNome,
+        clinicaTelefone: clinicaTelefoneBruto,
+        profissionalNome,
+        profissionalRegistro,
+        pacienteNome,
+        data: conteudo?.snapshot?.data || conteudo?.dataAtendimento || cabecalho?.dataAtendimento,
+        blocos,
+        status: concluido ? 'CONCLUIDO' : statusAtual,
+        confirmadoEm: conteudo?.confirmadoEm,
+        confirmadoIp: conteudo?.confirmadoIp,
+        visualizadoEm: conteudo?.visualizadoEm,
+        snapshotHash: conteudo?.snapshotHash,
+        fuso,
+      });
+    } catch {
+      setErroPdf('Não foi possível gerar o PDF. Confira sua internet e tente novamente.');
+    }
   }, [
     blocos,
     cabecalho?.dataAtendimento,
@@ -605,6 +614,11 @@ export function OrientacoesPublicasPage({ token: tokenProp }) {
                 <Download className="h-5 w-5" aria-hidden="true" />
                 <span>Baixar PDF</span>
               </button>
+              {erroPdf ? (
+                <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+                  {erroPdf}
+                </p>
+              ) : null}
 
               {!concluido ? (
                 <div className="mt-5 border-t border-slate-100 pt-5">

@@ -5,12 +5,8 @@ import {
   pingBackendOnce,
   shouldSkipBackendCheck,
 } from '../../utils/backendHealth.js';
-import { getApiBaseUrl } from '../../config/apiEnv.js';
 
 function BackendWaitScreen({ variant, onManualRetry }) {
-  const apiBase = getApiBaseUrl();
-  const showApiHint = Boolean(apiBase);
-
   if (variant === 'checking') {
     return (
       <div className="backend-gate-bg flex min-h-screen flex-col items-center justify-center px-5 py-10">
@@ -22,16 +18,9 @@ function BackendWaitScreen({ variant, onManualRetry }) {
             Conectando ao servidor
           </h1>
           <p className="mt-3 text-center text-[14px] leading-relaxed text-[#64748b]">
-            Verificando se a API está disponível. Se o backend acabou de ser implantado (por exemplo no
-            Render), o primeiro acesso pode levar{' '}
-            <span className="font-semibold text-[#0f766e]">até um ou dois minutos</span> enquanto o
-            serviço inicia — não feche esta página.
+            Isso costuma levar poucos segundos. Às vezes o primeiro acesso demora{' '}
+            <span className="font-semibold text-[#0f766e]">um pouco mais</span>. Não feche esta página.
           </p>
-          {showApiHint && (
-            <p className="mt-4 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-center font-mono text-[11px] text-[#475569] break-all">
-              {apiBase}
-            </p>
-          )}
         </div>
       </div>
     );
@@ -59,14 +48,9 @@ function BackendWaitScreen({ variant, onManualRetry }) {
         </h1>
         <p className="mt-3 text-center text-[14px] leading-relaxed text-[#64748b]">
           {isSlow
-            ? 'Isso costuma acontecer quando a hospedagem do backend estava inativa e está “acordando”. Aguarde: novas tentativas são feitas automaticamente.'
-            : 'Confira sua conexão com a internet, se o endereço da API no deploy está correto (variável VITE_API_BASE_URL no Netlify) e se o backend está publicado.'}
+            ? 'O sistema está demorando mais que o normal. Aguarde: novas tentativas são feitas automaticamente.'
+            : 'Confira sua conexão com a internet. Se ela estiver funcionando, aguarde um instante: o sistema volta sozinho.'}
         </p>
-        {showApiHint && (
-          <p className="mt-4 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2 text-center font-mono text-[11px] text-[#475569] break-all">
-            {apiBase}
-          </p>
-        )}
         <p className="mt-4 text-center text-[12px] text-[#94a3b8]">
           Próxima tentativa automática em alguns segundos. Você também pode tentar agora.
         </p>
@@ -94,7 +78,7 @@ function BackendWaitScreen({ variant, onManualRetry }) {
 }
 
 /**
- * Bloqueia o app até o backend responder. Essencial quando o front (Netlify) sobe antes do back (Render).
+ * Bloqueia o sistema interno até o servidor responder. Os links do paciente não passam por aqui (AppRoot).
  */
 export function BackendGate({ children }) {
   const skip = shouldSkipBackendCheck();

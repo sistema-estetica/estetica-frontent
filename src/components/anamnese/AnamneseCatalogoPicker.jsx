@@ -52,6 +52,7 @@ export function AnamneseCatalogoPicker({
   const textoRef = useRef(null);
   const dropdownRef = useRef(null);
   const debounceRef = useRef(null);
+  const buscaRef = useRef(null);
   const searchFnRef = useRef(searchFn);
   const minQueryLengthRef = useRef(minQueryLength);
   searchFnRef.current = searchFn;
@@ -67,8 +68,15 @@ export function AnamneseCatalogoPicker({
     });
   }, [onChange]);
 
-  const runSearch = (q) => {
+  // Só a última busca vale: a anterior é cancelada para não chegar atrasada e trocar a lista.
+  const cancelarBusca = () => {
     clearTimeout(debounceRef.current);
+    buscaRef.current?.abort();
+    buscaRef.current = null;
+  };
+
+  const runSearch = (q) => {
+    cancelarBusca();
     const fn = searchFnRef.current;
     const minLen = minQueryLengthRef.current;
     if (!fn || q.length < minLen) {
@@ -78,22 +86,29 @@ export function AnamneseCatalogoPicker({
       return;
     }
     debounceRef.current = setTimeout(async () => {
+      const busca = new AbortController();
+      buscaRef.current = busca;
       setLoadingSearch(true);
       try {
-        const data = await fn(q);
+        const data = await fn(q, { signal: busca.signal });
+        if (busca.signal.aborted) return;
         const list = Array.isArray(data) ? data : [];
         setResults(list);
         setShowResults(true);
       } catch {
+        if (busca.signal.aborted) return;
         setResults([]);
         setShowResults(true);
       } finally {
-        setLoadingSearch(false);
+        if (!busca.signal.aborted) setLoadingSearch(false);
       }
     }, DEBOUNCE_MS);
   };
 
-  useEffect(() => () => clearTimeout(debounceRef.current), []);
+  useEffect(() => () => {
+    clearTimeout(debounceRef.current);
+    buscaRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     if (!showResults) return undefined;
@@ -126,6 +141,8 @@ export function AnamneseCatalogoPicker({
       if (nome) chip.nomeProduto = nome;
     }
     emit([...catalogoItens, chip], textosLivres, false);
+    cancelarBusca();
+    setLoadingSearch(false);
     setQuery('');
     setResults([]);
     setShowResults(false);
@@ -152,6 +169,8 @@ export function AnamneseCatalogoPicker({
     }
     if (novos.length === 0) return;
     emit([...catalogoItens, ...novos], textosLivres, false);
+    cancelarBusca();
+    setLoadingSearch(false);
     setQuery('');
     setResults([]);
     setShowResults(false);

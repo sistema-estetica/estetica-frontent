@@ -198,11 +198,11 @@ const ESPERADO = {
     caminho: "/pacientes",
     sessao: ["activeView"],
     local: {},
-    texto: "1:5d7e10d8",
+    texto: "1:83bd17ea",
     curto:
-      "Não foi possível alcançar o servidorConfira sua conexão com a internet, se o endereço da API no deploy está correto (variável VITE_API_BASE_URL no Netlify) e se",
+      "Não foi possível alcançar o servidorConfira sua conexão com a internet. Se ela estiver funcionando, aguarde um instante: o sistema volta sozinho.Próxima tentati",
     cauda:
-      "ável VITE_API_BASE_URL no Netlify) e se o backend está publicado.Próxima tentativa automática em alguns segundos. Você também pode tentar agora.Tentar novamente",
+      "stiver funcionando, aguarde um instante: o sistema volta sozinho.Próxima tentativa automática em alguns segundos. Você também pode tentar agora.Tentar novamente",
     escritas: [],
     cab: ["Não foi possível alcançar o servidor"],
     botoes: ["Tentar novamente"],
