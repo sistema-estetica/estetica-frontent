@@ -4,6 +4,7 @@ import {
   isPreenchimentoEmBrancoDoPaciente,
   resolveFichaTemplateIdFromEntry,
   resolveStatusCodigo,
+  resumirFichaSemAssinatura,
   resumirPreenchimentosPorFicha,
 } from './step2Vigente.js';
 
@@ -108,8 +109,8 @@ describe('resumirPreenchimentosPorFicha — matriz do vigente (A2)', () => {
     expect(vigente([B({ id: 'Bok', status: 'finalizada', quantidadeRespostas: 7 }), A()])?.id).toBe('Bok');
   });
 
-  it('j) do paciente, aguardando_paciente com 3 respostas: mantido e vigente', () => {
-    expect(vigente([B({ id: 'Bparcial', quantidadeRespostas: 3 }), A()])?.id).toBe('Bparcial');
+  it('j) do paciente, aguardando_paciente com 3 respostas: não assinada, vigente é A', () => {
+    expect(vigente([B({ id: 'Bparcial', quantidadeRespostas: 3 }), A()])?.id).toBe('A');
   });
 
   it.each([
@@ -117,14 +118,15 @@ describe('resumirPreenchimentosPorFicha — matriz do vigente (A2)', () => {
     ['rascunho', 5],
     ['cancelada', 0],
     ['cancelada', 5],
-  ])('k) rascunho do profissional (%s, %i respostas): mantido e vigente', (status, q) => {
+  ])('k) rascunho do profissional (%s, %i respostas): vigente é A', (status, q) => {
     const rascunho = B({ id: 'R', preenchidoPorPaciente: false, status, quantidadeRespostas: q });
-    expect(vigente([rascunho, A()])?.id).toBe('R');
+    expect(vigente([rascunho, A()])?.id).toBe('A');
+    expect(vigente([rascunho])).toBeNull();
   });
 
-  it('l) hub aguardando_assinatura mais novo que A: vira o vigente', () => {
+  it('l) hub aguardando_assinatura mais novo que A: vigente segue A', () => {
     const hub = B({ id: 'H', preenchidoPorPaciente: false, status: 'aguardando_assinatura', quantidadeRespostas: 4 });
-    expect(vigente([hub, A()])?.id).toBe('H');
+    expect(vigente([hub, A()])?.id).toBe('A');
   });
 
   it.each([
@@ -132,11 +134,12 @@ describe('resumirPreenchimentosPorFicha — matriz do vigente (A2)', () => {
     ['null', { quantidadeRespostas: null }],
     ['"0"', { quantidadeRespostas: '0' }],
     ['NaN', { quantidadeRespostas: Number.NaN }],
-  ])('m) fallback com quantidadeRespostas %s: nada escondido', (_rotulo, extra) => {
+  ])('m) quantidadeRespostas %s: não é em branco, mas sem assinatura não é vigente', (_rotulo, extra) => {
     const b = B({ status: 'cancelada', ...extra });
     if (!('quantidadeRespostas' in extra)) delete b.quantidadeRespostas;
     expect(isPreenchimentoEmBrancoDoPaciente(b)).toBe(false);
-    expect(vigente([b, A()])?.id).toBe('B');
+    expect(vigente([b, A()])?.id).toBe('A');
+    expect(resumirFichaSemAssinatura([b], fichas)?.ultimo.id).toBe('B');
   });
 
   it.each([[[]], [null], [undefined]])('n) lista %p: resultado vazio', (lista) => {
@@ -197,13 +200,13 @@ describe('complementares', () => {
     expect(resolveStatusCodigo(null)).toBe('');
   });
 
-  it('lista sem itens em branco: mesmo resultado do algoritmo atual', () => {
+  it('lista só com assinadas: mesmo resultado do algoritmo atual', () => {
     const lista = [
       A({ id: 'A1', dataHora: '2026-01-01T10:00:00Z' }),
       A({ id: 'A2', dataHora: '2026-03-01T10:00:00Z' }),
       A({ id: 'O1', anamneseId: OUTRA_FICHA, dataHora: '2026-02-01T10:00:00Z' }),
       { id: 'semFicha', dataHora: '2026-05-01T10:00:00Z' },
-      { id: 'N1', fichaId: 'f3', nomeFicha: 'Capilar', dataPreenchimento: '2026-04-01T10:00:00Z' },
+      { id: 'N1', status: 'finalizada', fichaId: 'f3', nomeFicha: 'Capilar', dataPreenchimento: '2026-04-01T10:00:00Z' },
     ];
     const novo = resumirPreenchimentosPorFicha(lista, fichas);
     const legado = resumoLegado(lista, fichas);
@@ -211,5 +214,39 @@ describe('complementares', () => {
       legado.map((r) => [r.ultimo.id, r.nome, r.fichaId]),
     );
     expect(novo.map((r) => r.ultimo.id)).toEqual(['N1', 'A2', 'O1']);
+  });
+});
+
+describe('resumirFichaSemAssinatura — visível e marcada, nunca vigente', () => {
+  const S = (over = {}) => B({ id: 'S', preenchidoPorPaciente: false, status: 'aguardando_assinatura', quantidadeRespostas: 4, ...over });
+  const sem = (lista, vig = null, id = null) => resumirFichaSemAssinatura(lista, fichas, vig, id)?.ultimo.id ?? null;
+
+  it('mais nova que a vigente aparece; mais antiga não', () => {
+    expect(sem([S(), A()], A())).toBe('S');
+    expect(sem([S({ dataHora: '2026-07-01T10:00:00Z' }), A()], A())).toBeNull();
+  });
+
+  it('sem nenhuma resposta (nasceu do texto da Avaliação) não aparece, nem sendo a da consulta', () => {
+    expect(sem([S({ status: 'rascunho', quantidadeRespostas: 0 })], null, 'S')).toBeNull();
+  });
+
+  it('cancelada: some quando há vigente, aparece sem vigente ou quando é a desta consulta', () => {
+    const c = S({ status: 'cancelada' });
+    expect(sem([c, A()], A())).toBeNull();
+    expect(sem([c])).toBe('S');
+    expect(sem([c, A()], A(), 'S')).toBe('S');
+  });
+
+  it('a desta consulta ganha de outra mais nova', () => {
+    expect(sem([S({ id: 'S2', dataHora: '2026-10-01T10:00:00Z' }), S(), A()], A(), 'S')).toBe('S');
+  });
+
+  it('assinada nunca entra', () => {
+    expect(sem([A()], null, 'A')).toBeNull();
+  });
+
+  it('escolherPreenchimentoDaFicha abre o preenchimento pedido', () => {
+    expect(escolherPreenchimentoDaFicha([S(), A()], FICHA, 'A')?.id).toBe('A');
+    expect(escolherPreenchimentoDaFicha([S(), A()], FICHA)?.id).toBe('S');
   });
 });

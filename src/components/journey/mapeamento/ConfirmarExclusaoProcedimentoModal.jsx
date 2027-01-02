@@ -19,13 +19,12 @@ function formatarListaVistas(vistas = []) {
   return vistas.map((v) => LABELS_VISTAS[v] || String(v)).join(', ');
 }
 
-export function ConfirmarExclusaoProcedimentoModal({
+/** Janela de confirmação de exclusão da consulta: toque fora, X, Esc e Cancelar não apagam nada. */
+export function ConfirmarExclusaoModal({
   open = false,
-  procedimentoNome = 'Procedimento',
-  pontosCount = 0,
-  doseTotal = 0,
-  unidadeMedida = '',
-  vistasAfetadas = [],
+  titulo,
+  rotuloConfirmar,
+  children = null,
   busy = false,
   onCancel,
   onConfirm,
@@ -45,10 +44,6 @@ export function ConfirmarExclusaoProcedimentoModal({
 
   if (!open) return null;
 
-  const qtdPontos = Number(pontosCount) || 0;
-  const doseNum = Number(doseTotal) || 0;
-  const vistasFormatadas = formatarListaVistas(vistasAfetadas);
-
   const modalNode = (
     <div
       className="fixed inset-0 z-[250] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
@@ -61,7 +56,7 @@ export function ConfirmarExclusaoProcedimentoModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="confirm-excluir-proc-title"
+        aria-labelledby="confirm-excluir-title"
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
         className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
@@ -72,25 +67,10 @@ export function ConfirmarExclusaoProcedimentoModal({
               <AlertTriangle className="h-5 w-5" />
             </div>
             <div>
-              <h3 id="confirm-excluir-proc-title" className="text-sm font-bold text-slate-900">
-                Apagar procedimento e suas marcações?
+              <h3 id="confirm-excluir-title" className="text-sm font-bold text-slate-900">
+                {titulo}
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                O procedimento <strong className="font-semibold text-slate-800">{procedimentoNome || 'Procedimento'}</strong> possui{' '}
-                <strong className="font-semibold text-rose-700">
-                  {qtdPontos} {qtdPontos === 1 ? 'marcação' : 'marcações'}
-                </strong>{' '}
-                no mapa
-                {doseNum > 0 ? ` (${doseNum}${unidadeMedida ? ` ${unidadeMedida}` : ''})` : ''}.
-              </p>
-              {vistasFormatadas ? (
-                <p className="mt-1 text-[11px] font-medium text-slate-500">
-                  Vistas afetadas: {vistasFormatadas}
-                </p>
-              ) : null}
-              <p className="mt-2 text-xs text-slate-500">
-                Ao confirmar, o procedimento e todos os seus pontos e traços serão removidos.
-              </p>
+              {children}
             </div>
           </div>
 
@@ -121,7 +101,7 @@ export function ConfirmarExclusaoProcedimentoModal({
             className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-700 disabled:opacity-50"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            Apagar procedimento e marcações
+            {rotuloConfirmar}
           </button>
         </div>
       </div>
@@ -134,3 +114,40 @@ export function ConfirmarExclusaoProcedimentoModal({
   return modalNode;
 }
 
+export function ConfirmarExclusaoProcedimentoModal({
+  procedimentoNome = 'Procedimento',
+  pontosCount = 0,
+  doseTotal = 0,
+  unidadeMedida = '',
+  vistasAfetadas = [],
+  ...janela
+}) {
+  const qtdPontos = Number(pontosCount) || 0;
+  const doseNum = Number(doseTotal) || 0;
+  const vistasFormatadas = formatarListaVistas(vistasAfetadas);
+
+  return (
+    <ConfirmarExclusaoModal
+      {...janela}
+      titulo="Apagar procedimento e suas marcações?"
+      rotuloConfirmar="Apagar procedimento e marcações"
+    >
+      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+        O procedimento <strong className="font-semibold text-slate-800">{procedimentoNome || 'Procedimento'}</strong> possui{' '}
+        <strong className="font-semibold text-rose-700">
+          {qtdPontos} {qtdPontos === 1 ? 'marcação' : 'marcações'}
+        </strong>{' '}
+        no mapa
+        {doseNum > 0 ? ` (${doseNum}${unidadeMedida ? ` ${unidadeMedida}` : ''})` : ''}.
+      </p>
+      {vistasFormatadas ? (
+        <p className="mt-1 text-[11px] font-medium text-slate-500">
+          Vistas afetadas: {vistasFormatadas}
+        </p>
+      ) : null}
+      <p className="mt-2 text-xs text-slate-500">
+        Ao confirmar, o procedimento e todos os seus pontos e traços serão removidos.
+      </p>
+    </ConfirmarExclusaoModal>
+  );
+}

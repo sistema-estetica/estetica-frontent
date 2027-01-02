@@ -35,11 +35,13 @@ import {
   escolherPreenchimentoDaFicha,
   resolveFichaTemplateIdFromEntry,
   resolveStatusCodigo,
+  resumirFichaSemAssinatura,
   resumirPreenchimentosPorFicha,
 } from './step2Vigente.js';
 import { carregarEnvioAtivoDocumento } from './step2PedidoPendente.js';
 import { usePedidoPendenteAnamnese } from './usePedidoPendenteAnamnese.js';
 import { SolicitacaoPendenteFaixa } from './SolicitacaoPendenteFaixa.jsx';
+import { AvisoFichaSemAssinatura } from './AvisoFichaSemAssinatura.jsx';
 import { formatarInstante, instanteMs } from '../../utils/datasClinica';
 import { useFusoClinica } from '../hooks/useFusoClinica';
 import { useToast } from '../../contexts/useToast.js';
@@ -344,20 +346,28 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
     [historicoPaciente, fichas],
   );
 
+  /** Só a assinada: é dela a data, o aviso de 6 meses e o documento da tela. */
   const ultimaAnamnese = resumoPreenchimentosPorFicha[0] ?? null;
+  const idDaConsulta = typeof getPreenchimentoAnamneseId === 'function' ? getPreenchimentoAnamneseId() : null;
+  const semAssinatura = useMemo(
+    () => resumirFichaSemAssinatura(historicoPaciente, fichas, ultimaAnamnese?.ultimo, idDaConsulta),
+    [historicoPaciente, fichas, ultimaAnamnese, idDaConsulta],
+  );
+  const semAssinaturaDaConsulta = Boolean(idDaConsulta) && String(semAssinatura?.ultimo?.id) === String(idDaConsulta);
+  const anamneseParaAbrir = ultimaAnamnese ?? semAssinatura;
   const mesesAtrasUltima = ultimaAnamnese?.dataHora
     ? (Date.now() - instanteMs(ultimaAnamnese.dataHora)) / (1000 * 60 * 60 * 24 * 30)
     : null;
   const estaAtualizadaUltima = mesesAtrasUltima !== null && mesesAtrasUltima < 6;
   const dataLinhaUltima =
-    ultimaAnamnese && ultimaAnamnese.dataHora
-      ? `${formatarInstante(ultimaAnamnese.dataHora, fuso, 'dataHoraSeg')} · ${formatRelativo(ultimaAnamnese.dataHora)}`
-      : ultimaAnamnese
+    anamneseParaAbrir && anamneseParaAbrir.dataHora
+      ? `${formatarInstante(anamneseParaAbrir.dataHora, fuso, 'dataHoraSeg')} · ${formatRelativo(anamneseParaAbrir.dataHora)}`
+      : anamneseParaAbrir
         ? 'data não registrada'
         : '';
 
   const mostrarLinkAbrirUltima =
-    pacienteId && !loadingHistoricoPaciente && ultimaAnamnese && !preenchimentoAnterior;
+    pacienteId && !loadingHistoricoPaciente && anamneseParaAbrir && !preenchimentoAnterior;
 
   /** Select / novo preenchimento: só template; sem histórico; evita reidratar respostas do pai. */
   const selecionarFichaParaNovo = useCallback(async (id) => {
@@ -394,7 +404,7 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
   }, [onSavedAnamneseStateChange, savedAnamneseState, setRespostasAnamnese]);
 
   /** Botão Abrir: último preenchimento da ficha + modo leitura quando existir. */
-  const consultarUltimoPreenchimento = useCallback(async (fichaId) => {
+  const consultarUltimoPreenchimento = useCallback(async (fichaId, preenchimentoId = null) => {
     const id = String(fichaId);
     setFichaDropdownNovo('');
     onSavedAnamneseStateChange({
@@ -425,7 +435,7 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
         try {
           const historicoRaw = await anamneseApi.listPaciente(pacienteId);
           const historico = Array.isArray(historicoRaw) ? historicoRaw : [];
-          const preenchimento = escolherPreenchimentoDaFicha(historico, id);
+          const preenchimento = escolherPreenchimentoDaFicha(historico, id, preenchimentoId);
 
           if (preenchimento) {
             const detalhes = await anamneseApi.getPaciente(pacienteId, preenchimento.id);
@@ -598,10 +608,14 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
   recarregarAposSolicitacaoRef.current = recarregarAposSolicitacao;
 
   // documento na tela = sem formulario: nada a salvar nem a validar (estado escondido do formulario nao conta)
-  const vigente = preenchimentoAnterior || ultimaAnamnese?.ultimo || null;
+  const documento = preenchimentoAnterior
+    || (semAssinaturaDaConsulta ? semAssinatura.ultimo : null)
+    || anamneseParaAbrir?.ultimo
+    || null;
   const mostrarDocumentoUnico = Boolean(
-    pacienteId && !loadingHistoricoPaciente && vigente?.id && !forcarNovoPreenchimento
+    pacienteId && !loadingHistoricoPaciente && documento?.id && !forcarNovoPreenchimento
   );
+  const documentoSemAssinatura = Boolean(semAssinatura) && String(semAssinatura.ultimo.id) === String(documento?.id);
 
   useImperativeHandle(ref, () => ({
     getAnamneseData: () => {
@@ -847,6 +861,12 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
     return ficha && ehFichaConsultaBasica(ficha) ? null : String(fichaId);
   }
 
+  /** Modelo da ficha que está na tela. */
+  function fichaDoDocumento() {
+    const entrada = historicoPaciente.find((h) => String(h?.id) === String(documento?.id)) ?? documento;
+    return resolveFichaTemplateIdFromEntry(entrada) || fichaSelecionadaId || ultimaAnamnese?.fichaId || null;
+  }
+
   function renderFichaItem(f) {
     const selected = String(fichaSelecionadaId) === String(f.id);
     const esp = (f.especialidadeNome || f.especialidade?.nome || '').trim();
@@ -958,18 +978,29 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
           </div>
         </div>
         {faixaPedidoPendente}
+        {ultimaAnamnese && semAssinatura ? (
+          <AvisoFichaSemAssinatura
+            naTela={documentoSemAssinatura}
+            data={formatarInstante(
+              (documentoSemAssinatura ? ultimaAnamnese : semAssinatura).dataHora, fuso, 'data',
+            )}
+            onTrocar={() => setPreenchimentoAnterior(
+              (documentoSemAssinatura ? ultimaAnamnese : semAssinatura).ultimo,
+            )}
+          />
+        ) : null}
         <AnamneseDocumentoView
           key={documentoRefreshKey}
           onEnvioAtivoChange={setEnvioAtivoDocumento}
           pacienteId={pacienteId}
-          preenchimentoId={vigente.id}
+          preenchimentoId={documento.id}
           pacienteTelefone={pacienteTelefone}
           queixa={queixa}
           expectativas={expectativas}
-          anamneseId={ultimaAnamnese?.fichaId || resolveFichaTemplateIdFromEntry(vigente) || fichaSelecionadaId || null}
+          anamneseId={fichaDoDocumento()}
           onModificar={async () => {
-            const fichaId = ultimaAnamnese?.fichaId || resolveFichaTemplateIdFromEntry(vigente);
-            if (fichaId) await consultarUltimoPreenchimento(fichaId);
+            const fichaId = fichaDoDocumento();
+            if (fichaId) await consultarUltimoPreenchimento(fichaId, documento.id);
             setModoVisualizacao(false);
             setForcarNovoPreenchimento(true);
           }}
@@ -1042,7 +1073,7 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
         </div>
       )}
 
-      {fichaSelecionadaId && preenchimentoAnterior && !estaAtualizadaUltima && (
+      {fichaSelecionadaId && preenchimentoAnterior && ultimaAnamnese && !documentoSemAssinatura && !estaAtualizadaUltima && (
         <div className="mb-5 flex items-start gap-3 rounded-xl border-[2px] border-[#f59e0b]/50 bg-[#fffbeb] px-4 py-3">
           <span className="mt-0.5 text-[#f59e0b] text-[18px]">⚠</span>
           <div className="flex-1 min-w-0">
@@ -1129,17 +1160,19 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
           <div className="mt-2 flex flex-col gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <div className="min-w-0">
               <p className="text-[12px] font-medium text-[#64748b]">
-                Este paciente já tem anamnese preenchida
+                {ultimaAnamnese
+                  ? 'Este paciente já tem anamnese preenchida'
+                  : 'Este paciente tem anamnese sem assinatura'}
               </p>
               <p className="mt-0.5 truncate text-[11px] text-[#94a3b8]">
-                {ultimaAnamnese.nome} · {dataLinhaUltima}
+                {anamneseParaAbrir.nome} · {dataLinhaUltima}
               </p>
             </div>
             <button
               type="button"
-              onClick={() => consultarUltimoPreenchimento(ultimaAnamnese.fichaId)}
+              onClick={() => consultarUltimoPreenchimento(anamneseParaAbrir.fichaId, anamneseParaAbrir.ultimo.id)}
               className={`h-8 shrink-0 self-start rounded-lg px-3 text-[12px] font-semibold text-white transition-colors sm:self-center ${
-                estaAtualizadaUltima
+                estaAtualizadaUltima || !ultimaAnamnese
                   ? 'bg-[#00a88e] hover:bg-[#00967f]'
                   : 'bg-[#f59e0b] hover:bg-[#d97706]'
               }`}
