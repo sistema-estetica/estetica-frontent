@@ -22,6 +22,9 @@ vi.mock("../../services/api", () => ({
     create: vi.fn(async () => ({})),
   },
 }));
+vi.mock("../../hooks/usePapel", () => ({
+  usePapel: () => ({ canEditConfigTermos: true, hasPerm: () => true, PERMISSOES: {} }),
+}));
 vi.mock("../../hooks/useProcedimentosOptions", () => ({
   useProcedimentosOptions: () => ({
     options: [{ id: "p1", nomeProcedimento: "Toxina Botulínica" }],

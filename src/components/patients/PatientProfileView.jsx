@@ -500,7 +500,7 @@ export function PatientProfileView({
   avisoPlanosSomenteLeitura,
 }) {
   const toast = useToast();
-  const { canEditPacientes, canInativarPacientes, canReativarPacientes, canCreateAgenda, isNivel1, canStartAnamnese, canSeeRespostasAnamnese, canSeeProntuario, canCreateNotaPaciente, canSeeGaleria, canSeeDocumentos, canSeeOrcamentos } = usePapel();
+  const { canEditPacientes, canInativarPacientes, canReativarPacientes, canCreateAgenda, isNivel1, canStartAnamnese, canSeeRespostasAnamnese, canSeeProntuario, canCreateNotaPaciente, canSeeGaleria, canSeeDocumentos, canSeeOrcamentos, canExportPdf } = usePapel();
   /** Paciente inativo: a ficha abre só para leitura, com o botão Reativar. */
   const isPerfilAtivo = (selectedPatient?.status || 'ativo') !== 'inativo';
   const podeEditarCadastro = canEditPacientes && isPerfilAtivo;
@@ -2024,6 +2024,7 @@ export function PatientProfileView({
               onAddResponsavel={openEditProfile}
               gerarPdfBusy={gerarPdfBusy}
               onGerarPdf={handleGerarPdf}
+              podeGerarPdf={canExportPdf}
               profileNav={embutido ? null : profileNav}
               onNavigatePrev={onProfileNavigatePrev}
               onNavigateNext={onProfileNavigateNext}
