@@ -2,6 +2,7 @@ import { Calendar, Check, FileText, Info, MessageCircle, UserX, XCircle } from '
 import { getAgendaSlotActionVisibility } from '../../utils/agendaSlotActionVisibility.js';
 import {
   resolveMotivoCancelamentoFromRow,
+  textoDoCancelamento,
   labelMotivoCancelamentoFallback,
   isAgendaNoShow,
 } from '../../utils/agendaCancelamentoMotivo.js';
@@ -97,9 +98,11 @@ export default function AgendaSlotActions({
   const codigoTrim = motivoCodigo != null && String(motivoCodigo).trim() !== '' ? String(motivoCodigo).trim() : '';
   const noShow = status === 'cancelado' && isAgendaNoShow(agenda);
   const showMotivoLine = status === 'cancelado' && (motivoNome || codigoTrim || noShow);
+  const textoLivre = noShow ? '' : textoDoCancelamento(agenda);
+  const nomeDoMotivo = motivoNome || (codigoTrim ? labelMotivoCancelamentoFallback(codigoTrim) : '');
   const labelMotivo = noShow
     ? 'Não compareceu (no-show)'
-    : motivoNome || (codigoTrim ? labelMotivoCancelamentoFallback(codigoTrim) : '');
+    : [nomeDoMotivo, textoLivre].filter(Boolean).join(': ');
   const motivoTitle = showMotivoLine ? `Motivo: ${labelMotivo}` : '';
 
   // Desenho compacto: só ícone, com aria-label igual ao título.

@@ -130,7 +130,8 @@ describe('getRailCardActions: matriz de ações do trilho', () => {
 
   it('canCancelar false tira o cancelar; status final nunca o tem', () => {
     expect(getRailCardActions('confirmado', true, false).secondary).not.toContain('cancelar');
-    expect(getRailCardActions('realizado', true).secondary).toEqual(['anamnese', 'whatsapp', 'reagendar']);
+    expect(getRailCardActions('realizado', true).secondary).toEqual(['anamnese', 'whatsapp']);
+    expect(getRailCardActions('cancelado', true).secondary).toContain('reagendar');
   });
 
   it('consulta minha em andamento vira Voltar e perde cancelar e reagendar', () => {

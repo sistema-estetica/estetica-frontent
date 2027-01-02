@@ -27,6 +27,9 @@ vi.mock('../../services/api.js', () => ({
   fotosProcedimentoApi: {
     listarPorProcedimento: mocks.listarFotosPorProcedimento,
   },
+  mapasApi: {
+    buscarPorProcedimento: vi.fn().mockResolvedValue(null),
+  },
   orientacoesEnvioApi: {
     criar: mocks.criarEnvio,
   },
@@ -111,6 +114,19 @@ describe('ConsultaRetornoFlow — Orientações Pós com protocolo da clínica',
       screen.getByText('Evitar exposição solar direta e usar protetor FPS 50+.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Sem protocolo padrão cadastrado/i)).not.toBeInTheDocument();
+  });
+
+  it('o cartão do original cita todos os procedimentos do retorno', async () => {
+    render(
+      <RetornoHarness
+        procedimentosSessao={[
+          { id: 'a', catalogoProcedimentoSaudeId: CAT_BIOPSIA, nomeProcedimento: 'Biópsia de Pele', procedimentoFeitoOrigemId: PF_ORIGEM_ID },
+          { id: 'b', catalogoProcedimentoSaudeId: CAT_TOXINA, nomeProcedimento: 'Toxina Botulínica', procedimentoFeitoOrigemId: '55555555-5555-4555-8555-555555555555' },
+          { id: 'c', catalogoProcedimentoSaudeId: CAT_TOXINA, nomeProcedimento: 'Peeling novo de hoje' },
+        ]}
+      />,
+    );
+    expect(await screen.findByText('Biópsia de Pele + Toxina Botulínica')).toBeInTheDocument();
   });
 
   it('carrega blocos separados para cada procedimento de procedimentosSessao', async () => {

@@ -1,6 +1,6 @@
 // Rede do lote 67 (AppRefactored): rotas e telas, navegação, chaves de armazenamento, pedidos da carga
 // inicial e textos curtos. Roda o aplicativo de verdade com o servidor falso do roteiro.
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { limparAmbienteSnapshot } from "../test/snapshotConsulta.jsx";
 import { IDS, agendaDto } from "../test/encerrar/cenariosEncerrar.js";
@@ -164,6 +164,19 @@ describe("AppRefactored (rede) — telas e rotas", () => {
       clicarBotao("Abrir dados da clínica");
       await assentarMuito();
       expect(caminho().startsWith("/configuracoes")).toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "endereço que não existe em Configurações: só o aviso, sem o menu de configurações em cima",
+    async () => {
+      await montarApp({ agendas: agendas(), view: "configuracoes" });
+      await assentarMuito();
+      await act(() => ultimoRoteador().navigate("/configuracoes/rota-inexistente"));
+      await assentarMuito();
+      expect(screen.getByText("Página não encontrada")).toBeTruthy();
+      expect(screen.queryByText("Minhas configurações")).toBeNull();
     },
     TIMEOUT,
   );

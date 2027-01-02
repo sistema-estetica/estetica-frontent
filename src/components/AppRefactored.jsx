@@ -6698,7 +6698,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                   }
                 >
 
-                {activeView === 'pacientes' && (
+                {!rota.naoEncontrado && activeView === 'pacientes' && (
                   <RoleGuard requiredPermission={PERMISSOES.PACIENTE_VER} minLevel="NIVEL_1" showError>
                     <PatientsView
                       isRecepcionista={isRecepcionista}
@@ -6771,7 +6771,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                   </RoleGuard>
                 )}
 
-                {activeView === 'configuracoes' && (
+                {!rota.naoEncontrado && activeView === 'configuracoes' && (
                   <RoleGuard condition={canSeeConfig || configSection === 'perfil' || canSeeMeuPerfil} showError>
                     <ConfiguracoesView
                       key={`${orgId}-${roleUserId}`}

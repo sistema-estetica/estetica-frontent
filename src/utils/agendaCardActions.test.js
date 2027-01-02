@@ -124,7 +124,7 @@ describe("getRailCardActions", () => {
   it("realizado não tem principal nem cancelar", () => {
     expect(getRailCardActions("realizado", true, true, SEM_ANDAMENTO)).toEqual({
       primary: null,
-      secondary: ["anamnese", "whatsapp", "reagendar"],
+      secondary: ["anamnese", "whatsapp"],
       emAndamento: false,
     });
   });

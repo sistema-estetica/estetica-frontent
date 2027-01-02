@@ -90,3 +90,14 @@ export function labelMotivoCancelamentoFallback(codigo) {
   if (codigo == null || codigo === '') return '';
   return String(codigo).trim();
 }
+
+/**
+ * Texto que a pessoa escreveu ao cancelar. Sem texto, o servidor grava o próprio nome do motivo:
+ * nesse caso devolve '' para não repetir.
+ */
+export function textoDoCancelamento(row) {
+  const raw = row?.rawSlot || row?.rawAgendamento || {};
+  const texto = String(row?.motivoCancelamentoObservacao ?? raw.motivoCancelamentoObservacao ?? '').trim();
+  const { nome } = resolveMotivoCancelamentoFromRow(row);
+  return texto === nome ? '' : texto;
+}
