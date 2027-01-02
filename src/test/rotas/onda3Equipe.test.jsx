@@ -22,7 +22,7 @@ const rotas = [
   ['GET', /^\/api\/v1\/equipe$/, () => equipe],
   ['GET', /^\/api\/v1\/perfil$/, () => ({ id: ROLE_USER_ID, nomeCompleto: 'Beatriz Pessoal' })],
 ];
-const SEM_EQUIPE = Object.values(PERMISSOES).filter((p) => p !== PERMISSOES.USUARIO_VER);
+const SEM_EQUIPE = Object.values(PERMISSOES).filter((p) => p !== PERMISSOES.ACESSO_CONFIGURACOES_VER);
 const r = () => ultimoRoteador();
 const local = () => r().state.location.pathname;
 const irPara = async (delta) => { act(() => { r().navigate(delta); }); await assentarMuito(); };

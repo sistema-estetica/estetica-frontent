@@ -139,7 +139,7 @@ describe('faixa de termos por item (F3), AppRefactored real', () => {
     expect(faixa()).toBeTruthy();
   }, TIMEOUT);
 
-  it('sem HUB_TERMOS_VER (termos: []): vale o piso do servidor e a faixa aparece', async () => {
+  it('sem ATENDIMENTO_TERMOS_VER (termos: []): vale o piso do servidor e a faixa aparece', async () => {
     await montar({ termos: [] });
     expect(faixa()).toBeTruthy();
     expect(screen.getAllByText(new RegExp(TITULO_A)).length).toBeGreaterThan(0);

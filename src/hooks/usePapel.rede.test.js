@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import captura from "../constants/__fixtures__/permissoesCaptura.json";
 import { papelDe, PERMISSOES, PERFIS_ACESSO, PESOS_PERFIL } from "./usePapel";
 
 // Rede de caixa-preta: grava o retorno completo de papelDe por papel e permissao.
@@ -14,7 +15,10 @@ const ETAPAS = [
   "inexistente",
   "",
 ];
-const TODAS = Object.values(PERMISSOES);
+// Catálogo de ANTES da limpeza dos nomes antigos: as assinaturas abaixo foram gravadas com ele e não
+// mudaram, o que prova que cada papel segue podendo exatamente o mesmo.
+const ANTIGO = captura.constantes.PERMISSOES.entradas;
+const TODAS = Object.values(ANTIGO);
 const PAPEIS = [
   ...new Set([
     ...Object.values(PERFIS_ACESSO),
@@ -31,7 +35,7 @@ function normaliza(r) {
   const o = {};
   for (const k of Object.keys(r).sort()) {
     const v = r[k];
-    if (typeof v !== "function") o[k] = v;
+    if (typeof v !== "function") o[k] = k === "PERMISSOES" ? ANTIGO : v;
   }
   o.isAtLeast = NIVEIS.map((n) => r.isAtLeast(n));
   o.hasPerm = [...TODAS, "NAO_EXISTE", undefined].map((p) => r.hasPerm(p));

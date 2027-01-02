@@ -26,7 +26,7 @@ describe('faltantesDoItem', () => {
     expect(faltantesDoItem({}, [])).toEqual([]);
   });
 
-  it('sem termos da consulta ([] sem HUB_TERMOS_VER ou não-lista): vale a resolução do servidor (piso)', () => {
+  it('sem termos da consulta ([] sem ATENDIMENTO_TERMOS_VER ou não-lista): vale a resolução do servidor (piso)', () => {
     expect(faltantesDoItem(resolucao, [])).toEqual([T1, T2]);
     expect(faltantesDoItem(resolucao, null)).toEqual([T1, T2]);
   });

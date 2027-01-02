@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as U from "../equipePrototypeUtils";
-import { PERMISSOES } from "../../../constants/permissoes";
+import capturaPermissoes from "../../../constants/__fixtures__/permissoesCaptura.json";
 import fixture from "./__fixtures__/regrasPerfil.json";
 
 // Saídas do código ANTIGO (captura L0), guardadas no repositório.
@@ -128,7 +128,10 @@ describe("captura do código antigo: funções", () => {
     const pl = f.permissionLevel;
     expect(
       Object.fromEntries(
-        Object.keys(pl).map((k) => [k, U.permissionLevel({ codigo: k })]),
+        Object.keys(pl).map((k) => [
+          k,
+          U.permissionLevel({ codigo: ANTIGO[k] ?? k }),
+        ]),
       ),
     ).toEqual(pl);
     expect({
@@ -218,7 +221,9 @@ describe("captura do código antigo: funções", () => {
 
 // D9: as listas podem encolher por duplicata de apelido. Regra estrita: a lista
 // nova é igual à antiga SEM as entradas que são apelido (código legado).
-const ehApelido = (v) => Object.hasOwn(PERMISSOES, v) && PERMISSOES[v] !== v;
+// O catálogo antigo (com os nomes já aposentados) vive só na captura.
+const ANTIGO = capturaPermissoes.constantes.PERMISSOES.entradas;
+const ehApelido = (v) => Object.hasOwn(ANTIGO, v) && ANTIGO[v] !== v;
 const semApelido = (a) => a.filter((v) => !ehApelido(v));
 
 describe("captura do código antigo: constantes (D9: só por apelido)", () => {

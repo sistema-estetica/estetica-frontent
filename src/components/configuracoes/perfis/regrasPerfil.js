@@ -1,6 +1,5 @@
 // Regras do editor de perfis: tipo, permissões efetivas, dependências, nível,
 // resumo por módulo e nomes. Os dados ficam em catalogoModulos.js.
-import { PERMISSOES } from "../../../constants/permissoes";
 import {
   MODULE_PRIMARY_ROOTS,
   PROTOTYPE_MODULES,
@@ -142,10 +141,8 @@ export function sortPermissionsByHierarchy(permissoes) {
   );
 }
 
-// Traduz apelido antes de consultar, para o código legado manter o mesmo nível.
 export function permissionLevel(permissao) {
-  const bruto = String(permissao?.codigo || "");
-  const codigo = Object.hasOwn(PERMISSOES, bruto) ? PERMISSOES[bruto] : bruto;
+  const codigo = String(permissao?.codigo || "");
   if (codigo.endsWith("_VER")) return 1;
   return PROTOTYPE_OPERATIONAL_CODES.has(codigo) ? 2 : 3;
 }

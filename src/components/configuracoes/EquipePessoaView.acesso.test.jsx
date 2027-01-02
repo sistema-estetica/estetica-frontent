@@ -165,7 +165,7 @@ describe("aba Acesso (Onda 5)", () => {
     expect(semBotao("Mudar no perfil")).not.toBeInTheDocument();
   });
 
-  it("funções uma a uma só com PERFIL_ACESSO_EDITAR", () => {
+  it("funções uma a uma só com ACESSO_PERFIL_EDITAR", () => {
     const tela = montar();
     irParaAcesso();
     expect(
