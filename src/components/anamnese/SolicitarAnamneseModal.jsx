@@ -359,8 +359,8 @@ export function SolicitarAnamneseModal({
 
   return (
     <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-300">
-        <header className="flex justify-end p-3">
+      <div className="flex max-h-full w-full max-w-sm flex-col overflow-hidden rounded-3xl bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-300">
+        <header className="flex shrink-0 justify-end p-3">
           <button
             type="button"
             onClick={onClose}
@@ -372,7 +372,7 @@ export function SolicitarAnamneseModal({
           </button>
         </header>
 
-        <div className="px-6 pb-8 text-center flex flex-col items-center">
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-6 pb-8 text-center flex flex-col items-center">
           {recusado ? (
             <div className="flex flex-col items-center gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-100 text-amber-600">

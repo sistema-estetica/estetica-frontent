@@ -246,7 +246,7 @@ export function AnamneseCatalogoPicker({
                 setQuery(q);
                 runSearch(q.trim());
               }}
-              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-[14px] text-slate-700 outline-none focus:border-[#00a88e] focus:ring-2 focus:ring-[#00a88e]/15"
+              className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-[16px] lg:text-[14px] text-slate-700 outline-none focus:border-[#00a88e] focus:ring-2 focus:ring-[#00a88e]/15"
             />
             {showResults ? (
               <div
@@ -349,7 +349,7 @@ export function AnamneseCatalogoPicker({
                   commitTextoLivre();
                 }
               }}
-              className="w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-[14px] outline-none focus:border-[#00a88e]"
+              className="w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-[16px] lg:text-[14px] outline-none focus:border-[#00a88e]"
             />
           ) : (
             <button

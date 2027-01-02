@@ -87,6 +87,16 @@ function tituloDoDia(dia, hoje, fuso, criadoEm) {
   return { titulo: nomeCheio, sub: "" };
 }
 
+const MARGEM_TELA_PX = 16;
+
+// Perto da borda direita, o menu recua o quanto faltar para caber na tela.
+function encaixarNaTela(el) {
+  if (!el) return;
+  const limite = document.documentElement.clientWidth - MARGEM_TELA_PX;
+  const sobra = el.getBoundingClientRect().right - limite;
+  if (sobra > 0) el.style.left = `${-sobra}px`;
+}
+
 function Menu({ id, rotulo, icone, qtd, aberto, aoAlternar, children }) {
   const Icone = icone;
   return (
@@ -109,6 +119,7 @@ function Menu({ id, rotulo, icone, qtd, aberto, aoAlternar, children }) {
       </button>
       {aberto && (
         <div
+          ref={encaixarNaTela}
           role="group"
           aria-label={rotulo}
           className="absolute left-0 z-20 mt-1 min-w-[240px] rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"

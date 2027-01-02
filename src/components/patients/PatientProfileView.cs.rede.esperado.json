@@ -27578,8 +27578,8 @@
   "anam|edicao aberta": {
     "lugar": "/pacientes/p1/anamnese/an1/editar|PUSH",
     "html": {
-      "n": 4813,
-      "h": "d1a9f32fb3ae"
+      "n": 4873,
+      "h": "4ab767987b24"
     },
     "caixas": ["OBS ORIG", "queixa orig", "", "indicacao", ""],
     "chamadas": {
@@ -27591,8 +27591,8 @@
   "anam|editar direto": {
     "lugar": "/pacientes/p1/anamnese/an1/editar|POP",
     "html": {
-      "n": 4813,
-      "h": "d1a9f32fb3ae"
+      "n": 4873,
+      "h": "4ab767987b24"
     },
     "caixas": ["OBS ORIG", "queixa orig", "", "indicacao", ""]
   },
@@ -27773,15 +27773,15 @@
       "aviso": []
     },
     "html": {
-      "n": 4260,
-      "h": "2b368810f788"
+      "n": 4305,
+      "h": "8a65c0c11a5e"
     },
     "lugar": "/pacientes/p1/anamnese/an1/editar|PUSH"
   },
   "anam|obrigatoria corrigida": {
     "apos": {
-      "n": 4827,
-      "h": "4ae01396326e"
+      "n": 4887,
+      "h": "9fe23f8c2169"
     },
     "edicao": [],
     "toasts": {
@@ -27795,8 +27795,8 @@
   },
   "anam|filha": {
     "html": {
-      "n": 4197,
-      "h": "66f28d841436"
+      "n": 4242,
+      "h": "af6b695ff2c1"
     },
     "edicao": [
       [
@@ -27904,8 +27904,8 @@
   },
   "anam|tipos": {
     "html": {
-      "n": 4609,
-      "h": "f7a43239f4d3"
+      "n": 4639,
+      "h": "c5256f65ce52"
     },
     "edicao": [
       [
@@ -27955,8 +27955,8 @@
   "anam|reabrir": {
     "lugar": "/pacientes/p1/anamnese/an1/editar|PUSH",
     "html": {
-      "n": 4192,
-      "h": "b1228a5a3127"
+      "n": 4237,
+      "h": "f6df46e79414"
     },
     "caixas": ["OBS ORIG", "x", "", "", ""]
   },
@@ -27986,8 +27986,8 @@
   },
   "anam|catalogo": {
     "html": {
-      "n": 2930,
-      "h": "7a44b0858efc"
+      "n": 2945,
+      "h": "84a51912833a"
     },
     "edicao": [
       [
@@ -28030,8 +28030,8 @@
   },
   "anam|prioridades": {
     "html": {
-      "n": 3723,
-      "h": "08f795078938"
+      "n": 3783,
+      "h": "bc0829c70686"
     }
   },
   "lat|vazia": {

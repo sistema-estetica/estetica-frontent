@@ -1,6 +1,6 @@
 // Auditoria refeita, onda 1 (só tela): paginação real, dia, ícone, filtros em chips,
 // números clicáveis, detalhe ao lado, "Para conferir" recolhido, exportar tudo e selo.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
@@ -320,5 +320,29 @@ describe("AuditoriaView · onda 1", () => {
 
     await monta({ roleUserId: "p1" });
     expect(screen.queryByRole("heading", { level: 2, name: "Auditoria" })).toBeNull();
+  });
+});
+
+describe("AuditoriaView · menus no celular", () => {
+  const medir = (right) => {
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(320);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ right });
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("recua o menu que passaria da borda direita", async () => {
+    servidor([reg("a")]);
+    await monta();
+    medir(423);
+    fireEvent.click(screen.getByRole("button", { name: "Área" }));
+    expect(screen.getByRole("group", { name: "Área" }).style.left).toBe("-119px");
+  });
+
+  it("não mexe no menu que já cabe", async () => {
+    servidor([reg("a")]);
+    await monta();
+    medir(256);
+    fireEvent.click(screen.getByRole("button", { name: "Tipo" }));
+    expect(screen.getByRole("group", { name: "Tipo" }).style.left).toBe("");
   });
 });

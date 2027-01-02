@@ -257,7 +257,8 @@ export function DynamicQuestion({
   onVinculosChange = null,
 }) {
   const tipo = pergunta.tipoResposta;
-  const fieldBase = `w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg text-[14px] text-slate-700 outline-none focus:border-[#00a88e] focus:ring-2 focus:ring-[#00a88e]/15 transition-colors${readOnly ? ' cursor-default bg-slate-50 opacity-90' : ''}`;
+  // 16px no celular e no tablet: abaixo disso o iPhone dá zoom ao tocar no campo.
+  const fieldBase = `w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg text-[16px] lg:text-[14px] text-slate-700 outline-none focus:border-[#00a88e] focus:ring-2 focus:ring-[#00a88e]/15 transition-colors${readOnly ? ' cursor-default bg-slate-50 opacity-90' : ''}`;
 
   const handleCatalogo = useCallback((next) => {
     onChange({

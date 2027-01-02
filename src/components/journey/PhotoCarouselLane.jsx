@@ -75,7 +75,7 @@ export function PhotoCarouselLane({
                 <button
                   type="button"
                   onClick={() => onRemove(originalIndex)}
-                  className="absolute right-1 top-1 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-[#dc2626] text-white shadow-md active:bg-[#b91c1c] sm:h-7 sm:w-7 sm:hover:bg-[#b91c1c]"
+                  className="absolute right-1 top-1 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-[#dc2626] text-white shadow-md active:bg-[#b91c1c] sm:[@media(pointer:fine)]:h-7 sm:[@media(pointer:fine)]:w-7 sm:hover:bg-[#b91c1c]"
                   aria-label="Remover imagem"
                 >
                   <Trash2 className="h-3.5 w-3.5" strokeWidth={2.5} />
