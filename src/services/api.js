@@ -1072,11 +1072,20 @@ export const planejamentosApi = {
       method: 'PUT',
       body: JSON.stringify(body ?? {}),
     }),
-  alterarStatus: (planejamentoId, { codigo }) =>
+  /** `cancelarAgendamentosFuturos` ({ motivoCancelamentoId, motivoCancelamentoTexto? }) só vale ao encerrar. */
+  alterarStatus: (planejamentoId, { codigo, cancelarAgendamentosFuturos }) =>
     request(`/api/v1/planejamentos/${encodeURIComponent(String(planejamentoId))}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ codigo: String(codigo ?? '').trim() }),
+      body: JSON.stringify({
+        codigo: String(codigo ?? '').trim(),
+        ...(cancelarAgendamentosFuturos ? { cancelarAgendamentosFuturos } : {}),
+      }),
     }),
+  /** @returns {Promise<{ cancelaveis: number, emAtendimento: number, compartilhados: number, deOutroProfissional: number }>} */
+  agendamentosFuturos: (planejamentoId) =>
+    request(
+      `/api/v1/planejamentos/${encodeURIComponent(String(planejamentoId))}/agendamentos-futuros`,
+    ),
   adicionarItem: (planejamentoId, body) =>
     request(`/api/v1/planejamentos/${encodeURIComponent(String(planejamentoId))}/itens`, {
       method: 'POST',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contarAgendamentosFuturosVinculados } from './planoAgendamentosFuturos.js';
+import { contarAgendamentosFuturosVinculados, mensagemAgendamentosCancelados } from './planoAgendamentosFuturos.js';
 
 const FUSO = 'America/Sao_Paulo';
 const HOJE = '2026-12-20';
@@ -162,5 +162,17 @@ describe('contarAgendamentosFuturosVinculados', () => {
       ],
     };
     expect(contarAgendamentosFuturosVinculados(plano, '', FUSO)).toBe(1);
+  });
+});
+
+describe('mensagemAgendamentosCancelados', () => {
+  it('diz quantos saíram e quantos ficaram', () => {
+    expect(mensagemAgendamentosCancelados({ cancelaveis: 1 })).toBe('Plano cancelado. 1 agendamento cancelado.');
+    expect(mensagemAgendamentosCancelados({ cancelaveis: 3, compartilhados: 1 })).toBe(
+      'Plano cancelado. 3 agendamentos cancelados. 1 continua na Agenda: na mesma sessão de procedimentos fora do plano.',
+    );
+    expect(mensagemAgendamentosCancelados({ cancelaveis: 0, emAtendimento: 2 })).toBe(
+      'Plano cancelado. Nenhum agendamento foi cancelado. 2 continuam na Agenda: em atendimento.',
+    );
   });
 });

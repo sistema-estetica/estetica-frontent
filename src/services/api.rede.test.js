@@ -329,6 +329,17 @@ const CASOS = [
     null,
   ],
   [
+    "planejamentosApi.agendamentosFuturos",
+    ["id-1"],
+    null,
+    "/api/v1/planejamentos/id-1/agendamentos-futuros",
+    true,
+    true,
+    "application/json",
+    {},
+    null,
+  ],
+  [
     "planejamentosApi.salvar",
     ["id-1", { k: "v" }],
     "PUT",
@@ -3059,6 +3070,7 @@ const METODOS = {
   permissoesApi: ["list"],
   planejamentosApi: [
     "adicionarItem",
+    "agendamentosFuturos",
     "alterarStatus",
     "atualizarItem",
     "criar",
