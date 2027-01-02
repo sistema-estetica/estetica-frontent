@@ -9,11 +9,12 @@ vi.mock("../../hooks/usePapel.js", () => ({ usePapel: () => papel.atual }));
 vi.mock("../patients/PatientProfileView.jsx", () => ({
   PatientProfileView: (props) => {
     perfil.props.push(props);
-    return <div data-testid="perfil-mock" data-aba={props.abaEmbutida} />;
+    return <div data-testid="perfil-mock" data-aba={props.abaEmbutida}><AbasDoPerfil abas={[]} embutido /></div>;
   },
 }));
 
 import { PerfilLateralConsulta } from "./PerfilLateralConsulta.jsx";
+import { AbasDoPerfil } from "../patients/AbasDoPerfil.jsx";
 
 const PACIENTE = { id: "p1", nome: "Ana Souza", cpf: "111" };
 
@@ -149,6 +150,22 @@ describe("perfil do paciente na lateral da consulta", () => {
     papel.atual = { canSeeOrcamentos: true, canSeeGaleria: undefined };
     montar();
     expect(screen.queryByRole("button", { name: "Galeria de Fotos" })).not.toBeInTheDocument();
+  });
+
+  it("atalho Galeria rola o painel até as fotos a cada toque; abrir o perfil não rola", () => {
+    const medida = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function () {
+      return { top: this.hasAttribute("data-abas-do-perfil") ? 700 : 100 };
+    });
+    montar();
+    fireEvent.click(botaoPerfil());
+    const rolagem = screen.getByTestId("perfil-mock").parentElement;
+    expect(rolagem.scrollTop).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "Galeria de Fotos" }));
+    expect(rolagem.scrollTop).toBe(600);
+    rolagem.scrollTop = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Galeria de Fotos" }));
+    expect(rolagem.scrollTop).toBe(600);
+    medida.mockRestore();
   });
 
   it("renderiza cápsula compacta (self-start, rounded-l-2xl, shrink-0) e fecha borda direita do aside quando aberto", () => {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Activity, BookOpen, ChevronRight, ClipboardList, FileText, Images, PanelRight, Sparkles, X } from 'lucide-react';
 import { PatientProfileView } from '../patients/PatientProfileView.jsx';
 import { usePapel } from '../../hooks/usePapel.js';
@@ -42,11 +42,22 @@ export function PerfilLateralConsulta({
   const [aba, setAba] = useState('planos');
   /** O perfil só busca dados depois da primeira abertura; depois fica montado para manter o estado. */
   const [jaAbriu, setJaAbriu] = useState(false);
+  /** Muda a cada toque no atalho da Galeria: o painel rola até as fotos em vez de parar no topo do perfil. */
+  const [toqueGaleria, setToqueGaleria] = useState(0);
+  const rolagemRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const rolagem = rolagemRef.current;
+    const abas = rolagem?.querySelector('[data-abas-do-perfil]');
+    if (!toqueGaleria || !abas) return;
+    rolagem.scrollTop += abas.getBoundingClientRect().top - rolagem.getBoundingClientRect().top;
+  }, [toqueGaleria]);
 
   const abrirNaAba = (key) => {
     if (key) setAba(key);
     setAberto(true);
     setJaAbriu(true);
+    if (key === 'galeria') setToqueGaleria((n) => n + 1);
   };
   const alternar = () => {
     if (aberto) setAberto(false);
@@ -86,7 +97,7 @@ export function PerfilLateralConsulta({
             </button>
           </div>
           {/* Container do perfil: hero e indicadores quebram pela largura do painel (variante painel-sm). */}
-          <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-3 [container-name:perfil-painel] [container-type:inline-size] [-webkit-overflow-scrolling:touch]">
+          <div ref={rolagemRef} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-3 [container-name:perfil-painel] [container-type:inline-size] [-webkit-overflow-scrolling:touch]">
             {bloqueadoMotivo ? (
               <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[13px] font-medium text-amber-800">
                 {bloqueadoMotivo}
