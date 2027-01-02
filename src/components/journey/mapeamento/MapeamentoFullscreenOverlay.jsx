@@ -49,6 +49,7 @@ import { deduplicarProcedimentosPorCatalogo } from '../../../utils/deduplicarPro
 import { ehLinhaConsultaSemCatalogo } from '../../consulta/consultaServidor.js';
 import { normalizarDose } from '../../../constants/mapeamentoMarcador.js';
 import { lerRegistrarDose, salvarRegistrarDose } from './preferenciaRegistrarDose.js';
+import { useUnidadesDoProcedimento } from '../../../utils/unidadeDoProcedimento.js';
 
 // Padrão estável: `= []` no parâmetro cria lista nova a cada render e re-dispara efeitos que dependem dela.
 const LISTA_VAZIA = [];
@@ -637,10 +638,13 @@ export function MapeamentoFullscreenOverlay({
   const [corLivre, setCorLivre] = useState(COR_PADRAO_AVALIACAO);
   const activeCor =
     activeProc?.corHex || (activeProc?.id ? corParaProcedimento(activeProc.id) : null) || corLivre;
-  const activeUnidade =
+  const unidadeDe = useUnidadesDoProcedimento();
+  const activeUnidade = unidadeDe(
+    activeProc?.catalogoProcedimentoSaudeId || activeProc?.id,
     scope === 'procedure'
-      ? (unidadeMedida || activeProc?.unidadeMedida || 'un')
-      : (activeProc?.unidadeMedida || unidadeMedida || 'un');
+      ? (unidadeMedida || activeProc?.unidadeMedida)
+      : (activeProc?.unidadeMedida || unidadeMedida),
+  );
 
   const handleSelectProcedimento = (proc) => {
     setActiveProcedimentoId(proc.id);

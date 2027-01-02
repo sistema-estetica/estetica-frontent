@@ -6,6 +6,8 @@ import {
   markerSizePx,
   normalizeTamanho,
 } from '../../../constants/mapeamentoMarcador.js';
+import { rotulosDasMarcacoes } from '../../../utils/contagemDoMapa.js';
+import { useUnidadesDoProcedimento } from '../../../utils/unidadeDoProcedimento.js';
 
 const DENSITY = {
   full: { scale: 1, stroke: 4, strokeSelected: 6, showDoses: true },
@@ -35,6 +37,8 @@ export function MapaMarcacoesOverlay({
   onMarkerHover = null,
   onMarkerClick = null,
 }) {
+  const unidadeDe = useUnidadesDoProcedimento();
+  const unidadeDoPonto = (p) => unidadeDe(p.catalogoProcedimentoSaudeId || p.catalogoId, p.unidadeMedida || unidadeMedida);
   const cfg = DENSITY[density] || DENSITY.full;
   const showDoses = cfg.showDoses && mostrarValores;
   const list = Array.isArray(pontos) ? pontos : [];
@@ -75,6 +79,8 @@ export function MapaMarcacoesOverlay({
     }
     return true;
   };
+
+  const rotulos = rotulosDasMarcacoes(list);
 
   return (
     <>
@@ -190,7 +196,7 @@ export function MapaMarcacoesOverlay({
                         {p.nomeProcedimento || 'Procedimento'}
                       </span>
                       <span className="text-[10px] text-slate-300 font-mono leading-tight">
-                        Ponto #{p.ordemPonto ?? (idx + 1)} · {formatQuantidadeEtiqueta(p.quantidade, p.unidadeMedida || unidadeMedida)}
+                        {rotulos[idx]} · {formatQuantidadeEtiqueta(p.quantidade, unidadeDoPonto(p))}
                       </span>
                     </div>
                   </div>
@@ -202,14 +208,14 @@ export function MapaMarcacoesOverlay({
                   style={{ backgroundColor: cor }}
                   aria-hidden
                 >
-                  {formatQuantidadeEtiqueta(p.quantidade, unidadeMedida)}
+                  {formatQuantidadeEtiqueta(p.quantidade, unidadeDoPonto(p))}
                 </span>
               ) : null}
 
               {interactive ? (
                 <button
                   type="button"
-                  title={`${p.nomeProcedimento || ''} — Ponto #${p.ordemPonto ?? (idx + 1)} (${p.quantidade ?? ''})`.trim()}
+                  title={`${p.nomeProcedimento || ''} — ${rotulos[idx]} (${p.quantidade ?? ''})`.trim()}
                   className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-0 bg-transparent p-0 cursor-pointer select-none"
                   style={{
                     width: Math.max(26, sizePx + 12),

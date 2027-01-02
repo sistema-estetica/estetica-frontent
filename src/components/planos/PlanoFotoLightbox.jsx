@@ -19,6 +19,8 @@ import { GaleriaArquivoImage } from '../patients/GaleriaArquivoImage.jsx';
 import { GaleriaMapaThumb } from '../patients/galeria/GaleriaMapaThumb.jsx';
 import { GALERIA_CATEGORIA_LABELS, formatDataSessaoPtBr } from '../../utils/pacienteGaleria.js';
 import { marcacoesApiToOverlayPontos } from '../journey/mapeamento/mapaMarcacoesOverlayUtils.js';
+import { ehTraco, rotulosDasMarcacoes, textoDaContagem } from '../../utils/contagemDoMapa.js';
+import { unidadeDoProcedimento } from '../../utils/unidadeDoProcedimento.js';
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 8;
@@ -425,8 +427,7 @@ export function PlanoFotoLightbox({
           id: proc.id || key,
           nome: proc.catalogoNome || proc.nome || fallbackNomeProcedimento,
           cor: proc.corHex || proc.cor || '#00a88e',
-          unidade: proc.unidade || 'u',
-          totalPontos: 0,
+          unidade: unidadeDoProcedimento(proc.catalogoProcedimentoSaudeId || proc.catalogoId, proc.unidade),
           doseTotal: 0,
           pontos: [],
         });
@@ -445,25 +446,26 @@ export function PlanoFotoLightbox({
           id: p.mapaProcedimentoId || key,
           nome: p.nomeProcedimento || procMeta?.catalogoNome || procMeta?.nome || fallbackNomeProcedimento,
           cor: p.cor,
-          unidade: p.unidadeMedida || procMeta?.unidade || 'u',
-          totalPontos: 0,
+          unidade: unidadeDoProcedimento(p.catalogoProcedimentoSaudeId, p.unidadeMedida || procMeta?.unidade),
           doseTotal: 0,
           pontos: [],
         });
       }
       const entry = map.get(key);
-      entry.totalPontos += 1;
       const qtdNum = Number(p.quantidade) || 0;
       entry.doseTotal = Number((entry.doseTotal + qtdNum).toFixed(2));
       entry.pontos.push({
         id: p.localId || p.id,
-        ordemPonto: entry.totalPontos,
+        tipoGeometria: ehTraco(p) ? 'traco' : 'ponto',
         quantidade: p.quantidade,
         unidadeMedida: entry.unidade,
       });
     });
 
-    return Array.from(map.values());
+    return Array.from(map.values()).map((entry) => {
+      const rotulos = rotulosDasMarcacoes(entry.pontos);
+      return { ...entry, pontos: entry.pontos.map((pt, i) => ({ ...pt, rotulo: rotulos[i] })) };
+    });
   }, [pontos, procedimentos, fallbackNomeProcedimento]);
 
   if (!fotoAtual) return null;
@@ -553,7 +555,7 @@ export function PlanoFotoLightbox({
                 {/* Lista de pontos do procedimento */}
                 <div className="space-y-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    {isAvaliacao ? `Pontos planejados (${proc.totalPontos}):` : `Pontos de aplicação (${proc.totalPontos}):`}
+                    {`${isAvaliacao ? 'Pontos planejados' : 'Pontos de aplicação'} (${proc.pontos.some(ehTraco) ? textoDaContagem(proc.pontos) : proc.pontos.length}):`}
                   </span>
                   {proc.pontos && proc.pontos.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5 pt-1">
@@ -579,7 +581,7 @@ export function PlanoFotoLightbox({
                                   : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 hover:text-slate-900'
                               }`}
                           >
-                            <span>Ponto #{pt.ordemPonto}</span>
+                            <span>{pt.rotulo}</span>
                             <span className="text-slate-400">·</span>
                             <span className="font-semibold">
                               {pt.quantidade != null && pt.quantidade !== '' ? `${pt.quantidade} ${pt.unidadeMedida || ''}`.trim() : 'sem dose'}
@@ -602,6 +604,7 @@ export function PlanoFotoLightbox({
 
   const renderSidebarAvaliacao = () => {
     const totalPontosContados = pontos.length;
+    const rotulosAvaliacao = rotulosDasMarcacoes(pontos.map((p) => ({ ...p, ordemPonto: undefined })));
     return (
       <div className="flex flex-col h-full overflow-hidden">
         {/* Cabeçalho da Sidebar de Avaliação */}
@@ -642,7 +645,7 @@ export function PlanoFotoLightbox({
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-500 font-medium">Pontos no mapa</span>
               <span className="font-bold font-mono text-[#00a88e] bg-[#e6f7f5] px-2 py-0.5 rounded-md text-[11px]">
-                {totalPontosContados > 0 ? `${totalPontosContados} ponto${totalPontosContados !== 1 ? 's' : ''}` : 'Demarcação livre'}
+                {textoDaContagem(pontos) || 'Demarcação livre'}
               </span>
             </div>
           </div>
@@ -662,7 +665,7 @@ export function PlanoFotoLightbox({
           {totalPontosContados > 0 && (
             <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2 shadow-2xs">
               <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
-                Pontos de Referência ({totalPontosContados})
+                Pontos de Referência ({pontos.some(ehTraco) ? textoDaContagem(pontos) : pontos.length})
               </div>
               <div className="flex flex-wrap gap-1.5 pt-0.5">
                 {pontos.map((pt, idx) => {
@@ -681,9 +684,9 @@ export function PlanoFotoLightbox({
                       }`}
                     >
                       <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: pt.cor || '#00a88e' }} />
-                      <span>Ponto #{idx + 1}</span>
+                      <span>{rotulosAvaliacao[idx]}</span>
                       {pt.quantidade ? (
-                        <span className="font-semibold text-[10px] text-slate-400">· {pt.quantidade} {pt.unidadeMedida || 'u'}</span>
+                        <span className="font-semibold text-[10px] text-slate-400">· {pt.quantidade} {unidadeDoProcedimento(pt.catalogoProcedimentoSaudeId, pt.unidadeMedida)}</span>
                       ) : null}
                     </button>
                   );

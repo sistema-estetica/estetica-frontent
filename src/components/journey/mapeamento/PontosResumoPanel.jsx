@@ -4,11 +4,13 @@ import { MapPin } from 'lucide-react';
 import { corParaProcedimento } from '../../../constants/mapeamentoPaletaCores.js';
 import { somaQuantidadeListaPontos } from '../../../utils/mapeamentoQuantidade.js';
 import { normalizeUnidadeMedida } from '../../../constants/quantidadePresets.js';
+import { useUnidadesDoProcedimento } from '../../../utils/unidadeDoProcedimento.js';
 
 export function PontosResumoPanel({ gruposPontos, gruposSessao, unidadeMedida, isModal = false }) {
+  const unidadeDe = useUnidadesDoProcedimento();
   const grupos = Array.isArray(gruposPontos) ? gruposPontos : [];
   const gruposSessaoArr = Array.isArray(gruposSessao) ? gruposSessao : [];
-  const fallbackUnit = unidadeMedida ? normalizeUnidadeMedida(unidadeMedida) : 'u';
+  const fallbackUnit = unidadeMedida ? normalizeUnidadeMedida(unidadeMedida) : 'un';
 
   const totalSessao = gruposSessaoArr.reduce(
     (acc, g) => {
@@ -20,7 +22,7 @@ export function PontosResumoPanel({ gruposPontos, gruposSessao, unidadeMedida, i
 
   const activeSessaoGroups = gruposSessaoArr
     .map((g) => {
-      const unit = normalizeUnidadeMedida(g.unidadeMedida || fallbackUnit);
+      const unit = unidadeDe(g.catalogoProcedimentoSaudeId, g.unidadeMedida || fallbackUnit);
       const subtotal = somaQuantidadeListaPontos(Object.values(g.pontosPorVista || {}).flat());
       return { ...g, unit, subtotal };
     })
@@ -50,7 +52,7 @@ export function PontosResumoPanel({ gruposPontos, gruposSessao, unidadeMedida, i
           {grupos.map((g) => {
             const cor = g.corHex || g.cor || (g.catalogoProcedimentoSaudeId ? corParaProcedimento(g.catalogoProcedimentoSaudeId) : null) || '#00a88e';
             const subtotal = somaQuantidadeListaPontos(g.pontos);
-            const procUnit = normalizeUnidadeMedida(g.unidadeMedida || fallbackUnit);
+            const procUnit = unidadeDe(g.catalogoProcedimentoSaudeId, g.unidadeMedida || fallbackUnit);
             const unitSuffix = ` ${procUnit}`;
 
             return (
@@ -91,7 +93,7 @@ export function PontosResumoPanel({ gruposPontos, gruposSessao, unidadeMedida, i
               const pontosDaSessao = Object.values(g.pontosPorVista || {}).flat();
               const subtotalSessao = somaQuantidadeListaPontos(pontosDaSessao);
               if (subtotalSessao === 0) return null;
-              const procUnit = normalizeUnidadeMedida(g.unidadeMedida || fallbackUnit);
+              const procUnit = unidadeDe(g.catalogoProcedimentoSaudeId, g.unidadeMedida || fallbackUnit);
 
               return (
                 <div key={g.catalogoProcedimentoSaudeId} className="flex items-center justify-between">

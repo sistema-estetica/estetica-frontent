@@ -31,6 +31,7 @@ import {
   deduplicarProcedimentosPorCatalogo,
   extrairCatalogoIdProcedimento,
 } from '../../../utils/deduplicarProcedimentosMapa.js';
+import { useUnidadesDoProcedimento } from '../../../utils/unidadeDoProcedimento.js';
 
 function EscolherVistaMapaModal({ open, vistasDisponiveis, onSelect, onClose, hasFoto, countPontosVista }) {
   if (!open) return null;
@@ -144,7 +145,7 @@ export function MapaAplicacaoPanel({
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [hydrating, setHydrating] = useState(false);
-  const [unidadeMedida, setUnidadeMedida] = useState('un');
+  const [unidadeBase, setUnidadeMedida] = useState('un');
   const [passo, setPasso] = useState(1);
   const loadGaleriaInFlightRef = useRef(false);
   const selectGaleriaInFlightRef = useRef(false);
@@ -250,6 +251,8 @@ export function MapaAplicacaoPanel({
 
   const isPanelDisabled = disabled || !hasProcedimentoValido;
 
+  const unidadeDe = useUnidadesDoProcedimento();
+  const unidadeMedida = unidadeDe(procedimentoArmado?.id || catalogoId, unidadeBase);
   const presets = useMemo(() => getPresetsForUnidade(unidadeMedida), [unidadeMedida]);
 
   const handleUnidadeMedidaChange = useCallback(
@@ -403,7 +406,8 @@ export function MapaAplicacaoPanel({
       if (!cancelled) {
         markHydratedFromServer?.(procedimentoFeitoId);
       }
-      if (!cancelled && data.unidadeMedida) {
+      // O servidor não devolve a unidade do mapa: sem ela, fica a do catálogo ou a escolhida.
+      if (!cancelled && mapaResp.unidadeMedida) {
         setUnidadeMedida(normalizeUnidadeMedida(data.unidadeMedida));
         setPasso(getPassoFallback(data.unidadeMedida, data.passo));
       }
