@@ -14,6 +14,7 @@ import {
 } from "../journey/step2Vigente.js";
 import { useToast } from "../../contexts/useToast.js";
 import { useAviso } from "../../contexts/useAviso.js";
+import { AvisoFalhaCarga } from "../shared/AvisoFalhaCarga.jsx";
 import { PREFIXO_AVISO } from "../../services/avisos/tiposAviso.js";
 import { formatarInstante } from "../../utils/datasClinica.js";
 import { caminhos } from "../../rotas/caminhos.js";
@@ -233,6 +234,9 @@ export function AnamneseTab({
   );
   const [detalhes, setDetalhes] = useState({});
   const [carregando, setCarregando] = useState(true);
+  /** A busca da lista falhou e não há lista deste paciente em mãos: não dá para dizer "nenhuma anamnese". */
+  const [falhaLista, setFalhaLista] = useState(false);
+  const listaDoPacienteRef = useRef(null);
   const carregandoEfetivo =
     Boolean(pacienteId) && (!mesmoPaciente || carregando);
   // Com rota, o endereço é a fonte (selecionada e modo editar); o estado local só vale sem rota.
@@ -268,6 +272,8 @@ export function AnamneseTab({
     setFichas((antes) => (Object.keys(antes).length === 0 ? antes : {}));
     setEditandoLocal(null);
     setFalhaCargaId(null);
+    setFalhaLista(false);
+    listaDoPacienteRef.current = null;
     if (!pacienteId) {
       setCarregando(false);
       return () => {
@@ -281,12 +287,14 @@ export function AnamneseTab({
         if (geracao !== geracaoRef.current) return;
         const lista = Array.isArray(dados) ? dados : [];
         const validas = semPreenchimentosEmBranco(lista);
+        listaDoPacienteRef.current = pacienteId;
         setEstadoLista({ pacienteId, itens: lista });
         setEscolhidaLocal(validas[0]?.id ?? null);
       })
       .catch((err) => {
         if (geracao === geracaoRef.current) {
           console.warn("Erro ao buscar anamneses:", err.message);
+          setFalhaLista(true);
           setEstadoLista({ pacienteId, itens: [] });
         }
       })
@@ -307,6 +315,8 @@ export function AnamneseTab({
       if (geracao !== geracaoRef.current) return;
       const lista = Array.isArray(dados) ? dados : [];
       const validas = semPreenchimentosEmBranco(lista);
+      setFalhaLista(false);
+      listaDoPacienteRef.current = pacienteId;
       setEstadoLista({ pacienteId, itens: lista });
       setEscolhidaLocal((atual) =>
         atual != null && validas.some((a) => a.id === atual)
@@ -315,6 +325,7 @@ export function AnamneseTab({
       );
     } catch {
       if (geracao === geracaoRef.current) {
+        if (listaDoPacienteRef.current !== pacienteId) setFalhaLista(true);
         setEstadoLista((prev) =>
           prev.pacienteId === pacienteId ? prev : { pacienteId, itens: [] },
         );
@@ -519,6 +530,18 @@ export function AnamneseTab({
   );
 
   if (carregandoEfetivo) return <Carregando texto="Carregando anamneses..." />;
+
+  if (falhaLista) {
+    return (
+      <AvisoFalhaCarga
+        titulo="Não foi possível carregar as anamneses"
+        onTentar={() => {
+          setCarregando(true);
+          rebuscarLista();
+        }}
+      />
+    );
+  }
 
   if (anamneses.length === 0) {
     return (

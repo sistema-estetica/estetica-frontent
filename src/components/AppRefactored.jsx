@@ -4104,9 +4104,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
       }
     }
     if (consultaModule === 'planejamento') {
-      if (planosTabRef.current?.flushPendingObservacoes) {
+      if (planosTabRef.current?.confirmarSaida) {
         try {
-          await planosTabRef.current.flushPendingObservacoes();
+          if (await planosTabRef.current.confirmarSaida() === false) return;
         } catch (e) {
           console.warn('Erro ao descarregar pendências do plano:', e);
         }

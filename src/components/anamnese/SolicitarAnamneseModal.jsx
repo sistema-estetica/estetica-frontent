@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { X, Loader2, Smartphone, CheckCircle2, Copy, Check } from 'lucide-react';
+import { AlertTriangle, X, Loader2, Smartphone, CheckCircle2, Copy, Check } from 'lucide-react';
 import { anamneseApi, anamneseEnvioApi } from '../../services/api';
 import { montarUrlWhatsAppAnamnese } from './solicitarAnamneseEnvio.js';
 import { useAviso } from '../../contexts/useAviso.js';
@@ -46,6 +46,8 @@ export function SolicitarAnamneseModal({
   const [expirado, setExpirado] = useState(false);
   const [concluido, setConcluido] = useState(false);
   const [recusado, setRecusado] = useState(false);
+  /** O paciente respondeu, mas a leitura da ficha falhou: não dá para dizer se assinou ou recusou. */
+  const [semConferir, setSemConferir] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [copyError, setCopyError] = useState(null);
@@ -95,6 +97,7 @@ export function SolicitarAnamneseModal({
       setExpirado(false);
       setConcluido(false);
       setRecusado(false);
+      setSemConferir(false);
       setCancelando(false);
       setCopiado(false);
       setCopyError(null);
@@ -205,6 +208,7 @@ export function SolicitarAnamneseModal({
       data?.preenchimentoAnamneseId
       || preenchimentoAnamneseId
       || null;
+    let esperaMs = 1500;
     if (pacienteId && preenchimentoId) {
       try {
         const detalhes = await anamneseApi.getPaciente(pacienteId, preenchimentoId);
@@ -222,6 +226,8 @@ export function SolicitarAnamneseModal({
       } catch (err) {
         console.warn('[SolicitarAnamneseModal] Falha ao ler status do preenchimento', err);
         if (!mountedRef.current || cancelandoRef.current || gerarSeqRef.current !== seq) return;
+        setSemConferir(true);
+        esperaMs = 4000;
       }
     }
     setConcluido(true);
@@ -230,7 +236,7 @@ export function SolicitarAnamneseModal({
       outcomeTimerRef.current = null;
       if (!mountedRef.current || cancelandoRef.current || gerarSeqRef.current !== seq) return;
       onConcluidoRef.current?.();
-    }, 1500);
+    }, esperaMs);
   }, [pacienteId, preenchimentoAnamneseId]);
 
   const verificarStatus = useCallback(async () => {
@@ -269,6 +275,7 @@ export function SolicitarAnamneseModal({
     setExpirado(false);
     setConcluido(false);
     setRecusado(false);
+    setSemConferir(false);
     setCopiado(false);
     setCopyError(null);
     pararMonitoramento();
@@ -381,6 +388,16 @@ export function SolicitarAnamneseModal({
               <h3 className="text-xl font-bold text-slate-900">Paciente recusou</h3>
               <p className="text-sm text-slate-500">
                 A paciente não concordou com as informações. Revise a ficha e solicite novamente se necessário.
+              </p>
+            </div>
+          ) : concluido && semConferir ? (
+            <div className="flex flex-col items-center gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-100 text-amber-600">
+                <AlertTriangle className="h-10 w-10" strokeWidth={2.5} />
+              </div>
+              <h3 className="text-xl font-bold text-slate-900">O paciente respondeu</h3>
+              <p className="text-sm text-slate-500">
+                Não foi possível conferir se a ficha foi assinada ou recusada. Abra a anamnese do paciente para ver.
               </p>
             </div>
           ) : concluido ? (

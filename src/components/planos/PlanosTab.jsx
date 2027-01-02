@@ -1696,6 +1696,9 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   // ── SINCRONIZADOR DE AVALIAÇÃO CLÍNICA -> PLANO DE TRATAMENTO ──
   const autoSyncProcessingRef = useRef(false);
   const autoSyncAttemptedRef = useRef(false);
+  /** O último "Puxar Procedimentos" falhou: mostra o aviso, e a nova tentativa confere no servidor o que já entrou. */
+  const [falhaPuxar, setFalhaPuxar] = useState(false);
+  const conferirAntesDePuxarRef = useRef(false);
   const [isAutoSyncing, setIsAutoSyncing] = useState(false);
 
   const sincronizarProcedimentosNoPlano = useCallback(async (customPlanoId = null) => {
@@ -1743,7 +1746,13 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
 
       const targetPlano = displayPlanos.find((p) => String(p.id) === targetPlanoId);
       const draftAtivo = getDraft(targetPlanoId);
-      const itensAtuais = draftAtivo?.itens || targetPlano?.itens || [];
+      let itensAtuais = draftAtivo?.itens || targetPlano?.itens || [];
+      if (conferirAntesDePuxarRef.current) {
+        const noServidor = await planejamentosApi.detalhe(targetPlanoId);
+        itensAtuais = [...itensAtuais, ...(noServidor?.itens || [])];
+        // O que já tinha entrado antes da falha aparece na tela sem esperar a próxima leitura.
+        applyDetalhe(targetPlanoId, noServidor, catalogoOptions, { preservarLocais: true });
+      }
       const existingCatIds = new Set(
         itensAtuais.map((i) => String(i.catalogoProcedimentoSaudeId || i.catalogoId || ''))
       );
@@ -1753,6 +1762,8 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
       );
 
       if (itensParaInserir.length === 0) {
+        conferirAntesDePuxarRef.current = false;
+        setFalhaPuxar(false);
         if (typeof onLimparProcedimentosAvaliados === 'function') {
           onLimparProcedimentosAvaliados();
         }
@@ -1777,6 +1788,8 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
       hydratedPlanIdsRef.current.add(targetPlanoId);
       setExpandidos((prev) => ({ ...prev, [targetPlanoId]: true }));
       await refresh();
+      conferirAntesDePuxarRef.current = false;
+      setFalhaPuxar(false);
 
       toast.success(
         `${itensParaInserir.length} procedimento${itensParaInserir.length > 1 ? 's' : ''} da avaliação facial incluído${itensParaInserir.length > 1 ? 's' : ''} no plano.`
@@ -1788,6 +1801,9 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
       onPlanoModificado?.();
     } catch (err) {
       console.error('[PlanosTab] Erro na inclusão de procedimentos da avaliação:', err);
+      conferirAntesDePuxarRef.current = true;
+      setFalhaPuxar(true);
+      toast.error(getApiErrorDetail(err) || 'Não foi possível puxar os procedimentos da avaliação. Tente de novo.');
     } finally {
       autoSyncProcessingRef.current = false;
       setIsAutoSyncing(false);
@@ -1830,6 +1846,8 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   useEffect(() => {
     if (!Array.isArray(procedimentosAvaliados) || procedimentosAvaliados.length === 0) {
       autoSyncAttemptedRef.current = false;
+      conferirAntesDePuxarRef.current = false;
+      setFalhaPuxar(false);
     }
   }, [procedimentosAvaliados]);
 
@@ -1931,12 +1949,17 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
 
   const [obsStatus, setObsStatus] = useState('salvo'); // 'salvo' | 'salvando' | 'erro'
   const obsDebounceRef = useRef(null);
+  const toastErroRef = useRef(null);
+  useEffect(() => {
+    toastErroRef.current = toast.error;
+  }, [toast]);
   const pendingObsRef = useRef(null);
 
   const handleObservacaoChange = useCallback(
     (planoId, text) => {
       setObservacao(planoId, text);
-      pendingObsRef.current = { planoId, text };
+      const pendente = { planoId, text };
+      pendingObsRef.current = pendente;
       setObsStatus('salvando');
 
       if (obsDebounceRef.current) clearTimeout(obsDebounceRef.current);
@@ -1944,6 +1967,8 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
         try {
           // Só a observação: nunca apaga item (PUT por diferença).
           await salvarPlano(planoId, { observacao: String(text ?? '').trim(), itens: [], removidos: [] });
+          // Digitou mais durante a gravação: o texto novo segue pendente.
+          if (pendingObsRef.current !== pendente) return;
           setObsStatus('salvo');
           pendingObsRef.current = null;
           // O texto local acabou de vencer no servidor: não há mais remoto pendente a reaplicar no blur.
@@ -1957,31 +1982,50 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
     [salvarPlano, setObservacao],
   );
 
+  /** Grava já a observação pendente. `false` = falhou: o texto continua pendente. */
   const flushPendingObservacoes = useCallback(async () => {
     if (obsDebounceRef.current) {
       clearTimeout(obsDebounceRef.current);
       obsDebounceRef.current = null;
     }
     if (pendingObsRef.current) {
-      const { planoId, text } = pendingObsRef.current;
-      pendingObsRef.current = null;
+      const pendente = pendingObsRef.current;
+      const { planoId, text } = pendente;
       try {
+        setObsStatus('salvando');
         await salvarPlano(planoId, { observacao: String(text ?? '').trim(), itens: [], removidos: [] });
-        setObsStatus('salvo');
+        if (pendingObsRef.current === pendente) {
+          pendingObsRef.current = null;
+          setObsStatus('salvo');
+        }
       } catch (err) {
         console.warn('Erro ao descarregar observação pendente:', err);
+        setObsStatus('erro');
+        return false;
       }
     }
+    return true;
   }, [salvarPlano]);
+
+  /** Antes de sair do Planejamento: `false` = a observação não gravou e a pessoa preferiu ficar. */
+  const confirmarSaida = useCallback(async () => {
+    if (await flushPendingObservacoes()) return true;
+    if (!window.confirm('A observação do plano não foi salva. Sair mesmo assim e perder o texto?')) return false;
+    pendingObsRef.current = null;
+    return true;
+  }, [flushPendingObservacoes]);
 
   useImperativeHandle(ref, () => ({
     flushPendingObservacoes,
-  }), [flushPendingObservacoes]);
+    confirmarSaida,
+  }), [flushPendingObservacoes, confirmarSaida]);
 
   useEffect(() => {
     return () => {
       if (pendingObsRef.current) {
-        flushPendingObservacoes();
+        flushPendingObservacoes().then((gravou) => {
+          if (!gravou) toastErroRef.current?.('A observação do plano não foi salva. Abra o plano e escreva de novo.');
+        });
       }
     };
   }, [flushPendingObservacoes]);
@@ -2967,10 +3011,14 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
                 </span>
               )}
               {obsStatus === 'erro' && (
-                <span className="text-[11px] font-medium text-rose-500 flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => flushPendingObservacoes()}
+                  className="text-[11px] font-medium text-rose-500 flex items-center gap-1 hover:underline"
+                >
                   <AlertTriangle className="h-3 w-3" />
-                  <span>Erro ao salvar</span>
-                </span>
+                  <span>Não foi salvo. Tentar de novo</span>
+                </button>
               )}
             </div>
             <textarea
@@ -3437,8 +3485,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
             <button
               type="button"
               onClick={async () => {
-                await flushPendingObservacoes();
-                onVoltar();
+                if (await confirmarSaida()) onVoltar();
               }}
               className="rounded-xl border border-app-border bg-white px-4 py-2.5 text-[13px] font-semibold text-[#64748b] transition-colors hover:bg-app-nav-hover"
             >
@@ -3555,7 +3602,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
       ) : null}
 
       {/* BANNER CONTEXTUAL: PROCEDIMENTOS DA AVALIAÇÃO FACIAL */}
-      {Array.isArray(procedimentosAvaliados) && procedimentosAvaliados.length > 0 && destinoAvaliacao !== 'plano' && (
+      {Array.isArray(procedimentosAvaliados) && procedimentosAvaliados.length > 0 && (destinoAvaliacao !== 'plano' || falhaPuxar) && (
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-gradient-to-r from-teal-50/90 via-emerald-50/50 to-white p-4 shadow-sm">
           <div className="flex items-start gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#00a88e] text-white shadow-xs">
@@ -3568,12 +3615,17 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
               <p className="mt-0.5 text-xs text-slate-600">
                 Encontramos <strong className="text-teal-700">{procedimentosAvaliados.length} procedimento{procedimentosAvaliados.length > 1 ? 's' : ''}</strong> mapeado{procedimentosAvaliados.length > 1 ? 's' : ''} na última avaliação facial. Deseja importá-los para o Plano de Tratamento?
               </p>
+              {falhaPuxar ? (
+                <p role="alert" className="mt-1 text-xs font-bold text-amber-700">
+                  A última tentativa falhou e nem todos entraram no plano.
+                </p>
+              ) : null}
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
             <button
               type="button"
-              disabled={isAutoSyncing}
+              disabled={isAutoSyncing || loading || !hasLoaded || catalogoLoading}
               onClick={() => sincronizarProcedimentosNoPlano()}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#00a88e] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#008f7a] active:scale-95 transition-all disabled:opacity-60"
             >
@@ -3585,7 +3637,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
               ) : (
                 <>
                   <Plus className="h-3.5 w-3.5" />
-                  <span>Puxar Procedimentos</span>
+                  <span>{falhaPuxar ? 'Tentar de novo' : 'Puxar Procedimentos'}</span>
                 </>
               )}
             </button>

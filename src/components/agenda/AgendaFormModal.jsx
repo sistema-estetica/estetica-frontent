@@ -20,6 +20,7 @@ import {
   deriveHoraFimReal,
   deriveRangePhase,
 } from '../../utils/agendaRangeSelection.js';
+import { AvisoFalhaCarga } from '../shared/AvisoFalhaCarga.jsx';
 import { formatDataPt } from '../../utils/planejamentoDraftUtils.js';
 import {
   nomeProcedimentoRaiz,
@@ -662,6 +663,15 @@ export function AgendaFormModal({ agenda }) {
                 </button>
               ) : null}
             </div>
+          ) : null}
+          {agenda.falhaPlanoPacienteId && agenda.falhaPlanoPacienteId === String(agenda.form?.pacienteId || '') &&
+          !isReagendar && !lockPlanejamento ? (
+            <AvisoFalhaCarga
+              className="mb-2"
+              titulo="Não foi possível conferir o plano do paciente"
+              texto="Pode haver procedimento do plano que não aparece aqui."
+              onTentar={() => agenda.carregarPlanoAgendavel(agenda.falhaPlanoPacienteId)}
+            />
           ) : null}
           {isReagendar || lockPlanejamento ? (
             <ProcedimentoSearchInput

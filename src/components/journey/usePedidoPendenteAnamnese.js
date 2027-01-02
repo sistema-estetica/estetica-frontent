@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { anamneseEnvioApi } from '../../services/api';
 import { useAviso } from '../../contexts/useAviso.js';
+import { useToast } from '../../contexts/useToast.js';
 import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 import { useBuscaNoVencimento } from '../hooks/useBuscaNoVencimento.js';
 import {
@@ -9,6 +10,7 @@ import {
   montarPedidoPendente,
   pedidoVencido,
 } from './step2PedidoPendente.js';
+import { mensagemFalhaAoCancelarEnvio } from '../anamnese/solicitarAnamneseEnvio.js';
 
 /**
  * Pedido de anamnese em branco pendente do paciente (consulta).
@@ -23,6 +25,7 @@ export function usePedidoPendenteAnamnese({
   onRespondido,
   onEncerrado,
 }) {
+  const { error: toastError } = useToast();
   const [resolvido, setResolvido] = useState({ fichaId: null, pedido: null });
   const [pedidoSolicitacao, setPedidoSolicitacao] = useState(null);
   const [pacienteAtual, setPacienteAtual] = useState(pacienteId);
@@ -142,10 +145,14 @@ export function usePedidoPendenteAnamnese({
       await anamneseEnvioApi.cancelar(id);
     } catch (err) {
       console.warn('[usePedidoPendenteAnamnese] Falha ao cancelar envio:', err?.message || err);
+      toastError(mensagemFalhaAoCancelarEnvio(err));
+      // O servidor recusou (ex.: o paciente já respondeu): confere a situação real do pedido.
+      if (err?.status) verificarStatus();
+      return;
     }
     limpar();
     onEncerradoRef.current?.();
-  }, [limpar]);
+  }, [limpar, toastError, verificarStatus]);
 
   return { pedido, registrar, cancelar, limpar };
 }

@@ -72,6 +72,14 @@ describe('AgendaFormModal — Seleção de Procedimento do Plano Não Trava o Mo
     return defaultState;
   }
 
+  it('plano que falhou ao carregar aparece com "Tentar de novo"', () => {
+    const agenda = makeMockAgenda({ itensPlanoDisponiveis: [], falhaPlanoPacienteId: 'pac-1', carregarPlanoAgendavel: vi.fn() });
+    render(<AgendaFormModal agenda={agenda} />);
+    expect(screen.getByText('Não foi possível conferir o plano do paciente')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(agenda.carregarPlanoAgendavel).toHaveBeenCalledWith('pac-1');
+  });
+
   it('o campo de busca de procedimentos NÃO é readOnly ao selecionar item do plano', () => {
     const agenda = makeMockAgenda({ isModoPlanejamento: false });
 

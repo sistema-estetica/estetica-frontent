@@ -15,6 +15,7 @@ import { caminhos } from '../../rotas/caminhos';
 import NaoEncontrado from '../../rotas/NaoEncontrado';
 import { useToast } from '../../contexts/useToast';
 import { ConfigTableSkeleton } from '../shared/ConfigPanelSkeletons';
+import { AvisoFalhaCarga } from '../shared/AvisoFalhaCarga.jsx';
 import { ViewportDialog } from '../shared/ViewportDialog.jsx';
 import { AnamneseDocumentoEditor } from './AnamneseDocumentoEditor.jsx';
 import { ehFichaConsultaBasica } from './anamneseFichaUtils.js';
@@ -81,6 +82,7 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
   const toast = useToast();
   const [fichas, setFichas] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [falhaLista, setFalhaLista] = useState(false);
   const [busca, setBusca] = useState('');
   const rota = useRotaAtual();
   const navigate = useNavigate();
@@ -102,9 +104,13 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
   const fetchDados = useCallback(async () => {
     setLoading(true);
     try {
-      const fs = await anamneseApi.listFichas().catch(() => []);
+      const fs = await anamneseApi.listFichas();
       // A "Consulta Básica" vazia do sistema não aparece na lista (segue no banco, sem uso nas telas).
       setFichas(Array.isArray(fs) ? fs.filter((f) => !ehFichaConsultaBasica(f)) : []);
+      setFalhaLista(false);
+    } catch (err) {
+      console.warn('[AnamneseFichasHome] Falha ao carregar as fichas:', err);
+      setFalhaLista(true);
     } finally {
       setLoading(false);
     }
@@ -179,7 +185,12 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
     }
   };
 
+  const avisoFalha = (
+    <AvisoFalhaCarga titulo="Não foi possível carregar as fichas" onTentar={fetchDados} />
+  );
+
   if (rota.fichaId != null && !fichaDoEndereco) {
+    if (!loading && falhaLista) return avisoFalha;
     if (!loading) return <NaoEncontrado />;
   } else if (view === 'editor') {
     return (
@@ -268,7 +279,8 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
           </button>
         </div>
 
-        {fichasFiltradas.length === 0 ? (
+        {falhaLista ? avisoFalha : null}
+        {falhaLista && fichas.length === 0 ? null : fichasFiltradas.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-2 py-16 text-center text-[#94a3b8]">
             <FileText className="h-10 w-10 opacity-30" />
             <p className="text-[14px] font-medium">

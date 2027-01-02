@@ -179,7 +179,7 @@ describe("AnamnesePage: recarregar sem perder as respostas", () => {
   });
 
   it("3b. envio recusado pelo servidor mantem a chave (nao perde o preenchido)", async () => {
-    montarFetch(lookupDe({ preenchimentoId: "p1" }), { responder: resp({ message: "falhou" }, 500) });
+    montarFetch(lookupDe({ preenchimentoId: "p1" }), { responder: resp({ message: "falhou" }, 400) });
     renderizar();
     await entrar();
     await preencher();
@@ -274,5 +274,18 @@ describe("AnamnesePage: recarregar sem perder as respostas", () => {
     expect(screen.getByLabelText("campo-10")).toHaveValue(TEXTO);
     await enviar();
     expect(await screen.findByText("Enviado com sucesso!")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["erro 500", { responder: resp({ message: "Status ASSINADO não encontrado" }, 500) }, /Erro ao enviar respostas/],
+    ["campo interno", { responder: resp({ error: "x", message: "perguntaIdsVisiveis é obrigatório" }, 400) }, /Erro ao enviar respostas/],
+    ["texto para a pessoa", { responder: resp({ message: "A ficha está vazia." }, 400) }, /A ficha está vazia\./],
+  ])("falha ao enviar não mostra texto interno ao paciente: %s", async (_nome, respostas, esperado) => {
+    montarFetch(lookupDe({ preenchimentoId: "p1" }), respostas);
+    renderizar();
+    await entrar();
+    await preencher();
+    await enviar();
+    expect(await screen.findByText(esperado)).toBeInTheDocument();
   });
 });
