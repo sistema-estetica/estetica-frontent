@@ -122,6 +122,35 @@ describe("AnamneseConfigPublicaPanel", () => {
     );
   });
 
+  it("chama onConfigSalva com slug e anamnesePadraoId retornados pela API ou do formulario ao salvar", async () => {
+    const onConfigSalva = vi.fn();
+    acessoPublicoApi.atualizar.mockResolvedValue({
+      slug: "clinica-atualizada",
+      anamnesePadraoId: "f-1",
+    });
+    render(<AnamneseConfigPublicaPanel onConfigSalva={onConfigSalva} />);
+    await screen.findByText("Endereço público");
+    await userEvent.selectOptions(screen.getByRole("combobox"), "f-1");
+    await userEvent.click(salvarBtn());
+    await waitFor(() =>
+      expect(onConfigSalva).toHaveBeenCalledWith({
+        slug: "clinica-atualizada",
+        anamnesePadraoId: "f-1",
+      }),
+    );
+
+    onConfigSalva.mockClear();
+    acessoPublicoApi.atualizar.mockResolvedValue({});
+    await userEvent.selectOptions(screen.getByRole("combobox"), "");
+    await userEvent.click(salvarBtn());
+    await waitFor(() =>
+      expect(onConfigSalva).toHaveBeenCalledWith({
+        slug: "clinica-x",
+        anamnesePadraoId: null,
+      }),
+    );
+  });
+
   it("salva depois de editar validade, ficha e interruptores", async () => {
     await montar();
     await userEvent.click(screen.getByRole("button", { name: "1 ano" }));

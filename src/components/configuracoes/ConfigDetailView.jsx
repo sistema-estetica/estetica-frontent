@@ -57,6 +57,7 @@ export function ConfigDetailView({
   canSeeClinica,
   canSeeAgendaConfig,
   canSeeEquipe,
+  onAcessoPublicoAtualizado,
   onClinicaAtualizada,
   onPerfilAtualizado,
   onPacientesCatalogRefresh,
@@ -135,6 +136,7 @@ export function ConfigDetailView({
             canSeeClinica={canSeeClinica}
             canSeeAgendaConfig={canSeeAgendaConfig}
             canSeeEquipe={canSeeEquipe}
+            onAcessoPublicoAtualizado={onAcessoPublicoAtualizado}
             onClinicaAtualizada={onClinicaAtualizada}
             onPerfilAtualizado={onPerfilAtualizado}
             onPacientesCatalogRefresh={onPacientesCatalogRefresh}
@@ -164,6 +166,7 @@ function PainelAtivo({
   canSeeClinica,
   canSeeAgendaConfig,
   canSeeEquipe,
+  onAcessoPublicoAtualizado,
   onClinicaAtualizada,
   onPerfilAtualizado,
   onPacientesCatalogRefresh,
@@ -196,7 +199,7 @@ function PainelAtivo({
     );
   }
   if (configSection === 'anamnese-publica' && canSeeAnamnese) {
-    return <AnamneseConfigPublicaPanel />;
+    return <AnamneseConfigPublicaPanel onConfigSalva={onAcessoPublicoAtualizado} />;
   }
   if (configSection === 'perfil' && canSeePerfil) {
     return <MeuPerfilConfigPanel {...repasseDoPerfil} onPerfilAtualizado={onPerfilAtualizado} />;
