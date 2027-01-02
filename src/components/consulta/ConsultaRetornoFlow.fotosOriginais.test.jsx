@@ -36,6 +36,9 @@ function Tela() {
   );
 }
 
+// O jsdom não tem ResizeObserver, que o quadro da foto usa.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+
 describe('ConsultaRetornoFlow: fotos do procedimento original', () => {
   beforeEach(() => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:foto', revokeObjectURL: () => {} }));
