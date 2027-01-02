@@ -224,6 +224,40 @@ describe('Cards 04 e 05 — Step3Termos (Step4LGPD)', () => {
     expect(await screen.findByText('Aguardando Paciente')).toBeInTheDocument();
   });
 
+  it('quem recusou pode receber o link de novo: não diz que já está assinado', async () => {
+    fetch.mockImplementation((url) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            String(url).includes('/gerar')
+              ? { sessaoId: 'sess-2', urlPublica: 'https://procedi.app/assinar/sess-2' }
+              : { status: 'PENDENTE' },
+          ),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+    termoAssinaturaApi.criar.mockResolvedValue({ id: 'ta-nova', termoId: 't1', statusCodigo: 'PENDENTE' });
+    render(
+      <Harness
+        extra={{
+          termosDaConsulta: [
+            { termoId: 't1', ordem: 1, termoAssinaturaId: 'ta-recusada', statusAssinatura: 'RECUSADO' },
+          ],
+        }}
+      />,
+    );
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Ler e Assinar' }))[0]);
+    await assentar();
+    fireEvent.click(screen.getByRole('button', { name: 'Solicitar Assinatura' }));
+    await act(async () => {
+      fireEvent.click(screen.getByText('Link via WhatsApp / SMS'));
+    });
+    expect(await screen.findByText('Aguardando Paciente')).toBeInTheDocument();
+    expect(termoAssinaturaApi.criar).toHaveBeenCalledTimes(1);
+    expect(toastMock.info).not.toHaveBeenCalledWith('Este termo já consta como assinado nesta consulta.');
+  });
+
   it('V-49 e V-50: Tentar outro método reabre escolha e concluir assinatura fecha o modal Aguardando Paciente', async () => {
     fetch.mockImplementation((url) => {
       if (String(url).includes('/gerar')) {
