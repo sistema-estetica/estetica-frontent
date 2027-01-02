@@ -83,7 +83,6 @@ function montar(items, extra) {
     weekDayIsos: [],
     appointmentsByDate: {},
     statusFilters: [],
-    statusFilterCounts: {},
     closeDaySheet: () => {},
     selectDay: () => {},
     handleAtualizarStatus: vi.fn().mockResolvedValue(true),

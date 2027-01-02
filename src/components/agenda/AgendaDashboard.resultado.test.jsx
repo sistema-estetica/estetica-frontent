@@ -79,7 +79,6 @@ function agendaBase(extra) {
     weekDayIsos: [],
     appointmentsByDate: {},
     statusFilters: [],
-    statusFilterCounts: {},
     closeDaySheet: () => {},
     selectDay: () => {},
     handleAtualizarStatus: vi.fn(),

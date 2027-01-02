@@ -61,3 +61,12 @@ describe('formatAgendamentoApiError · fora da disponibilidade', () => {
     ).toBe('Falha controlada.');
   });
 });
+describe('formatAgendamentoApiError · consulta em andamento', () => {
+  const erro = (message) => ({ status: 409, message: `[HTTP 409] ${message}` });
+  it('mostra o aviso do servidor, também no bloqueio de período', () => {
+    const cancelar = 'Há uma consulta em andamento neste agendamento. Encerre a consulta antes de cancelar.';
+    const bloquear = 'Há uma consulta em andamento neste período. Encerre a consulta ou bloqueie outro horário.';
+    expect(formatAgendamentoApiError(erro(cancelar))).toBe(cancelar);
+    expect(formatAgendamentoApiError(erro(bloquear), { context: 'bloqueio' })).toBe(bloquear);
+  });
+});

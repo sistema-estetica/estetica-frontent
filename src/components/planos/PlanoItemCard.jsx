@@ -599,17 +599,6 @@ export function PlanoItemCard({
                   <span>Agendar retorno</span>
                 </button>
               )}
-              {canCrud && (
-                <button
-                  type="button"
-                  disabled={mutating}
-                  title="Remover histórico"
-                  onClick={() => onRemover?.(item)}
-                  className="w-8 h-8 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-all select-none"
-                >
-                  <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
-                </button>
-              )}
             </div>
           )}
         </div>

@@ -62,7 +62,6 @@ function makeAgenda() {
     weekDayIsos: [],
     appointmentsByDate: {},
     statusFilters: [],
-    statusFilterCounts: {},
     closeDaySheet: noop,
     selectDay: noop,
     handleAtualizarStatus: vi.fn(),

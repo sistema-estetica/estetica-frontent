@@ -190,14 +190,20 @@ export function filterAppointmentsByStatusFilters(appointments, filters) {
   });
 }
 
-/** Contagens do mês para pills dos chips (sem aplicar filtro ativo). */
-export function countAppointmentsByStatusBucket(appointments) {
+/**
+ * Contagens do mês para pills dos chips (sem aplicar filtro ativo).
+ * `jaPassou` tira do "Pendentes" o que não foi confirmado e já passou: não há mais o que confirmar. Ele segue na
+ * lista e no "Todos".
+ * @param {object[]} appointments
+ * @param {(item: object) => boolean} [jaPassou]
+ */
+export function countAppointmentsByStatusBucket(appointments, jaPassou = () => false) {
   const counts = { confirmado: 0, pendente: 0, realizado: 0, cancelado: 0, noshow: 0, all: 0 };
   for (const item of appointments || []) {
     if (item?.tipo === 'bloqueio') continue;
     const bucket = getAppointmentStatusBucket(item);
     if (bucket && bucket !== 'bloqueio' && counts[bucket] != null) {
-      counts[bucket] += 1;
+      if (bucket !== 'pendente' || !jaPassou(item)) counts[bucket] += 1;
       counts.all += 1;
     }
   }

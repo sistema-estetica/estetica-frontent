@@ -115,3 +115,25 @@ describe('PlanoItemCard - Ação de Edição do Procedimento', () => {
     expect(screen.queryByRole('button', { name: /editar procedimento e valor/i })).toBeNull();
   });
 });
+
+describe('PlanoItemCard - remover do plano', () => {
+  const montar = (statusItem) =>
+    render(
+      <PlanoItemCard
+        item={{ id: 'item-9', catalogoNome: 'Peeling', statusItem }}
+        plano={{ id: 'plano-1', titulo: 'Plano', statusCodigo: 'ativo' }}
+        canCrud
+        onRemover={vi.fn()}
+      />,
+    );
+
+  it('item já realizado não tem lixeira: faz parte do histórico', () => {
+    montar('finalizado');
+    expect(screen.queryByTitle(/Remover/)).toBeNull();
+  });
+
+  it('item planejado continua podendo sair', () => {
+    montar('planejado');
+    expect(screen.getByTitle('Remover do plano')).not.toBeNull();
+  });
+});
