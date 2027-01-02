@@ -538,14 +538,14 @@ export function Step3Termos({
     return t3 || null;
   }, []);
 
+  /** Só o ASSINADO fecha o termo na consulta: quem recusou pode mudar de ideia e assinar de novo. */
   const fechadoNoServidor = useCallback((termoId) => {
     if (termoId == null || !Array.isArray(termosDaConsultaRef.current))
       return false;
     return termosDaConsultaRef.current.some(
       (t) =>
         String(t?.termoId) === String(termoId) &&
-        (t.statusAssinatura === "ASSINADO" ||
-          t.statusAssinatura === "RECUSADO"),
+        t.statusAssinatura === "ASSINADO",
     );
   }, []);
 

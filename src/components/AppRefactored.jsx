@@ -1028,7 +1028,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
     [catalogoIdsConsulta, journeyState.procedimentosSessao]
   );
 
-  const exigirFilaTermos = !journeyState.isAgendaRetorno;
+  // Retorno só de avaliação não pede termo; com retoque é ato novo e pede (1 consentimento = 1 ato).
+  const exigirFilaTermos = !journeyState.isAgendaRetorno || Boolean(journeyState.houveRetoque);
 
   const pfIdCatalogoAtivo = pfIdNestaSessaoParaCatalogo(
     journeyState.nomeProcedimentoCatalogoId,
@@ -1052,8 +1053,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
   }, []);
 
   const validarTermosDoCatalogo = React.useCallback(
-    async (catalogoIdOrIds, nomeProc, { abrirModal = true, procedimentosSessaoOverride = null } = {}) => {
-      if (!exigirFilaTermos) {
+    async (catalogoIdOrIds, nomeProc, { abrirModal = true, procedimentosSessaoOverride = null, retoque = false } = {}) => {
+      if (!exigirFilaTermos && !retoque) {
         limparResolucoesTermos();
         return true;
       }
@@ -1077,7 +1078,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
             );
             const itemPlano = doCatalogo.find((p) => !p.isAvulso && p.planejamentoItemId);
             const temAvulso = doCatalogo.some((p) => p.isAvulso || !p.planejamentoItemId);
-            const pItemId = itemPlano ? String(itemPlano.planejamentoItemId) : null;
+            const pItemId = itemPlano ? String(itemPlano.planejamentoItemId).replace(/_retorno$/, '') : null;
             let res;
             if (pItemId && temAvulso) {
               const [resPlano, resAvulso] = await Promise.all([
@@ -1132,6 +1133,12 @@ function AppRefactoredInner({ onCanalAvisos }) {
     },
     [exigirFilaTermos, pacienteAtual?.id, journeyState.nomeProcedimento, journeyState.procedimentosSessao, limparResolucoesTermos, registrarResolucaoTermos],
   );
+
+  /** Retoque marcado: o termo é cobrado já na hora de marcar (antes do ato), e conferido de novo no Concluir. */
+  const marcarRetoque = (houve) => {
+    journeyState.setHouveRetoque(houve);
+    if (houve) void validarTermosDoCatalogo(catalogoIdsConsulta, journeyState.nomeProcedimento, { retoque: true });
+  };
 
   const resolucaoTermosPorCatalogoRef = React.useRef(resolucaoTermosPorCatalogo);
   resolucaoTermosPorCatalogoRef.current = resolucaoTermosPorCatalogo;
@@ -4616,6 +4623,15 @@ function AppRefactoredInner({ onCanalAvisos }) {
           return;
         }
 
+        // Antes de criar qualquer registro: retoque sem termo novo para aqui, com a janela que leva aos Termos.
+        if (
+          journeyState.houveRetoque &&
+          loteProcedimentosFeitosIds.length === 0 &&
+          !(await validarTermosDoCatalogo(catalogoIdsConsulta, journeyState.nomeProcedimento, { retoque: true }))
+        ) {
+          return;
+        }
+
         const procs = (Array.isArray(journeyState.procedimentosSessao) && journeyState.procedimentosSessao.length > 0)
           ? journeyState.procedimentosSessao
           : [null];
@@ -4860,6 +4876,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
     }
   }, [
     agendaPrincipalRetorno,
+    catalogoIdsConsulta,
+    loteProcedimentosFeitosIds,
+    validarTermosDoCatalogo,
     registrarResolucaoTermos,
     finalizarAtendimentoNavegacao,
     iniciarProcedimentoRetorno,
@@ -6198,7 +6217,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     retornoAvaliacao={journeyState.retornoAvaliacao}
                     setRetornoAvaliacao={journeyState.setRetornoAvaliacao}
                     houveRetoque={journeyState.houveRetoque}
-                    setHouveRetoque={journeyState.setHouveRetoque}
+                    setHouveRetoque={marcarRetoque}
                     evaluationCapturedPhotos={retornoResultadoPhotos}
                     evaluationPhotoMax={cameraState.EVALUATION_PHOTO_MAX}
                     onEvaluationUploadFiles={uploadRetornoResultadoFiles}
