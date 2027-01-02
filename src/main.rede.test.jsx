@@ -83,7 +83,7 @@ vi.mock("react-dom/client", () => ({
 }));
 
 const TEXTO_FALLBACK =
-  "Encontramos um erro de inicializacao. Recarregue a pagina e, se persistir, reinicie o servidor de desenvolvimento.";
+  "Não foi possível abrir a página. Confira sua internet e recarregue. Se continuar, tente de novo em alguns minutos.";
 let ouvintes = [];
 let recarregar;
 let espiao;
@@ -400,6 +400,36 @@ describe("main · evento unhandledrejection", () => {
   });
 });
 
+describe("main · erro solto com a tela de pé", () => {
+  const telaDePe = () => {
+    document.getElementById("root").innerHTML = '<form id="ficha">respostas</form>';
+  };
+
+  it.each([
+    ["error", () => disparaErro({ message: "x", error: new Error("solto") })],
+    ["unhandledrejection", () => disparaRejeicao(new Error("solto"))],
+  ])("%s: mantém a tela e registra no console", async (_tipo, disparar) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await subir();
+    telaDePe();
+    disparar();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(document.getElementById("ficha")).not.toBeNull();
+    expect(corpo()).not.toContain("Falha ao carregar o app");
+    expect(log).toHaveBeenCalled();
+  });
+
+  it("se o React desmontar tudo logo depois do erro, pinta o fallback em vez de deixar em branco", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await subir();
+    telaDePe();
+    disparaErro({ message: "x", error: new Error("sem limite") });
+    document.getElementById("root").replaceChildren();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(corpo()).toContain("Falha ao carregar o app");
+  });
+});
+
 describe("main · fallback de subida", () => {
   it("criarRotas falha: pinta o fallback no #root com a mensagem; a chave já tinha sido apagada", async () => {
     sessionStorage.setItem("chunk_reload_attempted", "true");
@@ -450,14 +480,13 @@ describe("main · fallback de subida", () => {
     `);
   });
 
-  it("erro de subida com texto HTML: observa se escapa", async () => {
+  it("erro de subida com texto HTML entra como texto, nunca como elemento", async () => {
     h.criarRotas = () => {
       throw new Error('<b id="negrito">x</b>');
     };
     await subir();
-    expect(document.querySelector("#negrito") === null).toMatchInlineSnapshot(
-      `false`,
-    );
+    expect(document.querySelector("#negrito")).toBeNull();
+    expect(corpo()).toContain('<b id="negrito">x</b>');
   });
 
   it("o fallback no #root troca o conteúdo anterior", async () => {

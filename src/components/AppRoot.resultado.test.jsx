@@ -22,16 +22,16 @@ vi.mock("../config/apiEnv.js", () => ({
 }));
 
 describe("AppRoot", () => {
-  it("mostra o aplicativo dentro do limite de erro", () => {
+  it("mostra o aplicativo dentro do limite de erro", async () => {
     render(
       <StrictMode>
         <AppRoot />
       </StrictMode>,
     );
-    expect(screen.getByText("aplicativo montado")).toBeInTheDocument();
+    expect(await screen.findByText("aplicativo montado")).toBeInTheDocument();
   });
 
-  it("o limite de erro segura a queda do aplicativo", () => {
+  it("o limite de erro segura a queda do aplicativo", async () => {
     controle.cair = true;
     vi.spyOn(console, "error").mockImplementation(() => {});
     render(
@@ -40,7 +40,7 @@ describe("AppRoot", () => {
       </StrictMode>,
     );
     expect(
-      screen.getByRole("heading", { name: "O app encontrou um erro" }),
+      await screen.findByRole("heading", { name: "O app encontrou um erro" }),
     ).toBeInTheDocument();
     expect(screen.getByText("queda do aplicativo")).toBeInTheDocument();
   });
