@@ -20,16 +20,6 @@ function hashNome(nome) {
   return h;
 }
 
-/** Tratamento no começo do nome ("Dra.", "Dr.", "Sr.", "Sra.", "Prof.") não entra nas iniciais. */
-const TRATAMENTO = /^(dra?|sra?|profa?)\.?$/i;
-
-/** Partes do nome sem o tratamento. Se só houver tratamento, devolve como está. */
-export function partesDoNome(nome) {
-  const partes = String(nome || '').trim().split(/\s+/).filter(Boolean);
-  const semTratamento = partes.filter((parte, i) => i > 0 || !TRATAMENTO.test(parte));
-  return semTratamento.length > 0 ? semTratamento : partes;
-}
-
 /** @returns {{ bg: string, fg: string }} */
 export function gerarCorAvatar(nome) {
   const idx = hashNome(nome) % PALETTE.length;
@@ -37,7 +27,10 @@ export function gerarCorAvatar(nome) {
 }
 
 export function iniciaisDoNome(nome, max = 2) {
-  const parts = partesDoNome(nome);
+  const parts = String(nome || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
   if (parts.length === 0) return '?';
   if (parts.length === 1) return parts[0].slice(0, max).toUpperCase();
   return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase().slice(0, max);
