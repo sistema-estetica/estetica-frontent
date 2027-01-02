@@ -21,6 +21,7 @@ import {
 } from './galeriaAba.js';
 import { GaleriaComparar } from './GaleriaComparar.jsx';
 import { GaleriaExportar } from './GaleriaExportar.jsx';
+import { textoDaContagem } from '../../../utils/contagemDoMapa.js';
 
 const PILULA =
   'inline-flex min-h-[40px] items-center rounded-full border font-semibold transition-colors toque:min-h-[44px]';
@@ -614,7 +615,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
             >
               {g.fotos.map((f) => {
                 const ordem = selecionando ? selecao.indexOf(f.id) : -1;
-                const nPontos = f.mapaOverlay?.marcacoes?.length || 0;
+                const contagem = textoDaContagem(f.mapaOverlay?.marcacoes);
                 return (
                   <button
                     key={f.id}
@@ -631,7 +632,7 @@ export function GaleriaTab({ pacienteId, nomePaciente, itens, fuso, hojeIso, car
                       <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#0f172a] shadow">
                         <MapPin className="h-3 w-3 text-[#0f766e]" aria-hidden />
                         <Pontos cores={f.procs.map((p) => p.cor || procs.find((x) => x.nome === p.nome)?.cor)} />
-                        {nPontos > 0 && <span>{nPontos} {nPontos === 1 ? 'ponto' : 'pontos'}</span>}
+                        {contagem && <span>{contagem}</span>}
                       </span>
                     )}
                     {g.misto && !f.planejamentoId && (
