@@ -80,10 +80,9 @@ export default function NotificationBell({
     if (open) carregarLista({ silencioso: true });
   });
 
-  const handleToggle = async () => {
-    if (!open) {
-      await carregarLista();
-    }
+  // Abre na hora e carrega dentro: esperar a resposta fazia o segundo clique fechar o painel.
+  const handleToggle = () => {
+    if (!open) carregarLista();
     setOpen((v) => !v);
   };
 

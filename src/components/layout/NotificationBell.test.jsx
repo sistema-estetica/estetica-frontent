@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import NotificationBell from './NotificationBell.jsx';
@@ -121,5 +121,13 @@ describe('NotificationBell — lista aberta', () => {
     canal.emitirAviso(AVISO.NOTIFICACAO.CRIADA, '2');
     await passar(300);
     expect(notificacoesApi.listar).not.toHaveBeenCalled();
+  });
+
+  it('abre no primeiro clique, mesmo antes de a lista responder', async () => {
+    notificacoesApi.listar.mockReturnValue(new Promise(() => {}));
+    montar();
+    await passar(0);
+    fireEvent.click(screen.getByLabelText(/Notificações/));
+    expect(screen.getByText('Carregando...')).toBeInTheDocument();
   });
 });

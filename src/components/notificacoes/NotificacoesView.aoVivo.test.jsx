@@ -71,6 +71,7 @@ describe('NotificacoesView em páginas', () => {
     await abrir(40);
     expect(naTela()).toBe(30);
     expect(screen.getByRole('button', { name: 'Todas (30+)' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /\(0\+\)/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }));
     await waitFor(() => expect(naTela()).toBe(40));
     expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull();

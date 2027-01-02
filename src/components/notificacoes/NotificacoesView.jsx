@@ -72,11 +72,24 @@ function getTipoMeta(tipo) {
   );
 }
 
+// O aviso de cancelamento traz o código do motivo; texto escrito pela pessoa passa como veio.
+const MOTIVO_LABEL = {
+  paciente_desistiu: 'Paciente desistiu',
+  paciente_nao_compareceu: 'Paciente não compareceu',
+  paciente_remarcou: 'Paciente pediu para remarcar',
+  clinica_fechou: 'Clínica fechou no dia',
+  profissional_indisponivel: 'Profissional indisponível',
+  duplicado: 'Agendamento duplicado',
+  erro_sistema: 'Erro no sistema',
+  outro: 'Outro',
+};
+
 function NotificacaoCard({ notificacao, fuso, onAction, onDelete, deletando }) {
   const { Icon, iconClass } = getTipoMeta(notificacao.tipo);
   const unread = !notificacao.lida;
   const dados = lerPayload(notificacao.payload);
-  const textoDoMotivo = String(dados.motivo || '').trim();
+  const motivoCru = String(dados.motivo || '').trim();
+  const textoDoMotivo = MOTIVO_LABEL[motivoCru] ?? motivoCru;
   const chipMotivo = textoDoMotivo ? (
     <span className="inline-flex items-center gap-1 rounded-md border border-amber-200/70 bg-amber-50 px-2 py-0.5 text-[11.5px] font-medium text-amber-800">
       {`Motivo: ${textoDoMotivo}`}
@@ -420,7 +433,7 @@ export default function NotificacoesView({
                   : 'border border-[#e2e8f0] bg-white text-[#475569] hover:bg-[#f8fafc]'
               }`}
             >
-              {chip.label} ({count}{temMais ? '+' : ''})
+              {temMais && count === 0 ? chip.label : `${chip.label} (${count}${temMais ? '+' : ''})`}
             </button>
           );
         })}
