@@ -198,7 +198,21 @@ export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chav
 
   const alterarStatusPlano = useCallback(
     (planoId, codigo, opcoes) =>
-      runMutation(() => planejamentosApi.alterarStatus(planoId, { codigo, ...opcoes })),
+      runMutation(async () => {
+        const resposta = await planejamentosApi.alterarStatus(planoId, { codigo, ...opcoes });
+        // Os avisos da própria gravação empilham releituras e só a última vale: o status novo não espera por elas.
+        if (resposta?.statusCodigo) {
+          const { statusCodigo, statusNome, encerradoEm, concluidoEm } = resposta;
+          setPlanos((prev) =>
+            prev.map((plano) =>
+              String(plano.id) === String(planoId)
+                ? { ...plano, statusCodigo, statusNome, encerradoEm, concluidoEm }
+                : plano,
+            ),
+          );
+        }
+        return resposta;
+      }),
     [runMutation],
   );
 
