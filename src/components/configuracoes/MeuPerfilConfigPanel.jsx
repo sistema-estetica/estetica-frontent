@@ -11,6 +11,7 @@ import { useAgoraDaClinica } from "../hooks/useAgoraDaClinica.js";
 import { ConfigCardStackSkeleton } from "../shared/ConfigPanelSkeletons";
 import EquipePessoaView from "./EquipePessoaView";
 import { effectiveProfilePermissions } from "./equipePrototypeUtils";
+import { nomeFixoDoPerfil } from "./perfis/regrasPerfil";
 
 const PERFIL_PERSONALIZADO = "Perfil Personalizado";
 const INTERVALO_RELOGIO_MS = 60000;
@@ -188,10 +189,10 @@ export function MeuPerfilConfigPanel({
   const montarPessoa = (cadastro) => {
     const nomePerfil = cadastro.perfilAcessoNome || contexto.perfilNome;
     const cargo = cadastro.cargoNome || contexto.roleNome;
-    let perfilExibido = nomePerfil;
-    if (ehPersonalizado(nomePerfil)) {
-      perfilExibido = ehPersonalizado(papel) ? PERFIL_PERSONALIZADO : papel;
-    }
+    // Perfil padrão sem nome legível sai pelo nome do código ("Profissional Clínico"), não pelo código.
+    const perfilExibido = ehPersonalizado(nomePerfil)
+      ? nomeFixoDoPerfil({ codigo: papel }) || PERFIL_PERSONALIZADO
+      : nomePerfil;
     return {
       ...cadastro,
       agendaMultiVer:

@@ -22,6 +22,7 @@ import { CollapsibleSection } from '../shared/CollapsibleSection.jsx';
 import { isEntradaHojePassada } from '../../utils/sortAgendamentosHojePulse.js';
 import { formatarDataCalendario } from '../../utils/datasClinica.js';
 import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
+import { primeiroNome } from '../../utils/iniciaisNome.js';
 
 /** @param {number | null} minutos minutos do dia no relógio da clínica */
 function getSaudacao(minutos) {
@@ -29,11 +30,6 @@ function getSaudacao(minutos) {
   if (h < 12) return 'Bom dia';
   if (h < 18) return 'Boa tarde';
   return 'Boa noite';
-}
-
-function primeiroNome(nomeCompleto) {
-  if (!nomeCompleto) return '';
-  return String(nomeCompleto).trim().split(/\s+/)[0];
 }
 
 function countAniversariantesEstaSemana(aniversariantesList, hojeIso) {

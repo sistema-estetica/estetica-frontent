@@ -284,7 +284,7 @@ it("salvar o cadastro atualiza topo e contato e avisa o pai, sem trocar o id do 
   expect((await screen.findAllByText("Ana Atualizada")).length).toBeGreaterThan(
     0,
   );
-  expect(screen.getAllByText("11999999999").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("(11) 99999-9999").length).toBeGreaterThan(0);
   expect(avisarPai).toHaveBeenCalledTimes(1);
   const [enviado] = avisarPai.mock.calls[0];
   expect(enviado).toMatchObject({

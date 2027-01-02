@@ -87,8 +87,9 @@ describe("DadosClinicaPanel - corpo do patch ao salvar (rede lote 63)", () => {
       "enderecoPais",
       "responsavelTecnicoNome",
       "responsavelTecnicoRegistro",
-      "logoUrl",
     ]);
+    // O endereço da logo é temporário: gravá-lo trocaria a chave do arquivo.
+    expect(patch).not.toHaveProperty("logoUrl");
     expect(patch.nome).toBe("Clinica Rede");
     expect(patch.nome).toBe(patch.nomeFantasia);
     expect(patch.razaoSocial).toBe("Clinica Rede LTDA");

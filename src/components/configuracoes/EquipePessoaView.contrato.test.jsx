@@ -118,8 +118,8 @@ describe("chamadas ao montar (captura: buscar, listInativos, list, onDirtyChange
     await waitFor(() => expect(rede.inativos).toHaveBeenCalledTimes(1));
     // Paralelo: list já foi chamado antes de listInativos resolver.
     expect(rede.pacientes).toHaveBeenCalledTimes(1);
-    expect(rede.inativos).toHaveBeenCalledWith({ size: 500 });
-    expect(rede.pacientes).toHaveBeenCalledWith({ size: 500 });
+    expect(rede.inativos).toHaveBeenCalledWith({ page: 0, size: 100 });
+    expect(rede.pacientes).toHaveBeenCalledWith({ page: 0, size: 100 });
 
     await act(async () => {
       resolverInativos([]);
@@ -132,6 +132,20 @@ describe("chamadas ao montar (captura: buscar, listInativos, list, onDirtyChange
     await act(async () => {});
     expect(rede.inativos).toHaveBeenCalledTimes(1);
     expect(rede.pacientes).toHaveBeenCalledTimes(1);
+  });
+
+  it("clínica com mais de 100 pacientes: pede todas as páginas", async () => {
+    rede.inativos.mockResolvedValue({ content: [], totalPages: 0 });
+    rede.pacientes.mockImplementation(async ({ page }) => ({
+      content: [{ id: `p${page}` }],
+      totalPages: 7,
+    }));
+    render(<EquipePessoaView {...props()} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Pacientes" }));
+    await waitFor(() => expect(rede.pacientes).toHaveBeenCalledTimes(7));
+    expect(rede.pacientes.mock.calls.map(([o]) => o.page)).toEqual([
+      0, 1, 2, 3, 4, 5, 6,
+    ]);
   });
 
   it("em StrictMode não busca pacientes na aba geral e busca ao abrir Pacientes sem laço", async () => {
@@ -167,9 +181,9 @@ describe("chamadas ao montar (captura: buscar, listInativos, list, onDirtyChange
 
     fireEvent.click(screen.getByRole("tab", { name: "Pacientes" }));
     await waitFor(() =>
-      expect(rede.pacientes).toHaveBeenCalledWith({ size: 500 }),
+      expect(rede.pacientes).toHaveBeenCalledWith({ page: 0, size: 100 }),
     );
-    expect(rede.inativos).toHaveBeenCalledWith({ size: 500 });
+    expect(rede.inativos).toHaveBeenCalledWith({ page: 0, size: 100 });
     expect(rede.horario).not.toHaveBeenCalled();
   });
 

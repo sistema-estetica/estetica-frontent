@@ -34,8 +34,8 @@ describe("rede · máscaras e identificadores", () => {
   });
 
   it("iniciais de até dois nomes, senão P", () => {
-    expect(getPatientInitials("Ana Paula Silva")).toBe("AP");
-    expect(getPatientInitials("ana")).toBe("A");
+    expect(getPatientInitials("Ana Paula Silva")).toBe("AS");
+    expect(getPatientInitials("ana")).toBe("AN");
     expect(getPatientInitials("José Maria")).toBe("JM");
     expect(getPatientInitials("Ana-Paula Souza")).toBe("AS");
     expect(getPatientInitials("  ")).toBe("P");

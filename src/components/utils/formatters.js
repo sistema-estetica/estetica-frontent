@@ -7,6 +7,7 @@ import {
   isoDeParts,
   parseDataCalendario,
 } from "../../utils/datasClinica.js";
+import { iniciaisDoNome } from "../../utils/iniciaisNome.js";
 
 export function maskCPF(value) {
   const digitos = value.replace(/\D/g, "").slice(0, 11);
@@ -225,15 +226,7 @@ export const calculateAgeFromISODate = (iso, hojeIso) => {
   return idade == null ? "" : idade;
 };
 export function getPatientInitials(nome) {
-  const partes = String(nome ?? "")
-    .trim()
-    .split(/\s+/)
-    .filter((pedaco) => pedaco.length > 0);
-  if (partes.length === 0) return "P";
-  return partes
-    .slice(0, 2)
-    .map((parte) => parte[0].toUpperCase())
-    .join("");
+  return iniciaisDoNome(nome, "P");
 }
 export function generateJourneyId() {
   const reserva = `journey_${Date.now()}`;

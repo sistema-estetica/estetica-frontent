@@ -119,7 +119,7 @@ describe("Meu Perfil: pessoa montada para a ficha", () => {
     expect(p.pessoa.agendaMultiVer).toBe(true);
   });
 
-  it("nomes técnicos CST_ não vão para a tela (cargo vazio; perfil vira o código ou Perfil Personalizado)", async () => {
+  it("nomes técnicos CST_ não vão para a tela (cargo vazio; perfil vira o nome do código ou Perfil Personalizado)", async () => {
     const a = await montar(
       {
         id: "u-9",
@@ -130,7 +130,7 @@ describe("Meu Perfil: pessoa montada para a ficha", () => {
       { papel: "PROFISSIONAL_CLINICO" },
     );
     expect(a.pessoa.roleName).toBe("");
-    expect(a.pessoa.perfilAcessoNome).toBe("PROFISSIONAL_CLINICO");
+    expect(a.pessoa.perfilAcessoNome).toBe("Profissional Clínico");
 
     const b = await montar(
       { id: "u-9", nomeCompleto: "Ana", perfilAcessoNome: "CST_9" },

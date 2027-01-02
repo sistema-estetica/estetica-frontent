@@ -4,7 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import EquipePessoaCabecalho from "./EquipePessoaCabecalho";
 
-const montar = (dono, isSelf = false) =>
+const montar = (dono, isSelf = false, pessoa = {}) =>
   render(
     <StrictMode>
       <EquipePessoaCabecalho
@@ -13,6 +13,7 @@ const montar = (dono, isSelf = false) =>
           ativo: true,
           perfilAcessoId: "1",
           roleName: "Esteticista",
+          ...pessoa,
         }}
         nome="Bruno Silva"
         first="Bruno"
@@ -58,5 +59,28 @@ describe("EquipePessoaCabecalho: alterar senha", () => {
     unmount();
     montar(false, true);
     expect(screen.getByRole("button", { name: "Alterar senha" })).toBeVisible();
+  });
+});
+
+describe("EquipePessoaCabecalho: telefone e data de entrada", () => {
+  it.each([
+    ["11900000099", "(11) 90000-0099"],
+    ["5511900000099", "(11) 90000-0099"],
+    ["+55 11 3000-0099", "(11) 3000-0099"],
+    ["+351 912 345 678", "+351 912 345 678"],
+    ["123", "123"],
+  ])("telefone %s aparece como %s", (telefone, naTela) => {
+    montar(false, false, { telefone });
+    expect(screen.getByText(naTela)).toBeInTheDocument();
+  });
+
+  it("usa a data do vínculo; sem data, a frase não aparece", () => {
+    const { unmount } = montar(false, true, {
+      entrouNaEquipeEm: "2026-12-10T12:00:00Z",
+    });
+    expect(screen.getByText(/^Na equipe desde .*2026/)).toBeInTheDocument();
+    unmount();
+    montar(false, true);
+    expect(screen.queryByText(/Na equipe desde/)).toBeNull();
   });
 });

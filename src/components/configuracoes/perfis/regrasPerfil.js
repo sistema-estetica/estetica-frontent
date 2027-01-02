@@ -269,3 +269,10 @@ const NOME_FIXO = {
 };
 export const nomeFixoDoPerfil = (perfil) =>
   NOME_FIXO[String(perfil?.codigo || "").toUpperCase()] || perfil?.nome || "";
+
+/** Nome do perfil pronto para a tela. Código de sistema (CST_...) nunca aparece; sem perfil, "Sem perfil". */
+export function formatPerfilLabel(nome, temPerfil = false) {
+  const texto = typeof nome === "string" ? nome.trim() : "";
+  if (texto && !/^CST_/i.test(texto)) return texto;
+  return texto || temPerfil ? "Perfil Personalizado" : "Sem perfil";
+}

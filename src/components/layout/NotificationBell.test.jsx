@@ -86,3 +86,40 @@ describe('NotificationBell — falha ao carregar a lista', () => {
     expect(screen.getByText('Nenhuma notificação')).toBeInTheDocument();
   });
 });
+
+describe('NotificationBell — lista aberta', () => {
+  const n = (id, nome) => ({ id, tipo: 'paciente_confirmou', lida: false, criadoEm: new Date().toISOString(), payload: { pacienteNome: nome } });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    notificacoesApi.listar.mockReset();
+    notificacoesApi.contarNaoLidas.mockReset().mockResolvedValue({ count: 1 });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('relê a lista quando chega aviso, e a falha da releitura mantém o que está na tela', async () => {
+    notificacoesApi.listar.mockResolvedValue({ content: [n('1', 'Ana')] });
+    const canal = montar();
+    await act(async () => { screen.getByRole('button', { name: 'Notificações' }).click(); });
+    expect(screen.getByText(/Ana/)).toBeInTheDocument();
+
+    notificacoesApi.listar.mockResolvedValue({ content: [n('2', 'Bia'), n('1', 'Ana')] });
+    canal.emitirAviso(AVISO.NOTIFICACAO.CRIADA, '2');
+    await passar(300);
+    expect(screen.getByText(/Bia/)).toBeInTheDocument();
+
+    notificacoesApi.listar.mockRejectedValue(new Error('x'));
+    canal.emitirAviso(AVISO.NOTIFICACAO.CRIADA, '3');
+    await passar(300);
+    expect(screen.getByText(/Bia/)).toBeInTheDocument();
+    expect(screen.queryByText('Não foi possível carregar as notificações')).toBeNull();
+  });
+
+  it('fechado, o aviso não busca a lista', async () => {
+    const canal = montar();
+    await passar(0);
+    canal.emitirAviso(AVISO.NOTIFICACAO.CRIADA, '2');
+    await passar(300);
+    expect(notificacoesApi.listar).not.toHaveBeenCalled();
+  });
+});

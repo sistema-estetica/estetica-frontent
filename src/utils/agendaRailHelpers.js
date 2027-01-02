@@ -1,5 +1,6 @@
 import { getAppointmentStatusBucket, sortAppointmentsByTime } from './agendaDayInsights.js';
 import { obterFormatter } from './datasClinica.js';
+import { iniciaisDoNome } from './iniciaisNome.js';
 
 export const TIMELINE_START_MIN = 6 * 60;
 export const TIMELINE_END_MIN = 22 * 60;
@@ -41,15 +42,9 @@ export function formatDurationLabel(totalMin) {
 
 export function appointmentInitials(appointment) {
   if (appointment?.tipo === 'bloqueio') {
-    const label = String(appointment.motivo || appointment.observacao || 'Bloqueio').trim();
-    const parts = label.split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-    return (parts[0] || 'BL').slice(0, 2).toUpperCase();
+    return iniciaisDoNome(appointment.motivo || appointment.observacao || 'Bloqueio', 'BL');
   }
-  const parts = String(appointment?.pacienteNome || 'Paciente').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'P';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  return iniciaisDoNome(appointment?.pacienteNome || 'Paciente', 'P');
 }
 
 export function getTimelineBlockColorClass(statusBucket) {

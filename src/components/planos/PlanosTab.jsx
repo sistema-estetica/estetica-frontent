@@ -66,6 +66,7 @@ import { resolverFotosEPlanos } from '../../utils/planoGaleriaResolver.js';
 import { normalizePacienteGaleriaResponse } from '../../utils/pacienteGaleria.js';
 import { mapBackendPatient } from '../../utils/patientMapping.js';
 import { calculateAgeFromISODate } from '../utils/formatters.js';
+import { iniciaisDoNome } from '../../utils/iniciaisNome.js';
 import { titulosFaltantes, procedimentoBloqueadoPorTermos, parseTermosBloqueioError } from '../../utils/termoResolucao.js';
 import {
   compararCalendario,
@@ -3126,7 +3127,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#00a88e] font-bold text-sm border border-teal-100">
-                {pacienteNome ? pacienteNome.slice(0, 2).toUpperCase() : <User className="h-5 w-5" />}
+                {pacienteNome ? iniciaisDoNome(pacienteNome) : <User className="h-5 w-5" />}
               </div>
               <div className="min-w-0 flex-1">
                 <h4 className="text-sm font-bold text-slate-800 truncate">

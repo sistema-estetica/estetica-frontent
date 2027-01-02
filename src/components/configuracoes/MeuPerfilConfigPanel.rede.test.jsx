@@ -396,7 +396,7 @@ describe("MeuPerfilConfigPanel rede: props do filho", () => {
     expect(ultima().pessoa.perfilAcessoCodigo).toBe("CST_123");
   });
 
-  it("nome tecnico CST_ com papel normal mostra o papel como nome do perfil", async () => {
+  it("nome tecnico CST_ com papel normal mostra o nome do perfil padrão", async () => {
     m.perfil.mockResolvedValue({
       id: "u",
       nomeCompleto: "Ana",
@@ -404,7 +404,7 @@ describe("MeuPerfilConfigPanel rede: props do filho", () => {
     });
     montar();
     await pronta();
-    expect(ultima().pessoa.perfilAcessoNome).toBe("PROFISSIONAL_CLINICO");
+    expect(ultima().pessoa.perfilAcessoNome).toBe("Profissional Clínico");
   });
 
   it.each([

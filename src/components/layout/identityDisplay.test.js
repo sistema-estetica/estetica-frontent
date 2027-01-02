@@ -92,3 +92,19 @@ describe('displayRole', () => {
     expect(displayRole('DONO')).toBe('Dono');
   });
 });
+
+describe('cargo e perfil no cabeçalho', () => {
+  const rotulo = (cargoNome, perfilNome, authUser) => resolveIdentity({ cargoNome, perfilNome, authUser }).roleLabel;
+
+  it('mostra os dois juntos, sem repetir nem mostrar código', () => {
+    expect(rotulo('MEDICO', 'Dono')).toBe('Médico · Dono');
+    expect(rotulo('DONO', 'Dono')).toBe('Dono');
+    expect(rotulo('CST_1', 'Recepção')).toBe('Recepção');
+    expect(rotulo('SECRETARIA', 'CST_9')).toBe('Secretaria');
+    expect(rotulo('', '', { role: 'DONO' })).toBe('Dono');
+  });
+
+  it('nome curto sem o tratamento', () => {
+    expect(resolveIdentity({ perfilNomeCompleto: 'Dra. Marina QA Esteli' }).shortName).toBe('Marina');
+  });
+});

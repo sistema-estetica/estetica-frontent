@@ -17,6 +17,7 @@ import {
   idadeEm,
   minutosDaHora,
 } from "../../utils/datasClinica";
+import { iniciaisDoNome } from "../../utils/iniciaisNome";
 
 export const TABS = [
   ["geral", "Visão geral"],
@@ -138,18 +139,7 @@ export const duration = (a) => {
   const minutos = minutosDe(a);
   return minutos > 0 ? `${minutos} min` : "—";
 };
-export function initials(nome) {
-  const palavras = String(nome || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!palavras.length) return "?";
-  return palavras
-    .slice(0, 2)
-    .map((p) => p[0])
-    .join("")
-    .toUpperCase();
-}
+export const initials = (nome) => iniciaisDoNome(nome);
 
 const TRATAMENTOS = new Set(["dr", "dra", "enf", "prof", "profa", "sr", "sra"]);
 /** Primeiro nome para os textos da tela. Com tratamento na frente (Dra., Enf.), ele fica junto do nome. */
@@ -194,6 +184,24 @@ const SEM_MAPA = new Map();
 const SEM_CONJUNTO = new Set();
 const comoLista = (resposta) =>
   Array.isArray(resposta) ? resposta : (resposta?.content ?? []);
+// O servidor devolve no máximo 100 por página: pede a primeira e depois as que faltam, 4 por vez.
+const PACIENTES_POR_PAGINA = 100;
+const PAGINAS_JUNTAS = 4;
+async function listarTodasAsPaginas(buscar) {
+  const pedir = (page) => buscar({ page, size: PACIENTES_POR_PAGINA });
+  const primeira = await pedir(0);
+  const linhas = [...comoLista(primeira)];
+  const total = Number(primeira?.totalPages) || 1;
+  for (let p = 1; p < total; p += PAGINAS_JUNTAS) {
+    const paginas = Array.from(
+      { length: Math.min(PAGINAS_JUNTAS, total - p) },
+      (_, i) => pedir(p + i).catch(() => null),
+    );
+    // Uma página que falha não derruba as outras.
+    (await Promise.all(paginas)).forEach((r) => linhas.push(...comoLista(r)));
+  }
+  return linhas;
+}
 // Resposta do horário: lista direta, grade da clínica (seguirHorarioClinica) ou turnos próprios.
 const linhasDeHorario = (resposta) => {
   if (Array.isArray(resposta)) return resposta;
@@ -398,9 +406,9 @@ export function useEquipePessoaDados({
     if (carregarPacientes !== true) return undefined;
     if (fichas.carregado && fichas.orgId === orgId) return undefined;
     let vivo = true;
-    const tentar = async (buscar, opcoes) => {
+    const tentar = async (buscar) => {
       try {
-        return comoLista(await buscar(opcoes));
+        return await listarTodasAsPaginas(buscar);
       } catch {
         return [];
       }
@@ -409,8 +417,8 @@ export function useEquipePessoaDados({
       const buscarInativos =
         pacientesApi?.listInativos ?? pacientesApi?.inativos;
       const [inativos, todos] = await Promise.all([
-        tentar((o) => buscarInativos(o), { size: 500 }),
-        tentar((o) => pacientesApi.list(o), { size: 500 }),
+        tentar((o) => buscarInativos(o)),
+        tentar((o) => pacientesApi.list(o)),
       ]);
       if (!vivo) return;
       const mapa = new Map();

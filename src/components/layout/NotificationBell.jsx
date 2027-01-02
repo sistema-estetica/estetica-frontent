@@ -23,6 +23,8 @@ export default function NotificationBell({
   const { error: toastError } = useToast();
   const { fuso } = useFusoClinica();
   const containerRef = useRef(null);
+  // Só a resposta do último pedido da lista vale.
+  const pedidoRef = useRef(0);
 
   const refreshCount = useCallback(async () => {
     try {
@@ -36,8 +38,6 @@ export default function NotificationBell({
   useEffect(() => {
     refreshCount();
   }, [refreshCount, notificacoesRefreshKey]);
-
-  useAviso(PREFIXO_AVISO.NOTIFICACAO, refreshCount);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -57,18 +57,28 @@ export default function NotificationBell({
     };
   }, [open]);
 
-  const carregarLista = useCallback(async () => {
-    setLoading(true);
+  const carregarLista = useCallback(async ({ silencioso = false } = {}) => {
+    pedidoRef.current += 1;
+    const pedido = pedidoRef.current;
+    if (!silencioso) setLoading(true);
     try {
-      const page = await notificacoesApi.listar({ page: 0, size: 20 });
+      const page = await notificacoesApi.listar({ page: 0, size: 5 });
+      if (pedido !== pedidoRef.current) return;
       setItems(Array.isArray(page?.content) ? page.content : []);
       setFalhaLista(false);
     } catch {
-      setFalhaLista(true);
+      // Na releitura pelo aviso, a lista que já está na tela continua.
+      if (pedido === pedidoRef.current && !silencioso) setFalhaLista(true);
     } finally {
-      setLoading(false);
+      if (pedido === pedidoRef.current) setLoading(false);
     }
   }, []);
+
+  // Chegou notificação: o número muda sempre; a lista, só se estiver aberta.
+  useAviso(PREFIXO_AVISO.NOTIFICACAO, () => {
+    refreshCount();
+    if (open) carregarLista({ silencioso: true });
+  });
 
   const handleToggle = async () => {
     if (!open) {
@@ -157,7 +167,7 @@ export default function NotificationBell({
           {loading ? <div className="p-4 text-center text-xs text-gray-500">Carregando...</div> : null}
 
           {!loading && falhaLista ? (
-            <AvisoFalhaCarga className="m-3" titulo="Não foi possível carregar as notificações" onTentar={carregarLista} />
+            <AvisoFalhaCarga className="m-3" titulo="Não foi possível carregar as notificações" onTentar={() => carregarLista()} />
           ) : null}
 
           {!loading && !falhaLista && items.length === 0 ? (

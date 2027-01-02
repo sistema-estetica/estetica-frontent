@@ -7,6 +7,7 @@ import SeloAtualizacao from '../../pwa/SeloAtualizacao.jsx';
 import { ClinicaIdentityBlock } from './ClinicaIdentityBlock.jsx';
 import { UsuarioIdentityCard } from './UsuarioIdentityCard.jsx';
 import { resolveIdentity } from './identityDisplay';
+import { useOrg } from '../../contexts/OrgContext';
 
 /**
  * @param {{
@@ -52,6 +53,7 @@ export function GlobalHeader({
 }) {
   const { canCreatePacientes, canWriteAgenda, isNivel1, canSeeConfig, canSeeNotificacoes } = usePapelExibicao();
   const { ativa: previaAtiva } = usePreviaAcesso();
+  const { roleNome, perfilNome } = useOrg();
   const { tituloClinica, clinicaLogoResolved, displayName, shortName, perfilFotoResolved, roleLabel } =
     resolveIdentity({
       clinicaNome,
@@ -60,6 +62,8 @@ export function GlobalHeader({
       perfilApelido,
       perfilFotoUrl,
       authUser,
+      cargoNome: roleNome,
+      perfilNome,
     });
 
   const isPacientesView = activeView === 'pacientes';

@@ -13,6 +13,7 @@ import {
   bloqueioHoraFimLabel,
   bloqueioMotivoLabel,
 } from './agendaBloqueioStyles.js';
+import { initialsFromName } from '../../utils/agendaAvatarUtils.js';
 
 const STATUS_STYLES = {
   confirmado: {
@@ -63,13 +64,6 @@ const STATUS_BADGE_CLASSES = {
   aguardando_confirmacao: 'text-amber-700 bg-amber-50',
   reagendado: 'bg-purple-100 text-purple-800',
 };
-
-function initials(name) {
-  const parts = String(name || 'Paciente').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'P';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 function hashGradient(name) {
   const value = String(name || 'Paciente');
@@ -272,7 +266,7 @@ export function AgendaAppointmentSummaryCard({
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[12px] font-black text-white"
               style={avatarStyle}
             >
-              {initials(appointment.pacienteNome)}
+              {initialsFromName(appointment.pacienteNome)}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
@@ -377,7 +371,7 @@ export function AgendaAppointmentSummaryCard({
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-black text-white"
               style={avatarStyle}
             >
-              {initials(appointment.pacienteNome)}
+              {initialsFromName(appointment.pacienteNome)}
             </div>
             <div className="min-w-0 flex-1 truncate text-[12px] font-bold text-[#1A1A2E]">
               {appointment.pacienteNome}
@@ -459,7 +453,7 @@ export function AgendaAppointmentSummaryCard({
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[12px] font-black text-white"
               style={avatarStyle}
             >
-              {initials(appointment.pacienteNome)}
+              {initialsFromName(appointment.pacienteNome)}
             </div>
             <div className="min-w-0">
               <div className="truncate text-[13px] font-bold text-[#1A1A2E]">{appointment.pacienteNome}</div>

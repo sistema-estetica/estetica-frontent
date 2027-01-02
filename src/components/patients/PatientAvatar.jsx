@@ -1,6 +1,7 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
 import { usePatientProfilePhotoSrc } from '../../hooks/usePatientProfilePhotoSrc.js';
+import { iniciaisDoNome } from '../../utils/iniciaisNome.js';
 import { ProtectedPatientMedia } from '../ui/ProtectedPatientMedia.jsx';
 
 export function PatientAvatar({
@@ -34,7 +35,7 @@ export function PatientAvatar({
         <span
           className={`flex h-full w-full items-center justify-center bg-[#00a88e] text-white select-none ${initialsClassName}`}
         >
-          {getPatientInitials ? getPatientInitials(patient?.nome) : (patient?.nome || '').slice(0, 2).toUpperCase()}
+          {getPatientInitials ? getPatientInitials(patient?.nome) : iniciaisDoNome(patient?.nome, '')}
         </span>
       )}
     </div>
