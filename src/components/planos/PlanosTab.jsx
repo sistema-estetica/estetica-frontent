@@ -1253,6 +1253,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   const {
     getDraft,
     hydrateFromPlano,
+    nomearItens,
     initEmptyDraft,
     setObservacao,
     updateItem,
@@ -1602,6 +1603,9 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
       }
     }
   }, [isConsulta, displayPlanos, catalogoOptions, hydrateFromPlano]);
+
+  // O plano pode chegar antes do catálogo: quando ele chega, os itens já no rascunho ganham o nome.
+  useEffect(() => nomearItens(catalogoOptions), [catalogoOptions, nomearItens]);
 
   // Sincronização reativa via SSE quando dados do paciente/plano são alterados
   const handleAvisoPaciente = useCallback(async (msg) => {

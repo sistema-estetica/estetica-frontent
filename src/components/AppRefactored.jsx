@@ -3939,7 +3939,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
         item.tipo === 'retorno'
       );
       const catId = String(item.catalogoProcedimentoSaudeId || item.catalogoId || '').trim() || null;
-      const nome = item.catalogoNome || 'Procedimento';
       const planoItemId = idDoItemDoPlano(item);
       const agendaId = item.sessaoAtiva?.agendaId || null;
       const planoId = plano?.id || item.planejamentoId || null;
@@ -3963,6 +3962,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
         }
       }
       const isRetorno = dto ? String(dto.tipoProcedimentoCodigo || '').toLowerCase() === 'retorno' : pedeRetorno;
+      // O nome do servidor vale mais: a tela pode ter aberto o plano antes de o catálogo chegar.
+      const nome = dto?.itens?.[0]?.procedimentoNome || item.catalogoNome || 'Procedimento';
       const origemRetornoId = dto ? dto.procedimentoFeitoOrigemId : origemDoItem;
       if (!isRetorno && journeyState.isAgendaRetorno) sairDoRetornoRef.current(dto);
 

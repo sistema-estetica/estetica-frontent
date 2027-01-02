@@ -221,6 +221,10 @@ export function planoItemToDraftItem(raw, tipoCodigo = '') {
   };
 }
 
+/** Texto de tela enquanto o catálogo não chega; não conta como nome do procedimento. */
+const SEM_NOME = 'Procedimento';
+export const draftItemSemNome = (item) => !item?.catalogoNome || item.catalogoNome === SEM_NOME;
+
 export function enriquecerDraftItemTipo(item, catalogoOptions) {
   const catId = String(item.catalogoProcedimentoSaudeId ?? item.catalogoId ?? '').trim();
   const opt = (Array.isArray(catalogoOptions) ? catalogoOptions : []).find(
@@ -228,8 +232,8 @@ export function enriquecerDraftItemTipo(item, catalogoOptions) {
   );
   const tipoCodigo = String(opt?.tipoCodigo ?? item.tipoCodigo ?? '').trim().toLowerCase();
   const catalogoNome =
-    item.catalogoNome ||
+    (draftItemSemNome(item) ? '' : item.catalogoNome) ||
     String(opt?.nomeProcedimento ?? opt?.nome ?? '').trim() ||
-    'Procedimento';
+    SEM_NOME;
   return { ...item, tipoCodigo, catalogoNome };
 }
