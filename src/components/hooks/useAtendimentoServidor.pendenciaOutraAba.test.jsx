@@ -107,6 +107,59 @@ describe('useAtendimentoServidor: pendência declarada ao servidor (F7)', () => 
     sessionStorage.clear();
   });
 
+  describe('depois de um F5, a aba antiga não segura o encerrar', () => {
+    const GUARDA = 'procedi_consulta_pendencia_aba';
+    const nascer = (type) => vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type }]);
+    afterEach(() => vi.restoreAllMocks());
+
+    it('libera a pendência da aba antiga, com o id dela', async () => {
+      nascer('reload');
+      sessionStorage.setItem(GUARDA, JSON.stringify({ 'aba-velha': ['c-1'] }));
+      montar();
+      await andar(10);
+      expect(chamadasPendencia()).toEqual([
+        { id: 'c-1', pendente: false, seq: expect.any(Number), abaId: 'aba-velha' },
+      ]);
+      expect(sessionStorage.getItem(GUARDA)).toBeNull();
+    });
+
+    it('com envio ainda na fila, a aba nova declara a dela antes de liberar a antiga', async () => {
+      nascer('reload');
+      vi.mocked(atendimentosApi.minhas).mockResolvedValue([dto()]);
+      vi.mocked(atendimentosApi.trocarModulo).mockReturnValue(new Promise(() => {}));
+      sessionStorage.setItem(GUARDA, JSON.stringify({ 'aba-velha': ['c-1'] }));
+      sessionStorage.setItem(FILA, JSON.stringify([
+        { chave: 'modulo', grupo: 'modulo', tipo: 'modulo', dados: { modulo: 'hub' } },
+      ]));
+      montar();
+      await andar(10);
+      expect(chamadasPendencia().map((c) => [c.abaId, c.pendente])).toEqual([[ABA, true], ['aba-velha', false]]);
+      expect(JSON.parse(sessionStorage.getItem(GUARDA))).toEqual({ [ABA]: ['c-1'] });
+    });
+
+    it('sem rede, tenta de novo quando o canal conecta', async () => {
+      nascer('reload');
+      vi.mocked(atendimentosApi.pendencia).mockRejectedValueOnce(erroRede());
+      sessionStorage.setItem(GUARDA, JSON.stringify({ 'aba-velha': ['c-1'] }));
+      const r = montar();
+      await andar(10);
+      expect(sessionStorage.getItem(GUARDA)).not.toBeNull();
+      r.emitir({ tipo: 'conectado', primeiro: false });
+      await andar(10);
+      expect(chamadasPendencia()).toHaveLength(2);
+      expect(sessionStorage.getItem(GUARDA)).toBeNull();
+    });
+
+    it('aba duplicada não libera a pendência da original, que segue aberta', async () => {
+      nascer('navigate');
+      sessionStorage.setItem(GUARDA, JSON.stringify({ 'aba-original': ['c-1'] }));
+      montar();
+      await andar(10);
+      expect(chamadasPendencia()).toEqual([]);
+      expect(sessionStorage.getItem(GUARDA)).toBeNull();
+    });
+  });
+
   it('a: uma declaração por virada vazio/com pendência, com seq crescente e X-Aba-Id', async () => {
     const envio = segurada();
     vi.mocked(atendimentosApi.trocarModulo).mockReturnValue(envio.promessa);

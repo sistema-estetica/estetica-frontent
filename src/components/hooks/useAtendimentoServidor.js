@@ -40,6 +40,26 @@ import {
 } from '../consulta/consultaServidor.js';
 import { copiarTexto } from '../../utils/copiarTexto.js';
 
+const mesmoProcedimentoDoEnvio = (item, dados) => {
+  const cat = dados?.corpo?.catalogoProcedimentoSaudeId ?? null;
+  if (cat) return String(item?.catalogoProcedimentoSaudeId ?? '') === String(cat);
+  return !item?.catalogoProcedimentoSaudeId
+    && String(item?.nomeLivre ?? '').trim() === String(dados?.corpo?.nomeLivre ?? '').trim();
+};
+
+/**
+ * Envio de item novo guardado de antes (F5, ou saiu e voltou à consulta): o item já no servidor que nasceu dele, se a
+ * resposta se perdeu no caminho. `itensConhecidos` são os que existiam quando o envio foi criado.
+ */
+function itemQueJaNasceu(itens, dados) {
+  const conhecidos = Array.isArray(dados?.itensConhecidos) ? new Set(dados.itensConhecidos.map(String)) : null;
+  const lista = Array.isArray(itens) ? [...itens].sort((a, b) => a.ordem - b.ordem) : [];
+  const candidatos = conhecidos
+    ? lista.filter((i) => !conhecidos.has(String(i.id)))
+    : lista.slice(dados?.indice ?? lista.length, (dados?.indice ?? lista.length) + 1);
+  return candidatos.find((i) => mesmoProcedimentoDoEnvio(i, dados)) ?? null;
+}
+
 function encontrarIndiceLinhaItemNovo(sessao, dados) {
   if (!Array.isArray(sessao) || sessao.length === 0) return -1;
   if (dados?.uid != null) {
@@ -121,6 +141,43 @@ let ultimoSeqPendencia = 0;
 function proximoSeqPendencia() {
   ultimoSeqPendencia = Math.max(ultimoSeqPendencia + 1, Date.now() * 1000);
   return ultimoSeqPendencia;
+}
+
+/** Por id de aba, as consultas em que ela declarou envio pendente. Cada F5 troca o id: o antigo precisa ser liberado. */
+const CHAVE_PENDENCIA_DA_ABA = 'procedi_consulta_pendencia_aba';
+
+function lerPendenciasDeAbas(storage) {
+  try {
+    const g = JSON.parse(storage?.getItem(CHAVE_PENDENCIA_DA_ABA) ?? '{}');
+    return g && typeof g === 'object' && !Array.isArray(g) ? g : {};
+  } catch {
+    return {};
+  }
+}
+
+function guardarPendenciaDaAba(storage, abaId, id, pendente) {
+  if (!storage || !abaId) return;
+  const guardadas = lerPendenciasDeAbas(storage);
+  const ids = new Set(Array.isArray(guardadas[abaId]) ? guardadas[abaId] : []);
+  if (pendente) ids.add(id);
+  else ids.delete(id);
+  if (ids.size > 0) guardadas[abaId] = [...ids];
+  else delete guardadas[abaId];
+  try {
+    if (Object.keys(guardadas).length > 0) storage.setItem(CHAVE_PENDENCIA_DA_ABA, JSON.stringify(guardadas));
+    else storage.removeItem(CHAVE_PENDENCIA_DA_ABA);
+  } catch {
+    /* sem espaço: a pendência da aba antiga vence sozinha no servidor */
+  }
+}
+
+/** `true` se esta página nasceu de um F5. "Duplicar aba" copia o sessionStorage, mas a aba original segue viva. */
+function paginaRecarregada() {
+  try {
+    return performance.getEntriesByType('navigation')[0]?.type === 'reload';
+  } catch {
+    return false;
+  }
 }
 
 function lerNaoEntraram(storage, chave) {
@@ -270,6 +327,9 @@ export function useAtendimentoServidor({
   const userIdRef = useRef(userId ?? null);
   userIdRef.current = userId ?? null;
   const hidratadoRef = useRef(null);
+  /** Marca de cada hidratação: um envio com outra marca veio de antes do F5 ou de outra entrada na consulta. */
+  const marcaHidratacaoRef = useRef(null);
+  const minhasCarregadasRef = useRef(false);
   const pacienteHidratadoRef = useRef(null);
   const suspensoRef = useRef(false);
   const baseItensRef = useRef(new Map());
@@ -492,6 +552,7 @@ export function useAtendimentoServidor({
     est.tentativas = 0;
     est.desejado = pendente === true;
     est.token += 1;
+    guardarPendenciaDaAba(abaRef.current.storage, abaRef.current.idDaAba?.() ?? null, id, est.desejado);
     const enviar = async () => {
       const meu = est.token;
       const valor = est.desejado;
@@ -516,6 +577,32 @@ export function useAtendimentoServidor({
     enviar();
   }, []);
 
+  /**
+   * O F5 troca o id da aba e a conexão antiga pode seguir viva no servidor por até 20 min: a pendência dela prenderia o
+   * encerrar em "envios pendentes em outro aparelho". O que faltava enviar está na fila desta página, que declara a sua.
+   */
+  const liberarAbasAnteriores = useCallback(() => {
+    const { storage: st, idDaAba: obterId } = abaRef.current;
+    const atualDaAba = obterId?.() ?? null;
+    if (!atualDaAba) return;
+    for (const [abaId, ids] of Object.entries(lerPendenciasDeAbas(st))) {
+      if (abaId === atualDaAba || !Array.isArray(ids)) continue;
+      for (const id of ids) {
+        const esquecerAba = () => guardarPendenciaDaAba(st, abaId, id, false);
+        if (!paginaRecarregada()) {
+          esquecerAba();
+          continue;
+        }
+        Promise.resolve(atendimentosApi.pendencia?.(id, { pendente: false, seq: proximoSeqPendencia() }, { abaId }))
+          .then(esquecerAba)
+          .catch((err) => {
+            // Rede, 5xx e 401: fica guardada e sai na próxima conexão do canal.
+            if (err?.status >= 400 && err.status < 500 && err.status !== 401) esquecerAba();
+          });
+      }
+    }
+  }, []);
+
   // F7: a cada conexão do canal a pendência é redeclarada (o servidor perdeu o que sabia da aba na queda).
   useEffect(() => {
     if (!avisosCtx) return undefined;
@@ -528,12 +615,13 @@ export function useAtendimentoServidor({
             declararPendencia(id, false);
           }
         });
+        if (minhasCarregadasRef.current) liberarAbasAnteriores();
       } else if (msg?.tipo === 'pendencia-liberada') {
         const espera = esperaRef.current;
         if (espera && msg.atendimentoId != null && String(msg.atendimentoId) === String(espera.id)) espera.acordar?.();
       }
     });
-  }, [avisosCtx, declararPendencia]);
+  }, [avisosCtx, declararPendencia, liberarAbasAnteriores]);
 
   const pendente = useCallback((prefixo) => filaRef.current?.temPendente(prefixo) ?? false, []);
   /** F6b: regra única da mescla: o remoto não sobrescreve campo com envio pendente nem campo em foco. */
@@ -1079,6 +1167,10 @@ export function useAtendimentoServidor({
               throw err;
             });
           case 'itemNovo': {
+            if (dados.hidratacao !== marcaHidratacaoRef.current) {
+              const jaNasceu = itemQueJaNasceu(atualRef.current?.itens, dados);
+              return jaNasceu ? Promise.resolve(jaNasceu) : atendimentosApi.novoItem(id, dados.corpo);
+            }
             const existenteNoServidor = itemDoIndice(dados.indice);
             return existenteNoServidor
               ? atendimentosApi.alterarItem(id, existenteNoServidor, dados.corpo)
@@ -1135,7 +1227,14 @@ export function useAtendimentoServidor({
         if (entrada.tipo === 'itemNovo' && res?.id) {
           const at = atualRef.current;
           const sessao = valoresRef.current.procedimentosSessao;
-          const indice = encontrarIndiceLinhaItemNovo(sessao, entrada.dados);
+          const ligada = Array.isArray(sessao) ? sessao.findIndex((l) => String(l?.itemId ?? '') === String(res.id)) : -1;
+          const indice = ligada >= 0 ? ligada : encontrarIndiceLinhaItemNovo(sessao, entrada.dados);
+          // Linha que falta só quer dizer "a pessoa removeu" se ela estava nesta tela quando o envio nasceu. Depois de
+          // um F5, ou de sair e voltar, a tela ainda não tem a linha: relê a consulta e o procedimento aparece.
+          if (indice < 0 && (hidratadoRef.current !== id || entrada.dados?.hidratacao !== marcaHidratacaoRef.current)) {
+            if (acompanhada()) recarregarAtualRef.current();
+            return;
+          }
           const linha = indice >= 0 && Array.isArray(sessao) ? sessao[indice] : null;
           // Se o usuário removeu o procedimento enquanto o POST estava em voo:
           if (!linha) {
@@ -1280,7 +1379,10 @@ export function useAtendimentoServidor({
       if (c.status !== 'aberto' || filasRef.current.has(c.id)) continue;
       if (temFilaGuardada({ userId, atendimentoId: c.id, storage: abaRef.current.storage })) obterFila(c.id);
     }
-  }, [habilitado, orgId, userId, minhas, minhasCarregadas, obterFila, descartarFila]);
+    // Depois das filas acima, que já declararam a pendência com o id novo.
+    minhasCarregadasRef.current = true;
+    liberarAbasAnteriores();
+  }, [habilitado, orgId, userId, minhas, minhasCarregadas, obterFila, descartarFila, liberarAbasAnteriores]);
 
   // C2: hidrata uma vez por consulta (e de novo ao voltar a ela ou trocar o paciente da tela).
   useEffect(() => {
@@ -1298,6 +1400,7 @@ export function useAtendimentoServidor({
     indicesCriarVistosRef.current.clear();
     hidratar(at);
     hidratadoRef.current = at.id;
+    marcaHidratacaoRef.current = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     // O item novo que esperava a pessoa entrar na consulta pode sair agora.
     filaRef.current?.reagendar();
     setVersaoBase((n) => n + 1);
@@ -1362,6 +1465,8 @@ export function useAtendimentoServidor({
           catalogoProcedimentoSaudeId: catId,
           nomeLivre: novo.nomeLivre ?? null,
           corpo,
+          hidratacao: marcaHidratacaoRef.current,
+          itensConhecidos: (at.itens || []).map((i) => i.id),
         },
         debounceMs: DEBOUNCE_TEXTO_MS,
       });
