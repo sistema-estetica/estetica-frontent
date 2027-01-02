@@ -35,7 +35,6 @@ import { usePapel } from '../../hooks/usePapel.js';
 import { agendaEnterClass } from '../agenda/agendaEnterClasses.js';
 import {
   countActivePatientFilters,
-  applyPatientQuickFilter,
   clearAllPatientFilters,
   resolveActiveKpiCardAfterToggle,
   activateFilterByKpiCardId,
@@ -116,9 +115,6 @@ const SORT_OPTIONS = [
   { value: 'visita-asc', label: 'Última visita (antiga)' },
   { value: 'birthday-asc', label: 'Aniversário (mais próximo)' },
 ];
-function applyQuickFilter(items, filter) {
-  return applyPatientQuickFilter(items, filter);
-}
 
 /**
  * Espelha AgendaDashboard.jsx — monta as options de tolerância a partir de um slot de agenda.
@@ -949,6 +945,8 @@ export function PatientsListView({
   setStatusPlanoFilter,
   anamneseDesatualizadaFilter = false,
   setAnamneseDesatualizadaFilter,
+  semRetornoFilter = false,
+  setSemRetornoFilter,
   semAgendamentoFuturoFilter = false,
   setSemAgendamentoFuturoFilter,
   ehNovoFilter = false,
@@ -1001,6 +999,7 @@ export function PatientsListView({
         patientListSortBy,
         statusPlanoFilter,
         anamneseDesatualizadaFilter,
+        semRetornoFilter,
         semAgendamentoFuturoFilter,
         ehNovoFilter,
         ehAniversarianteFilter,
@@ -1010,6 +1009,7 @@ export function PatientsListView({
       patientListSortBy,
       statusPlanoFilter,
       anamneseDesatualizadaFilter,
+      semRetornoFilter,
       semAgendamentoFuturoFilter,
       ehNovoFilter,
       ehAniversarianteFilter,
@@ -1023,6 +1023,8 @@ export function PatientsListView({
       setStatusPlanoFilter,
       anamneseDesatualizadaFilter,
       setAnamneseDesatualizadaFilter,
+      semRetornoFilter,
+      setSemRetornoFilter,
       semAgendamentoFuturoFilter,
       setSemAgendamentoFuturoFilter,
       ehNovoFilter,
@@ -1038,6 +1040,8 @@ export function PatientsListView({
       setStatusPlanoFilter,
       anamneseDesatualizadaFilter,
       setAnamneseDesatualizadaFilter,
+      semRetornoFilter,
+      setSemRetornoFilter,
       semAgendamentoFuturoFilter,
       setSemAgendamentoFuturoFilter,
       ehNovoFilter,
@@ -1174,8 +1178,6 @@ export function PatientsListView({
     };
   }, [previewPatientId, canSeeProntuario]);
   /* eslint-enable react-hooks/set-state-in-effect */
-
-  const filteredPatientListItems = applyQuickFilter(patientListItems, quickFilter);
 
   const fotoUrlByPacienteId = buildFotoUrlByPacienteId(
     patients,
@@ -1470,15 +1472,13 @@ export function PatientsListView({
               className="flex list-none flex-col gap-2 sm:gap-2.5 md:gap-3"
               aria-label="Lista de pacientes"
             >
-              {!patientListLoading && filteredPatientListItems.length === 0 ? (
+              {!patientListLoading && patientListItems.length === 0 ? (
                 <li className="rounded-lg border border-[#e2e8f0] bg-white px-4 py-12 text-center text-[14px] font-medium text-[#64748b] shadow-sm">
                   <Search className="mx-auto mb-2 h-8 w-8 opacity-40" />
-                  {patientListItems.length === 0
-                    ? 'Nenhum paciente encontrado'
-                    : 'Nenhum paciente neste filtro'}
+                  {activeFiltersCount > 0 ? 'Nenhum paciente neste filtro' : 'Nenhum paciente encontrado'}
                 </li>
-              ) : patientListItems.length === 0 ? null : (
-                filteredPatientListItems.map((patient) => {
+              ) : (
+                patientListItems.map((patient) => {
                   const selected = resumoId != null && String(patient.id) === String(resumoId);
                   return (
                     <li

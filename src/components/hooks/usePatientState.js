@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { useRotaAtual } from '../../rotas/useRotaAtual';
 import { caminhos, lerQueryPacientes } from '../../rotas/caminhos';
-import { applyPatientQuickFilter } from '../patients/patientListFilters.js';
 import {
   pacientesApi,
   patientListSortToApiParam,
@@ -26,20 +25,18 @@ function mergePreservandoPacienteRota(prev, nova, pacienteRotaId) {
 }
 
 /** Posição do paciente na lista; null quando ele não está nela (aberto pela busca do topo, por exemplo). */
-function buildProfileNavSnapshot(cpf, items, quickFilter, meta, page) {
-  const filtered = applyPatientQuickFilter(items, quickFilter);
-  const indexInList = filtered.findIndex((p) => p.cpf === cpf);
+function buildProfileNavSnapshot(cpf, items, meta, page) {
+  const indexInList = items.findIndex((p) => p.cpf === cpf);
   if (indexInList < 0) return null;
   const totalElements =
     typeof meta.totalElements === 'number' && meta.totalElements >= 0
       ? meta.totalElements
-      : filtered.length;
+      : items.length;
   return {
-    ids: filtered.map((p) => p.id).filter((x) => x != null),
+    ids: items.map((p) => p.id).filter((x) => x != null),
     indexInList,
     page,
     totalElements,
-    quickFilter,
   };
 }
 
@@ -111,12 +108,12 @@ export const usePatientState = (opts = {}) => {
     setAnamneseDesatualizadaFilter, setSemRetornoFilter, setSemAgendamentoFuturoFilter,
     setEhNovoFilter, setEhAniversarianteFilter,
   } = useMemo(() => {
-    const campo = (nome, paraQuery, doQuery, extra) => (v) => {
+    const campo = (nome, paraQuery, doQuery) => (v) => {
       const atual = queryRef.current;
       const anterior = doQuery(atual[nome]);
       const novo = typeof v === 'function' ? v(anterior) : v;
       if (novo === anterior) return;
-      escreverQuery({ ...atual, [nome]: paraQuery(novo), ...(extra ? extra(novo) : null), pagina: 0 });
+      escreverQuery({ ...atual, [nome]: paraQuery(novo), pagina: 0 });
     };
     return {
       // fora de /pacientes (perfil cruzando página) não navega: escreverQuery só guarda no ref (a frente 2B-3 trata o resto)
@@ -126,9 +123,7 @@ export const usePatientState = (opts = {}) => {
         if (pagina !== atual.pagina) escreverQuery({ ...atual, pagina }, { navegar: naListaRef.current });
       },
       setPatientQuickFilter: campo('quickFilter', (x) => (x === 'todos' ? null : x), (x) => x ?? 'todos'),
-      // birthday-asc ignora semRetorno/semAgendamentoFuturo no backend: trocar para esse sort limpa os dois
-      setPatientListSortBy: campo('ordem', igual, igual, (o) =>
-        (o === 'birthday-asc' ? { semRetorno: false, semAgendamentoFuturo: false } : null)),
+      setPatientListSortBy: campo('ordem', igual, igual),
       setStatusPlanoFilter: campo('statusPlano', (x) => x || null, (x) => x ?? ''), // '' | 'sem_plano' | 'plano_ativo'
       setAnamneseDesatualizadaFilter: campo('anamneseDesatualizada', Boolean, igual),
       setSemRetornoFilter: campo('semRetorno', Boolean, igual),
@@ -176,17 +171,6 @@ export const usePatientState = (opts = {}) => {
     if (queryRef.current.pagina > 0) escreverQuery({ ...queryRef.current, pagina: 0 }, { navegar: naListaRef.current });
   }, [escreverQuery]);
 
-  const podePopularCatalogoPelaLista =
-    !debouncedSearchQuery.trim() &&
-    patientListPage === 0 &&
-    !statusPlanoFilter &&
-    !anamneseDesatualizadaFilter &&
-    !semRetornoFilter &&
-    !semAgendamentoFuturoFilter &&
-    !ehNovoFilter &&
-    !ehAniversarianteFilter &&
-    patientListSortBy !== 'birthday-asc';
-
   /** Uma página da lista com a busca de texto, a ordem e os filtros atuais; devolve { items, meta }. */
   const buscarPagina = useCallback(async (pagina) => {
     const mapOpts = { fuso, hojeIso: hojeDaClinica(fuso) };
@@ -198,10 +182,11 @@ export const usePatientState = (opts = {}) => {
       sort: isBirthday ? undefined : patientListSortToApiParam(patientListSortBy),
       statusPlano: statusPlanoFilter || undefined,
       anamneseDesatualizada: anamneseDesatualizadaFilter || undefined,
-      semRetorno: !isBirthday && semRetornoFilter ? true : undefined,
-      semAgendamentoFuturo: !isBirthday && semAgendamentoFuturoFilter ? true : undefined,
+      semRetorno: semRetornoFilter || undefined,
+      semAgendamentoFuturo: semAgendamentoFuturoFilter || undefined,
       ehNovo: ehNovoFilter || undefined,
       ehAniversarianteMes: ehAniversarianteFilter || undefined,
+      menorIdade: patientQuickFilter === 'menor' || undefined,
     };
     const termo = queryForPacientesSearch(debouncedSearchQuery);
     const pageData = await (termo ? pacientesApi.search(termo, opcoes) : pacientesApi.list(opcoes));
@@ -217,9 +202,21 @@ export const usePatientState = (opts = {}) => {
       },
     };
   }, [
-    fuso, debouncedSearchQuery, patientListSortBy, statusPlanoFilter, anamneseDesatualizadaFilter,
+    fuso, debouncedSearchQuery, patientListSortBy, patientQuickFilter, statusPlanoFilter, anamneseDesatualizadaFilter,
     semRetornoFilter, semAgendamentoFuturoFilter, ehNovoFilter, ehAniversarianteFilter,
   ]);
+
+  const podePopularCatalogoPelaLista =
+    !debouncedSearchQuery.trim() &&
+    patientListPage === 0 &&
+    !statusPlanoFilter &&
+    !anamneseDesatualizadaFilter &&
+    !semRetornoFilter &&
+    !semAgendamentoFuturoFilter &&
+    !ehNovoFilter &&
+    !ehAniversarianteFilter &&
+    patientQuickFilter !== 'menor' &&
+    patientListSortBy !== 'birthday-asc';
 
   const refreshPatients = useCallback(async () => {
     if (!authEnabled) return;
@@ -387,13 +384,12 @@ export const usePatientState = (opts = {}) => {
         buildProfileNavSnapshot(
           cpf,
           patientListItems,
-          patientQuickFilter,
           patientListMeta,
           patientListPage,
         ),
       );
     },
-    [patientListItems, patientQuickFilter, patientListMeta, patientListPage],
+    [patientListItems, patientListMeta, patientListPage],
   );
 
   // Posição pelo paciente aberto no endereço: fora da lista guardada não há "x de N" nem setas.
@@ -420,17 +416,16 @@ export const usePatientState = (opts = {}) => {
       const novaPagina = Math.max(0, page + (delta < 0 ? -1 : 1));
       try {
         const { items, meta } = await buscarPagina(novaPagina);
-        const filtrados = applyPatientQuickFilter(items, patientQuickFilter);
-        const alvo = delta < 0 ? filtrados[filtrados.length - 1] : filtrados[0];
+        const alvo = delta < 0 ? items[items.length - 1] : items[0];
         if (alvo?.id == null) return;
         setPatientListPage(novaPagina); // fora de /pacientes só guarda no ref (a lista rebusca igual)
-        setProfileNavSnapshot(buildProfileNavSnapshot(alvo.cpf, items, patientQuickFilter, meta, novaPagina));
+        setProfileNavSnapshot(buildProfileNavSnapshot(alvo.cpf, items, meta, novaPagina));
         navigate(caminhos.paciente(alvo.id, aba));
       } catch (err) {
         console.warn('[usePatientState] Falha ao buscar a página vizinha do perfil:', err?.message);
       }
     },
-    [profileNavSnapshot, indiceNaLista, rota, navigate, patientListMeta.first, patientListMeta.last, buscarPagina, patientQuickFilter, setPatientListPage],
+    [profileNavSnapshot, indiceNaLista, rota, navigate, patientListMeta.first, patientListMeta.last, buscarPagina, setPatientListPage],
   );
 
   const profileNav = indiceNaLista >= 0

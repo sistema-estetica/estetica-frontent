@@ -1,9 +1,3 @@
-/** Filtro rápido client-side da lista (ex.: menores de idade). */
-export function applyPatientQuickFilter(items, filter) {
-  if (filter === 'menor') return items.filter((p) => p.menorDeIdade === true);
-  return items;
-}
-
 export const PATIENT_FILTER_SECTIONS = [
   { id: 'plano', label: 'Plano' },
   { id: 'status', label: 'Status clínico' },
@@ -28,10 +22,6 @@ export const PATIENT_FILTER_SECTIONS = [
  * @property {string} quickFilter
  * @property {(v: string | ((prev: string) => string)) => void} [setQuickFilter]
  */
-
-function isBirthdaySort(ctx) {
-  return ctx.patientListSortBy === 'birthday-asc';
-}
 
 export const PATIENT_FILTER_DEFINITIONS = [
   {
@@ -74,16 +64,24 @@ export const PATIENT_FILTER_DEFINITIONS = [
     kpiCardId: 'risco',
     isActive: (ctx) => ctx.semAgendamentoFuturoFilter === true,
     activate: (ctx) => ctx.setSemAgendamentoFuturoFilter?.(true), deactivate: (ctx) => ctx.setSemAgendamentoFuturoFilter?.(false),
-    disabled: (ctx) =>
-      [isBirthdaySort(ctx), typeof ctx.setSemAgendamentoFuturoFilter !== 'function'].some(Boolean),
-    disabledTitle: (ctx) =>
-      isBirthdaySort(ctx) ? 'Indisponível com ordenação por aniversário' : undefined,
+    disabled: (ctx) => !ctx.setSemAgendamentoFuturoFilter,
+  },
+  {
+    id: 'sem_retorno',
+    label: 'Sem retorno',
+    section: 'status',
+    scope: 'server',
+    kpiCardId: null,
+    isActive: (ctx) => Boolean(ctx.semRetornoFilter),
+    activate: (ctx) => ctx.setSemRetornoFilter?.(true),
+    deactivate: (ctx) => ctx.setSemRetornoFilter?.(false),
+    disabled: (ctx) => !ctx.setSemRetornoFilter,
   },
   {
     id: 'menor_idade',
     label: 'Menor de idade',
     section: 'status',
-    scope: 'client',
+    scope: 'server',
     kpiCardId: null,
     isActive: (ctx) => ctx.quickFilter === 'menor',
     activate: (ctx) => ctx.setQuickFilter?.('menor'),
@@ -141,6 +139,7 @@ export function clearAllPatientFilters(ctx) {
   ctx.setStatusPlanoFilter?.('');
   ctx.setAnamneseDesatualizadaFilter?.(false);
   ctx.setSemAgendamentoFuturoFilter?.call(ctx, false);
+  ctx.setSemRetornoFilter?.(false);
   ctx.setEhNovoFilter?.(false);
   ctx.setEhAniversarianteFilter?.(false);
   ctx.setQuickFilter?.('todos');

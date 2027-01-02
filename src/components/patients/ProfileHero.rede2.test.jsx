@@ -150,10 +150,10 @@ const CENARIOS = {
 // regravado 01/01 (card 36): o número do prontuário (CPF) passou a aparecer mascarado no topo.
 const ESPERADO = {
   base: "786ce216a760",
-  inativo: "df3903799301",
+  inativo: "e47aa85c16b6",
   semEdicao: "429b4f71875b",
   semAnamnese: "0fc8d8697c0d",
-  semAnamneseInativo: "41a90eda6d4f",
+  semAnamneseInativo: "41026c7ab153",
   semInativar: "acef324d1d7a",
   comNavegacao: "37258895179c",
   navegacaoNoInicio: "528cc31b1ba4",

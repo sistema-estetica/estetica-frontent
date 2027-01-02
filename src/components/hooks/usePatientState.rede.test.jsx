@@ -122,10 +122,18 @@ describe("rede · usePatientState", () => {
     await act(async () => {
       await new Promise((x) => setTimeout(x, 20));
     });
-    expect(result.current.semAgendamentoFuturoFilter).toBeFalsy();
-    expect(
-      state.list.mock.calls.at(-1)[0].semAgendamentoFuturo,
-    ).toBeUndefined();
+    // Ordenar por aniversário mantém o filtro: o servidor aplica os dois juntos.
+    expect(result.current.semAgendamentoFuturoFilter).toBe(true);
+    expect(state.list.mock.calls.at(-1)[0].semAgendamentoFuturo).toBe(true);
+  });
+
+  it("menor de idade é filtrado pelo servidor, não na página carregada", async () => {
+    const { result } = await montar();
+    act(() => result.current.setPatientQuickFilter("menor"));
+    await act(async () => {
+      await new Promise((x) => setTimeout(x, 20));
+    });
+    expect(state.list.mock.calls.at(-1)[0].menorIdade).toBe(true);
   });
 
   it("busca por texto leva ao servidor os filtros marcados, a ordem e a página", async () => {

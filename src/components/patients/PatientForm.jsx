@@ -315,6 +315,7 @@ export function PatientForm({
   onSubmit,
   onCancel,
   salvando = false,
+  preparandoFoto = false,
   submitLabel,
   cancelLabel = "Cancelar",
   cpfInputId = "patient-form-cpf",
@@ -973,7 +974,7 @@ export function PatientForm({
         {!readOnly && (
           <button
             type="submit"
-            disabled={salvando === true}
+            disabled={salvando === true || preparandoFoto}
             className={
               modal
                 ? "flex w-full items-center justify-center gap-2 rounded-lg border border-transparent bg-[#00a88e] px-5 py-2.5 text-[14px] font-semibold text-white outline-none transition hover:bg-[#00967f] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"

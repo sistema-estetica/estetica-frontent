@@ -6768,6 +6768,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
                       setStatusPlanoFilter={setStatusPlanoFilter}
                       anamneseDesatualizadaFilter={anamneseDesatualizadaFilter}
                       setAnamneseDesatualizadaFilter={setAnamneseDesatualizadaFilter}
+                      semRetornoFilter={patientState.semRetornoFilter}
+                      setSemRetornoFilter={patientState.setSemRetornoFilter}
                       semAgendamentoFuturoFilter={semAgendamentoFuturoFilter}
                       setSemAgendamentoFuturoFilter={setSemAgendamentoFuturoFilter}
                       ehNovoFilter={ehNovoFilter}
