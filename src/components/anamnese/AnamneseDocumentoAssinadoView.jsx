@@ -30,32 +30,54 @@ function envelopeItens(conteudo) {
   return Array.isArray(raw) ? raw : [];
 }
 
-function agruparMultiplaEscolha(itens) {
+/** Uma resposta de pergunta que aceita várias: opção, item de catálogo ou o texto livre do catálogo. */
+function respostaDeLista(item) {
+  const tipo = String(item?.tipo_resposta || item?.tipoResposta || '');
+  const r = item?.resposta;
+  if (tipo === 'multipla_escolha') {
+    const texto = String(r?.opcao?.texto ?? '').trim();
+    return texto ? { id: String(r.opcao.id ?? texto), texto } : null;
+  }
+  if (!tipo.startsWith('catalogo_')) return null;
+  const produto = item.grupo_produto || item.grupoProduto || null;
+  const nome = chipNome(item);
+  if (nome) return { id: String(r.catalogo.id ?? nome), texto: nome, produto, catalogo: true };
+  const livre = String(r?.texto ?? '').trim();
+  return livre ? { id: `texto:${livre}`, texto: livre, produto, livre: true } : null;
+}
+
+/** A gravação traz uma linha por resposta; o documento mostra uma pergunta só, com todas as respostas. */
+function agruparRespostasMultiplas(itens) {
   const resultado = [];
   const grupoPorPergunta = new Map();
   for (const item of itens) {
-    const tipo = String(item?.tipo_resposta || item?.tipoResposta || '');
     const id = perguntaId(item);
-    const opcao = item?.resposta?.opcao;
-    const textoOpcao = opcao?.texto != null ? String(opcao.texto).trim() : '';
-    if (tipo === 'multipla_escolha' && id != null && textoOpcao) {
-      const chave = String(id);
-      const entry = { id: opcao.id != null ? String(opcao.id) : textoOpcao, texto: textoOpcao };
-      const existente = grupoPorPergunta.get(chave);
-      if (existente) {
-        if (!existente.opcoesMultipla.some((o) => o.id === entry.id)) {
-          existente.opcoesMultipla.push(entry);
-        }
-        continue;
-      }
-      const agrupado = { ...item, opcoesMultipla: [entry] };
-      grupoPorPergunta.set(chave, agrupado);
-      resultado.push(agrupado);
+    const entry = id != null ? respostaDeLista(item) : null;
+    if (!entry) {
+      resultado.push(item);
       continue;
     }
-    resultado.push(item);
+    const existente = grupoPorPergunta.get(String(id));
+    if (!existente) {
+      const agrupado = { ...item, respostas: [entry] };
+      grupoPorPergunta.set(String(id), agrupado);
+      resultado.push(agrupado);
+    } else if (!existente.respostas.some((o) => o.id === entry.id && o.produto === entry.produto)) {
+      existente.respostas.push(entry);
+    }
   }
   return resultado;
+}
+
+/** Junta as respostas do mesmo produto; as sem produto vêm antes, para não parecerem do produto de cima. */
+function agruparPorProduto(respostas) {
+  const porProduto = new Map(respostas.some((r) => !r.produto) ? [['', []]] : []);
+  for (const r of respostas) {
+    const produto = r.produto || '';
+    if (!porProduto.has(produto)) porProduto.set(produto, []);
+    porProduto.get(produto).push(r);
+  }
+  return [...porProduto];
 }
 
 function maskCpf(cpf) {
@@ -106,7 +128,7 @@ function chipNome(item) {
 }
 
 function hasChip(item) {
-  return Boolean(chipNome(item));
+  return Boolean(chipNome(item)) || Boolean(item?.respostas?.some((r) => r.catalogo));
 }
 
 function prioridade(item) {
@@ -231,7 +253,7 @@ export function AnamneseDocumentoView({
 
   const allItens = useMemo(
     () =>
-      agruparMultiplaEscolha(
+      agruparRespostasMultiplas(
         envelopeItens(gravada?.conteudoJsonb)
           .slice()
           .sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)),
@@ -526,7 +548,7 @@ export function AnamneseDocumentoView({
                 {secao.itens.map((item, idx) => {
                   const kind = highlightKind(item);
                   const chip = chipNome(item);
-                  const opcoesMultipla = item.opcoesMultipla;
+                  const gruposDeRespostas = item.respostas ? agruparPorProduto(item.respostas) : null;
                   const noProntuario = isProntuario(item);
                   const grupoProduto = item.grupo_produto || item.grupoProduto || null;
                   const itemKey = `${perguntaId(item) || `${item.ordem}-${item.pergunta}`}-${item.resposta?.catalogo?.id || item.resposta?.opcao?.id || idx}`;
@@ -542,20 +564,31 @@ export function AnamneseDocumentoView({
                       }`}
                     >
                       <p className="text-[13px] font-semibold text-[#0f172a]">{item.pergunta}</p>
-                      {grupoProduto ? (
+                      {!gruposDeRespostas && grupoProduto ? (
                         <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">
                           {grupoProduto}
                         </p>
                       ) : null}
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                        {opcoesMultipla?.length > 0 ? (
-                          opcoesMultipla.map((opt) => (
-                            <span
-                              key={opt.id}
-                              className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[12px] font-semibold text-[#334155]"
-                            >
-                              {opt.texto}
-                            </span>
+                        {gruposDeRespostas ? (
+                          gruposDeRespostas.map(([produto, respostas]) => (
+                            <div key={produto} className={produto ? 'w-full' : 'contents'}>
+                              {produto ? (
+                                <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                                  {produto}
+                                </p>
+                              ) : null}
+                              <div className={produto ? 'flex flex-wrap gap-2' : 'contents'}>
+                                {respostas.map((r) => (
+                                  <span
+                                    key={r.id}
+                                    className="inline-block max-w-full break-words rounded-2xl border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[12px] font-semibold text-[#334155]"
+                                  >
+                                    {r.texto}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
                           ))
                         ) : chip ? (
                           <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[12px] font-semibold text-[#334155]">
@@ -568,6 +601,7 @@ export function AnamneseDocumentoView({
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7c3aed]">
                             <Star className="h-3 w-3" />
                             Foi pro prontuário
+                            {item.respostas?.some((r) => r.livre) ? ' (menos o texto digitado)' : null}
                           </span>
                         ) : null}
                       </div>

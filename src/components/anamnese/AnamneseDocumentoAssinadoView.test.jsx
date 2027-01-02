@@ -444,6 +444,83 @@ describe('AnamneseDocumentoView', () => {
     spyErr.mockRestore();
   });
 
+  describe('pergunta de catálogo com várias respostas', () => {
+    const linha = (resposta, extra = {}) => ({
+      pergunta_id: 'q-cat',
+      tipo_resposta: 'catalogo_antecedente',
+      categoria: 'História Médica',
+      pergunta: 'Quais doenças?',
+      prioridade: 'CRITICA',
+      ordem: 1,
+      resposta,
+      ...extra,
+    });
+    const doCatalogo = (id, nome) => ({ catalogo: { id, nome, tipo: 'antecedente' } });
+    const abrir = async (itens) => {
+      anamneseApi.getDocumento.mockResolvedValue({
+        ...baseDoc,
+        fatosCriticos: [],
+        conteudoJsonb: { ...baseDoc.conteudoJsonb, itens },
+      });
+      render(<AnamneseDocumentoView pacienteId="pac1" preenchimentoId="p1" />);
+      await screen.findAllByText('Marina Alves');
+    };
+
+    it.each([
+      'catalogo_antecedente',
+      'catalogo_alergia',
+      'catalogo_medicamento',
+      'catalogo_principio_ativo',
+      'catalogo_reacao',
+    ])('%s: mostra a pergunta uma vez, com todas as respostas, e conta uma', async (tipo) => {
+      await abrir([
+        linha(doCatalogo('a1', 'Lúpus'), { tipo_resposta: tipo }),
+        linha(doCatalogo('a2', 'Anemia'), { tipo_resposta: tipo }),
+      ]);
+      expect(screen.getAllByText('Quais doenças?')).toHaveLength(1);
+      expect(screen.getByText('Lúpus')).toBeInTheDocument();
+      expect(screen.getByText('Anemia')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Ficha completa\s*1/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Só as críticas\s*1/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Foi pro prontuário\s*1/i })).toBeInTheDocument();
+    });
+
+    it('junta o texto livre, e a crítica não se perde quando ele vem primeiro', async () => {
+      await abrir([linha({ texto: 'Gastrite antiga' }), linha(doCatalogo('a1', 'Lúpus'))]);
+      await userEvent.click(screen.getByRole('button', { name: /Só as críticas\s*1/i }));
+      expect(screen.getAllByText('Quais doenças?')).toHaveLength(1);
+      expect(screen.getByText('Gastrite antiga')).toBeInTheDocument();
+      expect(screen.getByText('Foi pro prontuário (menos o texto digitado)')).toBeInTheDocument();
+      expect(screen.getByText('Lúpus')).toBeInTheDocument();
+    });
+
+    it('cada produto fica só com as próprias respostas', async () => {
+      await abrir([
+        linha(doCatalogo('p1', 'dipirona — Coceira'), { grupo_produto: 'Dorflex' }),
+        linha(doCatalogo('p2', 'penicilina')),
+        linha(doCatalogo('p3', 'cafeína — Enjoo'), { grupo_produto: 'Dorflex' }),
+      ]);
+      expect(screen.getAllByText('Quais doenças?')).toHaveLength(1);
+      const grupo = screen.getByText('Dorflex').parentElement;
+      expect(grupo).toHaveTextContent('dipirona — Coceira');
+      expect(grupo).toHaveTextContent('cafeína — Enjoo');
+      expect(grupo).not.toHaveTextContent('penicilina');
+      const solta = screen.getByText('penicilina');
+      expect(solta.compareDocumentPosition(grupo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('perguntas diferentes e quem não respondeu continuam separados', async () => {
+      await abrir([
+        linha(doCatalogo('a1', 'Lúpus')),
+        linha(doCatalogo('a1', 'Lúpus'), { pergunta_id: 'q-2', pergunta: 'E na família?', ordem: 2 }),
+        linha(undefined, { pergunta_id: 'q-3', pergunta: 'Outras?', ordem: 3, declarou_ausencia: true }),
+      ]);
+      expect(screen.getAllByText('Lúpus')).toHaveLength(2);
+      expect(screen.getByText('não respondeu')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Ficha completa\s*3/i })).toBeInTheDocument();
+    });
+  });
+
   it('reseta filtro e selo de integridade ao trocar preenchimentoId sem desmontar', async () => {
     const user = userEvent.setup();
     anamneseApi.getDocumento.mockResolvedValue({
