@@ -72,13 +72,10 @@ describe('Onda 3 Configurações: lacunas', () => {
     await waitFor(() => expect(caminho()).toBe('/configuracoes/clinica'));
     await waitFor(() => expect(avisos()).toHaveLength(0));
     await waitFor(() => expect(noHorarios()).toBe(false));
-    // ACHADO (documentado, não corrigido): o "sujo" do App não zera ao pular para Clínica sem guarda; Voltar mostra aviso fantasma.
+    // Corrigido (#3): unmount de HorarioClinicaPanel zera isDirtyHorarios; Voltar retorna sem aviso fantasma.
     await voltar();
-    await waitFor(() => expect(avisos()).toHaveLength(1));
-    await waitFor(() => expect(caminho()).toBe('/configuracoes/clinica'));
-    fireEvent.click(screen.getByRole('button', { name: 'Sair sem salvar' }));
-    await assentarMuito();
-    expect(caminho()).toBe('/configuracoes/horarios');
+    await waitFor(() => expect(avisos()).toHaveLength(0));
+    await waitFor(() => expect(caminho()).toBe('/configuracoes/horarios'));
     expect(screen.getByRole('switch', { name: 'Terça-feira inativo' })).toBeTruthy();
     await sujar();
     fireEvent.click(screen.getAllByRole('button', { name: 'Abrir perfil do profissional' })[0]);
