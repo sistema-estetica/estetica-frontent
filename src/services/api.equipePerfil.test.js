@@ -126,4 +126,17 @@ describe("perfilApi", () => {
     expect(init.method).toBe("PUT");
     expect(JSON.parse(init.body)).toEqual({ assinaturaPadrao: "Dra. Ana" });
   });
+
+  it("quem está em duas clínicas: trocar a clínica muda o X-Org-Id de toda chamada do perfil", async () => {
+    const ORG_B = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    setOrgId(ORG_B);
+    await perfilApi.buscar();
+    await perfilApi.atualizar({ nomeCompleto: "Ana" });
+    await perfilApi.uploadFoto(new Blob(["x"], { type: "image/png" }));
+    await perfilApi.buscarAssinatura();
+    await perfilApi.salvarAssinatura("B");
+    await perfilApi.getOrientacoesTemplate("Botox");
+    await perfilApi.salvarOrientacoesTemplate("Botox", []);
+    expect(fetchFalso.mock.calls.map(([, init]) => init.headers["X-Org-Id"])).toEqual(Array(7).fill(ORG_B));
+  });
 });
