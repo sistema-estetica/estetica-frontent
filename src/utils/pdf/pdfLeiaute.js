@@ -124,6 +124,12 @@ export function opcoesDeInstanteComHora() {
   return Object.fromEntries(pares);
 }
 
+/** Setas de texto (as do bloco Dingbats intercalam com emojis como ➕ e ➰, que ficam de fora). */
+const SETAS_RE = /[\u2190-\u21FF\u2794\u2798-\u27AF\u27B1-\u27BE]/g;
+/** Emojis e símbolos sem desenho na helvetica (✨, ❤, ⭐, 😀 e seus modificadores), com os espaços em volta. */
+const EMOJI_RE =
+  /( *)(?:[\uD800-\uDBFF][\uDC00-\uDFFF]?|[\uDC00-\uDFFF]|[\u2600-\u27BF\u2B00-\u2BFF]|\uFE0E|\uFE0F|\u200D|\u20E3)+( *)/g;
+
 /**
  * Preserva acentuação e pontuação WinAnsi (`—`, `–`, `·`, `•`, `º`, `ª`),
  * convertendo glifos fora da fonte padrão do jsPDF (`helvetica`) em ASCII seguro.
@@ -132,11 +138,14 @@ export function sanitizarTextoPdf(entrada) {
   if (entrada == null) return '';
   return String(entrada)
     .replace(/\r\n?/g, '\n')
-    .replace(/[\u2190-\u21FF\u2794-\u27BF]/g, ' -> ')
-    .replace(/✓/g, '[OK]')
+    .replace(SETAS_RE, ' -> ')
+    .replace(/[✓✔✅]/g, '[OK]')
     .replace(/⚠/g, '[!]')
-    .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]?/g, '')
-    .replace(/[\uDC00-\uDFFF]/g, '');
+    .replace(EMOJI_RE, (trecho, antes, depois, posicao, inteiro) => {
+      const seguinte = inteiro[posicao + trecho.length];
+      if (seguinte === undefined || /[\n,.;:!?)]/.test(seguinte)) return '';
+      return antes || depois ? ' ' : '';
+    });
 }
 
 function decodificarEntidadesHtml(texto) {
@@ -152,20 +161,59 @@ function decodificarEntidadesHtml(texto) {
     .replace(/&([a-zA-Z]+);/g, (m, nome) => ENTIDADES_HTML[nome] ?? m);
 }
 
-/** Converte HTML do termo em array de parágrafos legíveis preservando quebras e listas. */
-export function htmlParaParagrafos(html) {
-  const bruto = String(html || '');
-  if (!bruto.trim()) return [''];
+/** Marcas internas de início e fim de negrito (área de uso privado do Unicode: não aparecem em texto). */
+const ABRE_NEGRITO = '\uE000';
+const FECHA_NEGRITO = '\uE001';
+
+/** Tira as marcas da linha e diz se todo o texto dela estava em negrito. */
+function lerLinhaComNegrito(linha, nivelInicial) {
+  let nivel = nivelInicial;
+  let texto = '';
+  let temNegrito = false;
+  let temNormal = false;
+  for (const caractere of linha) {
+    if (caractere === ABRE_NEGRITO) nivel += 1;
+    else if (caractere === FECHA_NEGRITO) nivel = Math.max(0, nivel - 1);
+    else {
+      texto += caractere;
+      if (!/[\s•]/.test(caractere)) {
+        if (nivel > 0) temNegrito = true;
+        else temNormal = true;
+      }
+    }
+  }
+  return { texto, nivel, negrito: temNegrito && !temNormal };
+}
+
+/**
+ * Converte HTML do termo em parágrafos legíveis, preservando quebras e listas.
+ * `negrito` é verdadeiro quando o parágrafo inteiro é título (h1–h6) ou está em <strong>/<b>.
+ */
+export function htmlParaBlocos(html) {
+  const bruto = String(html || '').replace(/[\uE000\uE001]/g, '');
+  if (!bruto.trim()) return [{ texto: '', negrito: false }];
   const comQuebras = bruto
+    .replace(/<(?:strong|b|h[1-6])(?:\s[^>]*)?>/gi, (tag) => ABRE_NEGRITO + tag)
+    .replace(/<\/(?:strong|b|h[1-6])\s*>/gi, (tag) => FECHA_NEGRITO + tag)
     .replace(/<li\b[^>]*>/gi, '\n• ')
     .replace(/<(?:\/p|\/div|\/li|\/h[1-6]|\/tr|br\s*\/?)>/gi, '\n')
+    .replace(/<\/?(?:strong|b|em|i|u|s|span|a|sup|sub)(?:\s[^>]*)?>/gi, '')
     .replace(/<[^>]*>/g, ' ');
   const decodificado = decodificarEntidadesHtml(comQuebras);
-  const paragrafos = decodificado
-    .split('\n')
-    .map((linha) => linha.replace(/[^\S\n]+/g, ' ').trim())
-    .filter(Boolean);
-  return paragrafos.length ? paragrafos : [''];
+  let nivel = 0;
+  const blocos = [];
+  decodificado.split('\n').forEach((linha) => {
+    const lida = lerLinhaComNegrito(linha, nivel);
+    nivel = lida.nivel;
+    const texto = lida.texto.replace(/[^\S\n]+/g, ' ').trim();
+    if (texto) blocos.push({ texto, negrito: lida.negrito });
+  });
+  return blocos.length ? blocos : [{ texto: '', negrito: false }];
+}
+
+/** Só os textos dos parágrafos de `htmlParaBlocos`. */
+export function htmlParaParagrafos(html) {
+  return htmlParaBlocos(html).map((bloco) => bloco.texto);
 }
 
 /** Quebra texto usando `doc.splitTextToSize`, com fallback seguro caso o mock retorne valor não-array. */

@@ -15,8 +15,14 @@ import {
 } from "./pdfLeiaute";
 
 const X_DIR = A4_LARGURA - MARGEM_X;
-const ALTURA_LINHA = 4.6;
 const LIMITE_Y = A4_ALTURA - MARGEM_RODAPE;
+
+/** Medidas do corpo do termo, da normal à mais justa. As justas só entram quando o fecho sobraria numa página sem texto. */
+const DENSIDADES = [
+  { linha: 4.6, paragrafo: 2.2, fonte: 9.5 },
+  { linha: 4.3, paragrafo: 1.5, fonte: 9.5 },
+  { linha: 4.1, paragrafo: 1.2, fonte: 9 },
+];
 
 function escreverLinha(doc, texto, x, y, opcoes) {
   const limpo = sanitizarTextoPdf(texto);
@@ -112,7 +118,35 @@ function blocoAssinatura(doc, {
   return alturaCaixa;
 }
 
+/** Folha que mede texto com a fonte real, mas não desenha nada. */
+function folhaDeMedida(doc) {
+  return {
+    setFont: (...args) => doc.setFont?.(...args),
+    setFontSize: (...args) => doc.setFontSize?.(...args),
+    splitTextToSize: (...args) => doc.splitTextToSize?.(...args),
+    text() {},
+    addPage() {},
+    addImage() {},
+  };
+}
+
+/**
+ * Evita a última página só com o fecho (assinaturas e registro de integridade): aperta um pouco o corpo do
+ * termo e, se nem assim couber, mantém as assinaturas e o registro juntos na mesma página.
+ */
+function escolherMedidas(doc, pedido) {
+  const folha = folhaDeMedida(doc);
+  const cabe = DENSIDADES.find(
+    (densidade) => !desenharPaginas(folha, pedido, densidade).fechoSemTexto,
+  );
+  return cabe || { ...DENSIDADES[0], registroComAssinaturas: true };
+}
+
 export function desenharTermo(doc, pedido) {
+  desenharPaginas(doc, pedido, escolherMedidas(doc, pedido));
+}
+
+function desenharPaginas(doc, pedido, medidas) {
   let y = MARGEM_TOPO;
   let totalPaginas = 1;
   const continuacao = `Esteli · ${tituloDaContinuacao(pedido.tituloOriginal)} (continuação)`;
@@ -214,6 +248,7 @@ export function desenharTermo(doc, pedido) {
   }
 
   // Título do termo
+  estilo(doc, { peso: "bold", tamanho: 11.5, cor: PALETA_PDF.inkPrimary });
   const linhasTitulo = splitSeguro(
     doc,
     String(pedido.tituloMiolo || "").toUpperCase(),
@@ -234,22 +269,28 @@ export function desenharTermo(doc, pedido) {
       ? pedido.paragrafos
       : [pedido.corpo || ""];
 
-  paragrafos.forEach((paragrafo) => {
+  paragrafos.forEach((paragrafo, indice) => {
     const textoParagrafo = String(paragrafo || "").trim();
     if (!textoParagrafo) return;
     const ehItemLista = textoParagrafo.startsWith("• ");
     const xTexto = ehItemLista ? MARGEM_X + 3 : MARGEM_X;
     const largTexto = ehItemLista ? LARGURA_CONTEUDO - 3 : LARGURA_CONTEUDO;
 
-    estilo(doc, { peso: "normal", tamanho: 9.5, cor: PALETA_PDF.inkBody });
+    const estiloParagrafo = {
+      peso: pedido.negritos?.[indice] ? "bold" : "normal",
+      tamanho: medidas.fonte,
+      cor: PALETA_PDF.inkBody,
+    };
+
+    estilo(doc, estiloParagrafo);
     const linhas = splitSeguro(doc, textoParagrafo, largTexto);
     linhas.forEach((linha) => {
-      garantirEspaco(ALTURA_LINHA);
-      estilo(doc, { peso: "normal", tamanho: 9.5, cor: PALETA_PDF.inkBody });
+      garantirEspaco(medidas.linha);
+      estilo(doc, estiloParagrafo);
       escreverLinha(doc, linha, xTexto, y);
-      y += ALTURA_LINHA;
+      y += medidas.linha;
     });
-    y += 2.2;
+    y += medidas.paragrafo;
   });
 
   // Faixa de recusa
@@ -266,12 +307,37 @@ export function desenharTermo(doc, pedido) {
     y += 13;
   }
 
+  // Registro de integridade e auditoria: medido antes, para não ficar sozinho numa página
+  const linhasAudit = [
+    pedido.situacao ? `Situação: ${pedido.situacao}` : "",
+    pedido.dataHora ? `Data e hora: ${pedido.dataHora}` : "",
+    pedido.ipAddress ? `IP do aceite: ${pedido.ipAddress}` : "",
+    pedido.conteudoHash ? `Hash de integridade: ${pedido.conteudoHash}` : "",
+  ].filter(Boolean);
+  estilo(doc, { peso: "normal", tamanho: 7.8, cor: PALETA_PDF.inkBody });
+  const quebradasAudit = linhasAudit.flatMap((linha) =>
+    splitSeguro(doc, linha, LARGURA_CONTEUDO - 8),
+  );
+  const alturaCaixaAudit = quebradasAudit.length
+    ? 8 + quebradasAudit.length * 4.0 + 2
+    : 0;
+  const temSelfie = Boolean(
+    pedido.selfieImagem?.dataUrl && typeof doc.addImage === "function",
+  );
+  const paginaDoTexto = totalPaginas;
+
   // Bloco de assinaturas
   const alturaAssinatura =
     pedido.assinaturaPacienteImagem || pedido.assinaturaProfissionalImagem
       ? 40
       : 28;
-  garantirEspaco(alturaAssinatura + 8);
+  garantirEspaco(
+    alturaAssinatura +
+      8 +
+      (medidas.registroComAssinaturas
+        ? (temSelfie ? 36 : 0) + alturaCaixaAudit + 4
+        : 0),
+  );
   linhaHorizontal(doc, y, { cor: PALETA_PDF.ruleDark, largura: 0.45 });
   y += 5;
 
@@ -311,7 +377,7 @@ export function desenharTermo(doc, pedido) {
   }
 
   // Selfie (quando válida)
-  if (pedido.selfieImagem?.dataUrl && typeof doc.addImage === "function") {
+  if (temSelfie) {
     garantirEspaco(36);
     doc.setFillColor?.(...PALETA_PDF.surfaceHeader);
     doc.setDrawColor?.(...PALETA_PDF.ruleLight);
@@ -335,18 +401,7 @@ export function desenharTermo(doc, pedido) {
   }
 
   // Quadro discreto de integridade e auditoria
-  const linhasAudit = [
-    pedido.situacao ? `Situação: ${pedido.situacao}` : "",
-    pedido.dataHora ? `Data e hora: ${pedido.dataHora}` : "",
-    pedido.ipAddress ? `IP do aceite: ${pedido.ipAddress}` : "",
-    pedido.conteudoHash ? `Hash de integridade: ${pedido.conteudoHash}` : "",
-  ].filter(Boolean);
-
-  if (linhasAudit.length) {
-    const quebradasAudit = linhasAudit.flatMap((linha) =>
-      splitSeguro(doc, linha, LARGURA_CONTEUDO - 8),
-    );
-    const alturaCaixaAudit = 8 + quebradasAudit.length * 4.0 + 2;
+  if (quebradasAudit.length) {
     garantirEspaco(alturaCaixaAudit + 4);
     doc.setFillColor?.(...PALETA_PDF.surfaceHeader);
     doc.setDrawColor?.(...PALETA_PDF.ruleLight);
@@ -399,4 +454,6 @@ export function desenharTermo(doc, pedido) {
       { align: "right" },
     );
   }
+
+  return { fechoSemTexto: totalPaginas > paginaDoTexto };
 }

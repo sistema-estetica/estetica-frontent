@@ -6,7 +6,7 @@ import { normalizarEspacosHtml } from '../components/termos/modelosTermo.js';
 import { desenharFicha } from './pdf/fichaPacientePdf';
 import { desenharTermo } from './pdf/termoPdf';
 import {
-  htmlParaParagrafos,
+  htmlParaBlocos,
   opcoesDeInstanteComHora,
   resolverImagemParaPdf,
   reduzirImagemParaPdf,
@@ -79,7 +79,8 @@ export async function generateTermoPdf(entrada = {}, contextoExtra = {}) {
     { omitirVazios: true, ...(preservarHtml ? { preservarHtml: true } : {}) }
   );
 
-  const paragrafos = htmlParaParagrafos(html);
+  const blocos = htmlParaBlocos(html);
+  const paragrafos = blocos.map((bloco) => bloco.texto);
   const [assinaturaPacienteImagem, assinaturaProfissionalImagem, selfieImagem] = await Promise.all([
     resolverImagemParaPdf(pedido.assinaturaPacienteBruta).then((imagem) =>
       reduzirImagemParaPdf(imagem, LIMITE_ASSINATURA_PDF),
@@ -110,6 +111,7 @@ export async function generateTermoPdf(entrada = {}, contextoExtra = {}) {
     tituloOriginal: pedido.titulo,
     corpo: paragrafos.join('\n\n'),
     paragrafos,
+    negritos: blocos.map((bloco) => bloco.negrito),
     nomePaciente: pedido.pacienteCtx?.nome || '',
     nomeProfissional: pedido.profissionalCtx?.nome || '',
     linhaCpfPaciente: formatarCpf(pedido.pacienteCtx?.cpf)

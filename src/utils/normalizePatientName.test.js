@@ -10,6 +10,10 @@ describe('normalizePatientName', () => {
     ['  joão  ', 'João'],
     ['da silva neto', 'Da Silva Neto'],
     ['ana', 'Ana'],
+    ['Débora Conceição QA', 'Débora Conceição QA'],
+    ['débora QA DE souza', 'Débora QA de Souza'],
+    ['ANA LI', 'Ana Li'],
+    ['JOÃO PAULO III', 'João Paulo III'],
     ['', ''],
     [null, null],
   ])('%j -> %j', (input, expected) => {

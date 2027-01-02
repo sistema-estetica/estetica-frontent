@@ -122,7 +122,7 @@ describe("rede 9T-10 · marcacao do modal de disponibilidade", () => {
     [
       "horario proprio com desvio",
       { seguirHorarioClinica: false, turnos: turnoTarde, gradeClinica: grade },
-      "105:58d7c8e21b2ed4f4b2473f9d942be05ad83a6bb4",
+      "105:a58c140a65c720e9c7254021d4c57c4e4e64273b",
     ],
     [
       "horario proprio sem desvio",

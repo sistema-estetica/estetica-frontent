@@ -41,8 +41,8 @@ export function AgendaKpiStatusSheet({
 
   const title = kpiStatusTitle(status);
   const countLabel = loading
-    ? 'Carregandoâ€¦'
-    : `${rows.length} no perÃ­odo selecionado`;
+    ? 'Carregando…'
+    : `${rows.length} no período selecionado`;
 
   return (
     <div className="fixed inset-0 z-[216] flex items-end justify-center p-0 sm:items-center sm:p-4">
@@ -54,7 +54,7 @@ export function AgendaKpiStatusSheet({
               <h3 className="text-[16px] font-black leading-tight text-[#1A1A2E] sm:text-[18px]">{title}</h3>
               <p className="mt-1 text-[12px] font-medium text-[#888888]">{countLabel}</p>
               {status === 'pendente' ? (
-                <p className="mt-0.5 text-[11px] text-[#94a3b8]">NÃ£o inclui aguardando confirmaÃ§Ã£o.</p>
+                <p className="mt-0.5 text-[11px] text-[#94a3b8]">Não inclui aguardando confirmação.</p>
               ) : null}
             </div>
             <button type="button" onClick={onClose} className="shrink-0 rounded-xl p-2 text-[#64748b] hover:bg-[#F5F6FA]">
@@ -64,7 +64,7 @@ export function AgendaKpiStatusSheet({
 
           <div className="mt-4 space-y-3">
             <div>
-              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-[#888888]">PerÃ­odo</p>
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-[#888888]">Período</p>
               <div className="flex flex-wrap gap-2">
                 {PERIOD_OPTIONS.map((opt) => (
                   <button
@@ -125,7 +125,7 @@ export function AgendaKpiStatusSheet({
             </div>
           ) : rows.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[#E8E8E8] bg-[#F5F6FA] p-6 text-center text-[13px] font-semibold text-[#888888]">
-              Nenhum agendamento com este status no perÃ­odo.
+              Nenhum agendamento com este status no período.
             </div>
           ) : (
             <ul className="space-y-2">
@@ -144,7 +144,7 @@ export function AgendaKpiStatusSheet({
                       {appt.procedimentoNome || 'Sem procedimento'}
                       {appt.profissionalNome ? (
                         <>
-                          <span className="text-[#CBD5E1]"> Â· </span>
+                          <span className="text-[#CBD5E1]"> · </span>
                           {appt.profissionalNome}
                         </>
                       ) : null}

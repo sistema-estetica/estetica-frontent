@@ -280,9 +280,12 @@ describe("salvar com turnos próprios", () => {
   it("com três turnos o botão de adicionar fica travado e o Escape da cópia não fecha a janela", async () => {
     mocks.buscar.mockResolvedValue(
       resposta({
-        turnos: [8, 11, 14].map((h) =>
-          turno(1, `${h}:00`.padStart(5, "0"), `${h + 2}:00`),
-        ),
+        turnos: [
+          ...[8, 11, 14].map((h) =>
+            turno(1, `${h}:00`.padStart(5, "0"), `${h + 2}:00`),
+          ),
+          turno(2, "08:00", "12:00"),
+        ],
       }),
     );
     const { aoFechar } = await montarPronto();
@@ -292,16 +295,18 @@ describe("salvar com turnos próprios", () => {
     fireEvent.click(
       screen.getAllByRole("button", { name: "Copiar para todos" })[0],
     );
-    const titulo = { name: "Copiar horário para todos os dias" };
+    const titulo = { name: "Copiar horário para os dias abertos" };
     expect(screen.getByRole("heading", titulo)).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("heading", titulo)).toBeNull();
     expect(aoFechar).not.toHaveBeenCalled();
   });
 
-  it("copiar para todos replica o dia nos sete dias", async () => {
+  it("copiar para todos muda só os dias abertos e não liga os fechados", async () => {
     mocks.buscar.mockResolvedValue(
-      resposta({ turnos: [turno(1, "08:00", "12:00")] }),
+      resposta({
+        turnos: [turno(1, "08:00", "12:00"), turno(3, "14:00", "18:00")],
+      }),
     );
     await montarPronto();
     fireEvent.click(
@@ -310,9 +315,9 @@ describe("salvar com turnos próprios", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmar cópia" }));
     clicarSalvar();
     await esperar(() => expect(mocks.atualizar).toHaveBeenCalled());
-    expect(ultimoCorpo().turnos.map((t) => t.diaSemana)).toEqual([
-      0, 1, 2, 3, 4, 5, 6,
-    ]);
+    const gravados = ultimoCorpo().turnos;
+    expect(gravados.map((t) => t.diaSemana)).toEqual([1, 3]);
+    expect(gravados[1].horaInicio).toBe(gravados[0].horaInicio);
   });
 });
 

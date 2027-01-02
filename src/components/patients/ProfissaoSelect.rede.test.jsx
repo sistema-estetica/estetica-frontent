@@ -17,7 +17,7 @@ describe("rede · seleção de profissão", () => {
     render(
       <ProfissaoSelect value={null} onChange={() => {}} variant="default" />,
     );
-    screen.getByRole("button", { name: /Selecione a profissao/i }).click();
+    screen.getByRole("button", { name: /Selecione a profissão/i }).click();
     await vi.waitFor(() => {
       expect(document.body.innerHTML).toContain("shadow-xl");
     });
@@ -49,7 +49,7 @@ describe("rede · seleção de profissão", () => {
       },
     });
     render(<ProfissaoSelect value={null} onChange={() => {}} />);
-    screen.getByRole("button", { name: /Selecione a profissao/i }).click();
+    screen.getByRole("button", { name: /Selecione a profissão/i }).click();
     await vi.waitFor(() => {
       expect(document.body.innerHTML).toContain("bottom:");
     });
@@ -64,7 +64,7 @@ describe("rede · seleção de profissão", () => {
   it("escolhe a profissão e fecha ao clicar fora ou no Escape", async () => {
     const mudou = vi.fn();
     render(<ProfissaoSelect value={null} onChange={mudou} />);
-    screen.getByRole("button", { name: /Selecione a profissao/i }).click();
+    screen.getByRole("button", { name: /Selecione a profissão/i }).click();
     await vi.waitFor(() =>
       screen.getByRole("option", { name: /Esteticista/i }),
     );
