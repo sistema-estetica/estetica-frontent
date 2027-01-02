@@ -241,7 +241,7 @@ describe("AuditoriaDetailsModal - relatório", () => {
     {
       id: "r2",
       criadoEm: "2026-10-01T00:30:00Z",
-      acao: "USUARIO_CRIAR",
+      acao: "CRIAR_USUARIO",
       entidade: "usuario_x",
     },
   ];

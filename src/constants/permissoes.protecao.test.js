@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { PERMISSOES } from './permissoes.js';
 import { isPermissaoValida } from './permissoes.js';
+import captura from './__fixtures__/permissoesCaptura.json';
 
 // Lista positiva: os 63 códigos ativos de V181__catalogo_60_permissoes_canonicas.sql:133-221.
 const CODIGOS_ATIVOS = new Set([
@@ -82,31 +83,43 @@ describe('permissoes.js - protecao contra codigo inativo ou ausente', () => {
   });
 });
 
-// Contagens saem do conjunto atual (D9): nenhum número fixo além do que a lista positiva já declara.
-describe('permissoes.js - canônicos e apelidos calculados', () => {
-  const canonicos = Object.entries(PERMISSOES).filter(([nome, valor]) => nome === valor).map(([nome]) => nome);
-  const apelidos = Object.entries(PERMISSOES).filter(([nome, valor]) => nome !== valor);
+describe('permissoes.js - só nomes novos', () => {
+  // Nomes aposentados pela V181: inativos no banco, nenhum perfil os tem. Aqui só para provar que não voltam.
+  const ANTIGOS = Object.entries(captura.constantes.PERMISSOES.entradas)
+    .filter(([nome, valor]) => nome !== valor)
+    .map(([nome]) => nome);
 
-  it('os códigos canônicos (chave igual ao valor) são exatamente a lista positiva', () => {
-    expect([...canonicos].sort()).toEqual([...CODIGOS_ATIVOS].sort());
-    expect(canonicos.length).toBe(CODIGOS_ATIVOS.size);
+  it('o catálogo é exatamente a lista positiva, com a chave igual ao valor', () => {
+    expect(Object.keys(PERMISSOES).sort()).toEqual([...CODIGOS_ATIVOS].sort());
+    for (const [nome, valor] of Object.entries(PERMISSOES)) expect(valor).toBe(nome);
   });
 
-  it('todo apelido aponta para um canônico e nunca é ele mesmo um valor', () => {
-    expect(apelidos.length).toBe(Object.keys(PERMISSOES).length - CODIGOS_ATIVOS.size);
-    for (const [nome, valor] of apelidos) {
-      expect(CODIGOS_ATIVOS.has(valor), nome).toBe(true);
-      expect(CODIGOS_ATIVOS.has(nome), nome).toBe(false);
-    }
-  });
-
-  it('os valores distintos de PERMISSOES são os canônicos, sem sobra nem falta', () => {
-    expect(new Set(Object.values(PERMISSOES))).toEqual(CODIGOS_ATIVOS);
-  });
-
-  it('isPermissaoValida aceita os canônicos e recusa apelido, texto solto e vazio', () => {
+  it('isPermissaoValida aceita os ativos e recusa nome antigo, texto solto e vazio', () => {
     for (const codigo of CODIGOS_ATIVOS) expect(isPermissaoValida(codigo), codigo).toBe(true);
-    for (const [nome] of apelidos) expect(isPermissaoValida(nome), nome).toBe(false);
-    for (const x of ['', 'XYZ', undefined, null]) expect(isPermissaoValida(x)).toBe(false);
+    for (const x of [...ANTIGOS, '', 'XYZ', undefined, null]) expect(isPermissaoValida(x), x).toBe(false);
+  });
+
+  // PERMISSOES.NOME_ANTIGO vira undefined em silêncio e nega o acesso de todo mundo: pega na leitura do código.
+  const fontes = import.meta.glob(['/src/**/*.{js,jsx}', '!/src/**/*.test.{js,jsx}', '!/src/test/**'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  });
+
+  it('todo PERMISSOES.X usado nas telas existe no catálogo', () => {
+    const usos = Object.entries(fontes).flatMap(([arquivo, texto]) =>
+      [...texto.matchAll(/\b(?:PERMISSOES|P)\.([A-Z][A-Z_]{4,})\b/g)].map((m) => [arquivo, m[1]])
+    );
+    expect(usos.length).toBeGreaterThan(50);
+    expect(usos.filter(([, nome]) => !CODIGOS_ATIVOS.has(nome))).toEqual([]);
+  });
+
+  it('nenhum nome antigo nas telas', () => {
+    expect(ANTIGOS).toHaveLength(29);
+    const nome = new RegExp(`\\b(${ANTIGOS.join('|')})\\b`);
+    const achados = Object.entries(fontes)
+      .filter(([arquivo]) => arquivo !== '/src/constants/permissoes.js')
+      .flatMap(([arquivo, texto]) => (nome.test(texto) ? [`${arquivo}: ${texto.match(nome)[0]}`] : []));
+    expect(achados).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 // Catálogo do editor de perfis, montado a partir de tabelas curtas.
-// Só códigos canônicos; apelido legado entra pela tabela de permissoes.js.
+// Só códigos do catálogo (src/constants/permissoes.js).
 import {
   Building2 as Predio,
   BookOpen as Livro,

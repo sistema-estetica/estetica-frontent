@@ -9,7 +9,7 @@ import { PreviaAcessoProvider, usePapelExibicao, usePreviaAcesso } from './Previ
 vi.mock('./OrgContext', () => ({
   useOrg: () => ({
     papel: 'DONO',
-    permissoes: [PERMISSOES.USUARIO_VER],
+    permissoes: [PERMISSOES.ACESSO_CONFIGURACOES_VER],
     roleUserId: 'real-1',
   }),
 }));

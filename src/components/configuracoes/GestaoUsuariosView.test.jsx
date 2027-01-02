@@ -222,7 +222,7 @@ const cenarioCinco = (() => {
     ["f1", "PACIENTE_VER", "Ver pacientes", "PACIENTES"],
     ["f2", "AGENDA_VER", "Ver agenda", "AGENDA"],
     ["f3", "PRONTUARIO_VER", "Ver prontuário", "PRONTUARIO"],
-    ["f4", "USUARIO_VER", "Ver usuários", "ACESSO"],
+    ["f4", "ACESSO_CONFIGURACOES_VER", "Ver usuários", "ACESSO"],
     ["f5", "AGENDA_APARECER", "Aparecer na agenda", "AGENDA"],
   ].map(([permissaoId, codigo, nome, moduloCodigo]) => ({
     permissaoId,

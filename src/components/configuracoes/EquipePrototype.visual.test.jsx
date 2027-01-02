@@ -55,7 +55,7 @@ const registrosAuditoria = [
     roleUserId: fixtures.people[0].id,
     nomeUsuario: "Helena Barros",
     criadoEm: "2026-11-20T14:05:00Z",
-    acao: "USUARIO_CRIAR",
+    acao: "CRIAR_USUARIO",
     suspeito: false,
     entidade: "USUARIO",
     descricao: "Convite enviado para a recepção",
