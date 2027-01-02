@@ -21,4 +21,11 @@ describe('rascunho do plano aberto antes do catálogo', () => {
     act(() => result.current.setObservacao('p1', ''));
     expect(result.current.isDirty('p1')).toBe(false);
   });
+
+  it('resposta do servidor que começou antes do catálogo também sai com o nome', () => {
+    const { result } = renderHook(() => usePlanoDraft());
+    act(() => result.current.nomearItens(catalogo));
+    act(() => result.current.applyDetalhe('p1', plano, []));
+    expect(result.current.getDraft('p1').itens[0].catalogoNome).toBe('Toxina botulínica');
+  });
 });
