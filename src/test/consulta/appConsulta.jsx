@@ -15,6 +15,7 @@ import { IDS, catalogoClinica, pacienteDto, tiposProcedimento } from '../encerra
 import { PERMISSOES } from '../../constants/permissoes.js';
 // Deixa o sistema interno já carregado: no app ele baixa sob demanda.
 import '../../components/SistemaInterno.jsx';
+import { baixarTudo } from '../../components/telasSobDemanda.jsx';
 import AppRoot from '../../components/AppRoot.jsx';
 import { caminhoDoLegado, montarComRoteador } from '../rotas/montarComRoteador.jsx';
 /** 06/10/2026 10:00 em America/Sao_Paulo. */
@@ -102,6 +103,8 @@ export async function montarApp({
   caminho,
   strictMode = false,
 } = {}) {
+  // As telas também baixam sob demanda: prontas antes de montar, abrem na hora, como no segundo uso.
+  await baixarTudo();
   prepararAmbienteSnapshot();
   vi.setSystemTime(new Date(agora));
   sessionStorage.clear();

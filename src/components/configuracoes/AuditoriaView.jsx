@@ -44,6 +44,7 @@ import {
 import { AuditoriaIconeTipo } from "./AuditoriaIconeTipo";
 import { AuditoriaDetalhePainel } from "./AuditoriaDetalhePainel";
 import {
+  baixarGeradorDePdf,
   LIMITE_EXPORTACAO,
   baixarCsv,
   buscarTodas,
@@ -670,6 +671,8 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
     setExportando(true);
     let busca;
     try {
+      // Antes do registro: se o gerador não baixar, a auditoria não diz que exportou.
+      if (formato !== "csv") await baixarGeradorDePdf();
       busca = await buscarTodas(auditoriaApi.list, {
         ...filtrosServidor,
         de: inicioDoPeriodo(periodo, fuso) || undefined,
@@ -700,7 +703,7 @@ export function AuditoriaView({ roleUserId = "" } = {}) {
         baixarCsv(linhas, fuso);
       } else {
         const clinica = await clinicaApi.buscar().catch(() => null);
-        gerarRelatorioPdf({
+        await gerarRelatorioPdf({
           clinica,
           linhas,
           filtros: chips.map((c) => c[2]).join(" | ") || "Sem filtros",

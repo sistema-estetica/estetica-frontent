@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom";
 
@@ -66,9 +66,10 @@ describe("perfil do paciente na lateral da consulta", () => {
     expect(screen.getByTestId("consulta")).toBeInTheDocument();
   });
 
-  it("R1: o perfil recebe só o paciente da consulta, embutido, sem trocar paciente, rota nem iniciar", () => {
+  it("R1: o perfil recebe só o paciente da consulta, embutido, sem trocar paciente, rota nem iniciar", async () => {
     montar();
-    fireEvent.click(botaoPerfil());
+    // O perfil baixa na primeira vez que o painel abre.
+    await act(async () => fireEvent.click(botaoPerfil()));
     const p = perfil.props.at(-1);
     expect(p.selectedPatient).toBe(PACIENTE);
     expect(p.embutido).toBe(true);

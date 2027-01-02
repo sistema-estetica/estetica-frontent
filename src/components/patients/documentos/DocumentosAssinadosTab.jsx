@@ -17,7 +17,6 @@ import { useOrg } from "../../../contexts/OrgContext.jsx";
 import { useAviso } from "../../../contexts/useAviso.js";
 import { PREFIXO_AVISO } from "../../../services/avisos/tiposAviso.js";
 import { OrientacaoEnvioCard } from "../OrientacaoEnvioCard.jsx";
-import { generateTermoPdf } from "../../../utils/pdfGenerator";
 import { replaceTermVariables } from "../../../utils/replaceTermVariables";
 import { buildPacienteCtx } from "../../../utils/pacienteCtx";
 import { formatarInstante } from "../../../utils/datasClinica";
@@ -614,6 +613,7 @@ export function DocumentosAssinadosTab({
     if (!doc.conteudoSnapshot) return;
     setPdfEstado((atual) => ({ ...atual, [doc.id]: "gerando" }));
     try {
+      const { generateTermoPdf } = await import("../../../utils/pdfGenerator");
       await generateTermoPdf({
         pacienteCtx: buildPacienteCtx(paciente),
         clinicaInfo,

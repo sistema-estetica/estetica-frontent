@@ -16,7 +16,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { formatarInstante } from '../../utils/datasClinica.js';
-import { baixarOrientacoesPdf } from '../../utils/pdf/orientacoesPdf.js';
 import { resolverStatusOrientacao } from '../../utils/orientacoesVinculo.js';
 import { copiarTexto } from '../../utils/copiarTexto.js';
 import { AVISO_WHATSAPP_BLOQUEADO, abrirWhatsApp, reservarWhatsApp } from '../../utils/whatsapp.js';
@@ -206,9 +205,10 @@ export function OrientacaoEnvioCard({
     return enviarPeloWhatsApp({ envio, statusInfo, onReenviar, onMarcarEnviado, toast });
   };
 
-  const handlePdf = (e) => {
+  const handlePdf = async (e) => {
     e?.stopPropagation?.();
     try {
+      const { baixarOrientacoesPdf } = await import('../../utils/pdf/orientacoesPdf.js');
       baixarOrientacoesPdf(
         envio
           ? { ...envio, pacienteNome, fuso }

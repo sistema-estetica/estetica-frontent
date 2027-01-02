@@ -8,11 +8,11 @@ import { TIMEOUT, montarApp } from '../consulta/appConsulta.jsx';
 
 vi.mock('../../lib/supabaseClient.js', async () => (await import('../encerrar/servidorEncerrarFalso.js')).supabaseFalso());
 vi.mock('../../contexts/AvisosProvider.jsx', async () => (await import('../consulta/canalAvisosTeste.jsx')).avisosProviderFalso());
-vi.mock('../../components/configuracoes/index.js', async (importOriginal) => {
-  const real = await importOriginal();
-  const Stub = (p) => <button type="button" onClick={() => globalThis.__atribuir?.(p.onEquipeInvalidate)}>Atribuir (stub)</button>;
-  return { ...real, ConfiguracoesView: Stub, GestaoUsuariosView: Stub };
-});
+const { stub } = vi.hoisted(() => ({ stub: () => function Stub(p) {
+  return <button type="button" onClick={() => globalThis.__atribuir?.(p.onEquipeInvalidate)}>Atribuir (stub)</button>;
+} }));
+vi.mock('../../components/configuracoes/ConfiguracoesView', () => ({ ConfiguracoesView: stub() }));
+vi.mock('../../components/configuracoes/GestaoUsuariosView', () => ({ GestaoUsuariosView: stub() }));
 vi.mock('../../services/api.js', async (importOriginal) => {
   const real = await importOriginal();
   return { ...real, equipeApi: { ...real.equipeApi, list: () => globalThis.__equipeLista() } };

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, CheckCircle2, Copy, Download, Eye, ShieldCheck, X } from 'lucide-react';
 import { formatarInstante } from '../../utils/datasClinica.js';
-import { baixarOrientacoesPdf } from '../../utils/pdf/orientacoesPdf.js';
 import { copiarTexto } from '../../utils/copiarTexto.js';
 
 function formatarDataHora(iso, fuso) {
@@ -59,8 +58,9 @@ export function OrientacaoProvaModal({
     setTimeout(() => setHashCopiado(false), 2000);
   };
 
-  const handleBaixarPdf = () => {
+  const handleBaixarPdf = async () => {
     try {
+      const { baixarOrientacoesPdf } = await import('../../utils/pdf/orientacoesPdf.js');
       baixarOrientacoesPdf({ ...envio, pacienteNome, fuso });
     } catch {
       toast?.error?.('Erro ao gerar PDF das orientações.');

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Activity, BookOpen, ChevronRight, ClipboardList, FileText, Images, PanelRight, Sparkles, X } from 'lucide-react';
-import { PatientProfileView } from '../patients/PatientProfileView.jsx';
+import { PerfilDoPainel } from '../telasSobDemanda.jsx';
 import { usePapel } from '../../hooks/usePapel.js';
 
 /** Largura do painel por faixa de tela: ≥1280 400 px, 1024-1279 360 px; abaixo de 1024 ocupa a área do conteúdo. */
@@ -92,7 +92,7 @@ export function PerfilLateralConsulta({
                 {bloqueadoMotivo}
               </p>
             ) : jaAbriu && paciente ? (
-              <PatientProfileView
+              <PerfilDoPainel
                 {...perfilProps}
                 selectedPatient={paciente}
                 embutido

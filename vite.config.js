@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
         workbox: {
           navigateFallback: '/index.html',
           navigateFallbackDenylist: PREFIXOS.map((p) => new RegExp('^' + p)),
-          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 1024 * 1024,
           cleanupOutdatedCaches: true,
           // sem runtimeCaching: nenhuma regra para API, Supabase ou R2
         },
