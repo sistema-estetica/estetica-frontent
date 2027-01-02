@@ -13,7 +13,6 @@ export const DOMINANT_STATUS_TIE_PRIORITY = ['pendente', 'confirmado', 'realizad
 
 const LOADBAR_BUCKETS = ['confirmado', 'pendente', 'realizado', 'cancelado', 'noshow'];
 
-const ACTIVE_STATUSES = new Set(['confirmado', 'pendente', 'aguardando_confirmacao']);
 const TERMINAL_STATUSES = new Set(['cancelado', 'reagendado', 'realizado']);
 
 function normalizeHm(value) {
@@ -40,44 +39,12 @@ export function getFirstName(fullName) {
   return parts[0] || '';
 }
 
-/** @param {number | null} nowMinutes minuto do dia no relógio da clínica */
-export function getGreeting(nowMinutes) {
-  if (!Number.isFinite(nowMinutes)) return 'Olá';
-  const hour = Math.floor(nowMinutes / 60);
-  if (hour < 12) return 'Bom dia';
-  if (hour < 18) return 'Boa tarde';
-  return 'Boa noite';
-}
-
-export function formatGreetingLine(userDisplayName, nowMinutes) {
-  const greeting = getGreeting(nowMinutes);
-  const first = getFirstName(userDisplayName);
-  return first ? `${greeting}, ${first}` : greeting;
-}
-
 export function formatWeekdayLong(iso) {
   if (!iso) return '';
   const [y, m, d] = iso.split('-').map(Number);
   const date = new Date(y, m - 1, d);
   const weekday = obterFormatter('pt-BR', { weekday: 'long' }).format(date);
   return weekday.charAt(0).toUpperCase() + weekday.slice(1);
-}
-
-export function formatSubtitleForDay({ selectedDay, appointmentCount, isToday }) {
-  const weekday = formatWeekdayLong(selectedDay);
-  const datePart = obterFormatter('pt-BR', { day: 'numeric', month: 'long' }).format(
-    new Date(
-      Number(selectedDay?.slice(0, 4)) || 0,
-      Number(selectedDay?.slice(5, 7)) - 1 || 0,
-      Number(selectedDay?.slice(8, 10)) || 1,
-    ),
-  );
-  const n = appointmentCount ?? 0;
-  const countLabel = `${n} agendamento${n === 1 ? '' : 's'}`;
-  if (isToday) {
-    return `${weekday}, ${datePart} · ${countLabel} hoje`;
-  }
-  return `${weekday}, ${datePart} · ${countLabel}`;
 }
 
 function isActiveSlot(appointment) {
@@ -88,76 +55,6 @@ function isActiveSlot(appointment) {
 
 export function sortAppointmentsByTime(appointments) {
   return [...(appointments || [])].sort((a, b) => compareHm(a.horaInicio, b.horaInicio));
-}
-
-/** `nowMinutes`/`todayIso` = relógio da clínica; sem `nowMinutes` não há "próximo". */
-export function getNextAppointment(appointments, { nowMinutes, todayIso } = {}) {
-  if (!Number.isFinite(nowMinutes)) return null;
-  const nowHm = hmFromMinutes(nowMinutes);
-  const candidates = sortAppointmentsByTime(appointments).filter((item) => {
-    if (!isKpiCountableAppointment(item)) return false;
-    if (!isActiveSlot(item)) return false;
-    if (todayIso && String(item.data) !== String(todayIso)) return false;
-    return compareHm(item.horaInicio, nowHm) >= 0;
-  });
-  return candidates[0] || null;
-}
-
-export function getInProgressAppointment(appointments, { nowMinutes } = {}) {
-  if (!Number.isFinite(nowMinutes)) return null;
-  const nowHm = hmFromMinutes(nowMinutes);
-  return (
-    sortAppointmentsByTime(appointments).find((item) => {
-      if (!ACTIVE_STATUSES.has(item.status) && item.tipo !== 'bloqueio') return false;
-      if (item.tipo === 'bloqueio' && item.status === 'cancelado') return false;
-      const start = normalizeHm(item.horaInicio);
-      const dur = Number(item.duracaoMin) || 30;
-      const end = normalizeHm(addMinutesToTime(start, dur));
-      return compareHm(start, nowHm) <= 0 && compareHm(nowHm, end) < 0;
-    }) || null
-  );
-}
-
-export function countByStatus(appointments) {
-  const counts = {
-    confirmado: 0,
-    pendente: 0,
-    aguardando_confirmacao: 0,
-    cancelado: 0,
-    realizado: 0,
-    reagendado: 0,
-    bloqueio: 0,
-  };
-  for (const item of appointments || []) {
-    if (item.tipo === 'bloqueio' && item.status !== 'cancelado') {
-      counts.bloqueio += 1;
-      continue;
-    }
-    const s = item.status;
-    if (counts[s] != null) counts[s] += 1;
-  }
-  return {
-    confirmado: counts.confirmado,
-    pendente: counts.pendente + counts.aguardando_confirmacao,
-    cancelado: counts.cancelado,
-    realizado: counts.realizado,
-    reagendado: counts.reagendado,
-    bloqueio: counts.bloqueio,
-    total: (appointments || []).length,
-  };
-}
-
-export function getStatusDotColor(appointment) {
-  if (appointment?.tipo === 'bloqueio') return 'bg-slate-400';
-  const map = {
-    confirmado: 'bg-emerald-500',
-    pendente: 'bg-amber-500',
-    aguardando_confirmacao: 'bg-amber-500',
-    cancelado: 'bg-rose-500',
-    reagendado: 'bg-purple-500',
-    realizado: 'bg-blue-400',
-  };
-  return map[appointment?.status] || 'bg-slate-300';
 }
 
 /** Bucket para chips do control strip (no-show separado de cancelado). */
@@ -282,19 +179,6 @@ export function getEventDisplayLabel(appointment) {
     return m || 'Bloqueio';
   }
   return getFirstName(appointment?.pacienteNome) || 'Paciente';
-}
-
-export function filterAppointmentsByStatus(appointments, statusFilter) {
-  if (!statusFilter) return appointments || [];
-  return (appointments || []).filter((item) => {
-    if (statusFilter === 'bloqueio') {
-      return item.tipo === 'bloqueio' && item.status !== 'cancelado';
-    }
-    if (statusFilter === 'pendente') {
-      return item.status === 'pendente' || item.status === 'aguardando_confirmacao';
-    }
-    return item.status === statusFilter;
-  });
 }
 
 /** Contagens separadas para cards da aba Lista (agendamentos vs bloqueios). */
@@ -430,17 +314,6 @@ function encadearConsecutivas(rows) {
   return result;
 }
 
-/** Bucket de status para um grupo de agendas. */
-export function getGroupedStatusBucket(appointments) {
-  const buckets = (appointments || [])
-    .map((a) => getAppointmentStatusBucket(a))
-    .filter(Boolean);
-  const unique = [...new Set(buckets)];
-  if (unique.length === 0) return 'pendente';
-  if (unique.length === 1) return unique[0];
-  return 'misto';
-}
-
 /** IDs de todas as agendas em uma entry (single ou group). */
 export function getEntryAppointmentIds(entry) {
   if (!entry) return [];
@@ -519,18 +392,4 @@ export function formatListDayPreviewEntry(entry) {
   const patient = entry.pacienteNome || 'Paciente';
   if (names.length <= 2) return `${patient} · ${names.join(' + ')}`;
   return `${patient} · ${names[0]} +${names.length - 1} proc.`;
-}
-
-/** Faixa horária formatada para card agrupado. */
-export function formatGroupedTimeRange(entry) {
-  if (!entry) return '';
-  if (entry.kind === 'single') {
-    const a = entry.appointment;
-    return `${normalizeHm(a.horaInicio)} · ${Number(a.duracaoMin) || 0}min`;
-  }
-  const totalMin = entry.duracaoTotalMin || 0;
-  const hours = Math.floor(totalMin / 60);
-  const mins = totalMin % 60;
-  const durLabel = hours > 0 ? (mins ? `${hours}h ${mins}min` : `${hours}h`) : `${totalMin}min`;
-  return `${entry.horaInicio} → ${entry.horaFim} · ${durLabel}`;
 }

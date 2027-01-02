@@ -4,32 +4,6 @@
  * Fallback: data URL em localStorage quando não há URL do servidor.
  */
 
-const STORAGE_PREFIX = 'procedi_paciente_foto_';
-
-export function profilePhotoStorageKey(patient) {
-  if (!patient || typeof patient !== 'object') return null;
-  if (patient.id) return `${STORAGE_PREFIX}id_${patient.id}`;
-  const cpf = String(patient.cpf || '').replace(/\D/g, '');
-  if (cpf) return `${STORAGE_PREFIX}cpf_${cpf}`;
-  return null;
-}
-
-
-
-/**
- * Atributo crossOrigin para <img src={url}> quando a imagem vem da API com cookie (CORS).
- * @see backend docs — front e API em origens diferentes.
- */
-export function authenticatedImageCrossOrigin(url) {
-  if (!url || typeof url !== 'string') return undefined;
-  const t = url.trim();
-  if (t.startsWith('data:') || t.startsWith('blob:')) return undefined;
-  if (t.startsWith('http://') || t.startsWith('https://')) return 'use-credentials';
-  return undefined;
-}
-
-
-
 /**
  * Redimensiona e comprime JPEG para caber no localStorage (~centenas de KB).
  * @param {File} file

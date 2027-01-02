@@ -33,12 +33,6 @@ export async function fetchMotivosCancelamentoCached() {
   return motivosFetchPromise;
 }
 
-/** Invalida cache (ex.: após deploy de novos motivos). */
-export function invalidateMotivosCancelamentoCache() {
-  motivosCache = null;
-  motivosFetchPromise = null;
-}
-
 /**
  * @param {string} codigo
  * @returns {Promise<string|null>} motivoCancelamentoId ou null

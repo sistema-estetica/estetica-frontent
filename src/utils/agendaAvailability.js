@@ -1,14 +1,11 @@
 import { deriveAgendaSlotStatus } from './agendaMapping.js';
-import { agoraDaClinica, somarDias } from './datasClinica.js';
+import { agoraDaClinica } from './datasClinica.js';
 import {
   dayBoundsFromWindows,
   getDayWindowsForIso,
   intervalWithinWindows,
 } from './disponibilidadeDayWindows.js';
 
-/** Alinhar à grade semanal em WeekTimeGrid.jsx (comentário de sincronização). */
-export const AGENDA_DAY_START_MIN = 7 * 60;
-export const AGENDA_DAY_END_MIN = 20 * 60;
 export const AGENDA_SLOT_STEP_MIN = 30;
 
 const ACTIVE_OCCUPANCY_STATUSES = new Set(['pendente', 'confirmado', 'aguardando_confirmacao']);
@@ -290,8 +287,4 @@ export function findNextFreeSlotAcrossDays({
     }
   }
   return null;
-}
-
-export function addDaysToIso(iso, delta) {
-  return somarDias(String(iso || '').slice(0, 10), delta);
 }

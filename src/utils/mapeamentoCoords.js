@@ -116,22 +116,6 @@ export function percentToContainerPositionFromMetrics(posX, posY, metrics) {
 
 
 
-export function percentToContainerPosition(posX, posY, containerEl, imgEl) {
-
-  return percentToContainerPositionFromMetrics(
-
-    posX,
-
-    posY,
-
-    getObjectContainMetrics(containerEl, imgEl),
-
-  );
-
-}
-
-
-
 export const MIN_CANVAS_INTERACTIVE_WIDTH_PX = 320;
 
 export function resolveCanvasNativeMaxWidthPx(naturalWidth, fillViewport = false) {
@@ -148,5 +132,3 @@ function clampRound(value, min, max) {
   return Math.round(n * 1000) / 1000;
 
 }
-
-

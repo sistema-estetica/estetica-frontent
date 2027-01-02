@@ -1,6 +1,4 @@
 const LIMITE_CONTINUACAO = 50;
-const FATIA = 900;
-
 export const A4_LARGURA = 210;
 export const A4_ALTURA = 297;
 export const MARGEM_X = 16;
@@ -97,20 +95,6 @@ export function tituloDaContinuacao(titulo) {
 
 export function rotuloDaPagina(indice, total) {
   return `Página ${indice} de ${total}`;
-}
-
-export function fatiar(texto) {
-  const limpo = String(texto || "").trim();
-  if (!limpo) return [""];
-  const fatias = [];
-  for (let cursor = 0; cursor < limpo.length; cursor += FATIA) {
-    fatias.push(limpo.slice(cursor, cursor + FATIA));
-  }
-  return fatias;
-}
-
-export function unirComTraco(partes) {
-  return partes.map((parte) => tracoSeVazio(parte)).join(" — ");
 }
 
 export function opcoesDeInstanteComHora() {

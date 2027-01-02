@@ -124,7 +124,6 @@ export default {
       },
     },
     plugins: [
-      require('@tailwindcss/typography'),
       // toque: telas < 1024px ou aparelho de toque (alvo 44px); mouse >= 1024px fica como hoje
       require('tailwindcss/plugin')(({ addVariant }) =>
         addVariant('toque', '@media (max-width: 1023px), (pointer: coarse)')),

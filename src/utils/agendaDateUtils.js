@@ -1,4 +1,4 @@
-import { hojeDaClinica, instanteMs, isoDeParts, obterFormatter } from './datasClinica.js';
+import { isoDeParts, obterFormatter } from './datasClinica.js';
 
 /** Normaliza data (YYYY-MM-DD ou ISO com hora) para comparação e filtros. */
 export function toDateKey(value) {
@@ -46,16 +46,6 @@ export function resolveMonthRefreshAction(currentMonthDate, nextMonthDate) {
     return 'loadMonth';
   }
   return 'setMonthDateOnly';
-}
-
-/**
- * Dia (YYYY-MM-DD) do instante `date` no fuso da clínica.
- * @param {Date|number|string} date instante (Date, ms ou ISO com "Z")
- * @param {string} fuso IANA da clínica
- */
-export function toLocalDateIso(date, fuso) {
-  const ms = instanteMs(date);
-  return hojeDaClinica(fuso, Number.isNaN(ms) ? Date.now() : ms);
 }
 
 /** YYYY-MM-DD dos campos locais de um Date usado como data de calendário (grade do mês). */

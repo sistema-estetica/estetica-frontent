@@ -37,24 +37,6 @@ export function sanitizeOrgId(id) {
   return s;
 }
 
-function pickUuidOrEmpty(envValue) {
-  const v = typeof envValue === 'string' ? envValue.trim() : '';
-  if (v && UUID_RE.test(v) && !isPlaceholderOrgId(v)) return v;
-  return '';
-}
-
-/**
- * Org default só se VITE_DEFAULT_ORG_ID for UUID real (não placeholder).
- * Sem env / seed → '' (descoberta via /organizacoes/minhas).
- */
-export const DEFAULT_ORG_ID = pickUuidOrEmpty(import.meta.env.VITE_DEFAULT_ORG_ID);
-
-export const ALT_ORG_ID = (() => {
-  const v =
-    typeof import.meta.env.VITE_ALT_ORG_ID === 'string' ? import.meta.env.VITE_ALT_ORG_ID.trim() : '';
-  return v && UUID_RE.test(v) && !isPlaceholderOrgId(v) ? v : null;
-})();
-
 /** Base URL do backend (vazia em dev com proxy Vite). */
 export function getApiBaseUrl() {
   const b = typeof import.meta.env.VITE_API_BASE_URL === 'string' ? import.meta.env.VITE_API_BASE_URL.trim() : '';

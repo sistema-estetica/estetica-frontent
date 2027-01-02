@@ -357,4 +357,4 @@ export function useCanvasZoom(targetRef) {
   };
 }
 
-export { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, clampCanvasZoom, toCanvasCoords, toCanvasCoordsFromEvent, contentToLocalScreen } from '../utils/canvasZoomCoords.js';
+export { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, clampCanvasZoom, toCanvasCoords, contentToLocalScreen } from '../utils/canvasZoomCoords.js';

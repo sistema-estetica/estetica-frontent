@@ -1,10 +1,8 @@
-import { getAppointmentStatusBucket, sortAppointmentsByTime } from './agendaDayInsights.js';
+import { getAppointmentStatusBucket } from './agendaDayInsights.js';
 import { obterFormatter } from './datasClinica.js';
 
 export const TIMELINE_START_MIN = 6 * 60;
 export const TIMELINE_END_MIN = 22 * 60;
-export const TIMELINE_SPAN_MIN = TIMELINE_END_MIN - TIMELINE_START_MIN;
-
 const TERMINAL_STATUSES = new Set(['cancelado', 'realizado', 'reagendado']);
 
 function isActiveSlot(appointment) {
@@ -17,13 +15,6 @@ export function parseHmToMinutes(hm) {
   const s = String(hm || '00:00').trim();
   const parts = s.split(':');
   return (Number(parts[0]) || 0) * 60 + (Number(parts[1]) || 0);
-}
-
-export function formatHmFromMinutes(totalMin) {
-  const m = ((totalMin % (24 * 60)) + 24 * 60) % (24 * 60);
-  const h = Math.floor(m / 60);
-  const min = m % 60;
-  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
 export function formatHmDisplay(hm) {
@@ -161,15 +152,6 @@ function periodForHm(hm) {
   return 'noite';
 }
 
-export function groupAppointmentsByPeriod(appointments) {
-  const grouped = { manha: [], tarde: [], noite: [] };
-  for (const item of sortAppointmentsByTime(appointments)) {
-    const key = periodForHm(item.horaInicio);
-    grouped[key].push(item);
-  }
-  return grouped;
-}
-
 /** Agrupa entries (single/group) por período do dia usando horaInicio da entry. */
 export function groupEntriesByPeriod(entries) {
   const grouped = { manha: [], tarde: [], noite: [] };
@@ -182,12 +164,6 @@ export function groupEntriesByPeriod(entries) {
     grouped[key].push(entry);
   }
   return grouped;
-}
-
-export function getEntrySortKey(entry) {
-  if (!entry) return '';
-  if (entry.kind === 'group') return entry.horaInicio || '';
-  return entry.appointment?.horaInicio || '';
 }
 
 export function getEntryDomId(entry) {

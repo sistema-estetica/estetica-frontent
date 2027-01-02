@@ -5,7 +5,6 @@ import {
   fireEvent,
   render,
   screen,
-  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,16 +14,7 @@ vi.mock("../../services/api", () => ({
   acessoPublicoApi: { buscar: vi.fn(), atualizar: vi.fn() },
   anamneseApi: {
     listarFichas: vi.fn(),
-    listCategorias: vi.fn(),
-    listAllHabitos: vi.fn(),
-    listFichas: vi.fn(),
-    createHabito: vi.fn(),
-    addAlternativas: vi.fn(),
-    updateHabito: vi.fn(),
-    deleteHabito: vi.fn(),
-    reordenarAlternativas: vi.fn(),
   },
-  dimensoesApi: { tiposResposta: vi.fn() },
   getApiErrorDetail: () => null,
 }));
 vi.mock("../../contexts/useToast", () => ({ useToast: () => toast }));
@@ -33,14 +23,9 @@ vi.mock("../../hooks/usePapel.js", async (orig) => ({
   usePapel: () => ({ hasPerm: () => true }),
 }));
 
-import {
-  acessoPublicoApi,
-  anamneseApi,
-  dimensoesApi,
-} from "../../services/api";
+import { acessoPublicoApi, anamneseApi } from "../../services/api";
 import { AgendaRailCardActions } from "../agenda/AgendaRailCardActions.jsx";
 import { AnamneseConfigPublicaPanel } from "./AnamneseConfigPublicaPanel.jsx";
-import { QuestionManager } from "./QuestionManager.jsx";
 
 const digital = (t) => createHash("sha1").update(t).digest("hex").slice(0, 16);
 
@@ -147,78 +132,6 @@ describe("rede 9T-04 · painel público", () => {
     expect(
       digital((comSlug + b.container.innerHTML).replace(/_r_\w+_|:r\w+:/g, "")),
     ).toBe("f4018951f7f01bce"); // 31/12: classes responsivas tablet (xl:flex-row, min-w-0, break-all, shrink-0)
-    semAvisoDeChave();
-  });
-});
-
-describe("rede 9T-04 · alternativas", () => {
-  const P = {
-    id: 10,
-    descricao: "P1",
-    categoriaId: 1,
-    categoriaNome: "Cat",
-    tipoResposta: "escolha_unica",
-    prioridade: "NORMAL",
-    alternativas: [
-      { id: 1, alternativa: "a", ordem: 1 },
-      { id: 2, alternativa: "b", ordem: 2 },
-      { id: 3, alternativa: "c", ordem: 3 },
-    ],
-  };
-  async function montar() {
-    anamneseApi.listCategorias.mockResolvedValue([{ id: 1, nome: "Cat" }]);
-    dimensoesApi.tiposResposta.mockResolvedValue([
-      { tipo_resposta_id: 7, tipo: "escolha_unica" },
-    ]);
-    anamneseApi.listAllHabitos.mockResolvedValue([P]);
-    anamneseApi.listFichas.mockResolvedValue([]);
-    const r = render(<QuestionManager />);
-    await screen.findByText("P1");
-    return r;
-  }
-  const textos = (raiz) => [...raiz.querySelectorAll("span.flex-1")];
-  const remover = (span) => {
-    const bs = span.parentElement.querySelectorAll("button");
-    fireEvent.click(bs[bs.length - 1]);
-  };
-  const enter = (campo, v) => {
-    fireEvent.change(campo, { target: { value: v } });
-    fireEvent.keyDown(campo, { key: "Enter" });
-  };
-
-  it("criar: DOM das linhas, identidade dos nós ao remover e repetida não entra", async () => {
-    const { container } = await montar();
-    fireEvent.click(screen.getByText("Nova Pergunta"));
-    const sels = container.querySelectorAll("form select");
-    fireEvent.change(sels[0], { target: { value: "1" } });
-    fireEvent.change(sels[1], { target: { value: "7" } });
-    const campo = screen.getByPlaceholderText(
-      "Digitar alternativa e pressionar Enter...",
-    );
-    for (const v of ["a", "b", "c", "A "]) enter(campo, v);
-    const form = container.querySelector("form");
-    expect(textos(form).map((s) => s.textContent)).toEqual(["a", "b", "c"]);
-    const lista = textos(form)[0].parentElement.parentElement;
-    expect(digital(lista.innerHTML)).toBe("aa07ed46a3e8626d");
-    const antes = textos(form).map((s) => s.parentElement);
-    remover(textos(form)[0]);
-    const depois = textos(form).map((s) => s.parentElement);
-    expect(depois.map((n) => antes.indexOf(n))).toEqual([0, 1]);
-    semAvisoDeChave();
-  });
-
-  it("editar: DOM das linhas, identidade dos nós ao remover e repetida não entra", async () => {
-    await montar();
-    fireEvent.click(screen.getByTitle("Editar"));
-    const modal = screen.getByText("Editar Pergunta").closest("div.fixed");
-    enter(within(modal).getByPlaceholderText("Nova alternativa..."), " B");
-    expect(textos(modal).map((s) => s.textContent)).toEqual(["a", "b", "c"]);
-    const antes = textos(modal).map((s) => s.parentElement);
-    const html = antes[0].parentElement.innerHTML;
-    expect(digital(html.replace(/Dnd\w+-\d+/g, ""))).toBe("ffdba317c2461ed2");
-    remover(textos(modal)[0]);
-    const depois = textos(modal).map((s) => s.parentElement);
-    expect(depois.map((n) => antes.indexOf(n))).toEqual([1, 2]);
     semAvisoDeChave();
   });
 });

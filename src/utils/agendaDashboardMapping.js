@@ -202,31 +202,6 @@ export function buildAgendaBloquearPeriodoBody({
   };
 }
 
-/** POST de bloqueio de horário (sem paciente/catálogo). */
-export function buildAgendaBloqueioCreateBody({
-  dataAgendamento,
-  horaInicio,
-  horaFim,
-  profissionalRoleUserId,
-  tipoProcedimentoId,
-  observacao,
-  statusAgendaCodigo = 'confirmado',
-}) {
-  const hi = String(horaInicio || '09:00').slice(0, 5);
-  const hf = String(horaFim || addMinutesToTime(hi, 60)).slice(0, 5);
-  const motivo =
-    observacao != null && String(observacao).trim() ? String(observacao).trim().slice(0, 500) : '';
-  return {
-    dataAgendamento,
-    horaInicio: hi.length === 5 ? `${hi}:00` : hi,
-    horaFim: hf.length === 5 ? `${hf}:00` : hf,
-    profissionalRoleUserId: String(profissionalRoleUserId || '').trim(),
-    tipoProcedimentoId: String(tipoProcedimentoId || '').trim(),
-    observacao: motivo,
-    statusAgendaCodigo: String(statusAgendaCodigo || 'confirmado').trim(),
-  };
-}
-
 export function buildAgendaCreateBody({
   dataAgendamento,
   horaInicio,

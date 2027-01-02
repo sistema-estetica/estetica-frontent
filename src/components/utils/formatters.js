@@ -18,7 +18,6 @@ export function maskCPF(value) {
 }
 
 export const RG_MAX_CORE_LENGTH = 14;
-export const RG_MIN_CORE_LENGTH = 5;
 export const RG_CANONICAL_PATTERN = /^(?=.{5,14}$)([A-Z]{2})?(\d{5,14}|\d{4,13}X)$/;
 
 /**
