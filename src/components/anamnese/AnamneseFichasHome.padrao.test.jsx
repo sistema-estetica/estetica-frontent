@@ -11,6 +11,7 @@ vi.mock("../../services/api", () => ({
   clinicaApi: { buscar: () => h.clinica() },
 }));
 vi.mock("../../contexts/useToast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
+vi.mock("../../hooks/usePapel", () => ({ usePapel: () => ({ hasPerm: () => true, PERMISSOES: {} }) }));
 vi.mock("../../rotas/useRotaAtual", () => ({ useRotaAtual: () => ({}) }));
 vi.mock("./AnamneseDocumentoEditor.jsx", () => ({ AnamneseDocumentoEditor: () => null }));
 
