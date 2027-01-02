@@ -32,7 +32,7 @@ export function mapApiRespostaToEstado(r) {
   if (r.reacaoAdversaId) {
     row.catalogoItens = [{
       id: r.reacaoAdversaId,
-      nome: r.opcaoSelecionada || r.reacaoAdversaNome || String(r.reacaoAdversaId),
+      nome: r.opcaoSelecionada || r.reacaoAdversaNome || r.catalogoNome || String(r.reacaoAdversaId),
       fonte: 'catalogo',
     }];
     return row;

@@ -18,6 +18,7 @@ import { computeSecaoSummary, QUEM_OPCOES, sexoToWhobtnLabel } from './editorTip
 import { EDITOR_ACTIONS } from './editorDocumentoReducer.js';
 import { AnamneseDocPergunta } from './AnamneseDocPergunta.jsx';
 import { getPerguntaDisplayNum } from './editorDocumentoState.js';
+import { moverPergunta, podeMoverPergunta } from './moverPergunta.js';
 import { AnamneseDocCompose, AnamneseDocAddBtn } from './AnamneseDocCompose.jsx';
 import {
   AnamneseDocPopover,
@@ -52,17 +53,6 @@ function SecaoSummary({ secao }) {
   );
 }
 
-function movePergunta(perguntas, clientKey, dir) {
-  const idx = perguntas.findIndex((q) => q.clientKey === clientKey);
-  const j = idx + dir;
-  if (idx < 0 || j < 0 || j >= perguntas.length) return perguntas;
-  const next = [...perguntas];
-  const tmp = next[idx];
-  next[idx] = next[j];
-  next[j] = tmp;
-  return next;
-}
-
 export function AnamneseDocSecao({
   secao,
   secaoIndex,
@@ -90,7 +80,7 @@ export function AnamneseDocSecao({
     dispatch({
       type: EDITOR_ACTIONS.REORDER_PERGUNTAS,
       secaoKey: secao.clientKey,
-      perguntas: movePergunta(secao.perguntas, clientKey, dir),
+      perguntas: moverPergunta(secao.perguntas, clientKey, dir),
     });
   };
 
@@ -188,7 +178,8 @@ export function AnamneseDocSecao({
               q={q}
               displayNum={displayNums.get(q.clientKey)}
               isFirst={qi === 0}
-              isLast={qi === secao.perguntas.length - 1}
+              podeSubir={podeMoverPergunta(secao.perguntas, q.clientKey, -1)}
+              podeDescer={podeMoverPergunta(secao.perguntas, q.clientKey, 1)}
               editavel={editavel}
               dispatch={dispatch}
               onBlur={onPerguntaBlur}

@@ -65,7 +65,8 @@ export function AnamneseDocPergunta({
   q,
   displayNum,
   isFirst,
-  isLast,
+  podeSubir,
+  podeDescer,
   editavel,
   dispatch,
   onBlur,
@@ -209,7 +210,7 @@ export function AnamneseDocPergunta({
           <>
             <button
               type="button"
-              disabled={isFirst}
+              disabled={!podeSubir}
               title="Subir pergunta"
               aria-label="Subir pergunta"
               onClick={onMoveUp}
@@ -219,7 +220,7 @@ export function AnamneseDocPergunta({
             </button>
             <button
               type="button"
-              disabled={isLast}
+              disabled={!podeDescer}
               title="Descer pergunta"
               aria-label="Descer pergunta"
               onClick={onMoveDown}
