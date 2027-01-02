@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ChevronDown, Calendar, Lock, Plus, AlertTriangle, FileText, CheckCircle2 } from 'lucide-react';
+import { X, ChevronDown, Calendar, Lock, Plus, AlertCircle, AlertTriangle, FileText, CheckCircle2 } from 'lucide-react';
 import { useUsuarioLogado } from '../../hooks/useUsuarioLogado.js';
 import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock.js';
@@ -983,8 +983,22 @@ export function AgendaFormModal({ agenda }) {
         </div>
 
         {agenda.formErrors?._global && (
-          <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-6 py-2.5 text-sm font-semibold text-amber-900">
-            {agenda.formErrors._global}
+          <div
+            role="alert"
+            className="flex shrink-0 items-start justify-between gap-3 border-b border-amber-200 bg-amber-50 px-6 py-2.5 text-sm font-semibold text-amber-900"
+          >
+            <div className="flex min-w-0 items-start gap-2">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+              <span>{agenda.formErrors._global}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => agenda.clearGlobalFormError?.()}
+              className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base leading-none text-amber-800/80 hover:bg-amber-100 hover:text-amber-950 ${FOCUS_RING}`}
+              aria-label="Fechar aviso"
+            >
+              ×
+            </button>
           </div>
         )}
 
