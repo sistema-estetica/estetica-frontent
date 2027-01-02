@@ -52,7 +52,7 @@ function Perfil() {
 
 describe('nota rápida: duplo clique', () => {
   it('2 cliques seguidos criam 1 nota e o botão fica desabilitado enquanto salva', async () => {
-    papel.atual = { canCreateNotaPaciente: true, canSeeOrcamentos: true, canSeeDocumentos: true };
+    papel.atual = { canCreateNotaPaciente: true, canSeeProntuario: true, canSeeOrcamentos: true, canSeeDocumentos: true };
     let solta;
     notas.create.mockReturnValue(new Promise((r) => { solta = r; }));
     notas.list.mockResolvedValue([]);
