@@ -3201,11 +3201,11 @@ describe("prontuario: termo assinado", () => {
   it.each(Object.keys(CASOS))("exportar: %s", async (nome) => {
     const termo = CASOS[nome];
     await abrirTermo(termo);
-    const bloco = screen.queryByText("Termo Assinado")?.closest(".rounded-xl");
-    const antes = bloco ? dom(`termo_${nome}`, bloco) : null;
     const botaoExportar = screen.queryByRole("button", {
       name: /Exportar PDF/,
     });
+    const bloco = botaoExportar?.closest(".rounded-xl");
+    const antes = bloco ? dom(`termo_${nome}`, bloco) : null;
     if (botaoExportar) fireEvent.click(botaoExportar);
     await espera(100);
     confere(`termo|${nome}`, {

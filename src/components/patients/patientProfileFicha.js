@@ -205,10 +205,32 @@ const SITUACAO_DO_TERMO = {
 };
 
 /** Só o estado ASSINADO vira "Assinado": estado ausente ou novo nunca é dado como assinatura. */
-function situacaoDoTermo(d) {
+export function situacaoDoTermo(d) {
   if (d.recusadoEm) return SITUACAO_DO_TERMO.RECUSADO;
   const codigo = aparar(d.statusCodigo).toUpperCase();
   return SITUACAO_DO_TERMO[codigo] ?? "Não informada";
+}
+
+/** A assinatura que vale para o procedimento: a assinada; sem ela, a última da lista (recusada, pendente). */
+export function assinaturaDoProcedimento(assinaturas, procedimentoId) {
+  if (procedimentoId == null) return undefined;
+  const doProcedimento = emLista(assinaturas).filter(
+    (a) => a?.procedimentoFeitoId != null && String(a.procedimentoFeitoId) === String(procedimentoId),
+  );
+  return (
+    doProcedimento.find((a) => situacaoDoTermo(a) === SITUACAO_DO_TERMO.ASSINADO) ??
+    doProcedimento[0]
+  );
+}
+
+/** Selo do termo no Prontuário: verde só quando assinado. */
+export function seloDoTermo(assinatura) {
+  const situacao = situacaoDoTermo(assinatura);
+  if (situacao === SITUACAO_DO_TERMO.ASSINADO) return { texto: "Termo assinado", tom: "verde" };
+  if (situacao === SITUACAO_DO_TERMO.RECUSADO) return { texto: "Termo recusado", tom: "vermelho" };
+  if (situacao === SITUACAO_DO_TERMO.PENDENTE) return { texto: "Termo aguardando assinatura", tom: "ambar" };
+  if (situacao === SITUACAO_DO_TERMO.CANCELADO) return { texto: "Termo cancelado", tom: "cinza" };
+  return { texto: "Termo", tom: "cinza" };
 }
 
 export function documentosParaFicha(docs, fuso, formatarData) {

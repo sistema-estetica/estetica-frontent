@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { calcSessoesPlano } from '../../utils/planejamentoProfileMetrics.js';
 import {
+  assinaturaDoProcedimento,
   documentosParaFicha,
   lerAnamneseEstetica,
   perfilParaFicha,
   planoAtivoParaFicha,
+  seloDoTermo,
 } from './patientProfileFicha.js';
 
 describe('patientProfileFicha — F3 (P1-01)', () => {
@@ -174,5 +176,30 @@ describe('planoAtivoParaFicha: sessões com o plano no formato do servidor', () 
     expect(
       ficha([item('finalizado', [retorno]), item('pendente'), item(null), item('cancelado')]),
     ).toMatchObject({ sessoesFeitas: 2, sessoesTotal: 4, percentualDisplay: '50%' });
+  });
+});
+
+describe('selo do termo no Prontuário', () => {
+  it.each([
+    [{ statusCodigo: 'ASSINADO' }, 'Termo assinado', 'verde'],
+    [{ statusCodigo: 'RECUSADO' }, 'Termo recusado', 'vermelho'],
+    [{ statusCodigo: 'ASSINADO', recusadoEm: '2027-01-02T04:00:00Z' }, 'Termo recusado', 'vermelho'],
+    [{ statusCodigo: 'PENDENTE' }, 'Termo aguardando assinatura', 'ambar'],
+    [{ statusCodigo: 'CANCELADO' }, 'Termo cancelado', 'cinza'],
+    [{}, 'Termo', 'cinza'],
+  ])('%o mostra "%s"', (assinatura, texto, tom) => {
+    expect(seloDoTermo(assinatura)).toEqual({ texto, tom });
+  });
+
+  it('com um termo recusado e outro assinado no mesmo procedimento, vale o assinado', () => {
+    const lista = [
+      { id: 'r', procedimentoFeitoId: 'p1', statusCodigo: 'RECUSADO' },
+      { id: 'a', procedimentoFeitoId: 'p1', statusCodigo: 'ASSINADO' },
+      { id: 'x', procedimentoFeitoId: 'p2', statusCodigo: 'PENDENTE' },
+    ];
+    expect(assinaturaDoProcedimento(lista, 'p1').id).toBe('a');
+    expect(assinaturaDoProcedimento(lista, 'p2').id).toBe('x');
+    expect(assinaturaDoProcedimento(lista, null)).toBeUndefined();
+    expect(assinaturaDoProcedimento(null, 'p1')).toBeUndefined();
   });
 });

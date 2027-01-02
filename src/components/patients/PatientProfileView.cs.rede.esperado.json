@@ -28178,43 +28178,43 @@
   },
   "pront|recolhida": {
     "html": {
-      "n": 15595,
-      "h": "7c2a552751c3"
+      "n": 15546,
+      "h": "00e37a93f5d6"
     },
-    "texto": "Prontuário eletrônicoTodos4Procedimentos3Consultas1Retornos1—Toxina BotulinicaRealizado por Dra Lua5 fotosTermo assinadoConcluido🔄Ver 1 retorno vinculadoExpandir20/09/2026 · 06:00Consulta inicialRealizado por Dr SolTermo assinado—02/08/2026 · 06:00PeelingRealizado por ———ProcedimentoRealizado por ——"
+    "texto": "Prontuário eletrônicoTodos4Procedimentos3Consultas1Retornos1—Toxina BotulinicaRealizado por Dra Lua5 fotosTermo assinadoConcluido🔄Ver 1 retorno vinculadoExpandir20/09/2026 · 06:00Consulta inicialRealizado por Dr SolTermo recusado—02/08/2026 · 06:00PeelingRealizado por ———ProcedimentoRealizado por ——"
   },
   "pront|filtro Todos": {
     "achou": true,
     "html": {
-      "n": 15595,
-      "h": "7c2a552751c3"
+      "n": 15546,
+      "h": "00e37a93f5d6"
     }
   },
   "pront|filtro Procedimentos": {
     "achou": true,
     "html": {
-      "n": 12225,
-      "h": "1447198d0551"
+      "n": 12208,
+      "h": "97d97fa9c91e"
     }
   },
   "pront|filtro Consultas": {
     "achou": true,
     "html": {
-      "n": 5544,
-      "h": "2efcdca522e3"
+      "n": 5512,
+      "h": "f1a6f306e3d9"
     }
   },
   "pront|filtro Retornos": {
     "achou": true,
     "html": {
-      "n": 6940,
-      "h": "395cb892f07b"
+      "n": 6923,
+      "h": "fa6305b7b302"
     }
   },
   "pront|sem filtros": {
     "html": {
-      "n": 5595,
-      "h": "5000240f3372"
+      "n": 5578,
+      "h": "57736cd65589"
     }
   },
   "pront|paginas": {
@@ -28269,39 +28269,39 @@
   "pront|expandidas": {
     "saida": {
       "Toxina Botulinica": {
-        "n": 23636,
-        "h": "b05326e04b36"
+        "n": 23587,
+        "h": "8338e6d96d32"
       },
       "Consulta inicial": {
-        "n": 26363,
-        "h": "bfe52a6989bd"
+        "n": 26314,
+        "h": "b36282f835ab"
       },
       "Peeling": {
-        "n": 26977,
-        "h": "7a09a49c7d8e"
+        "n": 26928,
+        "h": "a84c249a167b"
       }
     },
-    "texto": "Prontuário eletrônicoTodos4Procedimentos3Consultas1Retornos1—Toxina BotulinicaRealizado por Dra Lua5 fotosTermo assinadoConcluido🔄Ver 1 retorno vinculadoExpandirObservações do profissional—Termo AssinadoExportar PDF\"Termo de toxina\"IP do Aceite: 10.0.0.1Assinatura do ProfissionalAssinado em: 01/10/2026, 11:00Assinatura do PacienteAssinado em: 01/10/2026, 11:05Fotos e Registros Visuais da SessãoTodas5Pré / Antes2Mapa1Pós / Depois1Outras1AntesDepoisMapa de AplicaçãoOutros+2Ver todas20/09/2026 · 06:00Consulta inicialRealizado por Dr SolTermo assinado—Observações do profissional—Termo AssinadoExportar PDF\"Termo consulta\"Assinatura do Profissional—Assinado em: 20/09/2026, 06:30Assinatura do PacienteRecusado pelo pacienteAssinado em: —Fotos e Registros Visuais da SessãoNenhuma foto vinculada a este procedimento.02/08/2026 · 06:00PeelingRealizado por ——Observações do profissional—Fotos e Registros Visuais da SessãoNenhuma foto vinculada a este procedimento.—ProcedimentoRealizado por ——"
+    "texto": "Prontuário eletrônicoTodos4Procedimentos3Consultas1Retornos1—Toxina BotulinicaRealizado por Dra Lua5 fotosTermo assinadoConcluido🔄Ver 1 retorno vinculadoExpandirObservações do profissional—Termo AssinadoExportar PDF\"Termo de toxina\"IP do Aceite: 10.0.0.1Assinatura do ProfissionalAssinado em: 01/10/2026, 11:00Assinatura do PacienteAssinado em: 01/10/2026, 11:05Fotos e Registros Visuais da SessãoTodas5Pré / Antes2Mapa1Pós / Depois1Outras1AntesDepoisMapa de AplicaçãoOutros+2Ver todas20/09/2026 · 06:00Consulta inicialRealizado por Dr SolTermo recusado—Observações do profissional—Termo recusadoExportar PDF\"Termo consulta\"Assinatura do Profissional—Assinado em: 20/09/2026, 06:30Assinatura do PacienteRecusado pelo pacienteAssinado em: —Fotos e Registros Visuais da SessãoNenhuma foto vinculada a este procedimento.02/08/2026 · 06:00PeelingRealizado por ——Observações do profissional—Fotos e Registros Visuais da SessãoNenhuma foto vinculada a este procedimento.—ProcedimentoRealizado por ——"
   },
   "pront|retornos": {
     "antes": ["Retornos1", "🔄Ver 1 retorno vinculadoExpandir"],
     "html": {
-      "n": 9997,
-      "h": "be19959645f5"
+      "n": 9980,
+      "h": "f3e1075f79e5"
     }
   },
   "pront|termo": {
-    "texto": "Prontuário eletrônicoTodos4Procedimentos3Consultas1Retornos1—Toxina BotulinicaRealizado por Dra Lua5 fotosTermo assinadoConcluido🔄Ver 1 retorno vinculadoExpandirObservações do profissional—Termo AssinadoExportar PDF\"Termo de toxina\"IP do Aceite: 10.0.0.1Assinatura do ProfissionalAssinado em: 01/10/2026, 11:00Assinatura do PacienteAssinado em: 01/10/2026, 11:05Fotos e Registros Visuais da SessãoTodas5Pré / Antes2Mapa1Pós / Depois1Outras1AntesDepoisMapa de AplicaçãoOutros+2Ver todas20/09/2026 · 06:00Consulta inicialRealizado por Dr SolTermo assinado—02/08/2026 · 06:00PeelingRealizado por ———ProcedimentoRealizado por ——",
+    "texto": "Prontuário eletrônicoTodos4Procedimentos3Consultas1Retornos1—Toxina BotulinicaRealizado por Dra Lua5 fotosTermo assinadoConcluido🔄Ver 1 retorno vinculadoExpandirObservações do profissional—Termo AssinadoExportar PDF\"Termo de toxina\"IP do Aceite: 10.0.0.1Assinatura do ProfissionalAssinado em: 01/10/2026, 11:00Assinatura do PacienteAssinado em: 01/10/2026, 11:05Fotos e Registros Visuais da SessãoTodas5Pré / Antes2Mapa1Pós / Depois1Outras1AntesDepoisMapa de AplicaçãoOutros+2Ver todas20/09/2026 · 06:00Consulta inicialRealizado por Dr SolTermo recusado—02/08/2026 · 06:00PeelingRealizado por ———ProcedimentoRealizado por ——",
     "html": {
-      "n": 23636,
-      "h": "b05326e04b36"
+      "n": 23587,
+      "h": "8338e6d96d32"
     }
   },
   "pront|fotos": {
     "antes": 1,
     "html": {
-      "n": 23636,
-      "h": "b05326e04b36"
+      "n": 23587,
+      "h": "8338e6d96d32"
     },
     "previa": 0
   },
@@ -28371,8 +28371,8 @@
   },
   "termo|campos em snake case": {
     "antes": {
-      "n": 1783,
-      "h": "92e64f217142"
+      "n": 1774,
+      "h": "619c21a9aaea"
     },
     "exportado": [
       {
@@ -28392,8 +28392,8 @@
   },
   "termo|sem titulo": {
     "antes": {
-      "n": 1575,
-      "h": "16808373c7f3"
+      "n": 1566,
+      "h": "a866ea6ca703"
     },
     "exportado": [
       {
@@ -28411,8 +28411,8 @@
   },
   "termo|titulo no termo": {
     "antes": {
-      "n": 1578,
-      "h": "8bdf296cfa28"
+      "n": 1569,
+      "h": "1a266bf0663a"
     },
     "exportado": [
       {
@@ -28430,8 +28430,8 @@
   },
   "termo|titulo title": {
     "antes": {
-      "n": 1578,
-      "h": "6fcf5679352c"
+      "n": 1569,
+      "h": "dbd211d3569b"
     },
     "exportado": [
       {
@@ -28449,8 +28449,8 @@
   },
   "termo|conteudo do termo": {
     "antes": {
-      "n": 1575,
-      "h": "16808373c7f3"
+      "n": 1566,
+      "h": "a866ea6ca703"
     },
     "exportado": [
       {
@@ -28469,7 +28469,7 @@
   "termo|recusado por status": {
     "antes": {
       "n": 2355,
-      "h": "b07c20e8850a"
+      "h": "1553613ed87e"
     },
     "exportado": [
       {
@@ -28490,7 +28490,7 @@
   "termo|recusado por data": {
     "antes": {
       "n": 2355,
-      "h": "b07c20e8850a"
+      "h": "1553613ed87e"
     },
     "exportado": [
       {
@@ -28624,8 +28624,8 @@
   },
   "termo|so ip": {
     "antes": {
-      "n": 1711,
-      "h": "22ba8c445f79"
+      "n": 1702,
+      "h": "418a0d3d995b"
     },
     "exportado": [
       {
