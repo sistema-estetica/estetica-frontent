@@ -286,15 +286,49 @@ describe('criarLeitorAvisos', () => {
     leitor.parar();
   });
 
-  it('404 entra no backoff', async () => {
+  it.each([400, 404, 410, 422])('%i não insiste: nova tentativa só depois de 5 min', async (status) => {
+    const servidor = criarServidorFalso();
+    servidor.responder({ status });
+    const { leitor } = montar(servidor, { aleatorio: () => 0 });
+    leitor.iniciar();
+    await passar(4 * 60_000);
+    expect(leitor.status).toBe(STATUS_LEITOR.ERRO);
+    expect(servidor.fetchImpl).toHaveBeenCalledTimes(1);
+    await passar(60_000);
+    expect(servidor.fetchImpl).toHaveBeenCalledTimes(2);
+    leitor.parar();
+  });
+
+  it.each(['focus', 'online'])('depois de um 404, %s tenta na hora e o foco seguinte não abre outra conexão', async (evento) => {
     const servidor = criarServidorFalso();
     servidor.responder({ status: 404 });
     const { leitor } = montar(servidor);
     leitor.iniciar();
     await passar();
-    expect(leitor.status).toBe(STATUS_LEITOR.ERRO);
+    window.dispatchEvent(new Event(evento));
+    await passar();
+    servidor.ultima().enviar(sse.conectado('1'));
+    await passar();
+    expect(leitor.status).toBe(STATUS_LEITOR.CONECTADO);
+    window.dispatchEvent(new Event('focus'));
+    await passar();
+    expect(servidor.fetchImpl).toHaveBeenCalledTimes(2);
+    leitor.parar();
+  });
+
+  it('408 segue no backoff e 429 espera o Retry-After', async () => {
+    const servidor = criarServidorFalso();
+    servidor.responder({ status: 408 });
+    servidor.responder({ status: 429, headers: { 'Retry-After': '7' } });
+    const { leitor } = montar(servidor);
+    leitor.iniciar();
     await passar(1000);
     expect(servidor.fetchImpl).toHaveBeenCalledTimes(2);
+    // tentativa anterior conta: 7 s * 2
+    await passar(13_999);
+    expect(servidor.fetchImpl).toHaveBeenCalledTimes(2);
+    await passar(1);
+    expect(servidor.fetchImpl).toHaveBeenCalledTimes(3);
     leitor.parar();
   });
 

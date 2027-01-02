@@ -6,7 +6,9 @@
  * - 401: renova o token uma vez. Renovação recusada (falha definitiva) ou 403 -> `bloqueado` (não reconecta; a
  *   saída da aba vem do `auth:expired` que a renovação dispara). Renovação sem rede -> falha de conexão
  *   (backoff, `erro`/modo degradado) e renova de novo na próxima tentativa; nunca `bloqueado` por rede.
- * - 503: espera `Retry-After`. Rede/404/5xx: backoff com jitter. `online` reconecta na hora.
+ * - 503 e 429: espera `Retry-After`. Rede/408/5xx: backoff com jitter. `online` reconecta na hora.
+ * - Outros 4xx (repetir não muda a resposta): para de insistir; tenta de novo no foco, ao voltar a ficar visível, no
+ *   `online` ou depois de `recusaMs`.
  * - `substituida`: só reconecta quando a aba ganhar foco ou voltar a ficar visível.
  * - Aba oculta por mais de `ocultaMs` fecha o stream; ao ficar visível, reconecta com `Last-Event-ID`.
  * - `X-Aba-Id`: id da aba (`idDaAba()`, gerado uma vez por carga da página, só em memória) em todo fetch do stream.
@@ -31,6 +33,7 @@ export const TEMPOS_PADRAO = Object.freeze({
   interacaoThrottleMs: 5000,
   reconectarMaxMs: 2000,
   teto503Ms: 5 * 60_000,
+  recusaMs: 5 * 60_000,
 });
 
 const EVENTOS_INTERACAO = ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'];
@@ -145,6 +148,7 @@ export function criarLeitorAvisos({
   let jaRenovou = false;
   let tokenRenovado = null;
   let aguardandoFoco = false;
+  let recusado = false;
   /** @type {AbortController | null} */
   let atual = null;
   let timerReconexao = null;
@@ -310,6 +314,7 @@ export function criarLeitorAvisos({
   }
 
   async function conectar() {
+    recusado = false;
     timerReconexao = limpar(timerReconexao);
     abortarAtual();
     if (parado) return;
@@ -378,7 +383,7 @@ export function criarLeitorAvisos({
       bloquear();
       return;
     }
-    if (res.status === 503) {
+    if (res.status === 503 || res.status === 429) {
       res.body?.cancel?.().catch?.(() => {});
       abortarAtual();
       setStatus(STATUS_LEITOR.ERRO);
@@ -389,6 +394,14 @@ export function criarLeitorAvisos({
         ),
       );
       tentativa += 1;
+      return;
+    }
+    if (res.status >= 400 && res.status < 500 && res.status !== 408) {
+      res.body?.cancel?.().catch?.(() => {});
+      abortarAtual();
+      setStatus(STATUS_LEITOR.ERRO);
+      recusado = true;
+      agendar(tempos.recusaMs * (1 + tempos.jitter * aleatorio()));
       return;
     }
     if (!res.ok) {
@@ -403,7 +416,7 @@ export function criarLeitorAvisos({
     !parado && status !== STATUS_LEITOR.BLOQUEADO;
 
   const aoFocar = () => {
-    if (!podeReconectarPorEvento() || !aguardandoFoco) return;
+    if (!podeReconectarPorEvento() || !(aguardandoFoco || recusado)) return;
     armarOcioso();
     aguardandoFoco = false;
     conectar();
@@ -449,7 +462,7 @@ export function criarLeitorAvisos({
     timerOculta = limpar(timerOculta);
     if (!podeReconectarPorEvento()) return;
     armarOcioso();
-    if (status === STATUS_LEITOR.OCULTA || status === STATUS_LEITOR.OCIOSO || aguardandoFoco) {
+    if (status === STATUS_LEITOR.OCULTA || status === STATUS_LEITOR.OCIOSO || aguardandoFoco || recusado) {
       aguardandoFoco = false;
       conectar();
     }

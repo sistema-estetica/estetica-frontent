@@ -51,6 +51,25 @@ describe('filaConsulta', () => {
     expect(executar.mock.calls[0][0].dados).toEqual({ obs: 'abc' });
   });
 
+  it('aparelho sem espaço: avisa (no máximo 1 vez por minuto) e o envio segue pela memória', async () => {
+    const executar = vi.fn().mockRejectedValue(new Error('rede'));
+    const onSemEspaco = vi.fn();
+    const storage = { ...storageFalso(), setItem: () => { throw new DOMException('cheio', 'QuotaExceededError'); } };
+    const fila = criarFilaConsulta({ userId: USUARIO, atendimentoId: ID, executar, storage, onSemEspaco });
+
+    fila.enfileirar(ENTRADA_ITEM);
+    fila.enfileirar({ ...ENTRADA_ITEM, dados: { itemId: '1', campos: { observacaoExecucao: 'xy' } } });
+    expect(onSemEspaco).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    fila.enfileirar({ ...ENTRADA_ITEM, dados: { itemId: '1', campos: { observacaoExecucao: 'xyz' } } });
+    expect(onSemEspaco).toHaveBeenCalledTimes(2);
+
+    executar.mockResolvedValue({});
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(executar.mock.lastCall[0].dados.campos.observacaoExecucao).toBe('xyz');
+    expect(fila.tamanho()).toBe(0);
+  });
+
   it('mesmo grupo sai na ordem de entrada', async () => {
     const ordem = [];
     const executar = vi.fn(async (e) => {

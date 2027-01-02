@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabaseClient.js';
 import { useToast } from '../../contexts/useToast.js';
 import { SESSION_STORAGE_KEY } from '../../config/sessionTimeout';
 import { MENSAGEM_SESSAO_EXPIRADA } from '../../services/api.js';
+import { apagarFotosDePacienteDoAparelho } from '../../utils/patientProfilePhoto.js';
 import {
   emailValido,
   erroDeEntrada,
@@ -66,13 +67,7 @@ function limparStorageDaSaida() {
   } catch {
     /* ignore */
   }
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (key.startsWith('procedi_paciente_foto_')) localStorage.removeItem(key);
-    }
-  } catch {
-    /* ignore */
-  }
+  apagarFotosDePacienteDoAparelho();
 }
 
 /** signOut com limite de tempo: nunca rejeita, resolve no máximo em `ms`. */
@@ -115,6 +110,9 @@ export const useAuthState = (options = {}) => {
   /** Guarda de uma saída: só sai quem está logado e não está saindo. */
   const isLoggedInRef = useRef(false);
   const saindoRef = useRef(false);
+
+  // Ao abrir o sistema: limpa o que uma versão antiga deixou no aparelho de quem nunca saiu pelo botão.
+  useEffect(apagarFotosDePacienteDoAparelho, []);
 
   useEffect(() => {
     isLoggedInRef.current = isLoggedIn;

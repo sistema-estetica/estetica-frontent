@@ -388,6 +388,16 @@ describe("useAuthState rede - handleLogout e visibilidade", () => {
     expect(localStorage.getItem("outra_local")).toBe("fica");
   });
 
+  it("ao abrir, apaga as fotos de paciente (com CPF na chave) deixadas por versão antiga, sem tocar na fila", async () => {
+    localStorage.setItem("procedi_paciente_foto_cpf_12345678901", "f");
+    localStorage.setItem("outra_local", "fica");
+    sessionStorage.setItem("procedi_consulta_fila_u1_1", "fila");
+    await montar();
+    expect(localStorage.getItem("procedi_paciente_foto_cpf_12345678901")).toBeNull();
+    expect(localStorage.getItem("outra_local")).toBe("fica");
+    expect(sessionStorage.getItem("procedi_consulta_fila_u1_1")).toBe("fila");
+  });
+
   it("voltar a aba visível consulta a sessão sem derrubar nada", async () => {
     const hook = await montar();
     supabase.auth.getSession.mockClear();

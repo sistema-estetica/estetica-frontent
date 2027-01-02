@@ -3,12 +3,14 @@ import { atendimentosApi, pacientesGaleriaApi } from '../../services/api';
 import { buildGaleriaArquivoFallbackPath } from '../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
-import { mapLocalPontoToApi } from '../../utils/procedimentoMapaPayload.js';
+import { hydrateMapaFromGet, mapLocalPontoToApi } from '../../utils/procedimentoMapaPayload.js';
 import { formatGaleriaLegendaForUpload, GALERIA_CATEGORIA, normalizePacienteGaleriaResponse } from '../../utils/pacienteGaleria.js';
 import { getVistaLabel } from '../../constants/vistasMapaAplicacao.js';
 import { isRealUuid } from '../../utils/planejamentoDraftUtils.js';
+import { somarPontosPorVista } from './useMapaAplicacaoState.js';
 import { comTentativas } from './useEnvioFotosConsulta.js';
 import { acompanharTarefaDoMapa, registrarDescarregadorDoMapa } from './mapaDoItemEmEnvio.js';
+import { criarUrlDaFoto, useLiberarUrlsDasFotos } from './urlsDasFotosDoMapa.js';
 import { convertToWebP } from '../../utils/imageUtils.js';
 import { CONSULTA_PHOTO_MAX_SIDE_PX, CONSULTA_PHOTO_WEBP_QUALITY } from '../../constants/fotosConsulta.js';
 
@@ -64,6 +66,8 @@ export const legendaDaFotoDaVista = (vista) =>
  * C4: rascunho do mapa de cada item da consulta no servidor, sem procedimento feito. Salva 700 ms depois da última
  * mudança, só o item com vista suja, com as tentativas da fila de fotos (rede e 5xx; 4xx nunca) e o aviso de erro.
  * Hidrata do rascunho do item ao entrar nele e a cada aviso PROCEDIMENTO; a rebusca nunca sobrescreve vista suja.
+ * O servidor troca o mapa inteiro a cada envio: nada é gravado antes da primeira leitura do item, e o que foi marcado
+ * enquanto ela não chegava soma com o que já estava salvo.
  * A foto da vista sobe como foto MAPA da consulta só para o rascunho; o estado do mapa não guarda esse id, para o
  * encerrar de hoje seguir igual até a Etapa 3.
  *
@@ -90,6 +94,7 @@ export function useMapaRascunhoAutosave({
   const consultaId = consulta?.id ?? null;
   const pacienteId = consulta?.pacienteId ?? null;
   const { pontosPorVista, fotosPorVista, fotoGaleriaIdPorVista } = mapaState;
+  useLiberarUrlsDasFotos(fotosPorVista);
   const sujas = mapaState.getDirtyVistas();
   const semProcedimento = itemSemProcedimento(consulta, itemId);
   const chaveSujas = sujas.join('|');
@@ -101,6 +106,8 @@ export function useMapaRascunhoAutosave({
   const fotoIdPorBlobRef = useRef(new WeakMap());
   const salvoNoServidorRef = useRef(new Set());
   const hidratadosRef = useRef(new Set());
+  const primeiraLeituraRef = useRef(new Map());
+  const incorporadosRef = useRef(new Set());
   const chaveAtualRef = useRef(null);
   const consultaAnteriorRef = useRef(null);
   const ordemRelerRef = useRef(0);
@@ -130,6 +137,38 @@ export function useMapaRascunhoAutosave({
     return String(dto.id);
   }, []);
 
+  /** Uma leitura por item, dividida entre a hidratação e o primeiro envio. Falhou: o próximo que precisar lê de novo. */
+  const lerPrimeiraVez = useCallback((cid, iid) => {
+    const chave = `${cid}:${iid}`;
+    const leituras = primeiraLeituraRef.current;
+    if (!leituras.has(chave)) {
+      const leitura = comTentativas(() => atendimentosApi.buscarMapa(cid, iid), opcoesRef.current.esperasMs);
+      leituras.set(chave, leitura);
+      leitura.catch(() => {
+        if (leituras.get(chave) === leitura) leituras.delete(chave);
+      });
+    }
+    return leituras.get(chave);
+  }, []);
+
+  /** Põe na tela o que veio do servidor. Na primeira leitura do item, soma com o que já foi marcado. */
+  const incorporar = useCallback((cid, iid, dto) => {
+    const agora = atualRef.current;
+    if (agora?.consultaId !== cid || agora?.itemId !== iid) return null;
+    const chave = `${cid}:${iid}`;
+    const somar = !incorporadosRef.current.has(chave);
+    incorporadosRef.current.add(chave);
+    if (!dto) return null;
+    salvoNoServidorRef.current.add(chave);
+    const { applied, data } = opcoesRef.current.mapaState.hydrateFromApi(dto, {
+      preservarVistas: [...agora.sujas],
+      allowEmpty: Boolean(typeof dto === 'object' && (dto.mapaId || Array.isArray(dto.marcacoes))),
+      somar,
+      vistasComFotoLocal: Object.keys(agora.fotosPorVista || {}).filter((v) => agora.fotosPorVista[v]),
+    });
+    return applied ? { agora, data, somar } : null;
+  }, []);
+
   const salvar = useCallback(async (tarefa) => {
     if (tarefa.cancelada) return;
     // Mapa sem ponto em item sem procedimento: o servidor recusa (422) e não há o que perder. A vista segue suja e sai
@@ -139,7 +178,18 @@ export function useMapaRascunhoAutosave({
       && !Object.values(tarefa.pontosPorVista || {}).some((l) => Array.isArray(l) && l.length)) return;
     const { esperasMs: esperas, avisarErro: avisar, mapaState: ms } = opcoesRef.current;
     try {
+      let pontos = tarefa.pontosPorVista;
       const fotos = {};
+      if (tarefa.semLeitura) {
+        const dto = await lerPrimeiraVez(tarefa.consultaId, tarefa.itemId);
+        if (tarefa.cancelada) return;
+        if (!incorporadosRef.current.has(`${tarefa.consultaId}:${tarefa.itemId}`)) {
+          incorporar(tarefa.consultaId, tarefa.itemId, dto);
+        }
+        const doServidor = dto ? hydrateMapaFromGet(dto) : null;
+        pontos = somarPontosPorVista(doServidor?.pontosPorVista, tarefa.pontosPorVista);
+        Object.assign(fotos, doServidor?.fotoGaleriaIdPorVista);
+      }
       const vistas = new Set([
         ...Object.keys(tarefa.fotosPorVista || {}),
         ...Object.keys(tarefa.fotoGaleriaIdPorVista || {}),
@@ -148,7 +198,7 @@ export function useMapaRascunhoAutosave({
         const id = await fotoDaVista(tarefa, vista, tarefa.fotosPorVista?.[vista]);
         if (id) fotos[vista] = id;
       }
-      const marcacoes = marcacoesDo(tarefa.pontosPorVista, opcoesRef.current.invalidCatIds);
+      const marcacoes = marcacoesDo(pontos, opcoesRef.current.invalidCatIds);
       const chave = `${tarefa.consultaId}:${tarefa.itemId}`;
       const temSujas = Array.isArray(tarefa.sujas) && tarefa.sujas.length > 0;
       if (!marcacoes.length && !Object.keys(fotos).length && !salvoNoServidorRef.current.has(chave) && !temSujas) return;
@@ -176,7 +226,7 @@ export function useMapaRascunhoAutosave({
       console.warn('[consulta] Rascunho do mapa não salvo:', err?.message || err);
       avisar?.(mensagemDoErro(err));
     }
-  }, [fotoDaVista]);
+  }, [fotoDaVista, incorporar, lerPrimeiraVez]);
 
   const enfileirar = useCallback((tarefa) => {
     const fila = filaPorItemRef.current;
@@ -214,6 +264,7 @@ export function useMapaRascunhoAutosave({
       fotosPorVista,
       fotoGaleriaIdPorVista,
       sujas: chaveSujas.split('|'),
+      semLeitura: !incorporadosRef.current.has(`${consultaId}:${itemId}`),
     };
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(descarregar, debounceMs);
@@ -221,26 +272,25 @@ export function useMapaRascunhoAutosave({
     descarregar, semProcedimento]);
 
   const hidratar = useCallback(async (cid, iid, pid) => {
+    const chave = `${cid}:${iid}`;
     let dto;
     try {
-      dto = await atendimentosApi.buscarMapa(cid, iid);
+      if (!incorporadosRef.current.has(chave)) dto = await lerPrimeiraVez(cid, iid);
+      // O envio já pôs a primeira leitura na tela enquanto esta esperava: ela ficou velha, lê o estado de agora.
+      if (incorporadosRef.current.has(chave)) dto = await atendimentosApi.buscarMapa(cid, iid);
     } catch (err) {
       console.warn('[consulta] Falha ao buscar o rascunho do mapa:', err?.message || err);
       return;
     }
-    const agora = atualRef.current;
-    if (!dto || agora?.consultaId !== cid || agora?.itemId !== iid) return;
-    salvoNoServidorRef.current.add(`${cid}:${iid}`);
+    const feito = incorporar(cid, iid, dto);
+    if (!feito) return;
+    const { agora, data, somar } = feito;
     const { mapaState: ms } = opcoesRef.current;
     const preservar = new Set(agora.sujas);
-    const respostaVaziaExplicita = Boolean(dto && typeof dto === 'object' && (dto.mapaId || Array.isArray(dto.marcacoes)));
-    const { applied, data } = ms.hydrateFromApi(dto, {
-      preservarVistas: [...preservar],
-      allowEmpty: respostaVaziaExplicita,
-    });
-    if (!applied) return;
+    const semFotoNaTela = (vista) => somar && !agora.fotosPorVista?.[vista];
     const porVista = Object.entries(data.fotoGaleriaIdPorVista || {})
-      .filter(([vista, fid]) => !preservar.has(vista) && agora.fotosPorVista?.[vista]?.fotoGaleriaId !== String(fid)
+      .filter(([vista, fid]) => (!preservar.has(vista) || semFotoNaTela(vista))
+        && agora.fotosPorVista?.[vista]?.fotoGaleriaId !== String(fid)
         && fotoIdPorBlobRef.current.get(agora.fotosPorVista?.[vista]?.blob) !== String(fid));
     if (!porVista.length) return;
     let itens = [];
@@ -256,14 +306,16 @@ export function useMapaRascunhoAutosave({
         const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url, {
           reserva: buildGaleriaArquivoFallbackPath(pid, fid),
         });
-        if (atualRef.current?.itemId !== iid || atualRef.current?.sujas.includes(vista)) continue;
-        ms.setFotoVista(vista, { displayUrl: URL.createObjectURL(blob), fotoGaleriaId: String(fid), source: 'galeria' });
-        ms.clearDirty(vista);
+        const suja = atualRef.current?.sujas.includes(vista);
+        if (atualRef.current?.itemId !== iid) continue;
+        if (suja && (!semFotoNaTela(vista) || atualRef.current?.fotosPorVista?.[vista])) continue;
+        ms.setFotoVista(vista, { displayUrl: criarUrlDaFoto(blob), fotoGaleriaId: String(fid), source: 'galeria' });
+        if (!suja) ms.clearDirty(vista);
       } catch {
         /* foto indisponível — as marcações já entraram */
       }
     }
-  }, []);
+  }, [incorporar, lerPrimeiraVez]);
 
   // Releitura: espera o envio pendente do item (falha dele não bloqueia) e só aplica se a chave e o número de ordem ainda valem.
   const reler = useCallback((cid, iid, pid) => {
@@ -286,7 +338,11 @@ export function useMapaRascunhoAutosave({
     const { pontosPorVista: pv, fotosPorVista: fv } = atualRef.current;
     const vazio = !Object.values(pv || {}).some((l) => Array.isArray(l) && l.length)
       && !Object.values(fv || {}).some(Boolean);
-    if (voltou && vazio) hidratadosRef.current.clear();
+    if (voltou && vazio) {
+      hidratadosRef.current.clear();
+      incorporadosRef.current.clear();
+      primeiraLeituraRef.current.clear();
+    }
     if (!chave || !pacienteId) return;
     if (hidratadosRef.current.has(chave)) return;
     hidratadosRef.current.add(chave);

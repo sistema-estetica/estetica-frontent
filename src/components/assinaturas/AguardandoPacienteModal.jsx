@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, CheckCircle2, Copy, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { resolveApiUrl } from "../../config/apiEnv";
-import { authHeadersForFetch } from "../../services/api";
+import { fetchComSessao } from "../../services/fetchComSessao";
 import { useAviso } from "../../contexts/useAviso.js";
 import { PREFIXO_AVISO } from "../../services/avisos/tiposAviso.js";
 import { useBuscaNoVencimento } from "../hooks/useBuscaNoVencimento.js";
@@ -73,11 +73,9 @@ export function AguardandoPacienteModal({
     const sessaoId = sessaoMonitoradaRef.current;
     if (!sessaoId) return;
     try {
-      const res = await fetch(
+      const res = await fetchComSessao(
         resolveApiUrl(`/api/v1/assinaturas/externa/${sessaoId}/status`),
-        {
-          headers: { ...(await authHeadersForFetch({ needsOrg: false })) },
-        },
+        { needsOrg: false },
       );
       if (!res.ok) throw new Error(`Status ${res.status} ao conferir a assinatura`);
       const data = await res.json();
@@ -90,12 +88,9 @@ export function AguardandoPacienteModal({
         const termoId = termoAssinaturaIdRef.current;
         if (termoId) {
           try {
-            const taRes = await fetch(
+            const taRes = await fetchComSessao(
               resolveApiUrl(`/api/v1/termos/assinaturas/${termoId}`),
-              {
-                credentials: "include",
-                headers: { ...(await authHeadersForFetch({ needsOrg: true })) },
-              },
+              { credentials: "include" },
             );
             if (taRes.ok) {
               const ta = await taRes.json();
@@ -160,14 +155,11 @@ export function AguardandoPacienteModal({
     setRecusado(false);
     (async () => {
       try {
-        const res = await fetch(
+        const res = await fetchComSessao(
           resolveApiUrl("/api/v1/assinaturas/externa/gerar"),
           {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...(await authHeadersForFetch({ needsOrg: true })),
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               termoAssinaturaId,
               metodoCodigo,

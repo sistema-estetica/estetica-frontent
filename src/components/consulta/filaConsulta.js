@@ -7,6 +7,8 @@
 
 const PREFIXO = 'procedi_consulta_fila_';
 const ESPERA_RETENTATIVA_MS = 3000;
+/** Aparelho sem espaço: repete o aviso no máximo uma vez por minuto enquanto continuar falhando. */
+const INTERVALO_AVISO_SEM_ESPACO_MS = 60_000;
 
 export function chaveDaFila(userId, atendimentoId) {
   return `${PREFIXO}${userId}_${atendimentoId}`;
@@ -120,6 +122,8 @@ function lerGuardado(storage, chave) {
  * `onNaoEntrou(entrada, erro)` (F7): 409 de consulta encerrada em `item`/`itemNovo`/`avaliacao`/`termos`/`assinatura`/
  * `modulo`: a entrada sai da fila (sem nova tentativa) e vai para quem a recebe, em vez de `onDescartada` (o que a
  * pessoa digitou não some calado). Sem a opção, vale o `onDescartada` de sempre.
+ * `onSemEspaco()`: o storage recusou guardar a fila (cheio ou indisponível). O envio segue pela memória, mas fechar ou
+ * recarregar a página antes dele perde o que falta.
  * `enviosConcluidos()` conta os envios que o servidor aceitou (usado pela F6a para descartar uma releitura que
  * começou antes de um envio terminar). Sem essas opções, nada muda.
  * @param {{
@@ -129,6 +133,7 @@ function lerGuardado(storage, chave) {
  *   onResultado?: (entrada: object, resultado: any) => void,
  *   onDescartada?: (entrada: object, erro: any) => void,
  *   onNaoEntrou?: (entrada: object, erro: any) => void,
+ *   onSemEspaco?: () => void,
  *   podeEnviar?: (entrada: { chave: string, grupo: string, tipo: string }) => boolean,
  *   aoMudarPendencia?: (temPendencia: boolean) => void,
  *   storage?: Storage | null,
@@ -142,6 +147,7 @@ export function criarFilaConsulta({
   onResultado,
   onDescartada,
   onNaoEntrou,
+  onSemEspaco,
   podeEnviar = () => true,
   aoMudarPendencia,
   storage: storageDaAba = typeof sessionStorage !== 'undefined' ? sessionStorage : null,
@@ -164,6 +170,7 @@ export function criarFilaConsulta({
   let pendenciaAvisada = false;
   /** `limpar` foi chamado: um envio em voo que termina depois não mexe no storage nem na pendência (outra fila pode ser a dona). */
   let esquecida = false;
+  let avisouSemEspacoEm = null;
 
   const temPendencia = () => entradas.length > 0 || emEnvio != null;
 
@@ -186,7 +193,11 @@ export function criarFilaConsulta({
       if (pendentes.length === 0) storage.removeItem(chaveStorage);
       else storage.setItem(chaveStorage, JSON.stringify(pendentes));
     } catch {
-      /* storage cheio ou indisponível: a fila segue em memória */
+      // Storage cheio ou indisponível: a fila segue em memória.
+      const t = agora();
+      if (avisouSemEspacoEm != null && t - avisouSemEspacoEm < INTERVALO_AVISO_SEM_ESPACO_MS) return;
+      avisouSemEspacoEm = t;
+      onSemEspaco?.();
     }
   };
 

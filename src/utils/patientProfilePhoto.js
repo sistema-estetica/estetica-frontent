@@ -1,11 +1,27 @@
 /**
  * Foto de perfil: `fotoPerfilUrl` pode ser path na API (GET com X-Org-Id) ou URL presigned (R2) —
  * usePatientProfilePhotoSrc trata os dois casos.
- * Fallback: data URL em localStorage quando não há URL do servidor.
+ * A foto nunca fica guardada no navegador.
  */
 
+const PREFIXO_FOTO_NO_APARELHO = 'procedi_paciente_foto_';
+
 /**
- * Redimensiona e comprime JPEG para caber no localStorage (~centenas de KB).
+ * Versões antigas guardavam a foto do paciente no navegador, às vezes com o CPF no nome da chave. Nada mais lê nem
+ * grava essas chaves: só apagar.
+ */
+export function apagarFotosDePacienteDoAparelho() {
+  try {
+    for (const chave of Object.keys(localStorage)) {
+      if (chave.startsWith(PREFIXO_FOTO_NO_APARELHO)) localStorage.removeItem(chave);
+    }
+  } catch {
+    /* storage indisponível */
+  }
+}
+
+/**
+ * Redimensiona e comprime JPEG (~centenas de KB).
  * @param {File} file
  * @param {number} maxEdge px no maior lado
  * @param {number} quality 0..1

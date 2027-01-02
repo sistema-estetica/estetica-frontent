@@ -64,13 +64,13 @@ function Ouvinte({ onMensagem }) {
   return null;
 }
 
-function montar({ servidor, orgId = 'org-1', ativo = true, banco = { valor: 'v1' }, criarLeitor } = {}) {
+function montar({ servidor, orgId = 'org-1', ativo = true, banco = { valor: 'v1' }, criarLeitor, aleatorio = () => 0 } = {}) {
   const onBusca = vi.fn();
   const onMontar = vi.fn();
   const onMensagem = vi.fn();
   const fabrica = criarLeitor ?? fabricaLeitor(servidor);
   const arvore = (props) => (
-    <AvisosProvider orgId={props.orgId} ativo={props.ativo} criarLeitor={fabrica}>
+    <AvisosProvider orgId={props.orgId} ativo={props.ativo} criarLeitor={fabrica} aleatorio={aleatorio}>
       <Tela banco={banco} onBusca={onBusca} onMontar={onMontar} />
       <Ouvinte onMensagem={onMensagem} />
     </AvisosProvider>
@@ -210,7 +210,7 @@ describe('AvisosProvider', () => {
     expect(onBusca).toHaveBeenCalledTimes(buscas);
   });
 
-  it('resposta 200 sem bytes por 30 s liga o modo degradado (recarregar a cada 30 s)', async () => {
+  it('resposta 200 sem bytes por 30 s liga o modo degradado, com espera crescente (30 s, 30 s, 60 s, 2 min)', async () => {
     const servidor = criarServidorFalso();
     const { onBusca } = montar({ servidor });
     await passar();
@@ -221,6 +221,22 @@ describe('AvisosProvider', () => {
     expect(onBusca).toHaveBeenCalledTimes(2);
     await passar(30_000);
     expect(onBusca).toHaveBeenCalledTimes(3);
+    await passar(59_000);
+    expect(onBusca).toHaveBeenCalledTimes(3);
+    await passar(1_000);
+    expect(onBusca).toHaveBeenCalledTimes(4);
+    await passar(119_000);
+    expect(onBusca).toHaveBeenCalledTimes(4);
+    await passar(1_000);
+    expect(onBusca).toHaveBeenCalledTimes(5);
+  });
+
+  it('o sorteio da aba atrasa a rebusca sem canal em até 20%', async () => {
+    const { onBusca } = montar({ servidor: criarServidorFalso(), aleatorio: () => 1 });
+    await passar(35_900);
+    expect(onBusca).toHaveBeenCalledTimes(1);
+    await passar(200);
+    expect(onBusca).toHaveBeenCalledTimes(2);
   });
 
   it('degradado liga após 30 s de erro e desliga ao reconectar', async () => {
