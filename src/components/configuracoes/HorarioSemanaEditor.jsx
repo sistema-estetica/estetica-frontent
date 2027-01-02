@@ -114,12 +114,13 @@ function ModalCopiar({ diaIdx, onConfirmar, onFechar }) {
         className="relative z-10 w-full max-w-sm rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xl"
       >
         <h2 id="copiar-modal-title" className="mb-2 text-[16px] font-bold text-[#0f172a]">
-          Copiar horário para todos os dias
+          Copiar horário para os dias abertos
         </h2>
         <p className="mb-6 text-[14px] leading-relaxed text-[#475569]">
           O horário de{' '}
           <strong>{DIAS[diaIdx]?.label}</strong> será copiado para
-          todos os outros dias (substituindo os horários existentes). Essa
+          os outros dias abertos (substituindo os horários existentes). Dias
+          fechados continuam fechados. Essa
           ação não pode ser desfeita aqui — você pode salvar antes se
           quiser preservar o estado atual.
         </p>
@@ -310,15 +311,16 @@ export function HorarioSemanaEditor({
     const origem = diasConfig[confirmCopiarDia];
     onChange(
       diasConfig.map((d, i) =>
-        i === confirmCopiarDia
+        i === confirmCopiarDia || !d.ativo
           ? d
-          : { ...d, ativo: origem.ativo, turnos: origem.turnos.map((t) => ({ ...t })) },
+          : { ...d, turnos: origem.turnos.map((t) => ({ ...t })) },
       ),
     );
     fecharModal();
   };
 
   const todosDesmarcados = diasConfig.every((d) => !d.ativo);
+  const soUmDiaAberto = diasConfig.filter((d) => d.ativo).length < 2;
   const temGrade = Array.isArray(gradeClinica) && gradeClinica.length > 0;
 
   return (
@@ -393,8 +395,13 @@ export function HorarioSemanaEditor({
                 <button
                   type="button"
                   onClick={() => pedirCopia(diaIdx)}
-                  title="Copiar horário para todos os dias"
-                  className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[#64748b] transition-colors hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+                  disabled={soUmDiaAberto}
+                  title={
+                    soUmDiaAberto
+                      ? 'Ligue outro dia para copiar o horário'
+                      : 'Copiar horário para os dias abertos'
+                  }
+                  className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[#64748b] transition-colors hover:bg-[#f1f5f9] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Copy className="h-3.5 w-3.5" aria-hidden />
                   Copiar para todos

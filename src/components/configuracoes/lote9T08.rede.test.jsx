@@ -56,10 +56,10 @@ describe("lote 9T-08", () => {
       limite: html({ diasConfig: cheia, maxTurnos: 1 }),
     }).toEqual({
       vazio: "2bd9ef25aa624318",
-      semGrade: "c5767d376db5f867",
-      comGrade: "d088a73918a6599a",
+      semGrade: "c30671314ff9b068",
+      comGrade: "99bcc4936946b328",
       travado: "1ca448e3f3c1d2cd",
-      limite: "9ab9ed38b8294a1e",
+      limite: "f4ee4de1884338f0",
     });
   });
 
@@ -103,7 +103,7 @@ describe("lote 9T-08", () => {
       cleanup();
     }
     expect(saida).toEqual({
-      "dom true": "295dda80c7335195", // 06/12: barra fixa de salvar
+      "dom true": "8a73f6684dc0f442", // 06/12: barra fixa de salvar
       "limpo true": "1 0 0 e3b0c44298fc1c14",
       "duas vezes": "2 0 0 e3b0c44298fc1c14",
       "dom false": "1c2f3c3ac84b9e1f",

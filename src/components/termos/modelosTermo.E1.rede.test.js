@@ -12,7 +12,7 @@ const sha1 = (texto) => createHash("sha1").update(texto).digest("hex");
 const ESPERADO = {
   0: { caracteres: 613, sha1: "9a09d743269e83846d6a0b331e639d326d81d516" }, // LGPD
   1: { caracteres: 2516, sha1: "1a50c7a3b62cd025f86ac271c0fe5a98e338ef47" }, // Toxina
-  2: { caracteres: 2451, sha1: "0929366fad43a219d74498321fe6b918c90a18b8" }, // Preenchimento
+  2: { caracteres: 2454, sha1: "2533ea8d88eba626eafbbeaebe395cb966d1f1ee" }, // Preenchimento
   3: { caracteres: 654, sha1: "9a32da78df37238c2aceced376fda6f6837e2a2e" }, // Imagem
 };
 
@@ -58,7 +58,7 @@ describe("modelosTermo: corpo dos 4 modelos igual ao original", () => {
       "Formação de nódulos e/ou fibrose na região de aplicação;",
     );
     expect(preenchimento).not.toContain("fibrocimento");
-    expect(preenchimento).toContain("portador do CPF [CPF DO PACIENTE]");
+    expect(preenchimento).toContain("portador(a) do CPF [CPF DO PACIENTE]");
   });
 });
 

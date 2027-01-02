@@ -44,7 +44,7 @@ Paciente: [NOME DO PACIENTE]     Data de nascimento: [DATA DE NASCIMENTO DO PACI
     intro: "basica",
     corpo: `TERMO DE CONSENTIMENTO LIVRE E ESCLARECIDO — PREENCHIMENTO COM ÁCIDO HIALURÔNICO
 
-Eu, [NOME DO PACIENTE], portador do CPF [CPF DO PACIENTE], declaro ter sido informado(a) e bem orientado(a) pelo(a) Dr.(a) [NOME DO PROFISSIONAL] sobre o procedimento de preenchimento orofacial com Ácido Hialurônico, suas indicações e contraindicações. O procedimento está indicado para correções de assimetria facial, bem como perda de tecido e/ou flacidez. Os biomateriais de preenchimento à base de ácido hialurônico apresentam durabilidade média de 6 meses a 1 ano e meio, dependendo das características do produto e de cada paciente.
+Eu, [NOME DO PACIENTE], portador(a) do CPF [CPF DO PACIENTE], declaro ter sido informado(a) e bem orientado(a) pelo(a) Dr.(a) [NOME DO PROFISSIONAL] sobre o procedimento de preenchimento orofacial com Ácido Hialurônico, suas indicações e contraindicações. O procedimento está indicado para correções de assimetria facial, bem como perda de tecido e/ou flacidez. Os biomateriais de preenchimento à base de ácido hialurônico apresentam durabilidade média de 6 meses a 1 ano e meio, dependendo das características do produto e de cada paciente.
 
 Os efeitos indesejáveis são raros e temporários e dependem, dentre outros fatores, das características de cada paciente e da região aplicada, podendo ocasionar:
 - Equimoses ou hematomas (manchamento no local da aplicação, transitório de 7 a 15 dias) e sangramento e/ou dor durante a injeção do material;
