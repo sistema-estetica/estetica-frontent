@@ -103,7 +103,9 @@ export function maskValorBrlInput(raw) {
 
 /** Converte string mascarada em número para envio ao backend. */
 export function parseValorBrlInput(display) {
-  const digits = String(display ?? '').replace(/\D/g, '');
+  const raw = String(display ?? '');
+  if (raw.includes('-')) return null;
+  const digits = raw.replace(/\D/g, '');
   if (!digits) return null;
   return Number(digits) / 100;
 }
@@ -112,7 +114,7 @@ export function parseValorBrlInput(display) {
 export function valorBrlDisplayFromNumber(val) {
   if (val == null || val === '') return '';
   const n = Number(val);
-  if (!Number.isFinite(n)) return '';
+  if (!Number.isFinite(n) || n < 0) return '';
   return maskValorBrlInput(String(Math.round(n * 100)));
 }
 

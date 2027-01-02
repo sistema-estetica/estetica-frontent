@@ -198,4 +198,44 @@ describe("rede 2 - edicao do item do plano", () => {
     const { container } = abrir({ item: null });
     expect(container.firstChild).toBeNull();
   });
+
+  it("colar ou digitar valor negativo (-500) nao vira 5,00, exibe aviso e mantem valor anterior", () => {
+    const { props } = abrir();
+    expect(campoValor().value).toBe("150,50");
+
+    fireEvent.keyDown(campoValor(), { key: "-" });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "O valor orçado não pode ser negativo.",
+    );
+    expect(campoValor().value).toBe("150,50");
+
+    fireEvent.change(campoValor(), { target: { value: "-500" } });
+    expect(campoValor().value).toBe("150,50");
+    expect(campoValor().value).not.toBe("5,00");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "O valor orçado não pode ser negativo.",
+    );
+
+    fireEvent.change(campoValor(), { target: { value: "25000" } });
+    expect(campoValor().value).toBe("250,00");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.change(campoValor(), { target: { value: "-500" } });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "O valor orçado não pode ser negativo.",
+    );
+    expect(campoValor().value).toBe("250,00");
+
+    fireEvent.change(campoValor(), { target: { value: "" } });
+    expect(campoValor().value).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(aplicar());
+    expect(props.onSave).toHaveBeenCalledWith({
+      catalogoProcedimentoSaudeId: "7",
+      catalogoNome: "Toxina",
+      valorOrcado: null,
+      dataPlanejada: "2026-03-10",
+    });
+  });
 });

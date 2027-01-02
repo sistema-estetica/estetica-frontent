@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -82,7 +82,10 @@ export function Aviso({ tipo = 'erro', titulo, children }) {
       ? 'border-amber-200 bg-amber-50 text-amber-900'
       : 'border-sky-200 bg-sky-50 text-sky-900';
   return (
-    <div role={erro ? 'alert' : 'status'} className={`mb-5 flex gap-2.5 rounded-xl border p-3.5 text-[14px] ${cor}`}>
+    <div
+      role={tipo === 'erro' || tipo === 'espera' ? 'alert' : 'status'}
+      className={`mb-5 flex gap-2.5 rounded-xl border p-3.5 text-[14px] ${cor}`}
+    >
       <Icone className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={2} aria-hidden />
       <div>
         {titulo ? <b className="block font-semibold">{titulo}</b> : null}
@@ -148,19 +151,52 @@ const formatarEspera = (ms) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+function criarRelogioEspera(ate) {
+  let agora = ate ? Date.now() : 0;
+  let timerId = null;
+  const ouvintes = new Set();
+
+  const parar = () => {
+    if (timerId != null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+  };
+
+  const notificar = () => {
+    for (const fn of ouvintes) fn();
+  };
+
+  return {
+    getSnapshot: () => agora,
+    subscribe: (onStoreChange) => {
+      if (!ate) return () => {};
+      ouvintes.add(onStoreChange);
+      const tInicial = Date.now();
+      if (tInicial !== agora) {
+        agora = tInicial;
+        onStoreChange();
+      }
+      if (ate > tInicial && timerId == null) {
+        timerId = setInterval(() => {
+          const t = Date.now();
+          agora = t;
+          if (t >= ate) parar();
+          notificar();
+        }, 500);
+      }
+      return () => {
+        ouvintes.delete(onStoreChange);
+        if (ouvintes.size === 0) parar();
+      };
+    },
+  };
+}
+
 /** Relógio da espera depois da 5ª tentativa errada. */
 function useAgoraEnquanto(ate) {
-  const [agora, setAgora] = useState(() => Date.now());
-  useEffect(() => {
-    if (!ate || ate <= Date.now()) return undefined;
-    const id = setInterval(() => {
-      const t = Date.now();
-      setAgora(t);
-      if (t >= ate) clearInterval(id);
-    }, 500);
-    return () => clearInterval(id);
-  }, [ate]);
-  return agora;
+  const loja = useMemo(() => criarRelogioEspera(ate), [ate]);
+  return useSyncExternalStore(loja.subscribe, loja.getSnapshot, () => 0);
 }
 
 export function LoginForm({

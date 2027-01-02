@@ -863,6 +863,10 @@ export function PatientProfileView({
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    if (file.size <= 0) {
+      toast.error('O arquivo selecionado está vazio (0 bytes). Escolha uma imagem válida.');
+      return;
+    }
 
     if (selectedPatient?.id) {
       if (file.type && !isServerProfilePhotoType(file)) {
