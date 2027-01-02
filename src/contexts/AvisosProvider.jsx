@@ -3,6 +3,10 @@ import { AvisosContext } from './avisosContext.js';
 import { criarLeitorAvisos, STATUS_LEITOR } from '../services/avisos/canalAvisos.js';
 
 export const DEGRADADO_INTERVALO_MS = 30_000;
+/** Vezes o intervalo a cada rebusca sem canal (30 s, 30 s, 60 s, depois 2 min): servidor em dificuldade não leva rajada. */
+const DEGRADADO_FATORES = [1, 1, 2, 4];
+/** Até 20% a mais, sorteado por aba, para as abas não rebuscarem todas juntas quando o canal cai. */
+const DEGRADADO_JITTER = 0.2;
 
 /** Estados do leitor em que a aba está sem canal mas ainda pode rebuscar (bloqueado/oculta/parado não). */
 const STATUS_DEGRADAVEIS = new Set([
@@ -15,7 +19,8 @@ const abaVisivel = () => typeof document === 'undefined' || document.visibilityS
 
 /**
  * Um leitor do canal de avisos por aba. Troca de clínica fecha e reabre o leitor sem remontar os filhos.
- * Modo degradado (único timer de rede): sem canal por 30 s com a aba visível, emite `recarregar` a cada 30 s.
+ * Modo degradado (único timer de rede): sem canal por 30 s com a aba visível, emite `recarregar`
+ * com espera crescente (`DEGRADADO_FATORES`).
  *
  * Mensagens despachadas aos inscritos (`assinar`):
  * - `{ tipo: 'aviso', aviso }` — aviso do livro;
@@ -32,6 +37,7 @@ export function AvisosProvider({
   criarLeitor = criarLeitorAvisos,
   degradadoMs = DEGRADADO_INTERVALO_MS,
   emConsulta = false,
+  aleatorio = Math.random,
 }) {
   const inscritosRef = useRef(new Set());
   // Ref (não dependência do efeito): recriar o leitor perderia o Last-Event-ID.
@@ -84,18 +90,19 @@ export function AvisosProvider({
 
   useEffect(() => {
     if (!degradavel) return undefined;
-    let intervalo = null;
-    const inicio = setTimeout(() => {
-      recarregarTodos();
-      intervalo = setInterval(() => {
+    let timer = null;
+    let vez = 0;
+    const agendar = () => {
+      const fator = DEGRADADO_FATORES[Math.min(vez, DEGRADADO_FATORES.length - 1)];
+      vez += 1;
+      timer = setTimeout(() => {
         if (abaVisivel()) recarregarTodos();
-      }, degradadoMs);
-    }, degradadoMs);
-    return () => {
-      clearTimeout(inicio);
-      if (intervalo) clearInterval(intervalo);
+        agendar();
+      }, degradadoMs * fator * (1 + DEGRADADO_JITTER * aleatorio()));
     };
-  }, [degradavel, degradadoMs, recarregarTodos]);
+    agendar();
+    return () => clearTimeout(timer);
+  }, [degradavel, degradadoMs, recarregarTodos, aleatorio]);
 
   const assinar = useCallback((receber) => {
     inscritosRef.current.add(receber);

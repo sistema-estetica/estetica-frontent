@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Building2, Loader2 } from 'lucide-react';
 import { resolveApiUrl } from '../../config/apiEnv';
-import { authHeadersForFetch } from '../../services/api';
+import { fetchComSessao } from '../../services/fetchComSessao';
 import { AcoesTentarOuSair } from '../system/ContextoClinicaGate.jsx';
 
 // Mesma chave que o OrgContext grava (OrgContext.jsx); o AppRefactored já entra direto nela quando existe.
@@ -41,9 +41,9 @@ export function SelecionarClinica({ setOrgId, onComplete, onSair }) {
       setLoading(true);
       setError('');
       try {
-        const res = await fetch(resolveApiUrl('/api/v1/organizacoes/minhas'), {
+        const res = await fetchComSessao(resolveApiUrl('/api/v1/organizacoes/minhas'), {
+          needsOrg: false,
           credentials: 'include',
-          headers: { ...(await authHeadersForFetch({ needsOrg: false })) },
         });
         const raw = await res.json().catch(() => ({}));
         if (!res.ok) {

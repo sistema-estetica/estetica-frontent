@@ -1,20 +1,24 @@
 /**
  * Foto de perfil: `fotoPerfilUrl` pode ser path na API (GET com X-Org-Id) ou URL presigned (R2) —
  * usePatientProfilePhotoSrc trata os dois casos.
- * Fallback: data URL em localStorage quando não há URL do servidor.
+ * A foto nunca fica guardada no navegador.
  */
 
-const STORAGE_PREFIX = 'procedi_paciente_foto_';
+const PREFIXO_FOTO_NO_APARELHO = 'procedi_paciente_foto_';
 
-export function profilePhotoStorageKey(patient) {
-  if (!patient || typeof patient !== 'object') return null;
-  if (patient.id) return `${STORAGE_PREFIX}id_${patient.id}`;
-  const cpf = String(patient.cpf || '').replace(/\D/g, '');
-  if (cpf) return `${STORAGE_PREFIX}cpf_${cpf}`;
-  return null;
+/**
+ * Versões antigas guardavam a foto do paciente no navegador, às vezes com o CPF no nome da chave. Nada mais lê nem
+ * grava essas chaves: só apagar.
+ */
+export function apagarFotosDePacienteDoAparelho() {
+  try {
+    for (const chave of Object.keys(localStorage)) {
+      if (chave.startsWith(PREFIXO_FOTO_NO_APARELHO)) localStorage.removeItem(chave);
+    }
+  } catch {
+    /* storage indisponível */
+  }
 }
-
-
 
 /**
  * Atributo crossOrigin para <img src={url}> quando a imagem vem da API com cookie (CORS).
@@ -31,7 +35,7 @@ export function authenticatedImageCrossOrigin(url) {
 
 
 /**
- * Redimensiona e comprime JPEG para caber no localStorage (~centenas de KB).
+ * Redimensiona e comprime JPEG (~centenas de KB).
  * @param {File} file
  * @param {number} maxEdge px no maior lado
  * @param {number} quality 0..1

@@ -103,6 +103,12 @@ const MENSAGEM_SOBRESCREVEU_OUTRO_APARELHO = 'Sua alteração sobrescreveu a de 
 const MENSAGEM_NAO_ENTROU_ALTERACAO = 'Sua alteração não foi salva: a consulta foi atualizada. Confira e digite novamente.';
 const MENSAGEM_NAO_SALVOU_ALTERACAO = 'Não foi possível salvar sua alteração. O texto continua na tela, mas o servidor guardou a versão do outro aparelho.';
 
+/** O aparelho recusou guardar a cópia do que ainda não foi enviado. */
+export const MENSAGEM_SEM_ESPACO =
+  'Este aparelho está sem espaço para guardar o que ainda não foi enviado. Não feche nem recarregue a página até o envio terminar.';
+const MENSAGEM_SEM_ESPACO_NAO_ENTRARAM =
+  'Este aparelho está sem espaço. Copie as alterações que não entraram antes de fechar ou recarregar a página.';
+
 /** F7: prefixo da guarda, por pessoa e consulta, das alterações que o servidor recusou por consulta encerrada. */
 const PREFIXO_NAO_ENTRARAM = 'procedi_consulta_naoentraram_';
 const chaveNaoEntraram = (userId, atendimentoId) => `${PREFIXO_NAO_ENTRARAM}${userId}_${atendimentoId}`;
@@ -654,7 +660,8 @@ export function useAtendimentoServidor({
         if (lista.length === 0) st.removeItem(chaveNaoEntraram(userIdRef.current, id));
         else st.setItem(chaveNaoEntraram(userIdRef.current, id), JSON.stringify(lista));
       } catch {
-        /* storage cheio ou indisponível: segue em memória */
+        // Storage cheio ou indisponível: segue em memória.
+        avisarRef.current?.('warning', MENSAGEM_SEM_ESPACO_NAO_ENTRARAM);
       }
     }
     setVersaoNaoEntraram((n) => n + 1);
@@ -1169,6 +1176,7 @@ export function useAtendimentoServidor({
         if (acompanhada()) recarregarAtualRef.current();
       },
       aoMudarPendencia: (tem) => declararPendencia(id, tem),
+      onSemEspaco: () => avisarRef.current?.('warning', MENSAGEM_SEM_ESPACO),
       onDescartada: (entrada, err, { haMaisNova = false } = {}) => {
         console.warn('[consulta] Envio recusado pelo servidor:', entrada.tipo, err?.message || err);
         const recarga = err?.status === 403 || err?.status === 409;

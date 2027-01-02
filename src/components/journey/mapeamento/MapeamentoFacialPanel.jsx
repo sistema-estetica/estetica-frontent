@@ -12,6 +12,7 @@ import { normalizePacienteGaleriaResponse } from '../../../utils/pacienteGaleria
 import { persistirPlanejamento } from '../../../utils/persistirPlanejamento.js';
 
 import { useMapeamentoFacialState } from '../../hooks/useMapeamentoFacialState.js';
+import { criarUrlDaFoto, useLiberarUrlsDasFotos } from '../../hooks/urlsDasFotosDoMapa.js';
 
 import { useFusoClinica } from '../../hooks/useFusoClinica.js';
 
@@ -59,6 +60,7 @@ export function MapeamentoFacialPanel({
   const { fuso } = useFusoClinica();
 
   const state = useMapeamentoFacialState();
+  useLiberarUrlsDasFotos(state.fotosPorVista);
 
   const [galeriaOpen, setGaleriaOpen] = useState(false);
 
@@ -96,7 +98,7 @@ export function MapeamentoFacialPanel({
 
     if (!pendingCapture?.blob || !pendingCapture?.vista) return;
 
-    const url = URL.createObjectURL(pendingCapture.blob);
+    const url = criarUrlDaFoto(pendingCapture.blob);
 
     state.setFotoVista(pendingCapture.vista, {
 
@@ -196,7 +198,7 @@ export function MapeamentoFacialPanel({
 
       if (flow.source === 'upload' && flow.pendingFile) {
 
-        const displayUrl = URL.createObjectURL(flow.pendingFile);
+        const displayUrl = criarUrlDaFoto(flow.pendingFile);
 
         state.setFotoVista(vista, {
 
@@ -226,7 +228,7 @@ export function MapeamentoFacialPanel({
             reserva: buildGaleriaArquivoFallbackPath(pacienteId, flow.pendingGaleriaItem.serverId),
           });
 
-          const displayUrl = URL.createObjectURL(blob);
+          const displayUrl = criarUrlDaFoto(blob);
 
           state.setFotoVista(vista, {
 
