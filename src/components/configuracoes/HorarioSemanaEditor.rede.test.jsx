@@ -197,15 +197,28 @@ describe("editor de semana: rede de caracterizacao", () => {
     );
     const r = onChange.mock.calls[0][0];
     expect(r[1]).toBe(dias[1]);
-    for (const i of [0, 2, 3, 4, 5, 6]) {
-      expect(r[i]).toEqual({ ativo: true, turnos: [T("09:00", "13:00")] });
+    expect(r[4]).toEqual({ ativo: true, turnos: [T("09:00", "13:00")] });
+    for (const i of [0, 2, 3, 5, 6]) {
+      expect(r[i]).toBe(dias[i]);
     }
     expect(r[4].turnos[0]).not.toBe(dias[1].turnos[0]);
     expect(tela.screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("com um dia aberto só, copiar fica desligado e explica por quê", () => {
+    montar({
+      diasConfig: semana({ 1: { ativo: true, turnos: [T("09:00", "13:00")] } }),
+    });
+    const botao = tela.screen.getByRole("button", { name: /Copiar para todos/ });
+    expect(botao.disabled).toBe(true);
+    expect(botao.title).toBe("Ligue outro dia para copiar o horário");
+  });
+
   it("Escape fecha o modal sem chamar onChange", () => {
-    const dias = semana({ 1: { ativo: true, turnos: [T("09:00", "13:00")] } });
+    const dias = semana({
+      1: { ativo: true, turnos: [T("09:00", "13:00")] },
+      2: { ativo: true, turnos: [T("09:00", "13:00")] },
+    });
     const onChange = montar({ diasConfig: dias });
     tela.fireEvent.click(
       tela.screen.getAllByRole("button", { name: /Copiar para todos/ })[0],
@@ -217,7 +230,10 @@ describe("editor de semana: rede de caracterizacao", () => {
   });
 
   it("clicar no fundo do modal fecha", () => {
-    const dias = semana({ 1: { ativo: true, turnos: [T("09:00", "13:00")] } });
+    const dias = semana({
+      1: { ativo: true, turnos: [T("09:00", "13:00")] },
+      2: { ativo: true, turnos: [T("09:00", "13:00")] },
+    });
     montar({ diasConfig: dias });
     tela.fireEvent.click(
       tela.screen.getAllByRole("button", { name: /Copiar para todos/ })[0],

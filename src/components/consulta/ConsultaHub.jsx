@@ -8,6 +8,7 @@ import {
   Syringe,
 } from "lucide-react";
 import { getPatientInitials as defaultGetPatientInitials } from "../utils";
+import { PatientAvatar } from "../patients/PatientAvatar.jsx";
 import { useTermosPendentes } from "../../hooks/useTermosPendentes";
 import { useAnamneseStatusPaciente } from "../../hooks/useAnamneseStatusPaciente";
 import {
@@ -235,9 +236,12 @@ export function ConsultaHub({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-app-border pb-5">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#00a88e] text-[13px] font-bold text-white sm:h-12 sm:w-12">
-            {iniciais}
-          </div>
+          <PatientAvatar
+            patient={paciente}
+            getPatientInitials={() => iniciais}
+            className="h-11 w-11 rounded-full sm:h-12 sm:w-12"
+            initialsClassName="text-[13px] font-bold"
+          />
           <div className="min-w-0">
             <h2 className="truncate text-[18px] font-bold text-[#0f172a] sm:text-[20px]">
               {paciente?.nome || "Paciente"}

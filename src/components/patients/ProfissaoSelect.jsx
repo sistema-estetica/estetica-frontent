@@ -24,7 +24,7 @@ export default function ProfissaoSelect({
   disabled = false,
   error = false,
   required: _required = false,
-  placeholder = "Selecione a profissao...",
+  placeholder = "Selecione a profissão...",
   variant = "default",
 }) {
   const { profissoes, loading, error: loadError } = useProfissoes();
@@ -260,15 +260,15 @@ export default function ProfissaoSelect({
       >
         {loading ? (
           <div className="px-3 py-6 text-center text-[13px] text-slate-500">
-            Carregando profissoes...
+            Carregando profissões...
           </div>
         ) : loadError ? (
           <div className="px-3 py-6 text-center text-[13px] text-red-600">
-            Erro ao carregar profissoes. Tente recarregar a pagina
+            Erro ao carregar profissões. Tente recarregar a página.
           </div>
         ) : filtered.length === 0 ? (
           <div className="px-3 py-6 text-center text-[13px] text-slate-500">
-            Nenhuma profissao encontrada para os filtros
+            Nenhuma profissão encontrada para os filtros
           </div>
         ) : (
           <ul role="listbox" className="space-y-0.5">

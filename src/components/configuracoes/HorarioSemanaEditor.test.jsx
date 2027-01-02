@@ -55,7 +55,7 @@ describe("HorarioSemanaEditor comparado à grade da clínica", () => {
 
 describe("HorarioSemanaEditor: confirmação de cópia fora do painel", () => {
   it("abre o modal Copiar em document.body (painel com transform não corta)", () => {
-    const { container } = abrir({ 1: faixa("09:00", "17:00") });
+    const { container } = abrir({ 1: faixa("09:00", "17:00"), 2: faixa("09:00", "17:00") });
     fireEvent.click(screen.getAllByRole("button", { name: /Copiar para todos/ })[0]);
 
     const dialogo = screen.getByRole("dialog");

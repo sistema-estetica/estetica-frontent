@@ -35,7 +35,7 @@ describe("Esc na lista de profissões", () => {
         <ProfissaoSelect value={null} onChange={() => {}} variant="modal" />
       </JanelaComEsc>,
     );
-    screen.getByRole("button", { name: /Selecione a profissao/i }).click();
+    screen.getByRole("button", { name: /Selecione a profissão/i }).click();
     const busca = await screen.findByPlaceholderText("Buscar por nome...");
 
     fireEvent.keyDown(busca, { key: "Escape" });
@@ -52,7 +52,7 @@ describe("Esc na lista de profissões", () => {
     const outraTecla = vi.fn();
     document.addEventListener("keydown", outraTecla);
     render(<ProfissaoSelect value={null} onChange={() => {}} />);
-    screen.getByRole("button", { name: /Selecione a profissao/i }).click();
+    screen.getByRole("button", { name: /Selecione a profissão/i }).click();
     const busca = await screen.findByPlaceholderText("Buscar por nome...");
     fireEvent.keyDown(busca, { key: "a" });
     expect(outraTecla).toHaveBeenCalledTimes(1);

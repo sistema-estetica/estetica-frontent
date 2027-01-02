@@ -254,6 +254,11 @@ export function ProfileHero({
                     Inativo
                   </span>
                 )}
+                {patient.menorDeIdade ? (
+                  <span className="inline-flex items-center rounded-full border border-white/30 bg-white/[0.15] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-white">
+                    Menor de idade
+                  </span>
+                ) : null}
               </div>
               <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-1 text-[13px] text-white/90">
                 <span className="inline-flex items-center gap-1.5">
