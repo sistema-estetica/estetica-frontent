@@ -10,6 +10,7 @@ import {
   hydrateMapaFromGet,
 } from '../../utils/procedimentoMapaPayload.js';
 import { corParaProcedimento } from '../../constants/mapeamentoPaletaCores.js';
+import { lembrarUnidade, unidadeEscolhida } from '../../utils/unidadeDoProcedimento.js';
 
 let localIdSeq = 0;
 function nextLocalId() {
@@ -661,6 +662,7 @@ export function useMapaAplicacaoState() {
   const setUnidadeMedidaCatalogo = useCallback((catId, unit) => {
     const k = String(catId || '').trim();
     if (!k || !unit) return;
+    lembrarUnidade(k, unit);
     setUnidadeMedidaPorCatalogo((prev) => (prev[k] === unit ? prev : { ...prev, [k]: unit }));
   }, []);
 
@@ -668,7 +670,7 @@ export function useMapaAplicacaoState() {
     (catId) => {
       const k = String(catId || '').trim();
       if (!k) return null;
-      return unidadeMedidaPorCatalogo[k] || null;
+      return unidadeEscolhida(k) || unidadeMedidaPorCatalogo[k] || null;
     },
     [unidadeMedidaPorCatalogo],
   );

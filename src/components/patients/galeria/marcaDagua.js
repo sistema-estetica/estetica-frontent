@@ -1,3 +1,4 @@
+import { unidadeDoProcedimento } from '../../../utils/unidadeDoProcedimento.js';
 /**
  * Imagem para baixar da galeria: 1 ou 2 fotos, com a marca d'água fixa da clínica e da Esteli.
  * A foto original (R2) nunca muda: tudo é desenhado num canvas no navegador.
@@ -335,7 +336,7 @@ export function desenharMarcacoes(ctx, pontos, xy, W, { doses = false } = {}) {
     ctx.strokeStyle = '#ffffff';
     ctx.stroke();
     if (doses && p.quantidade != null && p.quantidade !== '' && Number(p.quantidade) > 0) {
-      const texto = `${p.quantidade} ${p.unidadeMedida || 'u'}`;
+      const texto = `${p.quantidade} ${unidadeDoProcedimento(p.catalogoProcedimentoSaudeId || p.catalogoId, p.unidadeMedida)}`;
       ctx.font = `600 ${Math.round(24 * u)}px Inter, Arial, sans-serif`;
       const tw = ctx.measureText(texto).width;
       const bw = tw + 18 * u;

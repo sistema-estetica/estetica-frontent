@@ -93,7 +93,7 @@ describe('PlanoFotoLightbox - Mapa Interativo & Sidebar de Insumos', () => {
     expect(overlayPontos).toHaveLength(3);
     expect(overlayPontos[0].nomeProcedimento).toBe('Toxina Botulínica');
     expect(overlayPontos[0].cor).toBe('#06b6d4');
-    expect(overlayPontos[0].unidadeMedida).toBe('u');
+    expect(overlayPontos[0].unidadeMedida).toBe('un');
     expect(overlayPontos[0].ordemPonto).toBe(1);
 
     expect(overlayPontos[2].nomeProcedimento).toBe('Ácido Hialurônico');

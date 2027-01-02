@@ -52,7 +52,7 @@ describe('Backlog Mapas — Reidratação F5, Unidade Manual e Fullscreen Multi-
     expect(res[0].meta.anguloFotoCodigo).toBe('perfil_dir');
   });
 
-  it('useMapaAplicacaoState preserva unidadeMedidaPorCatalogo entre remounts e limpa no resetMapa', () => {
+  it('useMapaAplicacaoState preserva unidadeMedidaPorCatalogo entre remounts e depois do resetMapa', () => {
     const { result } = renderHook(() => useMapaAplicacaoState());
 
     act(() => {
@@ -63,7 +63,7 @@ describe('Backlog Mapas — Reidratação F5, Unidade Manual e Fullscreen Multi-
     act(() => {
       result.current.resetMapa();
     });
-    expect(result.current.getUnidadeMedidaCatalogo('cat-botox')).toBeNull();
+    expect(result.current.getUnidadeMedidaCatalogo('cat-botox')).toBe('UI');
   });
 
   it('MapeamentoFullscreenOverlay em modo controlado exibe stats da vista separados do total da sessão e permite trocar de vista', () => {

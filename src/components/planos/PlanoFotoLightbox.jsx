@@ -19,6 +19,7 @@ import { GaleriaArquivoImage } from '../patients/GaleriaArquivoImage.jsx';
 import { GaleriaMapaThumb } from '../patients/galeria/GaleriaMapaThumb.jsx';
 import { GALERIA_CATEGORIA_LABELS, formatDataSessaoPtBr } from '../../utils/pacienteGaleria.js';
 import { marcacoesApiToOverlayPontos } from '../journey/mapeamento/mapaMarcacoesOverlayUtils.js';
+import { unidadeDoProcedimento } from '../../utils/unidadeDoProcedimento.js';
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 8;
@@ -425,7 +426,7 @@ export function PlanoFotoLightbox({
           id: proc.id || key,
           nome: proc.catalogoNome || proc.nome || fallbackNomeProcedimento,
           cor: proc.corHex || proc.cor || '#00a88e',
-          unidade: proc.unidade || 'u',
+          unidade: unidadeDoProcedimento(proc.catalogoProcedimentoSaudeId || proc.catalogoId, proc.unidade),
           totalPontos: 0,
           doseTotal: 0,
           pontos: [],
@@ -445,7 +446,7 @@ export function PlanoFotoLightbox({
           id: p.mapaProcedimentoId || key,
           nome: p.nomeProcedimento || procMeta?.catalogoNome || procMeta?.nome || fallbackNomeProcedimento,
           cor: p.cor,
-          unidade: p.unidadeMedida || procMeta?.unidade || 'u',
+          unidade: unidadeDoProcedimento(p.catalogoProcedimentoSaudeId, p.unidadeMedida || procMeta?.unidade),
           totalPontos: 0,
           doseTotal: 0,
           pontos: [],
@@ -683,7 +684,7 @@ export function PlanoFotoLightbox({
                       <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: pt.cor || '#00a88e' }} />
                       <span>Ponto #{idx + 1}</span>
                       {pt.quantidade ? (
-                        <span className="font-semibold text-[10px] text-slate-400">· {pt.quantidade} {pt.unidadeMedida || 'u'}</span>
+                        <span className="font-semibold text-[10px] text-slate-400">· {pt.quantidade} {unidadeDoProcedimento(pt.catalogoProcedimentoSaudeId, pt.unidadeMedida)}</span>
                       ) : null}
                     </button>
                   );

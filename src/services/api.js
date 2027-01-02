@@ -29,6 +29,7 @@ import { supabase } from '../lib/supabaseClient';
 import { updateServerTimeOffset } from '../utils/serverTime';
 import { FRASES_PADRAO_HTTP, limparPrefixoTecnicoErro } from '../utils/apiErrorFormat';
 import { notifyCacheOrgChanged } from './orgCacheBus.js';
+import { registrarUnidadesDoCatalogo } from '../utils/unidadeDoProcedimento.js';
 
 const IS_TEST_MODE = import.meta.env?.MODE === 'test';
 const TOKEN_CACHE_MARGIN_MS = 60_000;
@@ -1182,8 +1183,8 @@ export const usuariosApi = {
 
 export const catalogosApi = {
   list: (incluirInativos = false) =>
-    request(`/api/v1/catalogos?incluirInativos=${incluirInativos}`),
-  get: (id) => request(`/api/v1/catalogos/${id}`),
+    request(`/api/v1/catalogos?incluirInativos=${incluirInativos}`).then(registrarUnidadesDoCatalogo),
+  get: (id) => request(`/api/v1/catalogos/${id}`).then(registrarUnidadesDoCatalogo),
   /** Body alinhado ao Spring (ajustar chaves se o DTO divergir). */
   criar: (data) => request('/api/v1/catalogos', { method: 'POST', body: JSON.stringify(data) }),
   inativar: (id) => request(`/api/v1/catalogos/${id}/inativar`, { method: 'PATCH' }),

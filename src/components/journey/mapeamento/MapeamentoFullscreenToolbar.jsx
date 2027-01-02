@@ -36,6 +36,7 @@ import {
 import { MAPEAMENTO_PALETA_CORES, corParaProcedimento } from '../../../constants/mapeamentoPaletaCores.js';
 import { getPresetsForUnidade, getPassoFallback, UNIDADES_MEDIDA_OPCOES } from '../../../constants/quantidadePresets.js';
 import { chaveReactProcedimento } from '../../../utils/deduplicarProcedimentosMapa.js';
+import { lembrarUnidade, useUnidadesDoProcedimento } from '../../../utils/unidadeDoProcedimento.js';
 
 const DEFAULT_TOOLBAR_WIDTH_PX = 240;
 const COLLAPSED_WIDTH_PX = 48;
@@ -313,7 +314,7 @@ export function MapeamentoFullscreenToolbar({
   const registrarDose = configMarcacao?.registrarDose !== false;
   const [isCollapsed, setIsCollapsed] = useState(() => readStoredSidebarCollapsed());
   const [colorPickerProcId, setColorPickerProcId] = useState(null);
-  const [unidadeSessaoPorProc, setUnidadeSessaoPorProc] = useState({});
+  const unidadeDe = useUnidadesDoProcedimento();
   const isMdUp = useMediaQuery('(min-width: 768px)');
 
   const { options: catalogoOptions = [], loading: catalogoLoading } = useCatalogoMapeamentoOptions({
@@ -767,9 +768,7 @@ export function MapeamentoFullscreenToolbar({
                     : (proc.unidadeMedida || unidadeMedida || '');
                   const unidadeCatalogoLimpa = String(unidadeCatalogoRaw || '').trim();
                   const semUnidadeCatalogo = !unidadeCatalogoLimpa || unidadeCatalogoLimpa.toLowerCase() === 'un';
-                  const procUnidade = semUnidadeCatalogo
-                    ? (unidadeSessaoPorProc[proc.id] || 'un')
-                    : unidadeCatalogoLimpa;
+                  const procUnidade = unidadeDe(proc.catalogoProcedimentoSaudeId || proc.id, unidadeCatalogoLimpa);
 
                   return (
                     <div
@@ -930,16 +929,13 @@ export function MapeamentoFullscreenToolbar({
                             {semUnidadeCatalogo ? (
                               <select
                                 aria-label={`Unidade da sessão para ${proc.nome}`}
-                                title="Ajusta o passo e os atalhos de dose apenas nesta sessão (o mapa persiste somente a quantidade)."
+                                title="Unidade da dose deste procedimento. Fica lembrada neste aparelho."
                                 value={String(procUnidade).toLowerCase()}
                                 onClick={stopBubble}
                                 onChange={(e) => {
                                   e.stopPropagation();
-                                  const novaUnidade = e.target.value;
-                                  setUnidadeSessaoPorProc((prev) => ({
-                                    ...prev,
-                                    [proc.id]: novaUnidade,
-                                  }));
+                                  const opcao = UNIDADES_MEDIDA_OPCOES.find((o) => o.key === e.target.value);
+                                  lembrarUnidade(proc.catalogoProcedimentoSaudeId || proc.id, opcao?.label);
                                 }}
                                 className="rounded border border-slate-200 bg-white px-1 py-0.5 text-[10px] font-bold uppercase text-emerald-700 outline-none focus:border-emerald-500 cursor-pointer"
                               >
@@ -958,7 +954,7 @@ export function MapeamentoFullscreenToolbar({
 
                           {semUnidadeCatalogo ? (
                             <p className="text-[9px] leading-tight text-slate-400">
-                              Unidade ajusta passo e atalhos só nesta sessão.
+                              Unidade lembrada neste aparelho.
                             </p>
                           ) : null}
 
