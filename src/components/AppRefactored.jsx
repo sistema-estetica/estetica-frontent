@@ -4922,11 +4922,11 @@ function AppRefactoredInner({ onCanalAvisos }) {
     }
   }, [
     agendaPrincipalRetorno,
-    aguardarFotosPendentes,
-    ligarFotoDoRetorno,
     catalogoIdsConsulta,
     loteProcedimentosFeitosIds,
     validarTermosDoCatalogo,
+    aguardarFotosPendentes,
+    ligarFotoDoRetorno,
     registrarResolucaoTermos,
     finalizarAtendimentoNavegacao,
     iniciarProcedimentoRetorno,
