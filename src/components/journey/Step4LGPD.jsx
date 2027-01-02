@@ -379,6 +379,8 @@ export function Step3Termos({
   termosDaConsulta,
   gravarEstadoTermos,
   enviarAssinaturaPelaFila,
+  // Quem só pode ver termos: lê os termos e os PDFs, sem escolher, coletar nem assinar.
+  somenteLeitura = false,
 }) {
   const toast = useToast();
   const [termosDisponiveis, setTermosDisponiveis] = useState([]);
@@ -715,6 +717,7 @@ export function Step3Termos({
 
   useEffect(() => {
     if (
+      somenteLeitura ||
       !profissionalAssinaturaDataUrl ||
       (!termoAssinaturaDataUrl && !pacienteRecusou) ||
       !termoSelecionadoId ||
@@ -811,6 +814,7 @@ export function Step3Termos({
 
     salvar();
   }, [
+    somenteLeitura,
     profissionalAssinaturaDataUrl,
     termoAssinaturaDataUrl,
     termoSelecionadoId,
@@ -1104,7 +1108,7 @@ export function Step3Termos({
       ? termoConteudo.trim()
       : "";
 
-  const podeExibirAssinaturas = Boolean(termoSelecionadoId);
+  const podeExibirAssinaturas = Boolean(termoSelecionadoId) && !somenteLeitura;
   const tituloExibicao =
     tituloDoTermoId(termoSelecionadoId) ??
     termoSelecionado?.titulo ??
@@ -1173,7 +1177,8 @@ export function Step3Termos({
           (t) =>
             String(t?.termoId) === idAberto && (t.lido === true || t.lidoEm),
         );
-      if (!jaLidoNoServidor && !termosLidosAbertosRef.current.has(idAberto)) {
+      // "Lido" é a leitura de quem vai assinar; a consulta de quem só vê não conta.
+      if (!somenteLeitura && !jaLidoNoServidor && !termosLidosAbertosRef.current.has(idAberto)) {
         termosLidosAbertosRef.current.add(idAberto);
         if (typeof setTermoLido === "function") setTermoLido(true);
         setGravarTick((n) => n + 1);
@@ -1188,6 +1193,7 @@ export function Step3Termos({
       setTermoAssinado,
       idsAssinadosJornada,
       termosDaConsulta,
+      somenteLeitura,
     ],
   );
 
@@ -1299,7 +1305,7 @@ export function Step3Termos({
   }, []);
 
   useEffect(() => {
-    if (profissionalAssinaturaDataUrl) return;
+    if (somenteLeitura || profissionalAssinaturaDataUrl) return;
     if (!termoSelecionado?.autoAssinarProfissional) return;
     let cancelled = false;
     (async () => {
@@ -1315,6 +1321,7 @@ export function Step3Termos({
       cancelled = true;
     };
   }, [
+    somenteLeitura,
     profissionalAssinaturaDataUrl,
     termoSelecionado,
     fetchAssinaturaPadrao,
@@ -1672,6 +1679,10 @@ export function Step3Termos({
 
   const handleConcluirClick = () => {
     if (typeof onConcluir !== "function") return;
+    if (somenteLeitura) {
+      onConcluir();
+      return;
+    }
     const nenhumAssinado =
       termosAssinados.length === 0 &&
       (consentimentosAguardando || []).length === 0;
@@ -1707,11 +1718,23 @@ export function Step3Termos({
               Termos de consentimento
             </h3>
             <p className="text-[14px] font-medium text-[#64748b]">
-              Leitura e assinaturas (profissional e paciente)
+              {somenteLeitura
+                ? "Somente leitura"
+                : "Leitura e assinaturas (profissional e paciente)"}
             </p>
           </div>
         </div>
       </div>
+
+      {somenteLeitura ? (
+        <p
+          role="status"
+          className="mb-6 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3 text-[13px] font-medium text-[#64748b]"
+        >
+          Você pode ler os termos, mas não coletar assinaturas. Quem libera é o
+          responsável pela clínica, em Configurações → Equipe.
+        </p>
+      ) : null}
 
       {consentimentosAguardando.length > 0 ? (
         <div className="mb-6 space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
@@ -1806,6 +1829,7 @@ export function Step3Termos({
           })}
         </div>
       ) : null}
+      {somenteLeitura ? null : (
       <div className="relative mb-6" ref={termoMenuRef}>
         <p className="mb-2 text-[13px] font-medium text-[#64748b]">
           {ROTULO_DROPDOWN_TERMOS}
@@ -1978,6 +2002,7 @@ export function Step3Termos({
           </>
         )}
       </div>
+      )}
 
       <ListaTermosAguardando
         ids={termosPendentesFila}
@@ -1985,6 +2010,7 @@ export function Step3Termos({
         idsFilaExigida={idsFilaExigidaAtual}
         tituloDe={tituloDoTermoId}
         onAbrir={abrirTermoParaAssinatura}
+        somenteLeitura={somenteLeitura}
       />
       {!termosLoading && termosDisponiveis.length === 0 ? (
         <div className="mb-6 rounded-xl border border-[#fde68a] bg-[#fffbeb] px-4 py-4 text-[13px] font-medium text-[#92400e]">
@@ -2401,7 +2427,7 @@ export function Step3Termos({
             onClick={handleConcluirClick}
             className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#00a88e] px-6 py-3 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-[#00967f]"
           >
-            Concluir Termos
+            {somenteLeitura ? "Continuar" : "Concluir Termos"}
           </button>
         </div>
       ) : null}
