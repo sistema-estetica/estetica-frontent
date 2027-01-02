@@ -1858,16 +1858,18 @@ function AppRefactoredInner({ onCanalAvisos }) {
     fotoRemovida(retornoResultadoPhotos[idx]);
     removerFotoRetornoResultado(idx);
   };
-  // Retorno reaberto com fotos de retoque já enviadas: a chave "Houve retoque" volta ligada, uma vez por consulta.
+  // Retorno reaberto com fotos de retoque já enviadas: a chave "Houve retoque" volta ligada, uma vez a cada
+  // entrada no Retorno (as fotos podem voltar ainda no hub, e "Iniciar Retorno" desliga a chave).
   const retoqueRestauradoRef = React.useRef(null);
   const { setHouveRetoque } = journeyState;
   React.useEffect(() => {
-    const id = consultaEhRetorno ? consultaDasFotos?.id : null;
+    const id = consultaEhRetorno && consultaModule === 'retorno' ? consultaDasFotos?.id : null;
+    if (!id) retoqueRestauradoRef.current = null;
     if (!id || retoqueRestauradoRef.current === id) return;
     if (!(cameraState.procedureCapturedPhotos || []).some((f) => f?.meta?.source === 'servidor')) return;
     retoqueRestauradoRef.current = id;
     setHouveRetoque(true);
-  }, [consultaEhRetorno, consultaDasFotos?.id, cameraState.procedureCapturedPhotos, setHouveRetoque]);
+  }, [consultaEhRetorno, consultaModule, consultaDasFotos?.id, cameraState.procedureCapturedPhotos, setHouveRetoque]);
   /** Foto do retorno que já subiu: liga ao procedimento e devolve true; a que não subiu devolve false (envia agora). */
   const ligarFotoDoRetorno = React.useCallback(
     async (foto, dados) => {
