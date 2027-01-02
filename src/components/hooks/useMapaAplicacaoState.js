@@ -22,6 +22,24 @@ function chaveDoPonto(p) {
   return [p.catalogoProcedimentoSaudeId, pos(p.posX), pos(p.posY), p.vertices?.length || 0].join('|');
 }
 
+function chaveDaMarcacao(p) {
+  const verts = Array.isArray(p.vertices) && p.vertices.length > 1 ? p.vertices : [{ posX: p.posX, posY: p.posY }];
+  const desenho = verts.map((v) => `${Number(v.posX).toFixed(4)},${Number(v.posY).toFixed(4)}`).join(';');
+  return [p.catalogoProcedimentoSaudeId || p.catalogoId || '', p.procedimentoIndex ?? '', desenho].join('|');
+}
+
+/** Junta, vista por vista, o que já estava no servidor com o que foi marcado antes de ele responder, sem repetir. */
+export function somarPontosPorVista(doServidor, locais) {
+  const soma = { ...(doServidor || {}) };
+  for (const [vista, lista] of Object.entries(locais || {})) {
+    if (!Array.isArray(lista) || !lista.length) continue;
+    const daqui = new Set(lista.map(chaveDaMarcacao));
+    const deLa = (soma[vista] || []).filter((p) => !daqui.has(chaveDaMarcacao(p)));
+    soma[vista] = deLa.length ? [...deLa, ...lista].map((p, i) => ({ ...p, ordem: i + 1 })) : lista;
+  }
+  return soma;
+}
+
 function extrairAlvosProcedimento(procOuChaves, opcoes = {}) {
   const alvosSet = new Set();
   let procIndex = Number.isFinite(Number(opcoes?.procedimentoIndex))
@@ -456,8 +474,10 @@ export function useMapaAplicacaoState() {
   /**
    * `preservarVistas` (rascunho da consulta, C4): vistas com mudança local ainda não salva ficam como estão, com a
    * marca de suja; as outras recebem o que veio do servidor.
+   * `somar` (primeira leitura do item): a mudança local foi feita sem ver o que estava salvo, então os pontos do
+   * servidor entram junto na vista suja, e a foto dele também, se a vista não está em `vistasComFotoLocal`.
    */
-  const hydrateFromApi = useCallback((response, { preservarVistas, allowEmpty = false } = {}) => {
+  const hydrateFromApi = useCallback((response, { preservarVistas, allowEmpty = false, somar = false, vistasComFotoLocal = [] } = {}) => {
     const hasContent = hasMapaHydrateContent(response);
     if (!hasContent && !allowEmpty) {
       return { applied: false, data: null };
@@ -480,8 +500,18 @@ export function useMapaAplicacaoState() {
       }
       return next;
     };
-    setPontosPorVista((prev) => mesclar(prev, data.pontosPorVista));
-    setFotoGaleriaIdPorVista((prev) => mesclar(prev, data.fotoGaleriaIdPorVista));
+    if (somar) {
+      const daVistaSuja = (porVista) => Object.fromEntries(Object.entries(porVista).filter(([v]) => preservar.has(v)));
+      setPontosPorVista((prev) => somarPontosPorVista(data.pontosPorVista, daVistaSuja(prev)));
+      setFotoGaleriaIdPorVista((prev) => {
+        const next = { ...(data.fotoGaleriaIdPorVista || {}), ...daVistaSuja(prev) };
+        for (const v of vistasComFotoLocal) if (!(v in prev)) delete next[v];
+        return next;
+      });
+    } else {
+      setPontosPorVista((prev) => mesclar(prev, data.pontosPorVista));
+      setFotoGaleriaIdPorVista((prev) => mesclar(prev, data.fotoGaleriaIdPorVista));
+    }
     setDirtyVistas((prev) => new Set([...prev].filter((v) => preservar.has(v))));
     return { applied: true, data };
   }, []);
