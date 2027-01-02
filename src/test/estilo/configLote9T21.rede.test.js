@@ -50,14 +50,6 @@ describe("tailwind.config.js", () => {
         },
         "plugins": [
           [
-            "function",
-            [
-              "__configFunction",
-              "__isOptionsFunction",
-              "__pluginFunction",
-            ],
-          ],
-          [
             "object",
             [
               "config",
@@ -74,7 +66,7 @@ describe("tailwind.config.js", () => {
         ],
         "secoes": {
           "content": "7d46ddd78ba25bed",
-          "plugins": "9c3ff04f9b5c3233",
+          "plugins": "86bf1cceb0c6f654",
           "theme": "5408a1aa440cb1a1",
         },
         "tema": {
@@ -174,7 +166,7 @@ describe("package.json", () => {
             "devDependencies",
           ],
           "secoes": {
-            "dependencies": "15f115facef3bbd1",
+            "dependencies": "c6752281ffe35f0d",
             "devDependencies": "cc6680b3e522caef",
             "name": "1bf960ab906cd804",
             "private": "b5bea41b6c623f7c",
