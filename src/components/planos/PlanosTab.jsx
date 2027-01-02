@@ -1704,9 +1704,8 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   // ── SINCRONIZADOR DE AVALIAÇÃO CLÍNICA -> PLANO DE TRATAMENTO ──
   const autoSyncProcessingRef = useRef(false);
   const autoSyncAttemptedRef = useRef(false);
-  /** O último "Puxar Procedimentos" falhou: mostra o aviso, e a nova tentativa confere no servidor o que já entrou. */
+  /** O último "Puxar Procedimentos" falhou: mostra o aviso. */
   const [falhaPuxar, setFalhaPuxar] = useState(false);
-  const conferirAntesDePuxarRef = useRef(false);
   const [isAutoSyncing, setIsAutoSyncing] = useState(false);
 
   const sincronizarProcedimentosNoPlano = useCallback(async (customPlanoId = null) => {
@@ -1754,13 +1753,14 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
 
       const targetPlano = displayPlanos.find((p) => String(p.id) === targetPlanoId);
       const draftAtivo = getDraft(targetPlanoId);
-      let itensAtuais = draftAtivo?.itens || targetPlano?.itens || [];
-      if (conferirAntesDePuxarRef.current) {
-        const noServidor = await planejamentosApi.detalhe(targetPlanoId);
-        itensAtuais = [...itensAtuais, ...(noServidor?.itens || [])];
-        // O que já tinha entrado antes da falha aparece na tela sem esperar a próxima leitura.
-        applyDetalhe(targetPlanoId, noServidor, catalogoOptions, { preservarLocais: true });
-      }
+      // Confere sempre no servidor: ao salvar a avaliação o plano já pode ter nascido com estes itens,
+      // e a lista desta tela ainda é a de antes. Sem isto o procedimento entrava em dobro.
+      const noServidor = await planejamentosApi.detalhe(targetPlanoId);
+      const itensAtuais = [
+        ...(draftAtivo?.itens || targetPlano?.itens || []),
+        ...(noServidor?.itens || []),
+      ];
+      applyDetalhe(targetPlanoId, noServidor, catalogoOptions, { preservarLocais: true });
       const existingCatIds = new Set(
         itensAtuais.map((i) => String(i.catalogoProcedimentoSaudeId || i.catalogoId || ''))
       );
@@ -1770,7 +1770,6 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
       );
 
       if (itensParaInserir.length === 0) {
-        conferirAntesDePuxarRef.current = false;
         setFalhaPuxar(false);
         if (typeof onLimparProcedimentosAvaliados === 'function') {
           onLimparProcedimentosAvaliados();
@@ -1796,7 +1795,6 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
       hydratedPlanIdsRef.current.add(targetPlanoId);
       setExpandidos((prev) => ({ ...prev, [targetPlanoId]: true }));
       await refresh();
-      conferirAntesDePuxarRef.current = false;
       setFalhaPuxar(false);
 
       toast.success(
@@ -1809,7 +1807,6 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
       onPlanoModificado?.();
     } catch (err) {
       console.error('[PlanosTab] Erro na inclusão de procedimentos da avaliação:', err);
-      conferirAntesDePuxarRef.current = true;
       setFalhaPuxar(true);
       toast.error(getApiErrorDetail(err) || 'Não foi possível puxar os procedimentos da avaliação. Tente de novo.');
     } finally {
@@ -1854,7 +1851,6 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   useEffect(() => {
     if (!Array.isArray(procedimentosAvaliados) || procedimentosAvaliados.length === 0) {
       autoSyncAttemptedRef.current = false;
-      conferirAntesDePuxarRef.current = false;
       setFalhaPuxar(false);
     }
   }, [procedimentosAvaliados]);

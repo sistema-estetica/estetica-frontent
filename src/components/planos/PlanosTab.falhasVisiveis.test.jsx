@@ -82,6 +82,32 @@ describe("PlanosTab · falha não passa calada", () => {
     expect(screen.queryByText(/A última tentativa falhou/)).toBeNull();
   });
 
+  it("plano que nasceu com a avaliação: a lista velha da tela não repete o procedimento", async () => {
+    const jaNoServidor = {
+      ...plano,
+      itens: [{ id: "20000000-0000-4000-8000-000000000001", catalogoProcedimentoSaudeId: C1 }],
+    };
+    planejamentosApi.listarPorPaciente.mockResolvedValueOnce([]).mockResolvedValue([jaNoServidor]);
+    planejamentosApi.detalhe.mockResolvedValue(jaNoServidor);
+    planejamentosApi.criar.mockRejectedValue(Object.assign(new Error("PLANO_ATIVO_EXISTENTE"), { status: 409 }));
+    const onLimpar = vi.fn();
+    const aba = (extra) => <PlanosTab variant="consulta" pacienteId="p1" paciente={{ status: "ativo" }} {...extra} />;
+    // A aba já estava aberta, sem plano, quando a avaliação foi salva.
+    const { rerender } = render(aba({}));
+    await esperar();
+    rerender(
+      aba({
+        procedimentosAvaliados: [avaliados[0]],
+        destinoAvaliacao: "plano",
+        onLimparProcedimentosAvaliados: onLimpar,
+      }),
+    );
+    await esperar();
+    expect(planejamentosApi.criar).toHaveBeenCalled();
+    expect(planejamentosApi.adicionarItem).not.toHaveBeenCalled();
+    expect(onLimpar).toHaveBeenCalled();
+  });
+
   it("observação que não grava: pergunta antes de sair e segue pendente se a pessoa ficar", async () => {
     planejamentosApi.salvar.mockRejectedValue(new TypeError("x"));
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
