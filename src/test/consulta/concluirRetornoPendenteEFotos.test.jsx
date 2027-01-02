@@ -77,7 +77,7 @@ const plano = {
 
 /**
  * Agenda → Planejamento → "Iniciar Retorno" → fotos do resultado (`fotos`). `moduloFora`: a troca de módulo não chega
- * ao servidor (503). `galeriaFora`: o envio de foto do Retorno falha (500).
+ * ao servidor (503). `galeriaFora`: o envio de foto do Retorno falha (422, sem nova tentativa).
  */
 async function abrirRetorno({ moduloFora = false, galeriaFora = false, fotos = [] }) {
   const agendas = [
@@ -107,7 +107,8 @@ async function abrirRetorno({ moduloFora = false, galeriaFora = false, fotos = [
         estado.dto = retorno;
         return retorno;
       }],
-      ['POST', GALERIA, () => (galeriaFora ? { status: 500, corpo: { message: 'Falhou' } } : { id: 'foto-1' })],
+      ['FOTO_DA_CONSULTA', GALERIA, () => (galeriaFora ? { status: 422, corpo: { message: 'Falhou' } } : null)],
+      ['POST', GALERIA, () => (galeriaFora ? { status: 422, corpo: { message: 'Falhou' } } : { id: 'foto-1' })],
       ['GET', /^\/api\/v1\/planejamentos$/, () => [plano]],
       ['GET', /^\/api\/v1\/planejamentos\/[^/]+$/, () => plano],
       ['GET', /^\/api\/v1\/procedimentos\/paciente\/[^/]+$/, () => ({})],
@@ -167,7 +168,35 @@ describe('"Concluir Retorno": envio pendente e fotos que não subiram (B-42 roda
     await assentarMuito(6);
 
     expect(srv.escritas.filter((e) => e.method === 'POST' && GALERIA.test(e.path))).toHaveLength(n);
-    expect(await screen.findByText(texto)).toBeTruthy();
+    expect((await screen.findAllByText(texto)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/continuam\s+salvas/)).toBeNull();
+  }, TIMEOUT);
+});
+
+describe('Retorno: a foto do resultado sobe na hora e o concluir só a liga', () => {
+  afterEach(() => {
+    limparMidia();
+    limparAmbienteSnapshot();
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  it('1 envio só, antes de concluir; ao concluir, 1 ligação com o procedimento e a legenda', async () => {
+    prepararMidia();
+    const srv = await abrirRetorno({ fotos: fotosDe(1) });
+    const envios = () => [...srv.escritas, ...srv.escritasConsulta].filter((e) => e.method === 'POST' && GALERIA.test(e.path));
+    expect(envios()).toHaveLength(1);
+
+    clicarBotao(/^Concluir Retorno$/);
+    await assentarMuito(6);
+
+    expect(envios()).toHaveLength(1);
+    const ligacoes = escritasDe(srv, 'PATCH', /\/fotos\/[^/]+\/procedimento$/);
+    expect(ligacoes).toHaveLength(1);
+    expect(ligacoes[0].body).toMatchObject({
+      procedimentoFeitoId: expect.any(String),
+      legenda: '[depois] Resultado do retorno',
+    });
+    expect(screen.queryByText(/Não foi possível enviar/)).toBeNull();
   }, TIMEOUT);
 });

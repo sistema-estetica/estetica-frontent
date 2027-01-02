@@ -33,6 +33,7 @@ vi.mock('../../contexts/AvisosProvider.jsx', async () => (await import('./canalA
 const ENCERRAR = new RegExp(`^/api/v1/atendimentos/${ATENDIMENTO_ID}/encerrar$`);
 const MODULO = new RegExp(`^/api/v1/atendimentos/${ATENDIMENTO_ID}/modulo$`);
 const GALERIA = /^\/api\/v1\/pacientes\/[^/]+\/galeria$/;
+const LIGAR_FOTO = /\/fotos\/[^/]+\/procedimento$/;
 const FINALIZAR = /\/procedimentos\/[^/]+\/finalizar$/;
 const PROCEDIMENTOS = /^\/api\/v1\/procedimentos/;
 const PF_ORIGEM = '99999999-9999-4999-8999-999999999991';
@@ -152,7 +153,9 @@ function contar(srv) {
   return {
     procedimentos: de('POST', PROCEDIMENTOS),
     mapasPost: de('POST', /^\/api\/v1\/mapas$/),
-    galeria: de('POST', GALERIA),
+    // A foto sobe na hora (com a consulta); o concluir só a liga ao procedimento.
+    galeria: escritasDe(srv, 'POST', GALERIA).length + de('POST', GALERIA),
+    ligarFoto: escritasDe(srv, 'PATCH', LIGAR_FOTO).length,
     finalizar: de('PATCH', FINALIZAR),
     encerrar: escritasDe(srv, 'POST', ENCERRAR).length,
   };
@@ -183,7 +186,7 @@ describe('"Concluir Retorno" sem encerrar — testador T1 (B-42 rodada 4)', () =
 
     await concluirRetorno();
     const c1 = contar(srv);
-    expect(c1).toMatchObject({ galeria: 1, finalizar: 1, encerrar: 1 });
+    expect(c1).toMatchObject({ galeria: 1, ligarFoto: 1, finalizar: 1, encerrar: 1 });
     expect(quantosAvisos()).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(SUCESSO)).toBeNull();
     expect(botaoConcluir().length).toBeGreaterThan(0);
@@ -250,7 +253,7 @@ describe('"Concluir Retorno" sem encerrar — testador T1 (B-42 rodada 4)', () =
 
     await concluirRetorno();
 
-    expect(contar(srv)).toMatchObject({ procedimentos: 1, galeria: 1, finalizar: 1, encerrar: 1 });
+    expect(contar(srv)).toMatchObject({ procedimentos: 1, galeria: 1, ligarFoto: 1, finalizar: 1, encerrar: 1 });
     // Medido: os dois toasts juntos (contraditórios) e a saída pela rota do "encerrada em outro aparelho".
     expect(
       screen.getByText('O retorno foi registrado, mas a consulta ainda não foi encerrada: Consulta já encerrada.'),
@@ -270,7 +273,7 @@ describe('"Concluir Retorno" sem encerrar — testador T1 (B-42 rodada 4)', () =
     await assentarMuito(6);
     const c1 = contar(srv);
     // O encerrar nem sai: a consulta já foi esquecida (CONSULTA_NAO_ENCONTRADA, sem status → texto de conexão).
-    expect(c1).toMatchObject({ procedimentos: 1, galeria: 1, finalizar: 1, encerrar: 0 });
+    expect(c1).toMatchObject({ procedimentos: 1, galeria: 1, ligarFoto: 1, finalizar: 1, encerrar: 0 });
     expect(quantosAvisos()).toBe(1);
     expect(botaoConcluir().length).toBeGreaterThan(0);
     expect(screen.queryByText(SUCESSO)).toBeNull();
