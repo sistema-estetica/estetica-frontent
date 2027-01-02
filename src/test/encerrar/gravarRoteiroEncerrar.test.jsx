@@ -21,6 +21,8 @@ import { criarServidorEncerrarFalso } from './servidorEncerrarFalso.js';
 import { IDS, agendaDto, catalogoClinica, marcar, pacienteDto, tiposProcedimento } from './cenariosEncerrar.js';
 import { PNG_A_BASE64, PNG_B_BASE64, arquivoPng, limparMidia, prepararMidia } from './ambienteMidia.js';
 import { PERMISSOES } from '../../constants/permissoes.js';
+// Deixa o sistema interno já carregado: no app ele baixa sob demanda.
+import '../../components/SistemaInterno.jsx';
 import AppRoot from '../../components/AppRoot.jsx';
 import { caminhoDoLegado, montarComRoteador } from '../rotas/montarComRoteador.jsx';
 

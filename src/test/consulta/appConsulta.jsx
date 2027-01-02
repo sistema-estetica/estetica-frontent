@@ -13,6 +13,8 @@ import { assentar, prepararAmbienteSnapshot } from '../snapshotConsulta.jsx';
 import { criarServidorEncerrarFalso, ROLE_USER_ID } from '../encerrar/servidorEncerrarFalso.js';
 import { IDS, catalogoClinica, pacienteDto, tiposProcedimento } from '../encerrar/cenariosEncerrar.js';
 import { PERMISSOES } from '../../constants/permissoes.js';
+// Deixa o sistema interno já carregado: no app ele baixa sob demanda.
+import '../../components/SistemaInterno.jsx';
 import AppRoot from '../../components/AppRoot.jsx';
 import { caminhoDoLegado, montarComRoteador } from '../rotas/montarComRoteador.jsx';
 /** 06/10/2026 10:00 em America/Sao_Paulo. */

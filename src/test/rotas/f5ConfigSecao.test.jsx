@@ -6,6 +6,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { flushSync } from 'react-dom';
 import { limparAmbienteSnapshot } from '../snapshotConsulta.jsx';
 import { assentarMuito, montarApp, TIMEOUT } from '../consulta/appConsulta.jsx';
+// Deixa o sistema interno já carregado: no app ele baixa sob demanda.
+import '../../components/SistemaInterno.jsx';
 import AppRoot from '../../components/AppRoot.jsx';
 import { ToastProvider } from '../../contexts/ToastContext.jsx';
 import { criarRotas } from '../../rotas/roteador.jsx';

@@ -375,7 +375,7 @@ describe("PublicSignatureFlow rede (contrato atualizado Card 03)", () => {
       ).toBeInTheDocument();
     });
 
-    it("re-busca do status falhando (!ok) mantem o dado antigo e ainda vai ao documento", async () => {
+    it("re-busca do status falhando (!ok) avisa e fica no codigo: nunca abre o termo vazio", async () => {
       let n = 0;
       rotear([
         ["/validar-otp", () => Promise.resolve(resp(true))],
@@ -397,9 +397,9 @@ describe("PublicSignatureFlow rede (contrato atualizado Card 03)", () => {
         "123456",
       );
       await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
-      expect(
-        await screen.findByRole("button", { name: "Recusar" }),
-      ).toBeInTheDocument();
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("000000")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Recusar" })).toBeNull();
     });
 
     it("durante a validacao o botao fica desabilitado e volta no fim", async () => {
@@ -725,6 +725,28 @@ describe("PublicSignatureFlow rede (contrato atualizado Card 03)", () => {
       expect(screen.queryByAltText("Selfie de segurança")).toBeNull();
       expect(screen.queryByRole("button", { name: "Avançar" })).toBeNull();
     });
+    it.each([
+      [4000, 3000, 1024, 768],
+      [640, 480, 640, 480],
+    ])("camera %ix%i: a selfie sai em %ix%i, sem distorcer", async (w, h, lw, lh) => {
+      const original = {
+        w: Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, "videoWidth"),
+        h: Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, "videoHeight"),
+      };
+      Object.defineProperty(HTMLVideoElement.prototype, "videoWidth", { configurable: true, get: () => w });
+      Object.defineProperty(HTMLVideoElement.prototype, "videoHeight", { configurable: true, get: () => h });
+      try {
+        await ateSelfie();
+        const tirar = await screen.findByRole("button", { name: /Tirar Foto/ });
+        await waitFor(() => expect(tirar).toBeEnabled());
+        ctx2d.drawImage.mockClear();
+        await userEvent.click(tirar);
+        expect(ctx2d.drawImage.mock.calls[0].slice(1)).toEqual([0, 0, lw, lh]);
+      } finally {
+        Object.defineProperty(HTMLVideoElement.prototype, "videoWidth", original.w);
+        Object.defineProperty(HTMLVideoElement.prototype, "videoHeight", original.h);
+      }
+    });
     it("Tirar Novamente zera foto e reabre camera", async () => {
       await ateSelfie();
       const tirar = await screen.findByRole("button", { name: /Tirar Foto/ });
@@ -839,7 +861,7 @@ describe("PublicSignatureFlow rede (contrato atualizado Card 03)", () => {
         geolocalizacao: null,
       });
     });
-    it("com geolocalizacao: manda string lat,lng e pede timeout de 3000", async () => {
+    it("com geolocalizacao: manda string lat,lng e pede em segundo plano (documento e assinatura)", async () => {
       rotasOk();
       const obter = vi.fn((ok) =>
         ok({ coords: { latitude: -1.5, longitude: 2.5, accuracy: 3 } }),
@@ -851,10 +873,45 @@ describe("PublicSignatureFlow rede (contrato atualizado Card 03)", () => {
       await ateAssinatura();
       await assinarTraco();
       await screen.findByText("Tudo Certo!");
-      expect(obter.mock.calls[0][2]).toEqual({ timeout: 3000 });
+      expect(obter.mock.calls.map((c) => c[2])).toEqual([
+        { timeout: 30000 },
+        { timeout: 30000 },
+      ]);
       expect(
         JSON.parse(chamadas("/assinar")[0][1].body).geolocalizacao,
       ).toBe("-1.5,2.5");
+    });
+    it("localizacao que nunca responde nao prende a assinatura", async () => {
+      rotasOk();
+      Object.defineProperty(navigator, "geolocation", {
+        configurable: true,
+        value: { getCurrentPosition: vi.fn() },
+      });
+      await ateAssinatura();
+      await assinarTraco();
+      expect(chamadas("/assinar").length).toBe(1);
+      const corpo = JSON.parse(chamadas("/assinar")[0][1].body);
+      expect(corpo).toEqual({
+        assinaturaBase64: PNG_VALIDO,
+        selfieBase64: JPEG_VALIDO,
+        geolocalizacao: null,
+      });
+      await screen.findByText("Tudo Certo!");
+    });
+    it("se a segunda leitura falhar, vale a posicao ja obtida no documento", async () => {
+      rotasOk();
+      const obter = vi
+        .fn()
+        .mockImplementationOnce((ok) => ok({ coords: { latitude: 1, longitude: 2 } }))
+        .mockImplementation((_ok, erro) => erro({ code: 3 }));
+      Object.defineProperty(navigator, "geolocation", {
+        configurable: true,
+        value: { getCurrentPosition: obter },
+      });
+      await ateAssinatura();
+      await assinarTraco();
+      await screen.findByText("Tudo Certo!");
+      expect(JSON.parse(chamadas("/assinar")[0][1].body).geolocalizacao).toBe("1,2");
     });
     it("geolocalizacao recusada vira null", async () => {
       rotear([

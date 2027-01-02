@@ -18,10 +18,17 @@ const CHAVE_RECARGA = 'chunk_reload_attempted'
 const FRASES_DE_CHUNK = ['dynamically imported module', 'Importing a module script failed']
 const TITULO_FALLBACK = 'Falha ao carregar o app'
 const TEXTO_FALLBACK =
-  'Encontramos um erro de inicializacao. Recarregue a pagina e, se persistir, reinicie o servidor de desenvolvimento.'
+  'Não foi possível abrir a página. Confira sua internet e recarregue. Se continuar, tente de novo em alguns minutos.'
+
+function criar(tag, estilo, texto) {
+  const el = document.createElement(tag)
+  el.style.cssText = estilo
+  if (texto) el.textContent = texto
+  return el
+}
 
 // A tela de fallback é escrita direto no #root; sem #root só resta o console.
-// Risco herdado: a mensagem entra no HTML sem escapar (innerHTML).
+// Tudo entra como texto: mensagem de erro nunca vira HTML.
 function renderFatalBootError(erro) {
   const raiz = document.getElementById('root')
   if (!raiz) {
@@ -29,12 +36,27 @@ function renderFatalBootError(erro) {
     return
   }
   const detalhe = erro?.message || String(erro ?? '')
-  raiz.innerHTML =
-    '<div style="padding:24px;font-family:sans-serif">' +
-    `<h1 style="font-size:18px;margin:0 0 8px">${TITULO_FALLBACK}</h1>` +
-    `<p style="margin:0 0 8px">${TEXTO_FALLBACK}</p>` +
-    `<pre style="white-space:pre-wrap">${detalhe}</pre>` +
-    '</div>'
+  const caixa = criar('div', 'padding:24px;font-family:sans-serif')
+  caixa.append(
+    criar('h1', 'font-size:18px;margin:0 0 8px', TITULO_FALLBACK),
+    criar('p', 'margin:0 0 8px', TEXTO_FALLBACK),
+    criar('pre', 'white-space:pre-wrap', detalhe)
+  )
+  raiz.replaceChildren(caixa)
+}
+
+// Erro solto com a tela de pé não apaga nada: o paciente pode estar no meio da ficha ou da assinatura.
+// Só pinta o fallback se não há tela, inclusive quando o React desmonta tudo logo depois do erro.
+function tratarErroSolto(erro) {
+  const raiz = document.getElementById('root')
+  if (!raiz?.hasChildNodes()) {
+    renderFatalBootError(erro)
+    return
+  }
+  console.error('Erro solto, tela mantida:', erro)
+  setTimeout(() => {
+    if (!raiz.hasChildNodes()) renderFatalBootError(erro)
+  }, 0)
 }
 
 // Falha de chunk: recarrega uma única vez por sessão; devolve true se recarregou.
@@ -65,7 +87,7 @@ window.addEventListener('error', (event) => {
   // Erros benignos de ResizeObserver, abortos e desmontagem no iOS
   if (AVISOS_DE_ERRO_IGNORADOS.some((aviso) => mensagem.includes(aviso))) return
   if (recarregarUmaVez(mensagem)) return
-  renderFatalBootError(event?.error || event?.message)
+  tratarErroSolto(event?.error || event?.message)
 })
 
 window.addEventListener('unhandledrejection', (event) => {
@@ -77,7 +99,7 @@ window.addEventListener('unhandledrejection', (event) => {
     motivo?.name === 'NotFoundError'
   if (benigno) return
   if (recarregarUmaVez(mensagem)) return
-  renderFatalBootError(motivo)
+  tratarErroSolto(motivo)
 })
 
 // O navegador avisa cedo que dá para instalar: a escuta liga antes da primeira tela.

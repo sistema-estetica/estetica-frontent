@@ -15,11 +15,12 @@ vi.mock('../../services/api', () => ({
   },
 }));
 
-import { searchCatalogoHub, searchCatalogoPublico } from './anamneseCatalogoSearch.js';
+import { limparMemoriaDoCatalogo, searchCatalogoHub, searchCatalogoPublico } from './anamneseCatalogoSearch.js';
 import { catalogoClinicoApi } from '../../services/api';
 
 describe('searchCatalogoPublico', () => {
   beforeEach(() => {
+    limparMemoriaDoCatalogo();
     vi.stubGlobal('fetch', vi.fn());
   });
 
@@ -47,6 +48,37 @@ describe('searchCatalogoPublico', () => {
     });
     const fn = searchCatalogoPublico('catalogo_reacao');
     await expect(fn('')).resolves.toEqual([{ id: '1', nome: 'Coceira' }]);
+  });
+});
+
+describe('searchCatalogoPublico: memória da página', () => {
+  const resposta = (ok, lista = []) => ({ ok, status: ok ? 200 : 500, json: async () => lista });
+
+  beforeEach(() => {
+    limparMemoriaDoCatalogo();
+    vi.stubGlobal('fetch', vi.fn());
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('a mesma busca não vai à rede duas vezes', async () => {
+    fetch.mockResolvedValue(resposta(true, [{ id: '1' }]));
+    await searchCatalogoPublico('catalogo_medicamento')('dip');
+    await expect(searchCatalogoPublico('catalogo_medicamento')('dip')).resolves.toEqual([{ id: '1' }]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha não fica guardada: a próxima tentativa vai à rede', async () => {
+    fetch.mockResolvedValueOnce(resposta(false)).mockResolvedValueOnce(resposta(true, [{ id: '9' }]));
+    const reacao = searchCatalogoPublico('catalogo_reacao');
+    await expect(reacao('')).rejects.toThrow();
+    await expect(reacao('')).resolves.toEqual([{ id: '9' }]);
+  });
+
+  it('repassa o cancelamento para a rede', async () => {
+    fetch.mockResolvedValue(resposta(true));
+    const { signal } = new AbortController();
+    await searchCatalogoPublico('catalogo_medicamento')('abc', { signal });
+    expect(fetch.mock.calls[0][1].signal).toBe(signal);
   });
 });
 
