@@ -33,7 +33,6 @@ import { LoginForm } from './auth';
 import { CompletarPerfil } from './auth/CompletarPerfil.jsx';
 import { CadastrarClinica } from './auth/CadastrarClinica.jsx';
 import { SelecionarClinica } from './auth/SelecionarClinica.jsx';
-import NotificacoesView from './notificacoes/NotificacoesView.jsx';
 import { PreviaAcessoProvider, usePreviaAcesso } from '../contexts/PreviaAcessoContext.jsx';
 import { usePendenciasEquipe } from '../hooks/usePendenciasEquipe';
 import { useSolicitarAnamneseConsulta } from './consulta/useSolicitarAnamneseConsulta.jsx';
@@ -43,15 +42,29 @@ import {
   ehConsultaDeOutroPaciente,
 } from './consulta/consultaDeOutroPaciente.js';
 import { GlobalHeader, MobileNavigation, PageSlot, Sidebar, Stepper } from './layout';
-import { AuditoriaView, ConfiguracoesView, GestaoUsuariosView } from './configuracoes';
+import {
+  AgendaDashboard,
+  AuditoriaView,
+  ConfiguracoesView,
+  ConsultaAvaliacaoFlow,
+  ConsultaHub,
+  ConsultaProcedimentoFlow,
+  ConsultaRetornoFlow,
+  GestaoUsuariosView,
+  MapeamentoFullscreenOverlay,
+  NotificacoesView,
+  PatientsView,
+  PlanosTab,
+  Step2Anamnese,
+  Step3Evaluation,
+  Step3Termos,
+  Step4Procedimento,
+  Step5Finalization,
+} from './telasSobDemanda.jsx';
 import { ProcedureCameraWidget } from './canvas';
-import { PatientsView } from './patients/PatientsView.jsx';
 import { PerfilLateralConsulta } from './consulta/PerfilLateralConsulta.jsx';
 import { AlertasClinicosPanel } from './patients/AlertasClinicosPanel.jsx';
 import { RoleGuard } from './auth/RoleGuard.jsx';
-import { AnamnesePage } from '../pages/AnamnesePublica/AnamnesePage.jsx';
-import { PublicSignatureFlow } from '../pages/PublicSignature/PublicSignatureFlow.jsx';
-import { OrientacoesPublicasPage } from '../pages/OrientacoesPublicas/OrientacoesPublicasPage.jsx';
 import { usePapel } from '../hooks/usePapel';
 import { PERMISSOES } from '../constants/permissoes';
 import { useAlertasClinicos } from '../hooks/useAlertasClinicos';
@@ -118,7 +131,6 @@ import AvisoInstalar from '../pwa/AvisoInstalar.jsx';
 import { esquecerConviteFechado } from '../pwa/instalarApp.js';
 import { useRotaAtual } from '../rotas/useRotaAtual';
 import { usePacientePorId } from '../rotas/usePacientePorId';
-import { AgendaDashboard } from './agenda';
 import { AgendaFormModal } from './agenda/AgendaFormModal.jsx';
 import { AgendaBloqueioModal } from './agenda/AgendaBloqueioModal.jsx';
 import CancelarAgendaModal from './agenda/CancelarAgendaModal.jsx';
@@ -130,33 +142,18 @@ import { retornosDosCancelados } from './agenda/retornosVinculados.js';
 import { useRetornosVinculados } from './agenda/useRetornosVinculados.js';
 import { DisponibilidadeRevisionProvider } from '../contexts/DisponibilidadeRevisionProvider.jsx';
 import { AvisosProvider } from '../contexts/AvisosProvider.jsx';
-import { ConfirmacaoPublicaPage } from './agenda/ConfirmacaoPublicaPage';
 import { TermoBloqueioModal } from './termos/TermoBloqueioModal.jsx';
 import { abortarEncerrarPorTermos, bloqueioExecucaoTermos, catalogoIdsDoAtendimento, catalogosAvulsosEmConflitoComPlano, consentimentosAguardandoExecucao, faltantesDoItem, idsFilaExigida, mesclarResolucoesTermos, parseTermosBloqueioError, pfIdNestaSessaoParaCatalogo, planejamentoItemIdsDaSessao, sessaoComPfDoCatalogo, titulosFaltantes } from '../utils/termoResolucao.js';
 import { criarItemProcedimentoSessao, criarLoteProcedimentosSessao } from '../utils/procedimentoSessaoFactory.js';
 // Componentes da Jornada (paciente na aba Pacientes; etapas 1–5)
-import {
-  Step2Anamnese,
-  Step3Evaluation,
-  Step3Termos,
-  Step4Procedimento,
-  Step5Finalization,
-  JourneyPatientContextHeader,
-} from './journey';
-import {
-  ConsultaHub,
-  ConsultaModuleHeader,
-  ConsultaViewShell,
-  ConsultaProcedimentoFlow,
-  ConsultaAvaliacaoFlow,
-  ConsultaRetornoFlow,
-  ConsultaRetornoOrigemModal,
-  formatRetornoAvaliacaoTexto,
-  ConsultaEncerrarFooter,
-  ConsultaEncerrarConfirmModal,
-  getEncerrarConsultaMessage,
-} from './consulta';
-import { PlanosTab } from './planos';
+import { JourneyPatientContextHeader } from './journey/JourneyView';
+import { ConsultaModuleHeader } from './consulta/ConsultaModuleHeader.jsx';
+import { ConsultaViewShell } from './consulta/ConsultaViewShell.jsx';
+import { ConsultaRetornoOrigemModal } from './consulta/ConsultaRetornoOrigemModal.jsx';
+import { formatRetornoAvaliacaoTexto } from './consulta/consultaRetornoUtils.js';
+import { ConsultaEncerrarFooter } from './consulta/ConsultaEncerrarFooter.jsx';
+import { ConsultaEncerrarConfirmModal } from './consulta/ConsultaEncerrarConfirmModal.jsx';
+import { getEncerrarConsultaMessage } from './consulta/consultaModuleLabels.js';
 import { PlanoConcluidoClinicaModal } from './planos/PlanoConcluidoClinicaModal.jsx';
 import {
   aplicarCenaAntesDoPlanoConcluido,
@@ -164,7 +161,6 @@ import {
   loteConcluiuPlano,
 } from './planos/planoConcluidoClinica.js';
 import { procedimentosAnotaveisNaFoto } from '../utils/procedimentosAnotaveisNaFoto.js';
-import { MapeamentoFullscreenOverlay } from './journey/mapeamento/MapeamentoFullscreenOverlay.jsx';
 import { OrientacoesPosDrawer } from './consulta/OrientacoesPosDrawer.jsx';
 import {
   cpfTemOnzeDigitos,
@@ -4375,9 +4371,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
             ...(opts.isRetoque != null ? { isRetoque: Boolean(opts.isRetoque) } : {}),
             ...(planejamentoItemId ? { planejamentoItemId } : {}),
           };
-          const tIniciar = performance.now();
           const res = await procedimentosApi.iniciar(body);
-          console.info('[termo-perf] POST iniciar', Math.round(performance.now() - tIniciar), 'ms');
           const pid = res?.id ?? res?.procedimentoId ?? res?.procedimentoFeitoId;
           const idStr = pid != null && pid !== '' ? String(pid) : null;
           if (idStr) {
@@ -4389,7 +4383,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
         }
 
         if (!nome) return null;
-        const tManual = performance.now();
         const res = await procedimentosApi.registrarManual(paciente.id, {
           nome,
           roleUserId,
@@ -4398,7 +4391,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
           ...(agendaIdValido ? { agendaId: agendaIdValido } : {}),
           ...(planejamentoItemId ? { planejamentoItemId } : {}),
         });
-        console.info('[termo-perf] POST registrarManual', Math.round(performance.now() - tManual), 'ms');
         const pid = res?.id ?? res?.procedimentoId ?? res?.procedimentoFeitoId;
         const idStr = pid != null && pid !== '' ? String(pid) : null;
         if (idStr) {
@@ -4483,9 +4475,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
       if (planejamentoItemId) body.planejamentoItemId = planejamentoItemId;
 
       try {
-        const tIniciar = performance.now();
         const res = await procedimentosApi.iniciar(body);
-        console.info('[termo-perf] POST iniciar', Math.round(performance.now() - tIniciar), 'ms');
         const pid = res?.id ?? res?.procedimentoId ?? res?.procedimentoFeitoId;
         if (pid != null && pid !== '') {
           const idStr = String(pid);
@@ -5539,29 +5529,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
     onRespondido: handleSolicitacaoRespondida,
   });
   const isAgendaView = activeView === 'agenda';
-  const isPaginaPublica =
-    typeof window !== 'undefined' && window.location.pathname.startsWith('/c/');
-  const isAnamnesePublica =
-    typeof window !== 'undefined' && window.location.pathname.startsWith('/anamnese');
-  const isAssinaturaPublica =
-    typeof window !== 'undefined' && window.location.pathname.startsWith('/assinar');
-  const isOrientacoesPublicas =
-    typeof window !== 'undefined' && window.location.pathname.startsWith('/orientacoes/');
-
-  // Link aberto pelo paciente não tem sessão: precisa sair antes dos portões de acesso.
-  if (isPaginaPublica) {
-    return <ConfirmacaoPublicaPage />;
-  }
-  if (isAnamnesePublica) {
-    return <AnamnesePage />;
-  }
-  if (isAssinaturaPublica) {
-    return <PublicSignatureFlow />;
-  }
-  if (isOrientacoesPublicas) {
-    return <OrientacoesPublicasPage />;
-  }
-
   if (!authReady) {
     return (
       <div className="flex items-center justify-center h-screen bg-gradient-to-br from-[#f0fdfa] to-[#f8fbfb]">

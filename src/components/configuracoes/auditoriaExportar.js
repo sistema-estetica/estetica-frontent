@@ -1,7 +1,5 @@
 // Exportação da auditoria (onda 1): busca no servidor TODAS as páginas que o filtro de agora
 // devolve (não só as carregadas na tela) e gera planilha (CSV) ou PDF no navegador.
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import { formatarInstante } from "../../utils/datasClinica";
 import { auditReportClinic, formatData, formatarEntidade } from "./AuditoriaUtils";
 import {
@@ -143,13 +141,23 @@ function celulasPdf(reg, fuso) {
   ].map(textoSeguroPdf);
 }
 
-export function gerarRelatorioPdf({
+/** O gerador de PDF é pesado: só baixa quando alguém exporta em PDF. */
+export async function baixarGeradorDePdf() {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
+  return { jsPDF, autoTable };
+}
+
+export async function gerarRelatorioPdf({
   clinica,
   linhas,
   filtros,
   aviso,
   fuso,
 }) {
+  const { jsPDF, autoTable } = await baixarGeradorDePdf();
   const pdf = new jsPDF("landscape");
   const margem = 16;
   const largPagina = pdf.internal.pageSize.getWidth();

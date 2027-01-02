@@ -8,6 +8,7 @@ import { RouterProvider } from 'react-router'
 import { flushSync } from 'react-dom'
 import { criarRotas } from './rotas/roteador.jsx'
 import { consumirChavesAntigas } from './rotas/legado.js'
+import { ehFalhaDeArquivo } from './pwa/falhaDeArquivo.js'
 import { estaTravado } from './pwa/travaAtualizacao.js'
 import { aoMostrarPagina } from './pwa/recarregarAoVoltar.js'
 import { ehRotaPublica } from './pwa/ehRotaPublica.js'
@@ -15,7 +16,6 @@ import AvisoAtualizacao from './pwa/AvisoAtualizacao.jsx'
 import { iniciarEscutaInstalacao } from './pwa/instalarApp.js'
 
 const CHAVE_RECARGA = 'chunk_reload_attempted'
-const FRASES_DE_CHUNK = ['dynamically imported module', 'Importing a module script failed']
 const TITULO_FALLBACK = 'Falha ao carregar o app'
 const TEXTO_FALLBACK =
   'Não foi possível abrir a página. Confira sua internet e recarregue. Se continuar, tente de novo em alguns minutos.'
@@ -59,9 +59,11 @@ function tratarErroSolto(erro) {
   }, 0)
 }
 
-// Falha de chunk: recarrega uma única vez por sessão; devolve true se recarregou.
+// Falha de chunk sem nada na tela: recarrega uma única vez por sessão; devolve true se recarregou.
+// Com a tela de pé não recarrega: apagaria o que a pessoa está digitando.
 function recarregarUmaVez(mensagem) {
-  if (!FRASES_DE_CHUNK.some((frase) => mensagem.includes(frase))) return false
+  if (!ehFalhaDeArquivo(mensagem)) return false
+  if (document.getElementById('root')?.hasChildNodes()) return false
   if (sessionStorage.getItem(CHAVE_RECARGA)) return false
   sessionStorage.setItem(CHAVE_RECARGA, 'true')
   window.location.reload()
