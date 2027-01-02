@@ -50,6 +50,11 @@ describe('NotificacoesView: card de transferência', () => {
     apiFalsa.marcarLida.mockResolvedValue({});
   });
 
+  it('código de motivo de cancelamento vira texto', async () => {
+    await abrir({ ...transferencia(), payload: { ...transferencia().payload, motivo: 'paciente_desistiu' } });
+    expect(screen.getByText('Motivo: Paciente desistiu')).toBeInTheDocument();
+  });
+
   it('mostra mensagem, motivo e o ícone de troca dentro do card', async () => {
     const mensagem = await abrir(transferencia());
     expect(mensagem).toHaveTextContent('Agendamento de Ana Souza em 15/03 às 09:30 (Limpeza)');
