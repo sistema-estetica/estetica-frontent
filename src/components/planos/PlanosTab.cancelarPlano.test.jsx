@@ -271,4 +271,18 @@ describe('PlanosTab · botão visível Cancelar plano', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('o plano deixa de aparecer ativo assim que o servidor responde, sem esperar a releitura da lista', async () => {
+    render(<PlanosTab variant="profile" pacienteId="p1" paciente={{ id: 'p1', status: 'ativo' }} />);
+    await esperar();
+    planejamentosApi.listarPorPaciente.mockReturnValue(new Promise(() => {}));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar plano' }));
+    await esperar();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar plano' }));
+    await esperar();
+
+    expect(planejamentosApi.alterarStatus).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Cancelar plano' })).toBeNull();
+  });
 });
