@@ -92,12 +92,6 @@ const VERBOS = new Map([
   ...["ASSINAR"].map((v) => [v, "ass"]),
 ]);
 
-// Códigos cujo verbo engana (a permissão "ver termos" é usada para assinar).
-const TIPO_FIXO = {
-  HUB_TERMOS_VER: "ass",
-  DOCUMENTO_ASSINATURA_CRIAR: "ass",
-  ASSINAR_TERMO: "ass",
-};
 const AREA_FIXA = { EDITAR_ASSINATURA_PERFIL: "eqp" };
 
 const palavras = (codigo) => String(codigo || "").toUpperCase().split("_");
@@ -105,7 +99,6 @@ const palavras = (codigo) => String(codigo || "").toUpperCase().split("_");
 /** Tipo da ação pelo código; sem código ou "SISTEMA" é registro antigo. */
 export function tipoDaAcao(codigo) {
   if (!codigo || codigo === "SISTEMA") return "leg";
-  if (TIPO_FIXO[codigo]) return TIPO_FIXO[codigo];
   for (const p of palavras(codigo)) {
     const tipo = VERBOS.get(p);
     if (tipo) return tipo;

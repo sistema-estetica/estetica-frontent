@@ -138,7 +138,6 @@ describe("perfis: nível do módulo (permissionLevel e summarizeModules)", () =>
     ]);
     const m = modulo(c, idsDe(c, ["AGENDA_VER", "AGENDA_EDITAR"]), "agenda");
     expect([m.k, m.t]).toEqual(["2", "Ver e editar"]);
-    expect(permissionLevel({ codigo: "CONFIRMACAO_GERENCIAR" })).toBe(2);
   });
   it("agenda: níveis sem exigir o encaixe fora da disponibilidade para Ver e editar", () => {
     const c = catAgenda;
@@ -176,11 +175,6 @@ describe("perfis: nível do módulo (permissionLevel e summarizeModules)", () =>
     ["CLINICA_CATALOGO_EXCLUIR", 3],
     ["ACESSO_COLABORADORES_INATIVAR", 3],
     ["PACIENTE_INATIVAR", 3],
-    // Apelido legado é traduzido antes de consultar: mesmo nível do canônico.
-    ["CATALOGO_EDITAR", 2],
-    ["USUARIO_CRIAR", 2],
-    ["CONFIRMACAO_GERENCIAR", 2],
-    ["USUARIO_EXCLUIR", 3],
   ])("classifica %s no nível %i", (codigo, nivel) => {
     expect(permissionLevel({ codigo })).toBe(nivel);
   });

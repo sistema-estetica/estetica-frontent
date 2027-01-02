@@ -16,7 +16,6 @@ describe("auditoriaClassificacao", () => {
     ["BAIXAR_FICHA_PACIENTE", "bai"],
     ["EXPORTAR_RELATORIO_AUDITORIA", "bai"],
     ["ASSINAR_TERMO", "ass"],
-    ["HUB_TERMOS_VER", "ass"],
     ["SISTEMA", "leg"],
     [null, "leg"],
   ])("tipo de %s = %s", (codigo, tipo) => {

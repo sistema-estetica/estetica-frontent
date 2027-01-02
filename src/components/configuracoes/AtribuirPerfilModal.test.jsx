@@ -10,7 +10,7 @@ const catalogo = [
   { permissaoId: "a", codigo: "PACIENTE_VER", nome: "Ver pacientes", moduloCodigo: "PACIENTES" },
   { permissaoId: "b", codigo: "AGENDA_VER", nome: "Ver agenda", moduloCodigo: "AGENDA" },
   { permissaoId: "c", codigo: "PRONTUARIO_VER", nome: "Ver prontuário", moduloCodigo: "PRONTUARIO" },
-  { permissaoId: "d", codigo: "USUARIO_VER", nome: "Ver usuários", moduloCodigo: "ACESSO" },
+  { permissaoId: "d", codigo: "ACESSO_CONFIGURACOES_VER", nome: "Ver usuários", moduloCodigo: "ACESSO" },
   { permissaoId: "e", codigo: "AGENDA_APARECER", nome: "Aparecer na agenda", moduloCodigo: "AGENDA" },
 ];
 const perfis = [

@@ -14,15 +14,16 @@ const constantes = fixture.constantes;
 const authPayload = { resolverPapel: fixture.authPayloadResolverPapel };
 const roleGuard = fixture.roleGuard;
 
-const canon = (v) => P.PERMISSOES[v] ?? v;
+const ANTIGO = constantes.PERMISSOES.entradas;
+const canon = (v) => ANTIGO[v] ?? v;
 const unico = (a) => [...new Set(a.map(canon))].sort();
 
 describe("captura do código antigo: constantes", () => {
-  it("PERMISSOES: 92 chaves e valores iguais", () => {
-    const cap = constantes.PERMISSOES.entradas;
-    expect(Object.keys(cap)).toHaveLength(92);
-    expect(Object.keys(P.PERMISSOES)).toHaveLength(92);
-    expect(P.PERMISSOES).toEqual(cap);
+  it("PERMISSOES: os mesmos códigos de antes, sem os 29 nomes antigos", () => {
+    const novos = Object.entries(ANTIGO).filter(([k, v]) => k === v);
+    expect(Object.keys(ANTIGO)).toHaveLength(92);
+    expect(novos).toHaveLength(63);
+    expect(Object.entries(P.PERMISSOES)).toEqual(novos);
     expect(Object.isFrozen(P.PERMISSOES)).toBe(true);
   });
 

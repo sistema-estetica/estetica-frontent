@@ -22,7 +22,7 @@ describe('useNavGrupos na prévia', () => {
 });
 
 describe('menuParaFuncoes', () => {
-  it('sem USUARIO_VER não há Gestão de Equipe', () => {
+  it('sem ACESSO_CONFIGURACOES_VER não há Gestão de Equipe', () => {
     const grupos = menuParaFuncoes([PERMISSOES.AUDITORIA_VER]);
     expect(rotulos(grupos)).toContain('Pacientes');
     expect(rotulos(grupos)).not.toContain('Gestão de Equipe');
@@ -34,7 +34,7 @@ describe('menuParaFuncoes', () => {
     expect(sem.map((g) => g.titulo)).toContain('Dia a dia');
     expect(sem.map((g) => g.titulo)).not.toContain('Gestão');
 
-    const com = menuParaFuncoes([PERMISSOES.USUARIO_VER, PERMISSOES.AUDITORIA_VER]);
+    const com = menuParaFuncoes([PERMISSOES.ACESSO_CONFIGURACOES_VER, PERMISSOES.AUDITORIA_VER]);
     const gestao = com.find((g) => g.id === 'gestao');
     expect(gestao.itens.map((i) => i.label)).toEqual(['Gestão de Equipe', 'Auditoria']);
   });

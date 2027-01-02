@@ -39,7 +39,6 @@ describe('usePapel.getEstadoEtapaAtendimento com permissões reais de produção
 describe('Notas do paciente (PRONTUARIO_VER / PRONTUARIO_EDITAR)', () => {
   it('PRONTUARIO_VER vê notas, mas não cria nem edita', () => {
     const p = papel('PROFISSIONAL', [PERMISSOES.PRONTUARIO_VER]);
-    expect(PERMISSOES.PACIENTE_NOTA_VER).toBe('PRONTUARIO_VER');
     expect(p.canSeeNotasPaciente).toBe(true);
     expect(p.canCreateNotaPaciente).toBe(false);
     expect(p.canEditNotaPaciente).toBe(false);

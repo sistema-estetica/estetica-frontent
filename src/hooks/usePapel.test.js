@@ -31,7 +31,7 @@ describe("usePapel: decisões independentes e consultas de lista", () => {
   it("hasAllPerms exige todas; hasAnyPerm basta uma; lista vazia: all verdadeiro, any falso", () => {
     const p = com(["AGENDA_VER", "PACIENTE_VER"], "SECRETARIA");
     expect(p.hasAllPerms(["AGENDA_VER", "PACIENTE_VER"])).toBe(true);
-    expect(p.hasAllPerms(["AGENDA_VER", "USUARIO_VER"])).toBe(false);
+    expect(p.hasAllPerms(["AGENDA_VER", "ACESSO_CONFIGURACOES_VER"])).toBe(false);
     expect(p.hasAnyPerm(["GALERIA", "PACIENTE_VER"])).toBe(true);
     expect(p.hasAnyPerm(["PRONTUARIO_VER", "AUDITORIA_VER"])).toBe(false);
     expect(p.hasAllPerms([])).toBe(true);

@@ -164,7 +164,7 @@ export function mesclarResolucoesTermos(principal, avulsaExtra) {
 /**
  * F3: faltantes de UM item. Parte dos faltantes da resolução do catálogo do item (piso do servidor) e tira os
  * termos que já constam em `termosDaConsulta` com statusAssinatura ASSINADO (releitura da consulta). Sem a
- * resolução (rede falhou) -> [] (não bloqueia). Sem termos da consulta (`[]`, p.ex. sem HUB_TERMOS_VER) a resolução
+ * resolução (rede falhou) -> [] (não bloqueia). Sem termos da consulta (`[]`, p.ex. sem ATENDIMENTO_TERMOS_VER) a resolução
  * do servidor vale como está.
  */
 export function faltantesDoItem(resolucaoDoCatalogo, termosDaConsulta) {
