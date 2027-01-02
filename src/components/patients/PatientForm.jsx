@@ -816,8 +816,8 @@ export function PatientForm({
               }}
               className={
                 modal
-                  ? "max-w-[7.5rem] min-w-0 shrink truncate rounded-l-lg border-0 bg-transparent py-2.5 pl-2 pr-1 text-[13px] font-medium text-slate-700 outline-none sm:max-w-[8.5rem]"
-                  : "max-w-[7.5rem] min-w-0 shrink truncate rounded-l-xl border-0 bg-transparent py-3 pl-2 pr-1 text-[13px] font-medium outline-none sm:max-w-[8.5rem]"
+                  ? "w-[4.25rem] min-w-0 shrink-0 truncate rounded-l-lg border-0 bg-transparent py-2.5 pl-2 pr-1 text-[13px] font-medium text-slate-700 outline-none sm:w-auto sm:max-w-[8.5rem] sm:shrink"
+                  : "w-[4.25rem] min-w-0 shrink-0 truncate rounded-l-xl border-0 bg-transparent py-3 pl-2 pr-1 text-[13px] font-medium outline-none sm:w-auto sm:max-w-[8.5rem] sm:shrink"
               }
             >
               {paises.map((c) => (
@@ -853,8 +853,8 @@ export function PatientForm({
                 }
                 className={
                   modal
-                    ? "min-w-0 flex-1 rounded-r-lg bg-transparent py-2.5 pr-3 text-[14px] font-medium text-slate-900 outline-none"
-                    : "min-w-0 flex-1 rounded-r-[9px] bg-transparent py-3 pr-3 text-[14px] font-medium outline-none"
+                    ? "min-w-0 flex-1 rounded-r-lg bg-transparent py-2.5 pr-1 sm:pr-3 text-[14px] font-medium text-slate-900 outline-none"
+                    : "min-w-0 flex-1 rounded-r-[9px] bg-transparent py-3 pr-1 sm:pr-3 text-[14px] font-medium outline-none"
                 }
               />
             </div>
