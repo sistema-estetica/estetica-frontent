@@ -488,4 +488,14 @@ describe('AnamneseDocumentoView', () => {
     expect(screen.queryByText(/Documento íntegro/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Conferir' })).toBeInTheDocument();
   });
+
+  it.each([
+    ['sem assinatura: não mostra validade', { assinaturaPaciente: null, conteudoHash: null }, false],
+    ['assinada: mostra validade', { assinaturaPaciente: 'data:image/png;base64,yy', conteudoHash: 'h' }, true],
+  ])('%s', async (_nome, assinatura, mostra) => {
+    anamneseApi.getDocumento.mockResolvedValue({ ...baseDoc, ...assinatura, validadeAte: '2027-07-01T03:00:00Z' });
+    render(<AnamneseDocumentoView pacienteId="pac1" preenchimentoId="p1" />);
+    await screen.findByText(/Preenchid[ao] por/);
+    expect(Boolean(screen.queryByText(/Válida até/))).toBe(mostra);
+  });
 });

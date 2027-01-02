@@ -405,7 +405,7 @@ export function AnamneseDocumentoView({
               </button>
             ) : null}
             <p className="text-right text-[10.5px] leading-snug text-[#64748b]">
-              {gravada.validadeAte ? (
+              {(assinada || imutavel) && gravada.validadeAte ? (
                 <>
                   Válida até <b className="font-semibold text-[#475569]">{formatDate(gravada.validadeAte, fuso)}</b>
                   {dias != null ? (
