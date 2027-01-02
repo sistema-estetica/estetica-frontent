@@ -6,7 +6,7 @@ import { useToast } from '../../contexts/useToast.js';
 import { mapasApi, orientacoesEnvioApi, pacientesGaleriaApi, procedimentosApi } from '../../services/api.js';
 import { buildGaleriaArquivoFallbackPath } from '../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
 import { OrientacoesPosDrawer } from './OrientacoesPosDrawer.jsx';
-import { GALERIA_CATEGORIA, normalizePacienteGaleriaResponse } from '../../utils/pacienteGaleria.js';
+import { GALERIA_CATEGORIA, fotosDaConsultaDoProcedimento, normalizePacienteGaleriaResponse, temFotoClinica } from '../../utils/pacienteGaleria.js';
 import { buildGrupoPontosVista, hydrateMapaFromGet } from '../../utils/procedimentoMapaPayload.js';
 import { VISTA_MAPA_APLICACAO_PADRAO } from '../../constants/vistasMapaAplicacao.js';
 import { FotoVistaCanvas, FotoVistaCanvasCore } from '../journey/mapeamento/FotoVistaCanvas.jsx';
@@ -485,7 +485,13 @@ export function ConsultaRetornoFlow({
         ]);
         if (cancelled) return;
 
-        const galeriaItems = normalizePacienteGaleriaResponse(galeriaRaw);
+        let galeriaItems = normalizePacienteGaleriaResponse(galeriaRaw);
+        // Com vários procedimentos na mesma consulta, a foto fica presa a um só deles (ou a nenhum).
+        if (!temFotoClinica(galeriaItems)) {
+          const todas = await pacientesGaleriaApi.list(pacienteId).catch(() => null);
+          if (cancelled) return;
+          galeriaItems = fotosDaConsultaDoProcedimento(normalizePacienteGaleriaResponse(todas), pai);
+        }
         const grouped = { ANTES: [], POS_IMEDIATO: [], DEPOIS: [] };
         await Promise.all(
           galeriaItems.map(async (item) => {
@@ -528,12 +534,12 @@ export function ConsultaRetornoFlow({
         const ids = Object.entries(mapData.fotoGaleriaIdPorVista || {});
         await Promise.all(
           ids.map(async ([vista, fid]) => {
+            if (!fid) return;
+            // A foto do mapa pode estar presa a outro procedimento: sem ela na lista, busca direto pelo id.
             const item = galeriaItems.find((i) => String(i.serverId) === String(fid));
-            if (!item?.url) return;
+            const arquivo = buildGaleriaArquivoFallbackPath(pacienteId, fid);
             try {
-              const blob = await pacientesGaleriaApi.fetchArquivoBlob(item.url, {
-                reserva: buildGaleriaArquivoFallbackPath(pacienteId, fid),
-              });
+              const blob = await pacientesGaleriaApi.fetchArquivoBlob(item?.url || arquivo, { reserva: arquivo });
               if (cancelled) return;
               const displayUrl = URL.createObjectURL(blob);
               blobUrlsRef.current.push(displayUrl);

@@ -256,6 +256,24 @@ export function normalizePacienteGaleriaResponse(data) {
   return out;
 }
 
+const TIPOS_FOTO_CLINICA = new Set(['ANTES', 'POS_IMEDIATO', 'DEPOIS']);
+
+/** Há foto de Antes, Pós-imediato ou Depois na lista? */
+export function temFotoClinica(itens) {
+  return (itens || []).some((i) => TIPOS_FOTO_CLINICA.has(i?.tipoFotoCodigo));
+}
+
+/** Fotos tiradas na mesma consulta (ou no mesmo agendamento) do procedimento, estejam presas a ele ou não. */
+export function fotosDaConsultaDoProcedimento(itens, procedimento) {
+  const igual = (a, b) => a != null && b != null && String(a) === String(b);
+  return (itens || []).filter(
+    (i) =>
+      igual(i.procedimentoFeitoId, procedimento?.id) ||
+      igual(i.atendimentoId, procedimento?.atendimentoId) ||
+      igual(i.agendaId, procedimento?.agendaId),
+  );
+}
+
 function absolutizeUrl(u) {
   if (!u || typeof u !== 'string') return '';
   const t = u.trim();
