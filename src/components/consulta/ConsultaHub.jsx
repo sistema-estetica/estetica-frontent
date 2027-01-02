@@ -192,7 +192,8 @@ export function ConsultaHub({
   useAviso(PREFIXO_AVISO.PACIENTE, subirPlanosPaciente);
   const chavePlanos = chavePlanosAtendimento + chavePlanosPaciente;
   const chaveAnamnese = useChaveDeAviso(PREFIXO_AVISO.ANAMNESE);
-  const termosPendentes = useTermosPendentes(paciente?.id, {
+  // Retorno sem retoque não pede termo: nem busca, para não mostrar aviso do procedimento de origem.
+  const termosPendentes = useTermosPendentes(exigirFilaVinculo ? paciente?.id : null, {
     catalogoIds,
     planejamentoItemIds,
     catalogosAvulsosMistos,
