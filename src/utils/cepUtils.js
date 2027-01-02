@@ -1,5 +1,5 @@
 import { resolveApiUrl } from '../config/apiEnv.js';
-import { authHeadersForFetch } from '../services/api.js';
+import { fetchComSessao } from '../services/fetchComSessao.js';
 
 const BRASIL_API_CEP = 'https://brasilapi.com.br/api/cep/v2';
 
@@ -112,12 +112,10 @@ export async function fetchAddressByCepBackend(cep8, { signal: externalSignal } 
   const linked = externalSignal ? linkAbortSignals(externalSignal, timeoutController) : () => {};
 
   try {
-    const res = await fetch(resolveApiUrl(`/api/viacep/${digits}`), {
+    const res = await fetchComSessao(resolveApiUrl(`/api/viacep/${digits}`), {
+      needsOrg: false,
       signal: timeoutController.signal,
       credentials: 'include',
-      headers: {
-        ...(await authHeadersForFetch({ needsOrg: false })),
-      },
     });
 
     if (res.status === 404) return null;

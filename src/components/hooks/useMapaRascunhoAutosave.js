@@ -9,6 +9,7 @@ import { getVistaLabel } from '../../constants/vistasMapaAplicacao.js';
 import { isRealUuid } from '../../utils/planejamentoDraftUtils.js';
 import { comTentativas } from './useEnvioFotosConsulta.js';
 import { acompanharTarefaDoMapa, registrarDescarregadorDoMapa } from './mapaDoItemEmEnvio.js';
+import { criarUrlDaFoto, useLiberarUrlsDasFotos } from './urlsDasFotosDoMapa.js';
 import { convertToWebP } from '../../utils/imageUtils.js';
 import { CONSULTA_PHOTO_MAX_SIDE_PX, CONSULTA_PHOTO_WEBP_QUALITY } from '../../constants/fotosConsulta.js';
 
@@ -90,6 +91,7 @@ export function useMapaRascunhoAutosave({
   const consultaId = consulta?.id ?? null;
   const pacienteId = consulta?.pacienteId ?? null;
   const { pontosPorVista, fotosPorVista, fotoGaleriaIdPorVista } = mapaState;
+  useLiberarUrlsDasFotos(fotosPorVista);
   const sujas = mapaState.getDirtyVistas();
   const semProcedimento = itemSemProcedimento(consulta, itemId);
   const chaveSujas = sujas.join('|');
@@ -257,7 +259,7 @@ export function useMapaRascunhoAutosave({
           reserva: buildGaleriaArquivoFallbackPath(pid, fid),
         });
         if (atualRef.current?.itemId !== iid || atualRef.current?.sujas.includes(vista)) continue;
-        ms.setFotoVista(vista, { displayUrl: URL.createObjectURL(blob), fotoGaleriaId: String(fid), source: 'galeria' });
+        ms.setFotoVista(vista, { displayUrl: criarUrlDaFoto(blob), fotoGaleriaId: String(fid), source: 'galeria' });
         ms.clearDirty(vista);
       } catch {
         /* foto indisponível — as marcações já entraram */

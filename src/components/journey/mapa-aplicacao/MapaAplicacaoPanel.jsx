@@ -6,6 +6,7 @@ import {
   pacientesGaleriaApi,
   mapasApi,
 } from '../../../services/api.js';
+import { criarUrlDaFoto } from '../../hooks/urlsDasFotosDoMapa.js';
 import { buildGaleriaArquivoFallbackPath } from '../../../hooks/usePacienteGaleriaArquivoBlobUrl.js';
 import {
   getPresetsForUnidade,
@@ -374,7 +375,7 @@ export function MapaAplicacaoPanel({
 
   useEffect(() => {
     if (!pendingCapture?.blob || !pendingCapture?.vista) return;
-    const url = URL.createObjectURL(pendingCapture.blob);
+    const url = criarUrlDaFoto(pendingCapture.blob);
     setFotoVista(pendingCapture.vista, {
       displayUrl: url,
       blob: pendingCapture.blob,
@@ -428,7 +429,7 @@ export function MapaAplicacaoPanel({
             });
             if (cancelled) return;
             setFotoVista(vista, {
-              displayUrl: URL.createObjectURL(blob),
+              displayUrl: criarUrlDaFoto(blob),
               fotoGaleriaId: String(fid),
               source: 'galeria',
             });
@@ -498,7 +499,7 @@ export function MapaAplicacaoPanel({
           reserva: buildGaleriaArquivoFallbackPath(pacienteId, item.serverId),
         });
         mapaState.setFotoVista(vistaAtual, {
-          displayUrl: URL.createObjectURL(blob),
+          displayUrl: criarUrlDaFoto(blob),
           fotoGaleriaId: item.serverId,
           source: 'galeria',
         });
@@ -730,7 +731,7 @@ export function MapaAplicacaoPanel({
                 .then((ok) => {
                   if (!ok) return;
                   mapaState.setFotoVista(vistaAtual, {
-                    displayUrl: URL.createObjectURL(file),
+                    displayUrl: criarUrlDaFoto(file),
                     blob: file,
                     source: 'upload',
                   });

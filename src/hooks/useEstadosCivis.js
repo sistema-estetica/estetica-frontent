@@ -50,8 +50,6 @@ function normalizeEstadosCivis(raw) {
 
 function fetchEstadosCivisDeduped() {
   if (pendingFetch) return pendingFetch;
-  // eslint-disable-next-line no-console -- confirmar disparo da dimensões no DevTools
-  console.log('chamando estados-civis api');
   pendingFetch = dimensoesApi
     .estadosCivis()
     .then(normalizeEstadosCivis)
