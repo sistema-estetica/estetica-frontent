@@ -990,7 +990,7 @@ export const Step2Anamnese = forwardRef(function Step2Anamnese({
           />
         ) : null}
         <AnamneseDocumentoView
-          key={documentoRefreshKey}
+          key={`${documento.id}|${documentoRefreshKey}`}
           onEnvioAtivoChange={setEnvioAtivoDocumento}
           pacienteId={pacienteId}
           preenchimentoId={documento.id}

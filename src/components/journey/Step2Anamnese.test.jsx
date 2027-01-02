@@ -176,8 +176,11 @@ describe('Step2Anamnese — Solicitar ao paciente', () => {
     renderStep2();
     expect(await screen.findByTestId('documento-stub')).toHaveTextContent('pre-assinada');
     expect(avisoSemAssinatura()).toHaveTextContent('Há uma ficha de 01/09/2026 sem assinatura');
+    const documentoDaAssinada = screen.getByTestId('documento-stub');
     await user.click(screen.getByRole('button', { name: 'Ver essa ficha' }));
     expect(screen.getByTestId('documento-stub')).toHaveTextContent('pre-rascunho');
+    // Documento novo: a resposta atrasada da assinada não pode cair na tela da outra ficha.
+    expect(documentoDaAssinada).not.toBeInTheDocument();
     expect(avisoSemAssinatura()).toHaveTextContent('A que vale é a de 01/08/2026');
     await user.click(screen.getByRole('button', { name: 'Ver a que vale' }));
     expect(screen.getByTestId('documento-stub')).toHaveTextContent('pre-assinada');
