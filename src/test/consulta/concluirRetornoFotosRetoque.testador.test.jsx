@@ -73,7 +73,7 @@ const plano = {
     },
   ],
 };
-async function abrirRetorno({ falhar = () => false, fotos = [], fotosRetoque = [] }) {
+async function abrirRetorno({ falhar = () => false, fotos = [], fotosRetoque = [], fotosNoServidor = null }) {
   const agendas = [
     agendaDto({ id: IDS.AGENDA_1, tipoCodigo: 'CONSULTA', tipoNome: 'Consulta', catalogoId: null, catalogoNome: null }),
   ];
@@ -83,7 +83,10 @@ async function abrirRetorno({ falhar = () => false, fotos = [], fotosRetoque = [
     tipoProcedimentoCodigo: 'retorno',
     procedimentoFeitoOrigemId: PF_ORIGEM,
     itens: [{ id: 'i-1', ordem: 1, agendaId: null, catalogoProcedimentoSaudeId: IDS.CATALOGO_1, procedimentoNome: 'Toxina botulínica' }],
+    ...(fotosNoServidor ? { fotos: fotosNoServidor } : {}),
   });
+  // Retorno já iniciado antes de recarregar: a consulta volta como retorno, com as fotos que subiram na hora.
+  if (fotosNoServidor) estado.dto = retorno;
   const srv = await montarApp({
     agendas,
     rotas: [
@@ -110,14 +113,27 @@ async function abrirRetorno({ falhar = () => false, fotos = [], fotosRetoque = [
         estado.postsGaleria += 1;
         return falhar(99) ? { status: 422, corpo: { message: 'Falhou' } } : { id: `foto-${estado.postsGaleria}` };
       }],
+      ...(fotosNoServidor ? [['GET', GALERIA, () => ({
+        fotos: fotosNoServidor.map((f) => ({ id: f.id, url: `/foto/${f.id}`, legenda: '[antes]', tipoFotoCodigo: f.tipoFotoCodigo })),
+      })]] : []),
       ['GET', /^\/api\/v1\/planejamentos$/, () => [plano]],
       ['GET', /^\/api\/v1\/planejamentos\/[^/]+$/, () => plano],
       ['GET', /^\/api\/v1\/procedimentos\/paciente\/[^/]+$/, () => ({})],
+      ...(fotosNoServidor ? [['GET', /\/procedimentos-feitos-raiz$/, () => [
+        { id: PF_ORIGEM, nome: 'Toxina botulínica', catalogoProcedimentoSaudeId: IDS.CATALOGO_1, data: '2026-09-20' },
+      ]]] : []),
     ],
   });
   await iniciarPelaAgenda();
-  clicarBotao(/(^|sessões)Planejamento/);
-  await assentarMuito();
+  if (fotosNoServidor) {
+    // Retorno avulso, pelo cartão do hub: escolhe o mesmo procedimento de novo.
+    clicarBotao(/Avaliar retorno de procedimento anterior/);
+    await assentarMuito();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Toxina botulínica/ }));
+  } else {
+    clicarBotao(/(^|sessões)Planejamento/);
+    await assentarMuito();
+  }
   clicarBotao(/^Iniciar Retorno$/);
   await assentarMuito(6);
   if (fotos.length > 0) {
@@ -147,6 +163,14 @@ describe('Testador T4: fotos do Retorno que não subiram (ramo procedimento e fa
     sessionStorage.clear();
     localStorage.clear();
   });
+
+  it('reabrir o Retorno com foto de retoque já enviada: "Houve retoque" volta ligado depois de "Iniciar Retorno"', async () => {
+    await abrirRetorno({
+      fotosNoServidor: [{ id: 'f-antes', atendimentoItemId: null, tipoFotoCodigo: 'ANTES', arquivoAtualizadoEm: null }],
+    });
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('Pré-retoque (Antes)').closest('.rounded-xl').textContent).toContain('1 foto(s)');
+  }, TIMEOUT);
 
   it.each([
     [1, 'Não foi possível enviar 1 foto do procedimento. Ela não fica guardada: envie de novo.'],
