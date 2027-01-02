@@ -10,6 +10,10 @@ vi.mock('../../services/api.js', () => ({
     criar: vi.fn(),
     adicionarItem: vi.fn(),
     alterarStatus: vi.fn(),
+    agendamentosFuturos: vi.fn(),
+  },
+  motivosCancelamentoApi: {
+    listar: vi.fn().mockResolvedValue([{ motivoCancelamentoId: 'm-1', codigo: 'x', nome: 'Paciente desistiu' }]),
   },
   procedimentosApi: { byPaciente: vi.fn().mockResolvedValue([]) },
   pacientesGaleriaApi: { list: vi.fn().mockResolvedValue([]) },
@@ -22,9 +26,12 @@ vi.mock('../../hooks/useProcedimentosOptions.js', () => ({
   useProcedimentosOptions: () => ({ options: [], loading: false }),
 }));
 
-vi.mock('../../contexts/useToast.js', () => ({
-  useToast: () => ({ error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() }),
+const { toast, papel } = vi.hoisted(() => ({
+  toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
+  papel: { canDeleteAgenda: false },
 }));
+vi.mock('../../contexts/useToast.js', () => ({ useToast: () => toast }));
+vi.mock('../../hooks/usePapel.js', () => ({ usePapel: () => papel }));
 
 vi.mock('./PlanoVisitasTimeline.jsx', () => ({
   PlanoVisitasTimeline: () => <div data-testid="timeline-mock" />,
@@ -175,6 +182,34 @@ describe('PlanosTab · botão visível Cancelar plano', () => {
     expect(planejamentosApi.alterarStatus).toHaveBeenCalledWith(planoAtivo.id, {
       codigo: 'encerrado',
     });
+  });
+
+  it('com a opção marcada, manda o motivo junto e diz o que aconteceu com a agenda', async () => {
+    papel.canDeleteAgenda = true;
+    planejamentosApi.agendamentosFuturos.mockResolvedValue({ cancelaveis: 2, emAtendimento: 0, compartilhados: 0, deOutroProfissional: 0 });
+    planejamentosApi.alterarStatus.mockResolvedValue({ agendamentosFuturos: { cancelaveis: 1, emAtendimento: 1 } });
+    try {
+      render(<PlanosTab variant="profile" pacienteId="p1" paciente={{ id: 'p1', status: 'ativo' }} />);
+      await esperar();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar plano' }));
+      await esperar();
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('checkbox'));
+      await esperar();
+      fireEvent.change(within(dialog).getByLabelText('Motivo do cancelamento'), { target: { value: 'm-1' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar plano' }));
+      await esperar();
+    } finally {
+      papel.canDeleteAgenda = false;
+    }
+    expect(planejamentosApi.agendamentosFuturos).toHaveBeenCalledWith(planoAtivo.id);
+    expect(planejamentosApi.alterarStatus).toHaveBeenCalledWith(planoAtivo.id, {
+      codigo: 'encerrado',
+      cancelarAgendamentosFuturos: { motivoCancelamentoId: 'm-1' },
+    });
+    expect(toast.success).toHaveBeenCalledWith(
+      'Plano cancelado. 1 agendamento cancelado. 1 continua na Agenda: em atendimento.',
+    );
   });
 
   it('oculta botão quando isPacienteInativo=true (Perfil e Consulta)', async () => {

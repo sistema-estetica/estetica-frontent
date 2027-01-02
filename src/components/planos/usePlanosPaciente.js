@@ -197,8 +197,8 @@ export function usePlanosPaciente({ pacienteId, roleUserId, enabled = true, chav
   );
 
   const alterarStatusPlano = useCallback(
-    (planoId, codigo) =>
-      runMutation(() => planejamentosApi.alterarStatus(planoId, { codigo })),
+    (planoId, codigo, opcoes) =>
+      runMutation(() => planejamentosApi.alterarStatus(planoId, { codigo, ...opcoes })),
     [runMutation],
   );
 

@@ -81,7 +81,10 @@ import {
   somarDias,
 } from '../../utils/datasClinica.js';
 import { useAgoraDaClinica } from '../hooks/useAgoraDaClinica.js';
-import { contarAgendamentosFuturosVinculados } from '../../utils/planoAgendamentosFuturos.js';
+import {
+  contarAgendamentosFuturosVinculados,
+  mensagemAgendamentosCancelados,
+} from '../../utils/planoAgendamentosFuturos.js';
 
 const EMPTY_ARRAY = Object.freeze([]);
 
@@ -1265,7 +1268,7 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   } = usePlanoDraft();
   const hydratedPlanIdsRef = useRef(new Set());
   const toast = useToast();
-  const { canEditPrecosOrcados } = usePapel();
+  const { canEditPrecosOrcados, canDeleteAgenda } = usePapel();
   const { options: catalogoOptions, loading: catalogoLoading } = useProcedimentosOptions();
   const [expandidos, setExpandidos] = useState({});
   const [_novoItemPorPlano, _setNovoItemPorPlano] = useState({});
@@ -2098,17 +2101,24 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
   );
 
   const handleEncerrar = useCallback(
-    async (planoId) => {
+    async (planoId, cancelarAgendamentosFuturos) => {
       if (isPacienteInativo || gravacaoBloqueada) return;
       setActionError('');
       try {
-        await alterarStatusPlano(planoId, 'encerrado');
+        const resposta = await alterarStatusPlano(
+          planoId,
+          'encerrado',
+          cancelarAgendamentosFuturos ? { cancelarAgendamentosFuturos } : undefined,
+        );
+        if (resposta?.agendamentosFuturos) {
+          toast.success(mensagemAgendamentosCancelados(resposta.agendamentosFuturos));
+        }
         onPlanoModificado?.();
       } catch (e) {
         setActionError(getApiErrorDetail(e) || e?.message || 'Não foi possível encerrar o plano.');
       }
     },
-    [alterarStatusPlano, gravacaoBloqueada, isPacienteInativo, onPlanoModificado],
+    [alterarStatusPlano, gravacaoBloqueada, isPacienteInativo, onPlanoModificado, toast],
   );
 
   const openEncerrarModal = useCallback(
@@ -2119,10 +2129,10 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
     [gravacaoBloqueada, isPacienteInativo],
   );
 
-  const handleConfirmEncerrar = useCallback(() => {
+  const handleConfirmEncerrar = useCallback((cancelarAgendamentosFuturos) => {
     const id = planoParaEncerrar?.id ?? null;
     setEncerrarModalPlanoId(null);
-    if (id) handleEncerrar(id);
+    if (id) handleEncerrar(id, cancelarAgendamentosFuturos);
   }, [planoParaEncerrar, handleEncerrar]);
 
   const handleConcluirPlano = useCallback(
@@ -3719,6 +3729,8 @@ export const PlanosTab = React.forwardRef(function PlanosTab({
 
       <PlanoEncerrarConfirmModal
         open={Boolean(planoParaEncerrar)}
+        planoId={planoParaEncerrar?.id}
+        podeCancelarAgendamentos={Boolean(canDeleteAgenda)}
         agendamentosFuturosCount={
           planoParaEncerrar
             ? contarAgendamentosFuturosVinculados(planoParaEncerrar, hojeDaClinica(fuso), fuso)

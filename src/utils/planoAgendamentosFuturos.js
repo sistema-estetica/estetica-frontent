@@ -80,3 +80,26 @@ export function contarAgendamentosFuturosVinculados(plano, hojeIso, fuso) {
 
   return chavesContadas.size;
 }
+
+/** Por que parte dos agendamentos do plano continua na agenda; '' quando nenhum fica. */
+export function textoAgendamentosQueFicam(futuros) {
+  const partes = [
+    [futuros?.emAtendimento, 'em atendimento'],
+    [futuros?.compartilhados, 'na mesma sessão de procedimentos fora do plano'],
+    [futuros?.deOutroProfissional, 'na agenda de outro profissional'],
+  ].filter(([n]) => n > 0);
+  if (partes.length === 0) return '';
+  const total = partes.reduce((soma, [n]) => soma + n, 0);
+  const motivos = partes.length === 1 ? partes[0][1] : partes.map(([n, motivo]) => `${n} ${motivo}`).join(', ');
+  return `${total} ${total === 1 ? 'continua' : 'continuam'} na Agenda: ${motivos}.`;
+}
+
+/** Resultado do cancelamento do plano junto com os agendamentos. */
+export function mensagemAgendamentosCancelados(futuros) {
+  const n = futuros?.cancelaveis ?? 0;
+  const cancelados =
+    n === 0
+      ? 'Nenhum agendamento foi cancelado.'
+      : `${n} ${n === 1 ? 'agendamento cancelado' : 'agendamentos cancelados'}.`;
+  return ['Plano cancelado.', cancelados, textoAgendamentosQueFicam(futuros)].filter(Boolean).join(' ');
+}
