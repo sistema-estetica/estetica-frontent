@@ -123,7 +123,7 @@ describe('useSolicitarAnamneseConsulta', () => {
   it('sem slug: toast da Agenda e nada abre', async () => {
     const { user, toast } = setup({ clinicaSlug: '' });
     await user.click(screen.getByRole('button', { name: 'Abrir' }));
-    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('slug'));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('endereço público'));
     expect(screen.queryByTestId('escolha')).not.toBeInTheDocument();
   });
 

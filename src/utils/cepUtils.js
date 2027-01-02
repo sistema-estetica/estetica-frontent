@@ -27,6 +27,16 @@ export function maskCep(value) {
   return `${d.slice(0, 5)}-${d.slice(5)}`;
 }
 
+/**
+ * O ViaCEP usa "complemento" também para a faixa de numeração da rua
+ * ("de 612 a 1510 - lado par", "até 399/400", "lado ímpar"). Isso não é complemento de endereço: descarta.
+ */
+function complementoDoCep(valor) {
+  const texto = typeof valor === 'string' ? valor.trim() : '';
+  const faixa = /^(de\s+\d[\d/]*\s+(a|ao)\s|(de\s+)?\d[\d/]*\s+(a\s+\d|ao\s+fim)|at[ée]\s+\d|lado\s+([íi]mpar|par)\b)/i;
+  return faixa.test(texto) ? '' : texto;
+}
+
 function makeNetworkError(message) {
   const err = new Error(message);
   err.kind = 'network';
@@ -128,7 +138,7 @@ export async function fetchAddressByCepBackend(cep8, { signal: externalSignal } 
 
     /** @type {{ logradouro?: string, complemento?: string, bairro?: string, cidade?: string, estado?: string }} */
     const data = await res.json().catch(() => ({}));
-    const comp = typeof data.complemento === 'string' ? data.complemento.trim() : '';
+    const comp = complementoDoCep(data.complemento);
 
     return {
       rua: typeof data.logradouro === 'string' ? data.logradouro.trim() : '',

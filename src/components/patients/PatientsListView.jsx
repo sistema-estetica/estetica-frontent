@@ -1275,7 +1275,7 @@ export function PatientsListView({
     }
     if (!clinicaSlug) {
       toast.error(
-        'Para enviar a anamnese, primeiro configure o identificador (slug) da clínica em Configurações > Anamnese.',
+        'Antes de enviar a anamnese, crie o endereço público da clínica em Configurações > Anamnese > Acesso Público.',
       );
       return;
     }

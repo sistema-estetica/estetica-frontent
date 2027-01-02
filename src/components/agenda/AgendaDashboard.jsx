@@ -338,7 +338,7 @@ export function AgendaDashboard({
         return;
       }
       if (!clinicaSlug) {
-        toast.error('Para enviar a anamnese, primeiro configure o identificador (slug) da clínica em Configurações > Anamnese.');
+        toast.error('Antes de enviar a anamnese, crie o endereço público da clínica em Configurações > Anamnese > Acesso Público.');
         return;
       }
       const phone = patient?.whatsapp || patient?.telefone || appointment?.pacienteTelefone;
