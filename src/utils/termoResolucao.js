@@ -69,7 +69,8 @@ export function planejamentoItemIdsDaSessao(catalogoIds, procedimentosSessao) {
   const ids = (Array.isArray(catalogoIds) ? catalogoIds : []).map((catalogoId) => {
     const cat = String(catalogoId ?? '').trim();
     const doPlano = cat && itens.find((i) => i && !i.isAvulso && i.planejamentoItemId && catalogoDe(i) === cat);
-    return doPlano ? String(doPlano.planejamentoItemId) : '';
+    // A linha do retorno no plano vem com o sufixo "_retorno": o servidor só conhece o id do item.
+    return doPlano ? String(doPlano.planejamentoItemId).replace(/_retorno$/, '') : '';
   });
   return ids.some(Boolean) ? ids : [];
 }
