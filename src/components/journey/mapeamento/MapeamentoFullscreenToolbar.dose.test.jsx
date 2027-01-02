@@ -147,8 +147,8 @@ describe('MapeamentoFullscreenToolbar — F5 (dose digitável & unidade de sess�
 
     const seletor = screen.getByLabelText(/Unidade da sessão para Skinbooster/i);
     expect(seletor.value).toBe('un');
-    expect(seletor.getAttribute('title')).toMatch(/sessão/i);
-    expect(screen.getByText(/Unidade ajusta passo e atalhos só nesta sessão/i)).toBeInTheDocument();
+    expect(seletor.getAttribute('title')).toMatch(/lembrada neste aparelho/i);
+    expect(screen.getByText(/Unidade lembrada neste aparelho/i)).toBeInTheDocument();
 
     // Presets iniciais de "un" (1, 2, 3)
     expect(screen.queryByRole('button', { name: '0.1' })).not.toBeInTheDocument();

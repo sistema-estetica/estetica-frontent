@@ -1,4 +1,5 @@
 import { corParaProcedimento, MAPEAMENTO_PALETA_CORES } from '../../../constants/mapeamentoPaletaCores.js';
+import { unidadeDoProcedimento } from '../../../utils/unidadeDoProcedimento.js';
 
 /** Converte marcacoes do DTO da API (mapaOverlay / MapaResponse) em lista plana para o overlay. */
 export function marcacoesApiToOverlayPontos(marcacoes, procedimentos = []) {
@@ -67,7 +68,7 @@ export function marcacoesApiToOverlayPontos(marcacoes, procedimentos = []) {
       mapaProcedimentoId: mapaProcId,
       nomeProcedimento,
       ordemPonto: m.ordemPonto || idx + 1,
-      unidadeMedida: proc?.unidade || m.unidadeMedida || 'u',
+      unidadeMedida: unidadeDoProcedimento(resolvedCatId, proc?.unidade || m.unidadeMedida),
     };
   });
 }

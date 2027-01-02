@@ -29,6 +29,7 @@ import { isRealUuid } from '../../utils/planejamentoDraftUtils.js';
 import { garantirProcedimentosNoPlano } from '../../utils/sincronizarProcedimentosPlanoAgenda.js';
 import { ehRotuloDeTela } from '../consulta/consultaServidor.js';
 import { deduplicarProcedimentosPorCatalogo } from '../../utils/deduplicarProcedimentosMapa.js';
+import { useUnidadesDoProcedimento } from '../../utils/unidadeDoProcedimento.js';
 
 const COR_PADRAO_AVALIACAO = '#0ea5e9';
 
@@ -165,7 +166,8 @@ export function AnnotationCanvasAvaliacao({
   }, [procedimentos, activeProcedimentoId]);
 
   const activeCor = activeProc?.corHex || corLivre || COR_PADRAO_AVALIACAO;
-  const activeUnidade = activeProc?.unidadeMedida || 'un';
+  const unidadeDe = useUnidadesDoProcedimento();
+  const activeUnidade = unidadeDe(activeProc?.catalogoProcedimentoSaudeId || activeProc?.id, activeProc?.unidadeMedida);
 
   // Carrega foto remota autenticada se displayUrl for endpoint de API
   useEffect(() => {
