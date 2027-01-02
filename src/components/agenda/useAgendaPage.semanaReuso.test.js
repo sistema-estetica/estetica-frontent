@@ -155,6 +155,24 @@ describe('useAgendaPage — reuso Mês→Semana, otimista/rollback, troca de org
     expect(result.current.weekGridAppointments.map((r) => r.id)).toEqual(['na-semana']);
   });
 
+  it('semana que atravessa o mês: a falha aparece, e some quando a busca volta', async () => {
+    vi.setSystemTime(new Date('2026-09-30T13:00:00Z'));
+    const canal = criarAvisosFalsos();
+    const { result } = renderHook(() => useAgendaPage({ authEnabled: true }), { wrapper: canal.Wrapper });
+    await flush();
+    state.buscarFaixa.mockRejectedValue(new Error('x'));
+    act(() => { result.current.setViewMode('semana'); });
+    await flush();
+    expect(result.current.error).toMatch(/Não foi possível carregar os agendamentos da semana/);
+
+    state.buscarFaixa.mockResolvedValue([row('ok', '2026-10-01')]);
+    canal.emitirAviso('AGENDA.CRIADO', 'x');
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    await flush();
+    expect(result.current.error).toBe('');
+    expect(result.current.weekGridAppointments).toHaveLength(1);
+  });
+
   it('herda update otimista e rollback de handleAtualizarStatus automaticamente quando semana é coberta pelo mês', async () => {
     state.buscarFaixa.mockResolvedValue([row('ag-1', '2026-10-14', 'pendente')]);
     const reqStatus = adiada();

@@ -20,6 +20,7 @@ import {
   nomeDaPessoa,
   realizadosNoMes,
 } from "./filtrosEquipe";
+import { numeroWhatsApp } from "../../utils/telefoneWhatsApp.js";
 
 // Fonte e cor que a raiz antiga repassava a todos os filhos (14px, entrelinha 1.45).
 const TEXTO_BASE = "text-[14px] leading-[1.45] text-app-ink";
@@ -84,14 +85,6 @@ const alternarValor = (setter, valor) =>
     prev.includes(valor) ? prev.filter((x) => x !== valor) : [...prev, valor],
   );
 
-const soDigitos = (u) =>
-  String(u.telefone ?? u.telefoneCelular ?? "").replace(/\D/g, "");
-// wa.me pede o DDI: número de até 11 dígitos é nacional.
-const numeroWhatsapp = (u) => {
-  const d = soDigitos(u);
-  if (!d) return "";
-  return d.length <= 11 ? `55${d}` : d;
-};
 
 function CartaoKpi({ cartao, rotulo, valor, ligado, dica, entrada, onClick }) {
   return (
@@ -249,6 +242,7 @@ function LinhaPessoa({
   pessoa: u,
   perfil,
   agenda,
+  semAgendamento,
   hojeIso,
   monthName,
   podeGerenciar,
@@ -262,12 +256,12 @@ function LinhaPessoa({
     u,
     (a) => a.dataAgendamento === hojeIso,
   );
-  const noMes = realizadosNoMes(agenda, u, hojeIso);
+  const noMes = realizadosNoMes(agenda, u, hojeIso, semAgendamento);
   const primeiroHorario = doDia
     .map((a) => a.horaInicio ?? a.horario)
     .filter(Boolean)
     .sort()[0];
-  const whatsapp = numeroWhatsapp(u);
+  const whatsapp = numeroWhatsApp(u.telefone ?? u.telefoneCelular);
   const semPerfil = u.ativo !== false && !u.perfilAcessoId;
   const atende = Boolean(u.apareceNaAgenda);
 
@@ -438,6 +432,7 @@ export function ListaEquipe(props) {
     filteredUsers,
     stats,
     agenda,
+    semAgendamento = [],
     agendaError,
     previewError,
     onTentarNovamenteDados,
@@ -535,10 +530,11 @@ export function ListaEquipe(props) {
     );
     aoMudar?.();
   };
-  const comAtendimento = (cond) =>
+  // `linhas`: a agenda; no filtro do mês entram também as consultas fechadas sem agendamento.
+  const comAtendimento = (cond, linhas = agenda) =>
     agenda
       ? usuarios.filter((u) =>
-          agenda.some(
+          linhas.some(
             (a) =>
               (a.profissionalRoleUserId || a.roleUserId) === u.id && cond(a),
           ),
@@ -619,6 +615,7 @@ export function ListaEquipe(props) {
                 (a) =>
                   String(a.statusCodigo).toUpperCase() === "REALIZADO" &&
                   a.dataAgendamento?.startsWith(hojeIso.slice(0, 7)),
+                [...(agenda || []), ...semAgendamento],
               ),
               marcado: selectedAtendimentoFilters.includes("mes"),
               onToggle: porCaixa(setSelectedAtendimentoFilters, "mes"),
@@ -934,6 +931,7 @@ export function ListaEquipe(props) {
                   (p) => String(p.id) === String(u.perfilAcessoId),
                 )}
                 agenda={agenda}
+                semAgendamento={semAgendamento}
                 hojeIso={hojeIso}
                 monthName={monthName}
                 podeGerenciar={canManageUsers}

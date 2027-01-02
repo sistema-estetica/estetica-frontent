@@ -165,6 +165,8 @@ export function AnamneseDocumentoView({
   onVoltar,
   voltarLabel = 'Voltar',
   onModificar,
+  /** Paciente inativo: sem colher nem enviar assinatura. */
+  somenteLeitura = false,
   className = '',
   /** Pré-carregado (lookup público) — pula fetch autenticado. */
   documento = null,
@@ -377,7 +379,7 @@ export function AnamneseDocumentoView({
             </div>
           </div>
           <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
-            {!modoPaciente ? (
+            {!modoPaciente && (!somenteLeitura || assinada || imutavel) ? (
               <AnamneseAssinaturaActions
                 pacienteId={pacienteId}
                 preenchimentoId={preenchimentoId}

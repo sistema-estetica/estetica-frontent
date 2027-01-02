@@ -35,7 +35,6 @@ import { usePapel } from '../../hooks/usePapel.js';
 import { agendaEnterClass } from '../agenda/agendaEnterClasses.js';
 import {
   countActivePatientFilters,
-  applyPatientQuickFilter,
   clearAllPatientFilters,
   resolveActiveKpiCardAfterToggle,
   activateFilterByKpiCardId,
@@ -75,6 +74,7 @@ import { ModalEscolhaAssinatura } from '../assinaturas/ModalEscolhaAssinatura.js
 import { SolicitarAnamneseModal } from '../anamnese/SolicitarAnamneseModal.jsx';
 import { useToast } from '../../contexts/useToast.js';
 import { caminhos } from '../../rotas/caminhos.js';
+import { linkWhatsApp, numeroWhatsApp } from '../../utils/telefoneWhatsApp.js';
 
 function samePatientForSlot(patient, appointment) {
   if (!patient || !appointment) return false;
@@ -115,9 +115,6 @@ const SORT_OPTIONS = [
   { value: 'visita-asc', label: 'Última visita (antiga)' },
   { value: 'birthday-asc', label: 'Aniversário (mais próximo)' },
 ];
-function applyQuickFilter(items, filter) {
-  return applyPatientQuickFilter(items, filter);
-}
 
 /**
  * Espelha AgendaDashboard.jsx — monta as options de tolerância a partir de um slot de agenda.
@@ -154,7 +151,7 @@ const PatientListCard = React.memo(function PatientListCard({ patient, selected,
   const hiddenStatusCount = Math.max(0, cardStatuses.length - visibleStatuses.length);
 
   const mutedInfoParts = [
-    patient.idade != null ? `${patient.idade} anos` : null,
+    patient.idade != null && patient.idade !== '' ? `${patient.idade} anos` : null,
     lastProc !== '—' ? lastProc : null,
   ].filter(Boolean);
 
@@ -260,8 +257,11 @@ const PatientListCard = React.memo(function PatientListCard({ patient, selected,
 
 function AlertasClinicosDrawerBlock({ patient, patientId }) {
   const [expanded, setExpanded] = useState(false);
-  const { alertasPerfil, alertasAnamnese, resumo, isLoading } = useAlertasClinicos(
-    patientId || patient?.id,
+  const { canSeeProntuario, canSeeRespostasAnamnese, canSeeAtendimentoAnamnese } = usePapel();
+  const podeVerAlertas = Boolean(canSeeProntuario || canSeeRespostasAnamnese || canSeeAtendimentoAnamnese);
+  // Sem permissão não há busca: só aparece o que já veio no cadastro do paciente.
+  const { alertasPerfil, alertasAnamnese, resumo, isLoading, erro, recarregar } = useAlertasClinicos(
+    podeVerAlertas ? patientId || patient?.id : null,
   );
 
   if (isLoading) {
@@ -273,9 +273,9 @@ function AlertasClinicosDrawerBlock({ patient, patientId }) {
     );
   }
 
-  // 1. Alergias (alimentar + princípio ativo + declarações críticas de alergia)
+  // 1. Alergias (alimentar + ambiental e outras + princípio ativo + declarações críticas de alergia)
   const alergiasFromPerfil = (alertasPerfil || []).filter(
-    (c) => c.secao === 'alergias' || c.secao === 'alergiasPrincipioAtivo',
+    (c) => ['alergias', 'alergiasOutras', 'alergiasPrincipioAtivo'].includes(c.secao),
   );
   const alergiasFromAnamnese = (alertasAnamnese || []).filter(
     (c) => c.severidade === 'critica' || /alerg/i.test(c.titulo || c.valor || ''),
@@ -309,8 +309,29 @@ function AlertasClinicosDrawerBlock({ patient, patientId }) {
   const uniqueRiscos = [...new Set(totalRiscos.filter(Boolean))];
 
   const hasAlertas = uniqueAlergias.length > 0 || uniqueRiscos.length > 0;
+  if (!podeVerAlertas && !hasAlertas) return null;
+
+  // a busca falhou: avisar. Nunca cair em "sem restrições ou alergias anotadas".
+  // O que já está no cadastro do paciente continua aparecendo embaixo do aviso.
+  const avisoErro = erro ? (
+    <div
+      role="alert"
+      className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-[12px] font-medium text-[#92400e]"
+    >
+      <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+      <span>Não foi possível verificar os alertas clínicos. Não quer dizer que não há alergia.</span>
+      <button
+        type="button"
+        onClick={recarregar}
+        className="ml-auto shrink-0 rounded-md border border-amber-600 bg-white px-2 py-0.5 text-[11px] font-bold text-[#92400e] hover:bg-amber-100"
+      >
+        Tentar de novo
+      </button>
+    </div>
+  ) : null;
 
   if (!hasAlertas) {
+    if (avisoErro) return avisoErro;
     if (!resumo?.temVigente && !alergiasPatient && !riscoPatient) {
       return (
         <div className="flex items-center gap-2 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-2 text-[12px] font-medium text-slate-600">
@@ -329,7 +350,7 @@ function AlertasClinicosDrawerBlock({ patient, patientId }) {
 
   const isCritical = uniqueAlergias.length > 0;
 
-  return (
+  const bloco = (
     <div
       className={`rounded-2xl border transition-all ${
         isCritical
@@ -445,12 +466,22 @@ function AlertasClinicosDrawerBlock({ patient, patientId }) {
       )}
     </div>
   );
+
+  if (!avisoErro) return bloco;
+  return (
+    <div className="space-y-2">
+      {avisoErro}
+      {bloco}
+    </div>
+  );
 }
 
 function PlanoAtivoDrawerBlock({ patientId }) {
-  const { planos, loading } = usePlanosPaciente({
+  const { canSeeAtendimentoPlanejamento, canRealizarAtendimento } = usePapel();
+  const podeVerPlanos = Boolean(canSeeAtendimentoPlanejamento || canRealizarAtendimento);
+  const { planos, loading, error, refresh } = usePlanosPaciente({
     pacienteId: patientId,
-    enabled: Boolean(patientId),
+    enabled: Boolean(patientId) && podeVerPlanos,
     swr: true,
   });
 
@@ -467,6 +498,28 @@ function PlanoAtivoDrawerBlock({ patientId }) {
       <div className="flex items-center gap-2 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-2.5 text-[12px] text-[#64748b]">
         <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00a88e]" />
         <span>Verificando planos de tratamento…</span>
+      </div>
+    );
+  }
+
+  if (!podeVerPlanos) return null;
+
+  // A busca falhou: avisar. Nunca cair em "Sem plano ativo".
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-[12px] font-medium text-[#92400e]"
+      >
+        <Activity className="h-3.5 w-3.5 shrink-0" />
+        <span>Não foi possível carregar o plano de tratamento.</span>
+        <button
+          type="button"
+          onClick={() => refresh()}
+          className="ml-auto shrink-0 rounded-md border border-amber-600 bg-white px-2 py-0.5 text-[11px] font-bold text-[#92400e] hover:bg-amber-100"
+        >
+          Tentar de novo
+        </button>
       </div>
     );
   }
@@ -619,13 +672,10 @@ export function PatientPreviewPanel({
     onStartAttendance(selectedPatient, previewAgendaSlot ? opcoesDoSlotDaPrevia() : {});
   };
 
-  const rawPhone = String(selectedPatient?.telefone || '').replace(/\D/g, '');
-  const waUrl = rawPhone
-    ? `https://wa.me/55${rawPhone.startsWith('55') ? rawPhone.slice(2) : rawPhone}`
-    : null;
+  const waUrl = numeroWhatsApp(selectedPatient?.telefone) ? linkWhatsApp(selectedPatient.telefone) : null;
 
   const idadeLabel =
-    selectedPatient?.idade != null ? `${selectedPatient.idade} anos` : null;
+    selectedPatient?.idade != null && selectedPatient.idade !== '' ? `${selectedPatient.idade} anos` : null;
 
   const dataNascFormatted = formatarDataCalendario(selectedPatient?.dataNascimento) || null;
 
@@ -923,6 +973,8 @@ export function PatientsListView({
   setStatusPlanoFilter,
   anamneseDesatualizadaFilter = false,
   setAnamneseDesatualizadaFilter,
+  semRetornoFilter = false,
+  setSemRetornoFilter,
   semAgendamentoFuturoFilter = false,
   setSemAgendamentoFuturoFilter,
   ehNovoFilter = false,
@@ -944,8 +996,6 @@ export function PatientsListView({
   const toast = useToast();
   const [anamneseEscolhaOpen, setAnamneseEscolhaOpen] = useState(false);
   const [anamneseSolicitacao, setAnamneseSolicitacao] = useState(null);
-  /** Filtros server-side ficam desabilitados enquanto houver texto de busca (rota /search não os suporta). */
-  const isSearching = Boolean(patientSearchQuery?.trim());
   /** Abre o resumo lateral/modal só após clique na lista — não reutiliza seleção da jornada. */
   const resumoId = rota?.query?.resumoId ?? null;
   /** Paciente vindo da sidebar quando ainda não está na página atual da lista. */
@@ -974,20 +1024,20 @@ export function PatientsListView({
   const activeFiltersCount = useMemo(
     () =>
       countActivePatientFilters({
-        isSearching,
         patientListSortBy,
         statusPlanoFilter,
         anamneseDesatualizadaFilter,
+        semRetornoFilter,
         semAgendamentoFuturoFilter,
         ehNovoFilter,
         ehAniversarianteFilter,
         quickFilter,
       }),
     [
-      isSearching,
       patientListSortBy,
       statusPlanoFilter,
       anamneseDesatualizadaFilter,
+      semRetornoFilter,
       semAgendamentoFuturoFilter,
       ehNovoFilter,
       ehAniversarianteFilter,
@@ -996,12 +1046,13 @@ export function PatientsListView({
   );
   const filterCtx = useMemo(
     () => ({
-      isSearching,
       patientListSortBy,
       statusPlanoFilter,
       setStatusPlanoFilter,
       anamneseDesatualizadaFilter,
       setAnamneseDesatualizadaFilter,
+      semRetornoFilter,
+      setSemRetornoFilter,
       semAgendamentoFuturoFilter,
       setSemAgendamentoFuturoFilter,
       ehNovoFilter,
@@ -1012,12 +1063,13 @@ export function PatientsListView({
       setQuickFilter,
     }),
     [
-      isSearching,
       patientListSortBy,
       statusPlanoFilter,
       setStatusPlanoFilter,
       anamneseDesatualizadaFilter,
       setAnamneseDesatualizadaFilter,
+      semRetornoFilter,
+      setSemRetornoFilter,
       semAgendamentoFuturoFilter,
       setSemAgendamentoFuturoFilter,
       ehNovoFilter,
@@ -1154,8 +1206,6 @@ export function PatientsListView({
     };
   }, [previewPatientId, canSeeProntuario]);
   /* eslint-enable react-hooks/set-state-in-effect */
-
-  const filteredPatientListItems = applyQuickFilter(patientListItems, quickFilter);
 
   const fotoUrlByPacienteId = buildFotoUrlByPacienteId(
     patients,
@@ -1450,15 +1500,13 @@ export function PatientsListView({
               className="flex list-none flex-col gap-2 sm:gap-2.5 md:gap-3"
               aria-label="Lista de pacientes"
             >
-              {!patientListLoading && filteredPatientListItems.length === 0 ? (
+              {!patientListLoading && patientListItems.length === 0 ? (
                 <li className="rounded-lg border border-[#e2e8f0] bg-white px-4 py-12 text-center text-[14px] font-medium text-[#64748b] shadow-sm">
                   <Search className="mx-auto mb-2 h-8 w-8 opacity-40" />
-                  {patientListItems.length === 0
-                    ? 'Nenhum paciente encontrado'
-                    : 'Nenhum paciente neste filtro'}
+                  {activeFiltersCount > 0 ? 'Nenhum paciente neste filtro' : 'Nenhum paciente encontrado'}
                 </li>
-              ) : patientListItems.length === 0 ? null : (
-                filteredPatientListItems.map((patient) => {
+              ) : (
+                patientListItems.map((patient) => {
                   const selected = resumoId != null && String(patient.id) === String(resumoId);
                   return (
                     <li

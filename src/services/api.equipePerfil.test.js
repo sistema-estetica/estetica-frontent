@@ -63,9 +63,23 @@ describe("equipeApi", () => {
     expect(ultima().caminho).toBe("/api/v1/equipe/m-7");
   });
 
-  it("remove não existe (a desativação usa fetch próprio na tela)", () => {
+  it("inativar: POST com o motivo no corpo, nunca na URL", async () => {
+    await equipeApi.inativar("7", { motivo: "Saiu" });
+    const { caminho, init } = ultima();
+    expect(caminho).toBe("/api/v1/equipe/7/inativar");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ motivo: "Saiu" });
+  });
+
+  it("remove não existe (a desativação usa inativar)", () => {
     expect(equipeApi.remove).toBeUndefined();
-    expect(Object.keys(equipeApi).sort()).toEqual(["create", "get", "list", "update"]);
+    expect(Object.keys(equipeApi).sort()).toEqual([
+      "create",
+      "get",
+      "inativar",
+      "list",
+      "update",
+    ]);
   });
 });
 

@@ -102,14 +102,16 @@ describe('FotoCardImagem: adversarial (F5)', () => {
 });
 
 function Lane({ fotos }) {
-  const [legendas, setLegendas] = useState({});
+  const [textos, setTextos] = useState({});
   return (
     <PhotoCarouselLane
       title="Antes"
       category="antes"
-      items={fotos.map((photo, originalIndex) => ({ photo, originalIndex }))}
-      legendas={legendas}
-      setLegendas={setLegendas}
+      items={fotos.map((photo, originalIndex) => ({
+        photo: { ...photo, meta: { ...photo.meta, legendaTexto: textos[originalIndex] } },
+        originalIndex,
+      }))}
+      onLegenda={(i, texto) => setTextos((prev) => ({ ...prev, [i]: texto }))}
       showUpload={false}
     />
   );

@@ -1080,6 +1080,9 @@ describe("AnamnesePage rede (caixa-preta do original)", () => {
           name: "Não concordo com estas informações",
         }),
       );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Sim, não concordo" }),
+      );
       expect(
         await screen.findByRole("heading", { name: "Peça à recepção" }),
       ).toBeInTheDocument();
@@ -1096,6 +1099,9 @@ describe("AnamnesePage rede (caixa-preta do original)", () => {
       await ateFormulario();
       await userEvent.click(
         screen.getByRole("button", { name: "Não desejo preencher" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Sim, não desejo preencher" }),
       );
       expect(
         await screen.findByRole("heading", { name: "Peça à recepção" }),
@@ -1120,6 +1126,9 @@ describe("AnamnesePage rede (caixa-preta do original)", () => {
       await userEvent.click(
         screen.getByRole("button", { name: "Não desejo preencher" }),
       );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Sim, não desejo preencher" }),
+      );
       expect(
         await screen.findByText("Não há solicitação ativa de anamnese."),
       ).toBeInTheDocument();
@@ -1133,6 +1142,9 @@ describe("AnamnesePage rede (caixa-preta do original)", () => {
       rotear(payload(), { "/recusar": resp({}, false, 500) });
       await userEvent.click(
         screen.getByRole("button", { name: "Não desejo preencher" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Sim, não desejo preencher" }),
       );
       expect(
         await screen.findByText(
@@ -1149,13 +1161,16 @@ describe("AnamnesePage rede (caixa-preta do original)", () => {
       await userEvent.click(
         screen.getByRole("button", { name: "Não desejo preencher" }),
       );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Sim, não desejo preencher" }),
+      );
       expect(await screen.findByText("offline")).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "Não desejo preencher" }),
       ).not.toBeDisabled();
     });
 
-    it("durante a recusa os botoes do formulario ficam desabilitados", async () => {
+    it("durante a recusa os botoes da confirmacao ficam desabilitados", async () => {
       await ateFormulario();
       let liberar;
       rotear(payload(), {
@@ -1167,11 +1182,14 @@ describe("AnamnesePage rede (caixa-preta do original)", () => {
       await userEvent.click(
         screen.getByRole("button", { name: "Não desejo preencher" }),
       );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Sim, não desejo preencher" }),
+      );
       expect(
-        screen.getByRole("button", { name: "Não desejo preencher" }),
+        screen.getByRole("button", { name: "Sim, não desejo preencher" }),
       ).toBeDisabled();
       expect(
-        screen.getByRole("button", { name: "Continuar para assinatura" }),
+        screen.getByRole("button", { name: "Voltar e continuar preenchendo" }),
       ).toBeDisabled();
       await act(async () => {
         liberar(resp({}, false, 500));
@@ -1188,6 +1206,9 @@ describe("AnamnesePage rede (caixa-preta do original)", () => {
       await entrar(true);
       await userEvent.click(
         await screen.findByRole("button", { name: "Não desejo preencher" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Sim, não desejo preencher" }),
       );
       await screen.findByRole("heading", { name: "Peça à recepção" });
       expect(chamadas("/recusar").length).toBe(1);

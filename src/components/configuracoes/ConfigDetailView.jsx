@@ -40,6 +40,7 @@ import { authHeadersForFetch } from '../../services/api';
  * @param {(opts?) => void} [props.onDisponibilidadeInvalidate]
  * @param {(isDirty: boolean) => void} [props.onDirtyHorariosChange]
  * @param {(isDirty: boolean) => void} [props.onDirtyFichaChange]
+ * @param {(isDirty: boolean) => void} [props.onDirtyConfigChange] — as demais telas que salvam
  * @param {React.MutableRefObject<((id: string) => void) | null>} [props.sectionGuardRef]
  */
 export function ConfigDetailView({
@@ -63,6 +64,7 @@ export function ConfigDetailView({
   onDisponibilidadeInvalidate,
   onDirtyHorariosChange,
   onDirtyFichaChange,
+  onDirtyConfigChange,
   sectionGuardRef,
 }) {
   const flags = { canSeeAnamnese, canSeeProcedimentos, canSeeTermos, canSeePerfil, canSeeClinica, canSeeAgendaConfig, canSeeEquipe };
@@ -138,9 +140,11 @@ export function ConfigDetailView({
             onClinicaAtualizada={onClinicaAtualizada}
             onPerfilAtualizado={onPerfilAtualizado}
             onPacientesCatalogRefresh={onPacientesCatalogRefresh}
+            onSelectPatient={onSelectPatient}
             onDisponibilidadeInvalidate={onDisponibilidadeInvalidate}
             onDirtyHorariosChange={onDirtyHorariosChange}
             onDirtyFichaChange={onDirtyFichaChange}
+            onDirtyConfigChange={onDirtyConfigChange}
             onFichaDetailLabelChange={setFichaDetailLabel}
             fichasHomeRef={fichasHomeRef}
             repasseDoPerfil={repasseDoPerfil}
@@ -167,9 +171,11 @@ function PainelAtivo({
   onClinicaAtualizada,
   onPerfilAtualizado,
   onPacientesCatalogRefresh,
+  onSelectPatient,
   onDisponibilidadeInvalidate,
   onDirtyHorariosChange,
   onDirtyFichaChange,
+  onDirtyConfigChange,
   onFichaDetailLabelChange,
   fichasHomeRef,
   repasseDoPerfil,
@@ -178,13 +184,13 @@ function PainelAtivo({
     return <BancoProcedimentosPanel />;
   }
   if (configSection === 'protocolos-orientacoes' && canSeeProcedimentos) {
-    return <ProtocolosOrientacaoPanel />;
+    return <ProtocolosOrientacaoPanel onDirtyChange={onDirtyConfigChange} />;
   }
   if (configSection === 'termos' && canSeeTermos) {
-    return <TermosManager />;
+    return <TermosManager onDirtyChange={onDirtyConfigChange} />;
   }
   if (configSection === 'metodos-assinatura' && canSeeTermos) {
-    return <MetodosAssinaturaPanel />;
+    return <MetodosAssinaturaPanel onDirtyChange={onDirtyConfigChange} />;
   }
   if (configSection === 'fichas' && canSeeAnamnese) {
     return (
@@ -196,7 +202,7 @@ function PainelAtivo({
     );
   }
   if (configSection === 'anamnese-publica' && canSeeAnamnese) {
-    return <AnamneseConfigPublicaPanel />;
+    return <AnamneseConfigPublicaPanel onDirtyChange={onDirtyConfigChange} />;
   }
   if (configSection === 'perfil' && canSeePerfil) {
     return <MeuPerfilConfigPanel {...repasseDoPerfil} onPerfilAtualizado={onPerfilAtualizado} />;
@@ -206,6 +212,7 @@ function PainelAtivo({
       <DadosClinicaPanel
         getAuthHeaders={() => authHeadersForFetch({ needsOrg: true })}
         onClinicaAtualizada={onClinicaAtualizada}
+        onDirtyChange={onDirtyConfigChange}
       />
     );
   }
@@ -221,10 +228,15 @@ function PainelAtivo({
     return <FeriadosPanel />;
   }
   if (configSection === 'agenda-templates' && canSeeAgendaConfig) {
-    return <TemplatesMensagemPanel />;
+    return <TemplatesMensagemPanel onDirtyChange={onDirtyConfigChange} />;
   }
   if (configSection === 'pacientes-inativados' && canSeeEquipe) {
-    return <PacientesInativadosPanel onPacientesCatalogRefresh={onPacientesCatalogRefresh} />;
+    return (
+      <PacientesInativadosPanel
+        onPacientesCatalogRefresh={onPacientesCatalogRefresh}
+        onAbrirPaciente={onSelectPatient}
+      />
+    );
   }
 
   return null;

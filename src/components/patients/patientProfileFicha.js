@@ -1,5 +1,4 @@
 import { instanteMs } from "../../utils/datasClinica.js";
-import { semPreenchimentosEmBranco } from "../journey/step2Vigente.js";
 import { calculateAgeFromISODate, formatRgForDisplay, maskCPF } from "../utils/formatters";
 
 const msDe = (iso) => {
@@ -65,7 +64,7 @@ function responsavelLegal(p, hojeIso) {
 export function contextoPacienteFicha(p, hojeIso) {
   const calculada = calculateAgeFromISODate(p.dataNascimento, hojeIso);
   let idadeDisplay = "";
-  if (p.idade != null) idadeDisplay = `${p.idade} anos`;
+  if (p.idade != null && p.idade !== "") idadeDisplay = `${p.idade} anos`;
   else if (calculada !== "" && calculada != null)
     idadeDisplay = `${calculada} anos`;
   const cidadeUf = juntar([p.enderecoCidade, p.enderecoEstado], "/");
@@ -198,13 +197,26 @@ export function historicoParaFicha({
     });
 }
 
+const SITUACAO_DO_TERMO = {
+  ASSINADO: "Assinado",
+  PENDENTE: "Aguardando assinatura",
+  RECUSADO: "Recusado",
+  CANCELADO: "Cancelado",
+};
+
+/** Só o estado ASSINADO vira "Assinado": estado ausente ou novo nunca é dado como assinatura. */
+function situacaoDoTermo(d) {
+  if (d.recusadoEm) return SITUACAO_DO_TERMO.RECUSADO;
+  const codigo = aparar(d.statusCodigo).toUpperCase();
+  return SITUACAO_DO_TERMO[codigo] ?? "Não informada";
+}
+
 export function documentosParaFicha(docs, fuso, formatarData) {
   return emLista(docs).map((d) => ({
     dataDisplay: d.dataAssinatura ? formatarData(d.dataAssinatura, fuso) : "",
     titulo: d.titulo,
     tipo: "Termo",
-    situacao:
-      d.statusCodigo === "RECUSADO" || d.recusadoEm ? "Recusado" : "Assinado",
+    situacao: situacaoDoTermo(d),
   }));
 }
 
@@ -264,7 +276,7 @@ export function esteticaDasRespostas(respostas) {
   return campos;
 }
 
-/** Estética da anamnese mais recente; qualquer falha de leitura deixa o que já foi lido. */
+/** Estética da anamnese ASSINADA mais recente (sem assinatura não vale); qualquer falha de leitura deixa o que já foi lido. */
 export async function lerAnamneseEstetica({ listar, detalhar, formatarData }) {
   let lista;
   try {
@@ -273,10 +285,9 @@ export async function lerAnamneseEstetica({ listar, detalhar, formatarData }) {
     return {};
   }
   if (!Array.isArray(lista)) return {};
-  const validas = semPreenchimentosEmBranco(lista);
-  const recente = [...validas].sort(
-    (a, b) => msDe(b.dataHora) - msDe(a.dataHora),
-  )[0];
+  const recente = lista
+    .filter((a) => aparar(a?.assinaturaPaciente))
+    .sort((a, b) => msDe(b.dataHora) - msDe(a.dataHora))[0];
   if (!recente) return {};
   try {
     const detalhe = await detalhar(recente.id);

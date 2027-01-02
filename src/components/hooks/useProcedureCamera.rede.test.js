@@ -41,6 +41,7 @@ const CHAVES = [
   "setProcedureFotoCategoria",
   "removeProcedurePhoto",
   "removeEvaluationPhoto",
+  "legendarFotoProcedimento",
   "replaceProcedureCapturedPhotoAt",
   "replaceEvaluationCapturedPhotoAt",
   "preferredFacing",
@@ -96,7 +97,7 @@ function comCanvas(canv) {
 }
 
 describe("useProcedureCamera (rede)", () => {
-  it("objeto devolvido: as 40 chaves na ordem, valores iniciais e funções", () => {
+  it("objeto devolvido: as 41 chaves na ordem, valores iniciais e funções", () => {
     const { result } = renderHook(() => useProcedureCamera(props()));
     const c = result.current;
     expect(Object.keys(c)).toEqual(CHAVES);
@@ -117,7 +118,7 @@ describe("useProcedureCamera (rede)", () => {
     expect(c.procedureFotoCategoria).toBe("antes");
     expect(c.preferredFacing).toBe("environment");
     const funcoes = CHAVES.filter((k) => typeof c[k] === "function");
-    expect(funcoes).toHaveLength(24);
+    expect(funcoes).toHaveLength(25);
   });
 
   it("openPhotoModal: abre, limpa erro e prévia; câmera pede facingMode ideal 'environment', liga o vídeo e marca pronto", async () => {

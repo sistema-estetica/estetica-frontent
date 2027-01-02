@@ -129,6 +129,9 @@ export function PatientCreateView({
   const fotoBlobUrlRef = useRef(null);
   const [fotoPerfilFile, setFotoPerfilFile] = useState(null);
   const [fotoPerfilPreview, setFotoPerfilPreview] = useState(null);
+  const [convertendoFoto, setConvertendoFoto] = useState(false);
+  /** Só a última foto escolhida vale: a conversão de uma anterior pode terminar depois. */
+  const fotoEscolhaRef = useRef(0);
 
   temAlgoDigitadoRef.current =
     !sucesso &&
@@ -168,8 +171,21 @@ export function PatientCreateView({
     }
     fotoBlobUrlRef.current = URL.createObjectURL(file);
     setFotoPerfilPreview(fotoBlobUrlRef.current);
-    const converted = await convertToWebP(file, 0.85, 1920);
-    setFotoPerfilFile(converted);
+    setFotoPerfilFile(null);
+    const escolha = ++fotoEscolhaRef.current;
+    setConvertendoFoto(true);
+    try {
+      const converted = await convertToWebP(file, 0.85, 1920);
+      if (escolha === fotoEscolhaRef.current) setFotoPerfilFile(converted);
+    } catch {
+      if (escolha !== fotoEscolhaRef.current) return;
+      if (fotoBlobUrlRef.current) URL.revokeObjectURL(fotoBlobUrlRef.current);
+      fotoBlobUrlRef.current = null;
+      setFotoPerfilPreview(null);
+      toast.error('Não foi possível usar esta imagem. Escolha outra foto.');
+    } finally {
+      if (escolha === fotoEscolhaRef.current) setConvertendoFoto(false);
+    }
   };
 
   const handleDataNascimentoChange = (raw) => {
@@ -541,6 +557,7 @@ export function PatientCreateView({
       onSubmit={handleSalvar}
       onCancel={pedirFechar}
       salvando={salvando}
+      preparandoFoto={convertendoFoto}
       cpfInputId="patient-create-cpf"
     />
   );

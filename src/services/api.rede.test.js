@@ -87,6 +87,17 @@ const CASOS = [
   ],
   [
     "pacientesApi.search",
+    ["ana silva", { page: 1, size: 20, sort: "idade_desc", ehNovo: true }],
+    null,
+    "/api/v1/pacientes/search?q=ana%20silva&page=1&size=20&sort=idade_desc&ehNovo=true",
+    true,
+    true,
+    "application/json",
+    {},
+    null,
+  ],
+  [
+    "pacientesApi.search",
     ["ana silva"],
     null,
     "/api/v1/pacientes/search?q=ana%20silva",
@@ -890,6 +901,17 @@ const CASOS = [
     null,
   ],
   [
+    "agendasApi.atendimentosSemAgendamento",
+    ["2026-01-01", "2026-01-31", { profissionalRoleUserId: "ru-1" }],
+    null,
+    "/api/v1/agendas/atendimentos-sem-agendamento?start=2026-01-01&end=2026-01-31&profissionalRoleUserId=ru-1",
+    true,
+    true,
+    "application/json",
+    {},
+    null,
+  ],
+  [
     "agendasApi.ocupacoes",
     ["2026-01-01", "2026-01-31", "ru-1", { excluirCancelado: true }],
     null,
@@ -1011,6 +1033,25 @@ const CASOS = [
     ],
     null,
     "/api/v1/agenda/disponibilidade/dia?data=2026-01-01&roleUserId=ru-1&especialidadeId=e-1&duracaoMinutos=45",
+    true,
+    true,
+    "application/json",
+    {},
+    null,
+  ],
+  [
+    "agendaDisponibilidadeApi.slotsDoDia",
+    [
+      {
+        data: "2026-01-01",
+        roleUserId: "ru-1",
+        especialidadeId: "e-1",
+        duracaoMinutos: 45,
+        ignorarAgendaIds: ["ag-1", "ag-2"],
+      },
+    ],
+    null,
+    "/api/v1/agenda/disponibilidade/dia?data=2026-01-01&roleUserId=ru-1&especialidadeId=e-1&duracaoMinutos=45&ignorarAgendaIds=ag-1%2Cag-2",
     true,
     true,
     "application/json",
@@ -1440,6 +1481,17 @@ const CASOS = [
     ["id-1"],
     null,
     "/api/v1/mapas?procedimentoFeitoId=id-1",
+    true,
+    true,
+    "application/json",
+    {},
+    null,
+  ],
+  [
+    "mapasApi.buscarPorFotoGaleria",
+    ["id-1", "procedimento"],
+    null,
+    "/api/v1/mapas?fotoGaleriaId=id-1&tipoMapaCodigo=procedimento",
     true,
     true,
     "application/json",
@@ -2829,6 +2881,7 @@ const METODOS = {
   agendaDisponibilidadeApi: ["diasDoMes", "slotsDoDia"],
   agendasApi: [
     "adiantar",
+    "atendimentosSemAgendamento",
     "atualizarStatus",
     "bloquearPeriodo",
     "byDate",
@@ -2890,6 +2943,7 @@ const METODOS = {
     "buscarMapa",
     "detalhe",
     "encerrar",
+    "legendaDaFoto",
     "minhas",
     "novoItem",
     "pendencia",
@@ -2930,7 +2984,7 @@ const METODOS = {
     "tiposResposta",
   ],
   disponibilidadeApi: ["atualizar", "buscar"],
-  equipeApi: ["create", "get", "list", "update"],
+  equipeApi: ["create", "get", "inativar", "list", "update"],
   estoqueApi: [
     "createItem",
     "createLote",
@@ -2948,6 +3002,7 @@ const METODOS = {
   mapasApi: [
     "buscar",
     "buscarHistorico",
+    "buscarPorFotoGaleria",
     "buscarPorId",
     "buscarPorPlanejamentoItem",
     "buscarPorProcedimento",
@@ -3200,7 +3255,7 @@ describe("api.js: resposta e erro", () => {
     expect(err).toBeInstanceOf(Error);
     expect(err.status).toBe(400);
     expect(err.body).toEqual(body);
-    expect(err.message).toBe("[HTTP 400] CPF inválido; Nome obrigatório");
+    expect(err.message).toBe("CPF inválido; Nome obrigatório");
   });
   it("erro com message no corpo", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
@@ -3208,21 +3263,21 @@ describe("api.js: resposta e erro", () => {
     );
     const err = await api.pacientesApi.create({}).catch((e) => e);
     expect(err.status).toBe(409);
-    expect(err.message).toBe("[HTTP 409] Já existe");
+    expect(err.message).toBe("Já existe");
   });
-  it("erro sem JSON: corpo vira {} e a mensagem usa o statusText", async () => {
+  it("erro sem JSON: corpo vira {} e a mensagem fica vazia (a tela usa a frase dela)", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       resposta(502, { texto: "<html>", statusText: "Bad Gateway" }),
     );
     const err = await api.pacientesApi.get("p1").catch((e) => e);
     expect(err.status).toBe(502);
     expect(err.body).toEqual({});
-    expect(err.message).toBe("[HTTP 502] Bad Gateway");
+    expect(err.message).toBe("");
   });
-  it("erro sem texto nenhum: só o código", async () => {
+  it("erro sem texto nenhum: mensagem vazia, o código fica em status", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(resposta(500, { body: {} }));
     const err = await api.pacientesApi.get("p1").catch((e) => e);
-    expect(err.message).toBe("[HTTP 500]");
+    expect(err.message).toBe("");
   });
   it("erro em DELETE, multipart, blob e público tem o mesmo formato", async () => {
     const fns = [
@@ -3238,16 +3293,21 @@ describe("api.js: resposta e erro", () => {
       const err = await fn().catch((e) => e);
       expect(err.status).toBe(422);
       expect(err.body).toEqual({ message: "M" });
-      expect(err.message).toBe("[HTTP 422] M");
+      expect(err.message).toBe("M");
     }
   });
-  it("falha de rede propaga o erro do fetch, em qualquer cliente", async () => {
+  it("falha de rede continua TypeError, com a mensagem em português, em qualquer cliente", async () => {
     const falha = new TypeError("Failed to fetch");
     vi.mocked(fetch).mockRejectedValue(falha);
-    await expect(api.pacientesApi.get("p1")).rejects.toBe(falha);
-    await expect(api.pacientesApi.removeFotoPerfil("p1")).rejects.toBe(falha);
-    await expect(api.confirmacaoPublicaApi.buscar("t")).rejects.toBe(falha);
-    await expect(api.perfilApi.uploadFoto(new Blob(["x"]))).rejects.toBe(falha);
+    const traduzida = {
+      name: "TypeError",
+      message: "Sem conexão com a internet. Verifique e tente novamente.",
+      cause: falha,
+    };
+    await expect(api.pacientesApi.get("p1")).rejects.toMatchObject(traduzida);
+    await expect(api.pacientesApi.removeFotoPerfil("p1")).rejects.toMatchObject(traduzida);
+    await expect(api.confirmacaoPublicaApi.buscar("t")).rejects.toMatchObject(traduzida);
+    await expect(api.perfilApi.uploadFoto(new Blob(["x"]))).rejects.toMatchObject(traduzida);
   });
   it("401 com renovação ok repete o pedido uma vez com o token novo", async () => {
     estado.refresh = {

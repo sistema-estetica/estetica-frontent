@@ -131,6 +131,7 @@ describe("AppRefactored (rede) — gate pós-login", () => {
 });
 
 // regravado 03/12 (conserto da sessão em loop): a tela de erro do contexto ganhou o botão "Sair" (11 casos: botoes, curto, cauda, texto).
+// regravado 01/01 (card 36): Completar perfil, Cadastrar clínica e Selecionar clínica ganharam "Sair" (e "verificar de novo" no cadastro).
 const ESPERADO = {
   "me 400": {
     caminho: "/pacientes",
@@ -171,14 +172,14 @@ const ESPERADO = {
     caminho: "/pacientes",
     sessao: ["activeView", "procedi_last_activity"],
     local: {},
-    texto: "1:8fc931d8",
+    texto: "1:d2128371",
     curto:
-      "Complete seu perfilInforme seu nome completo para continuar.Nome completo *Telefone (opcional)Continuar",
+      "Complete seu perfilInforme seu nome completo para continuar.Nome completo *Telefone (opcional)ContinuarSair",
     cauda:
-      "Complete seu perfilInforme seu nome completo para continuar.Nome completo *Telefone (opcional)Continuar",
+      "Complete seu perfilInforme seu nome completo para continuar.Nome completo *Telefone (opcional)ContinuarSair",
     escritas: [],
     cab: ["Complete seu perfil"],
-    botoes: ["Continuar"],
+    botoes: ["Continuar", "Sair"],
   },
   "me 500": {
     caminho: "/pacientes",
@@ -224,14 +225,14 @@ const ESPERADO = {
     caminho: "/pacientes",
     sessao: ["activeView", "procedi_last_activity"],
     local: {},
-    texto: "1:8fc931d8",
+    texto: "1:d2128371",
     curto:
-      "Complete seu perfilInforme seu nome completo para continuar.Nome completo *Telefone (opcional)Continuar",
+      "Complete seu perfilInforme seu nome completo para continuar.Nome completo *Telefone (opcional)ContinuarSair",
     cauda:
-      "Complete seu perfilInforme seu nome completo para continuar.Nome completo *Telefone (opcional)Continuar",
+      "Complete seu perfilInforme seu nome completo para continuar.Nome completo *Telefone (opcional)ContinuarSair",
     escritas: [],
     cab: ["Complete seu perfil"],
-    botoes: ["Continuar"],
+    botoes: ["Continuar", "Sair"],
   },
   "orgs 401": {
     caminho: "/pacientes",
@@ -338,27 +339,27 @@ const ESPERADO = {
     local: {
       procedi_org_id: "zzz",
     },
-    texto: "1:3f04f1a2",
+    texto: "1:356d8c8b",
     curto:
-      "Em qual clínica você vai trabalhar agora?Você pode trocar depois, pelo nome da clínica no topo da tela.Clínica TesteOutra",
+      "Em qual clínica você vai trabalhar agora?Você pode trocar depois, pelo nome da clínica no topo da tela.Clínica TesteOutraSair",
     cauda:
-      "Em qual clínica você vai trabalhar agora?Você pode trocar depois, pelo nome da clínica no topo da tela.Clínica TesteOutra",
+      "Em qual clínica você vai trabalhar agora?Você pode trocar depois, pelo nome da clínica no topo da tela.Clínica TesteOutraSair",
     escritas: [],
     cab: ["Em qual clínica você vai trabalhar agora?"],
-    botoes: ["Clínica Teste", "Outra"],
+    botoes: ["Clínica Teste", "Outra", "Sair"],
   },
   "orgs duas": {
     caminho: "/pacientes",
     sessao: ["activeView", "procedi_last_activity"],
     local: {},
-    texto: "1:3f04f1a2",
+    texto: "1:356d8c8b",
     curto:
-      "Em qual clínica você vai trabalhar agora?Você pode trocar depois, pelo nome da clínica no topo da tela.Clínica TesteOutra",
+      "Em qual clínica você vai trabalhar agora?Você pode trocar depois, pelo nome da clínica no topo da tela.Clínica TesteOutraSair",
     cauda:
-      "Em qual clínica você vai trabalhar agora?Você pode trocar depois, pelo nome da clínica no topo da tela.Clínica TesteOutra",
+      "Em qual clínica você vai trabalhar agora?Você pode trocar depois, pelo nome da clínica no topo da tela.Clínica TesteOutraSair",
     escritas: [],
     cab: ["Em qual clínica você vai trabalhar agora?"],
-    botoes: ["Clínica Teste", "Outra"],
+    botoes: ["Clínica Teste", "Outra", "Sair"],
   },
   // regravado 29/11: esperado antigo veio de OrgContext não-original
   "orgs id numerico": {
@@ -376,11 +377,11 @@ const ESPERADO = {
     caminho: "/pacientes",
     sessao: ["activeView", "procedi_last_activity"],
     local: {},
-    texto: "1:d2ad2f2b",
+    texto: "1:2dc79642",
     curto:
       "Cadastrar ClínicaPreencha os dados da sua clínicaIdentificaçãoRazão social *Nome fantasia *CNPJ *Inscrição estadualInscrição municipalVocê pode preencher agora ",
     cauda:
-      "strador / Gestor (Não atende pacientes)Você pode preencher agora ou depois em Configurações.Responsável técnicoNome do responsávelRegistro profissionalContinuar",
+      "Você pode preencher agora ou depois em Configurações.Responsável técnicoNome do responsávelRegistro profissionalContinuarJá tenho clínica: verificar de novoSair",
     escritas: [],
     cab: [
       "Cadastrar Clínica",
@@ -390,7 +391,7 @@ const ESPERADO = {
       "Atuação do Fundador",
       "Responsável técnico",
     ],
-    botoes: ["Buscar", "Continuar"],
+    botoes: ["Buscar", "Continuar", "Já tenho clínica: verificar de novo", "Sair"],
   },
   "orgs organizacoes": {
     caminho: "/pacientes",
@@ -510,11 +511,11 @@ const ESPERADO = {
     caminho: "/pacientes",
     sessao: ["activeView", "procedi_last_activity"],
     local: {},
-    texto: "1:d2ad2f2b",
+    texto: "1:2dc79642",
     curto:
       "Cadastrar ClínicaPreencha os dados da sua clínicaIdentificaçãoRazão social *Nome fantasia *CNPJ *Inscrição estadualInscrição municipalVocê pode preencher agora ",
     cauda:
-      "strador / Gestor (Não atende pacientes)Você pode preencher agora ou depois em Configurações.Responsável técnicoNome do responsávelRegistro profissionalContinuar",
+      "Você pode preencher agora ou depois em Configurações.Responsável técnicoNome do responsávelRegistro profissionalContinuarJá tenho clínica: verificar de novoSair",
     escritas: [],
     cab: [
       "Cadastrar Clínica",
@@ -524,6 +525,6 @@ const ESPERADO = {
       "Atuação do Fundador",
       "Responsável técnico",
     ],
-    botoes: ["Buscar", "Continuar"],
+    botoes: ["Buscar", "Continuar", "Já tenho clínica: verificar de novo", "Sair"],
   },
 };

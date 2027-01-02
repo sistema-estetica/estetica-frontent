@@ -18,6 +18,8 @@ import {
 import { formatarInstante } from '../../utils/datasClinica.js';
 import { baixarOrientacoesPdf } from '../../utils/pdf/orientacoesPdf.js';
 import { resolverStatusOrientacao } from '../../utils/orientacoesVinculo.js';
+import { copiarTexto } from '../../utils/copiarTexto.js';
+import { AVISO_WHATSAPP_BLOQUEADO, abrirWhatsApp, reservarWhatsApp } from '../../utils/whatsapp.js';
 
 function formatarCurto(iso, fuso) {
   if (!iso) return '';
@@ -103,6 +105,45 @@ export function OrientacaoStatusBadge({ envio = null, semCpf = false, compacto =
 }
 
 /**
+ * Abre o WhatsApp do envio e só então o dá como enviado: aba bloqueada ou paciente sem
+ * número não é envio.
+ */
+async function enviarPeloWhatsApp({ envio, statusInfo, onReenviar, onMarcarEnviado, toast }) {
+  const url = String(envio?.urlWhatsApp || '').trim();
+  const reenviar = typeof onReenviar === 'function';
+  // link pendente ainda válido: abre direto no toque, sem passar pelo servidor
+  if (url && (statusInfo.podeAbrirDiretoWhatsApp || !reenviar)) {
+    if (!abrirWhatsApp(url)) toast?.error?.(AVISO_WHATSAPP_BLOQUEADO);
+    else if (statusInfo.codigo === 'PENDENTE') onMarcarEnviado?.(envio);
+    return;
+  }
+  if (!reenviar) return;
+
+  const aba = reservarWhatsApp();
+  const atualizado = await onReenviar(envio);
+  if (!atualizado) {
+    aba.desistir(); // a falha já foi avisada por quem reenviou
+    return;
+  }
+  if (!atualizado.urlWhatsApp) {
+    aba.desistir();
+    toast?.error?.('O paciente está sem um telefone válido. Confira no cadastro.');
+    return;
+  }
+  if (!aba.abrir(atualizado.urlWhatsApp)) {
+    toast?.error?.(AVISO_WHATSAPP_BLOQUEADO);
+    return;
+  }
+  if (
+    String(atualizado.status || '').toUpperCase() === 'PENDENTE' &&
+    !atualizado.disparadoWhatsappEm &&
+    !atualizado.visualizadoEm
+  ) {
+    onMarcarEnviado?.(atualizado);
+  }
+}
+
+/**
  * Card unificado de Orientações Pós-Procedimento.
  * Reutilizado no Prontuário, Planos & Evolução, Sem Plano e aba Documentos.
  * Suporta:
@@ -147,58 +188,22 @@ export function OrientacaoEnvioCard({
     Array.isArray(envio.procedimentoFeitoIds) &&
     envio.procedimentoFeitoIds.length === 0;
 
-  const dispararMarcacaoSeElegivel = () => {
-    if (!envio || typeof onMarcarEnviado !== 'function') return;
-    if (statusInfo.codigo !== 'PENDENTE') return;
-    onMarcarEnviado(envio);
-  };
-
   const handleCopiar = async (e) => {
     e?.stopPropagation?.();
     if (!mensagem) return;
-    try {
-      await navigator.clipboard?.writeText?.(mensagem);
-      setCopiado(true);
-      toast?.success?.('Mensagem copiada.');
-      dispararMarcacaoSeElegivel();
-      setTimeout(() => setCopiado(false), 2000);
-    } catch {
+    if (!(await copiarTexto(mensagem))) {
       toast?.error?.('Não foi possível copiar a mensagem.');
+      return;
     }
+    setCopiado(true);
+    toast?.success?.('Mensagem copiada.');
+    if (statusInfo.codigo === 'PENDENTE') onMarcarEnviado?.(envio);
+    setTimeout(() => setCopiado(false), 2000);
   };
 
-  const handleWhatsApp = async (e) => {
+  const handleWhatsApp = (e) => {
     e?.stopPropagation?.();
-    // Quando o link pendente já é válido, abre sincronamente no gesto do usuário (evita popup blocker)
-    // e registra disparo em background sem cascata de /reenviar.
-    if (statusInfo.podeAbrirDiretoWhatsApp && urlWhatsApp) {
-      window.open(urlWhatsApp, '_blank', 'noopener,noreferrer');
-      dispararMarcacaoSeElegivel();
-      return;
-    }
-
-    if (typeof onReenviar === 'function') {
-      const atualizado = await onReenviar(envio);
-      const url = atualizado?.urlWhatsApp || urlWhatsApp;
-      if (url) {
-        window.open(url, '_blank', 'noopener,noreferrer');
-      }
-      if (
-        atualizado &&
-        typeof onMarcarEnviado === 'function' &&
-        String(atualizado.status || '').toUpperCase() === 'PENDENTE' &&
-        !atualizado.disparadoWhatsappEm &&
-        !atualizado.visualizadoEm
-      ) {
-        onMarcarEnviado(atualizado);
-      }
-      return;
-    }
-
-    if (urlWhatsApp) {
-      window.open(urlWhatsApp, '_blank', 'noopener,noreferrer');
-      dispararMarcacaoSeElegivel();
-    }
+    return enviarPeloWhatsApp({ envio, statusInfo, onReenviar, onMarcarEnviado, toast });
   };
 
   const handlePdf = (e) => {
@@ -466,28 +471,7 @@ export function OrientacaoSecaoRecolhivel({
 
   const handleWhatsAppRapido = (e) => {
     e.stopPropagation();
-    if (statusInfo.podeAbrirDiretoWhatsApp && urlWhatsApp) {
-      window.open(urlWhatsApp, '_blank', 'noopener,noreferrer');
-      if (typeof onMarcarEnviado === 'function' && statusInfo.codigo === 'PENDENTE') {
-        onMarcarEnviado(envio);
-      }
-      return;
-    }
-    if (typeof onReenviar === 'function') {
-      Promise.resolve(onReenviar(envio)).then((atualizado) => {
-        const url = atualizado?.urlWhatsApp || urlWhatsApp;
-        if (url) window.open(url, '_blank', 'noopener,noreferrer');
-        if (
-          atualizado &&
-          typeof onMarcarEnviado === 'function' &&
-          String(atualizado.status || '').toUpperCase() === 'PENDENTE' &&
-          !atualizado.disparadoWhatsappEm &&
-          !atualizado.visualizadoEm
-        ) {
-          onMarcarEnviado(atualizado);
-        }
-      });
-    }
+    return enviarPeloWhatsApp({ envio, statusInfo, onReenviar, onMarcarEnviado, toast });
   };
 
   return (

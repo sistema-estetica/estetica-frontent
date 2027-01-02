@@ -395,3 +395,28 @@ describe('AnamneseDocumentoEditor — carregamento paralelo e biblioteca sob dem
     expect(toastMocks.error).not.toHaveBeenCalled();
   });
 });
+
+describe('AnamneseDocumentoEditor: ficha padrão com a clínica fora do ar', () => {
+  const abrir = async () => {
+    apiMocks.getFicha.mockResolvedValue(buildFicha('ficha-a', 'Ficha A'));
+    render(<AnamneseDocumentoEditor fichaId="ficha-a" onBack={vi.fn()} />);
+    return screen.findByRole('button', { name: 'Conferir se é a ficha padrão' });
+  };
+
+  it('não diz que deixou de ser a padrão: oferece conferir, e conferir não conta como alteração', async () => {
+    apiMocks.clinicaBuscar.mockRejectedValueOnce(new Error('rede')).mockResolvedValue({ anamnesePadraoId: 'ficha-a' });
+    const aoSujar = vi.fn();
+    apiMocks.getFicha.mockResolvedValue(buildFicha('ficha-a', 'Ficha A'));
+    render(<AnamneseDocumentoEditor fichaId="ficha-a" onBack={vi.fn()} onDirtyChange={aoSujar} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Conferir se é a ficha padrão' }));
+    expect(await screen.findByRole('button', { name: 'É a ficha padrão da clínica' })).toBeTruthy();
+    expect(aoSujar).not.toHaveBeenCalledWith(true);
+  });
+
+  it('se continua fora do ar, avisa e segue oferecendo conferir', async () => {
+    const botao = await abrir();
+    fireEvent.click(botao);
+    await waitFor(() => expect(toastMocks.error).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Conferir se é a ficha padrão' })).toBeTruthy();
+  });
+});

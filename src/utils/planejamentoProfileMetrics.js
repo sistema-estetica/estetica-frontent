@@ -6,6 +6,11 @@ function statusSessao(sessao) {
   return String(sessao?.statusCodigo ?? sessao?.status ?? '').trim().toLowerCase();
 }
 
+/** Estado do item: normalizado (statusItem) ou como a lista do servidor manda (statusProcedimentoCodigo). */
+function statusDoItem(item) {
+  return item?.statusItem ?? item?.statusProcedimentoCodigo ?? item?.statusItemNome;
+}
+
 /** Retornos (agendas tipo retorno) do item que contam como sessão: fora cancelado/reagendado/falta. */
 function retornosDoItem(item) {
   // Sem importar planejamentoSessoes.js: a cadeia dele puxa services/api.js (e o Supabase).
@@ -23,11 +28,11 @@ function retornosDoItem(item) {
 export function calcSessoesPlano(itens) {
   const list = Array.isArray(itens) ? itens : [];
   const naoCancelados = list.filter(
-    (item) => !isItemCancelado(item?.statusItem ?? item?.statusItemNome),
+    (item) => !isItemCancelado(statusDoItem(item)),
   );
   let total = naoCancelados.length;
   let feitas = naoCancelados.filter((item) =>
-    isItemFinalizado(item?.statusItem ?? item?.statusItemNome),
+    isItemFinalizado(statusDoItem(item)),
   ).length;
   for (const item of naoCancelados) {
     const retornos = retornosDoItem(item);

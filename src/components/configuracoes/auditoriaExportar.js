@@ -55,7 +55,9 @@ export async function buscarTodas(
 }
 
 const celulaCsv = (v) => {
-  const t = String(v ?? "");
+  const texto = String(v ?? "");
+  // Célula que começa com = + - @ vira fórmula no Excel; o apóstrofo faz a planilha tratar como texto.
+  const t = /^\s*[=+\-@]/.test(texto) ? `'${texto}` : texto;
   return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 };
 

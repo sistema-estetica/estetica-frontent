@@ -65,7 +65,7 @@ describe('galeria · 401 com renovação recusada pelo caminho real do api.js', 
     const err = await pegarErro(pacientesGaleriaApi.list('p1'));
     expect(err.status).toBe(401);
     expect(err.sessaoExpirada).toBe(true);
-    expect(err.message).toBe('[HTTP 401]');
+    expect(err.message).toBe('');
     const tela = formatPacienteGaleriaError(err);
     expect(tela).toBe(MENSAGEM_SESSAO_EXPIRADA);
     expect(tela).not.toContain('[HTTP');
@@ -120,18 +120,18 @@ describe('galeria · 401 comum (renovação OK, backend recusa de novo) pelo cam
     const err = await pegarErro(pacientesGaleriaApi.list('p1'));
     expect(err.status).toBe(401);
     expect(err.sessaoExpirada).toBeUndefined();
-    expect(err.message).toBe('[HTTP 401]');
+    expect(err.message).toBe('');
     expect(formatPacienteGaleriaError(err)).toBe('Erro ao usar a galeria.');
   });
 });
 
-describe('galeria · download presigned (new Error("[HTTP n]") do api.js)', () => {
+describe('galeria · download presigned (erro sem texto do api.js)', () => {
   it('403 sem corpo → texto de reserva do 403, sem "[HTTP"', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403 })));
     const err = await pegarErro(
       pacientesGaleriaApi.fetchArquivoBlob('https://r2.exemplo/f.jpg?X-Amz-Signature=abc'),
     );
-    expect(err.message).toBe('[HTTP 403]');
+    expect(err.message).toBe('');
     expect(formatPacienteGaleriaError(err)).toBe('Sem permissão nesta organização para esta operação na galeria.');
   });
 });

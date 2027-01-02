@@ -107,7 +107,7 @@ import {
   isImageFile,
 } from '../constants/fotosConsulta.js';
 import { clearTermosJornadaState } from '../utils/termoJornadaLista.js';
-import { registrarAgendaAvulsa, registrarRetornoFuturo } from '../utils/registrarAgendaAvulsa.js';
+import { registrarRetornoFuturo } from '../utils/registrarAgendaAvulsa.js';
 import { evaluateProximoRetornoStep5 } from '../utils/proximoRetornoStep5.js';
 
 import { UnsavedChangesModal } from './shared/UnsavedChangesModal';
@@ -124,6 +124,8 @@ import CancelarAgendaModal from './agenda/CancelarAgendaModal.jsx';
 import { IniciarAtendimentoToleranciaModal } from './agenda/IniciarAtendimentoToleranciaModal.jsx';
 import { useAgendaPage } from './agenda/useAgendaPage.js';
 import { cancelarRetornosVinculados } from './agenda/cancelarRetornosVinculados.js';
+import { retornosDosCancelados } from './agenda/retornosVinculados.js';
+import { useRetornosVinculados } from './agenda/useRetornosVinculados.js';
 import { DisponibilidadeRevisionProvider } from '../contexts/DisponibilidadeRevisionProvider.jsx';
 import { AvisosProvider } from '../contexts/AvisosProvider.jsx';
 import { ConfirmacaoPublicaPage } from './agenda/ConfirmacaoPublicaPage';
@@ -159,6 +161,7 @@ import {
   extrairPlanejamentoIdDoLote,
   loteConcluiuPlano,
 } from './planos/planoConcluidoClinica.js';
+import { procedimentosAnotaveisNaFoto } from '../utils/procedimentosAnotaveisNaFoto.js';
 import { MapeamentoFullscreenOverlay } from './journey/mapeamento/MapeamentoFullscreenOverlay.jsx';
 import { OrientacoesPosDrawer } from './consulta/OrientacoesPosDrawer.jsx';
 import {
@@ -180,6 +183,7 @@ import {
 import { AlteracoesNaoEntraram } from './consulta/AlteracoesNaoEntraram.jsx';
 import { useTermosConsulta } from './hooks/useTermosConsulta.js';
 import { useEnvioFotosConsulta } from './hooks/useEnvioFotosConsulta.js';
+import { useAnotacaoFotoProcedimento } from './hooks/useAnotacaoFotoProcedimento.js';
 import { useMapaRascunhoAutosave } from './hooks/useMapaRascunhoAutosave.js';
 import {
   consultaFechada,
@@ -217,6 +221,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
   const { roleUserId, setRoleUserId, setOrgId, orgId, setRoleNome, roleNome, contextStatus, recarregarContextoOrg, clearOrgSession } = useOrg();
   const papelDoUsuario = usePapel();
   const { canSeePacientes, canStartAtendimento, canDeleteAgenda, isRecepcionista } = papelDoUsuario;
+  const { canManageAtendimentoProcedimento } = papelDoUsuario;
   const { canSeeConfig, canSeeMeuPerfil } = papelDoUsuario;
   const { canSeeConfigEquipe, canSeeConfigAuditoria, canSeeConfigClinica, canSeeConfigAgenda } = papelDoUsuario;
   const { canSeeConfigAnamnese, canSeeConfigProcedimentos, canSeeConfigTermos } = papelDoUsuario;
@@ -867,7 +872,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
   const [iniciarTolAdiantarSubmitting, setIniciarTolAdiantarSubmitting] = React.useState(false);
 
   const handleScheduleConfirmCancelar = React.useCallback(
-    async (payload) => {
+    async (dados) => {
       if (!canDeleteAgenda) {
         toast.error('Sem permissão para cancelar agendamentos.');
         setScheduleCancelRow(null);
@@ -875,12 +880,32 @@ function AppRefactoredInner({ onCanalAvisos }) {
       }
       const row = scheduleCancelRow?.agenda;
       const group = scheduleCancelRow?.groupAppointments;
-      if (!row?.agendaId || !payload) {
+      if (!row?.agendaId || !dados) {
         if (import.meta.env.DEV) {
-          console.warn('[handleScheduleConfirmCancelar] payload inválido', { row, payload });
+          console.warn('[handleScheduleConfirmCancelar] payload inválido', { row, dados });
         }
         return;
       }
+      const { cancelarRetornos, ...payload } = dados;
+      const cancelarRetornosDe = async (cancelados) => {
+        const escolhidos = retornosDosCancelados(cancelarRetornos, cancelados);
+        if (escolhidos.length === 0) return;
+        const { falharam } = await cancelarRetornosVinculados(
+          escolhidos,
+          payload,
+          agendaSchedule.handleCancelar,
+        );
+        if (falharam.length > 0) {
+          toast.error(
+            falharam.length === 1
+              ? 'O procedimento foi cancelado, mas 1 retorno vinculado não pôde ser cancelado.'
+              : `O procedimento foi cancelado, mas ${falharam.length} retornos vinculados não puderam ser cancelados.`,
+          );
+        } else {
+          toast.success('Procedimento e retorno vinculado cancelados com sucesso');
+        }
+        await agendaSchedule.refreshDashboard();
+      };
       setScheduleCancelSubmitting(true);
       try {
         if (Array.isArray(group) && group.length > 1) {
@@ -894,6 +919,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
             agendaSchedule.refreshDashboard,
           );
           const partialMsg = formatGroupActionResultMessage(result, { verb: 'canceladas' });
+          await cancelarRetornosDe(result.succeeded);
           if (result.allOk) {
             toast.success(`${group.length} agendamentos cancelados`);
             setScheduleCancelRow(null);
@@ -907,24 +933,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
         }
         const ok = await agendaSchedule.handleCancelar(row.agendaId, payload);
         if (ok) {
-          if (Array.isArray(payload.cancelarRetornos) && payload.cancelarRetornos.length > 0) {
-            const { falharam } = await cancelarRetornosVinculados(
-              payload.cancelarRetornos,
-              payload,
-              agendaSchedule.handleCancelar,
-            );
-            if (falharam.length > 0) {
-              toast.error(
-                falharam.length === 1
-                  ? 'O procedimento foi cancelado, mas 1 retorno vinculado não pôde ser cancelado.'
-                  : `O procedimento foi cancelado, mas ${falharam.length} retornos vinculados não puderam ser cancelados.`,
-              );
-            } else {
-              toast.success('Procedimento e retorno vinculado cancelados com sucesso');
-            }
-            await agendaSchedule.refreshDashboard();
-            onAgendaPatientSyncRef.current();
-          }
+          await cancelarRetornosDe([row]);
+          if (cancelarRetornos?.length > 0) onAgendaPatientSyncRef.current();
           setScheduleCancelRow(null);
         }
       } finally {
@@ -934,80 +944,11 @@ function AppRefactoredInner({ onCanalAvisos }) {
     [scheduleCancelRow, agendaSchedule, toast, canDeleteAgenda],
   );
 
-  const [scheduleCancelExtraAppointments, setScheduleCancelExtraAppointments] = React.useState([]);
-  const [scheduleCancelRetornosLoading, setScheduleCancelRetornosLoading] = React.useState(false);
-  const [scheduleCancelRetornosLoadedKey, setScheduleCancelRetornosLoadedKey] = React.useState('');
-
-  const scheduleCancelTargetKey = scheduleCancelRow?.agenda
-    ? String(scheduleCancelRow.agenda.agendaId || scheduleCancelRow.agenda.id || '')
-    : '';
-  const scheduleCancelNeedsRetornosFetch = Boolean(
-    scheduleCancelRow?.agenda?.planejamentoItemId &&
-    !scheduleCancelRow?.agenda?.isRetorno &&
-    (!Array.isArray(agendaSchedule?.monthAppointments) || agendaSchedule.monthAppointments.length === 0),
-  );
-
-  React.useEffect(() => {
-    const row = scheduleCancelRow?.agenda;
-    if (!scheduleCancelNeedsRetornosFetch || !row) {
-      setScheduleCancelExtraAppointments([]);
-      setScheduleCancelRetornosLoading(false);
-      setScheduleCancelRetornosLoadedKey('');
-      return undefined;
-    }
-    let cancelled = false;
-    setScheduleCancelRetornosLoading(true);
-    const baseIso = String(row.data || row.dataAgendamento || hojeDaClinica(fusoClinica) || '').slice(0, 10);
-    const [anoStr, mesStr] = baseIso.split('-');
-    const ano = Number(anoStr);
-    const mes = Number(mesStr);
-    const dataBase =
-      Number.isInteger(ano) && Number.isInteger(mes) && mes >= 1 && mes <= 12
-        ? new Date(ano, mes - 1, 1)
-        : new Date();
-    const inicio = toLocalISODate(new Date(dataBase.getFullYear(), dataBase.getMonth(), 1));
-    const fim = toLocalISODate(new Date(dataBase.getFullYear(), dataBase.getMonth() + 2, 0));
-    agendasApi
-      .byRange(inicio, fim)
-      .then((raw) => {
-        if (cancelled) return;
-        const mapped = normalizeApiList(raw)
-          .map(mapAgendaDtoToDashboardRow)
-          .filter(Boolean);
-        setScheduleCancelExtraAppointments(mapped);
-      })
-      .catch(() => {
-        if (!cancelled) setScheduleCancelExtraAppointments([]);
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setScheduleCancelRetornosLoading(false);
-          setScheduleCancelRetornosLoadedKey(scheduleCancelTargetKey);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [scheduleCancelRow, scheduleCancelNeedsRetornosFetch, scheduleCancelTargetKey, fusoClinica]);
-
-  const scheduleCancelRetornosBuscando =
-    scheduleCancelRetornosLoading ||
-    (scheduleCancelNeedsRetornosFetch && scheduleCancelRetornosLoadedKey !== scheduleCancelTargetKey);
-
-  const scheduleCancelRetornosVinculados = React.useMemo(() => {
-    const row = scheduleCancelRow?.agenda;
-    if (!row?.planejamentoItemId || row?.isRetorno) return [];
-    const pItemId = String(row.planejamentoItemId);
-    const rowId = String(row.agendaId || row.id);
-    const monthAppts = agendaSchedule?.monthAppointments || [];
-    const all = monthAppts.length > 0 ? monthAppts : scheduleCancelExtraAppointments;
-    return all.filter((a) => {
-      const aPItemId = String(a.planejamentoItemId || '');
-      const aId = String(a.agendaId || a.id);
-      const st = String(a.status || a.statusCodigo || '').toLowerCase();
-      return aPItemId === pItemId && aId !== rowId && a.isRetorno && st !== 'cancelado';
-    });
-  }, [scheduleCancelRow, agendaSchedule?.monthAppointments, scheduleCancelExtraAppointments]);
+  const {
+    retornos: scheduleCancelRetornosVinculados,
+    buscando: scheduleCancelRetornosBuscando,
+    falhou: scheduleCancelRetornosFalhou,
+  } = useRetornosVinculados(scheduleCancelRow, fusoClinica);
 
   const handleSlotReagendar = React.useCallback(
     async (target) => {
@@ -1910,26 +1851,12 @@ function AppRefactoredInner({ onCanalAvisos }) {
     },
     [fotoRemovida, cameraState],
   );
-  /**
-   * F1: o editor chama `await onAnnotatedCaptureSaved({ index, blob, newUrl })`. A foto na lista só é trocada depois
-   * de o servidor aceitar o arquivo (`{ estado: 'salva', arquivoAtualizadoEm }`) ou de a anotação ficar pendente
-   * (`{ estado: 'pendente' }`); se o PUT falhar, a Promise rejeita e nada muda na lista (o editor avisa).
-   */
-  const salvarFotoProcedimentoAnotada = React.useCallback(
-    async ({ index, newUrl, blob }) => {
-      const r = await fotoAnotada(cameraState.procedureCapturedPhotos[index], blob, 'procedimento');
-      cameraState.replaceProcedureCapturedPhotoAt(index, {
-        url: newUrl,
-        blob,
-        meta: r?.arquivoAtualizadoEm ? { arquivoAtualizadoEm: r.arquivoAtualizadoEm } : undefined,
-      });
-      journeyState.setImageSrc(newUrl);
-      journeyState.setPaths([]);
-      return r;
-    },
-    [fotoAnotada, cameraState, journeyState],
-  );
-
+  const { salvar: salvarFotoProcedimentoAnotada, carregarMapas: carregarMapasDasFotos } = useAnotacaoFotoProcedimento({
+    cameraState,
+    journeyState,
+    fotoAnotada,
+    toast,
+  });
 
   /** F1: URL de reserva do arquivo no servidor para o editor carregar a foto (`?v=` pela versão que a foto conhece). */
   const urlArquivoReservaDaFoto = React.useCallback(
@@ -2426,18 +2353,35 @@ function AppRefactoredInner({ onCanalAvisos }) {
     return fotosAvaliacaoPlano;
   }, [cameraState.evaluationCapturedPhotos, fotosAvaliacaoPlano]);
 
+  const procedimentosDaFoto = React.useMemo(
+    () =>
+      procedimentosAnotaveisNaFoto({
+        procedimentosSessao: journeyState.procedimentosSessao,
+        catalogoId: journeyState.nomeProcedimentoCatalogoId,
+        nomeProcedimento: journeyState.nomeProcedimento,
+        resolucao: termosExecucaoBloqueio.resolucao,
+      }),
+    [
+      journeyState.procedimentosSessao,
+      journeyState.nomeProcedimentoCatalogoId,
+      journeyState.nomeProcedimento,
+      termosExecucaoBloqueio.resolucao,
+    ],
+  );
+
   const openProcedurePhotoAnnotation = React.useCallback(
-    (idx) => {
+    async (idx) => {
       const list = cameraState.procedureCapturedPhotos || [];
       const ph = list[idx];
       if (!ph?.url) return;
+      if (!(await carregarMapasDasFotos())) return;
       setPhotoAnnotationScope('procedure');
       setPhotoAnnotationIndex(idx);
       journeyState.setImageSrc(ph.url);
       journeyState.setPaths([]);
       journeyState.setEvaluationAnnotatedPhotoUrl(null);
     },
-    [cameraState.procedureCapturedPhotos, journeyState]
+    [cameraState.procedureCapturedPhotos, journeyState, carregarMapasDasFotos]
   );
 
   const openEvaluationPhotoAnnotationFromSummary = React.useCallback(
@@ -2463,12 +2407,13 @@ function AppRefactoredInner({ onCanalAvisos }) {
     [journeyState, openEvaluationPhotoAnnotationFromSummary]
   );
 
-  // ── Guard de alterações não salvas no Horário de Atendimento ───────────────
+  // ── Guard de alterações não salvas nas Configurações e na Equipe ───────────
   const [isDirtyHorarios, setIsDirtyHorarios] = React.useState(false);
   const [isDirtyFicha, setIsDirtyFicha] = React.useState(false);
+  const [isDirtyConfig, setIsDirtyConfig] = React.useState(false); // demais telas de Configurações que salvam
   // Guarda só na tela de Configurações; POP (voltar/avançar) ou navegação com state.guarda (irParaTela com guarda).
   const [isDirtyEquipe, setIsDirtyEquipe] = React.useState(false);
-  const guardaConfigAtiva = (isDirtyHorarios || isDirtyFicha) && activeView === 'configuracoes';
+  const guardaConfigAtiva = (isDirtyHorarios || isDirtyFicha || isDirtyConfig) && activeView === 'configuracoes';
   React.useEffect(() => {
     if (!guardaConfigAtiva) return;
     travar('config');
@@ -2481,7 +2426,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
     return () => liberar('equipe');
   }, [guardaEquipeAtiva]);
   const bloqueio = useBlocker(({ currentLocation, nextLocation, historyAction }) =>
-    ((isDirtyHorarios || isDirtyFicha) && activeView === 'configuracoes' &&
+    // isDirtyConfig só vale ao trocar de endereço: no mesmo, a tela não remonta e nada se perde.
+    ((isDirtyHorarios || isDirtyFicha || (isDirtyConfig && currentLocation.pathname !== nextLocation.pathname)) &&
+    activeView === 'configuracoes' &&
     (nextLocation.state?.guarda === true || historyAction === 'POP')) ||
     (isDirtyEquipe && activeView === 'gestao-equipe' && currentLocation.pathname !== nextLocation.pathname &&
       nextLocation.state?.semGuarda !== true));
@@ -2500,14 +2447,20 @@ function AppRefactoredInner({ onCanalAvisos }) {
     navigate(destino, { state: { guarda: true }, replace: destino === location.pathname });
   }, [navigate, location.pathname]);
 
+  // Cabeçalho (clínica e perfil): mesma guarda; já estar na seção não pergunta nada.
+  const irParaSecaoDoTopo = React.useCallback((id) => {
+    const destino = caminhos.configuracoes(id);
+    navigate(destino, destino === location.pathname ? undefined : { state: { guarda: true } });
+  }, [navigate, location.pathname]);
+
   const onOpenClinicaSettings = React.useCallback(() => {
     if (!canSeeConfig) return;
-    navigate(caminhos.configuracoes('clinica'));
-  }, [canSeeConfig, navigate]);
+    irParaSecaoDoTopo('clinica');
+  }, [canSeeConfig, irParaSecaoDoTopo]);
 
   const onOpenPerfilSettings = React.useCallback(() => {
-    navigate(caminhos.configuracoes('perfil'));
-  }, [navigate]);
+    irParaSecaoDoTopo('perfil');
+  }, [irParaSecaoDoTopo]);
 
   React.useEffect(() => {
     const needsJourneyTermos =
@@ -4104,9 +4057,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
       }
     }
     if (consultaModule === 'planejamento') {
-      if (planosTabRef.current?.flushPendingObservacoes) {
+      if (planosTabRef.current?.confirmarSaida) {
         try {
-          await planosTabRef.current.flushPendingObservacoes();
+          if (await planosTabRef.current.confirmarSaida() === false) return;
         } catch (e) {
           console.warn('Erro ao descarregar pendências do plano:', e);
         }
@@ -4388,7 +4341,10 @@ function AppRefactoredInner({ onCanalAvisos }) {
         rawAgendaId && UUID_REGEX_PROC.test(String(rawAgendaId))
           ? String(rawAgendaId)
           : null;
-      if (!agendaIdValido) return null;
+      // Sem agenda só o retorno de um procedimento já feito: atendimento sem agendamento nunca gera agenda.
+      const retornoSemAgenda =
+        !agendaIdValido && Boolean(opts.retornoSemAgenda && opts.procedimentoFeitoOrigemId);
+      if (!agendaIdValido && !retornoSemAgenda) return null;
 
       const slot0 = journeyState.procedimentosSessao?.[0];
       const slot0Cat = slot0
@@ -4412,7 +4368,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
       const body = {
         pacienteId: paciente.id,
-        agendaId: agendaIdValido,
+        ...(agendaIdValido ? { agendaId: agendaIdValido } : {}),
         roleUserId,
         ...(catalogoId ? { catalogoProcedimentoSaudeId: catalogoId } : {}),
         ...(opts.isRetoque != null ? { isRetoque: Boolean(opts.isRetoque) } : {}),
@@ -4451,7 +4407,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
   );
 
   const iniciarProcedimentoRetorno = React.useCallback(
-    async (paciente, { isRetoque, procItem = null, procIndex = 0, sharedAgendaId = null, onAgendaCreated = null } = {}) => {
+    async (paciente, { isRetoque, procItem = null, procIndex = 0, sharedAgendaId = null } = {}) => {
       const existing = loteProcedimentosFeitosIds[procIndex];
       if (existing) return String(existing);
 
@@ -4477,28 +4433,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
         resolvePlanejamentoItemId,
       });
 
-      let currentAgendaId = sharedAgendaId || journeyState.agendaId || agendaPrincipalRetorno;
-
-      if (!currentAgendaId) {
-        const startTimeIso = journeyState.getAttendanceStartTime(consultaAtualServidor?.iniciadoEm);
-        const createdSlot = await registrarAgendaAvulsa({
-          journeyState,
-          paciente,
-          roleUserId,
-          novosIdsValidos: [],
-          attendanceStartTimeIso: startTimeIso,
-          planejamentoItemId: cleanPlanejamentoItemId,
-          fuso: fusoClinica,
-        }).catch((err) => {
-          console.warn('[iniciarProcedimentoRetorno] Erro ao registrar agenda avulsa:', err);
-          return null;
-        });
-        if (createdSlot?.id) {
-          currentAgendaId = String(createdSlot.id);
-          journeyState.setAgendaId(currentAgendaId);
-          onAgendaCreated?.(currentAgendaId);
-        }
-      }
+      // Retorno sem agendamento não cria agenda: o registro nasce ligado só ao procedimento de origem.
+      const currentAgendaId = sharedAgendaId || journeyState.agendaId || agendaPrincipalRetorno || null;
 
       const origemId =
         currentProc?.procedimentoFeitoOrigemId ||
@@ -4511,6 +4447,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
         isAvulso: itemIsAvulso,
         catalogoId,
         agendaId: currentAgendaId,
+        retornoSemAgenda: !currentAgendaId,
         planejamentoItemId: cleanPlanejamentoItemId,
         procedimentoFeitoOrigemId: origemId,
       });
@@ -4520,10 +4457,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
       getOrCreateProcedimentoFeitoId,
       journeyState,
       loteProcedimentosFeitosIds,
-      consultaAtualServidor?.iniciadoEm,
       resolvePlanejamentoItemId,
-      roleUserId,
-      fusoClinica,
     ],
   );
 
@@ -4575,7 +4509,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                             ? 'PRODUTO_ETIQUETA'
                             : 'POS_IMEDIATO';
                 const legendaTexto =
-                  categoria === 'depois' || categoria === GALERIA_CATEGORIA.DEPOIS
+                  foto.meta?.legendaTexto?.trim() ? foto.meta.legendaTexto : categoria === 'depois' || categoria === GALERIA_CATEGORIA.DEPOIS
                     ? 'Resultado do retorno'
                     : journeyState.nomeProcedimento.trim() || 'Foto do procedimento';
                 const uploadOpts = {
@@ -4663,7 +4597,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
           : [null];
 
         const listaPids = [];
-        let sharedAgendaId = journeyState.agendaId || agendaPrincipalRetorno || null;
+        const sharedAgendaId = journeyState.agendaId || agendaPrincipalRetorno || null;
         for (let i = 0; i < procs.length; i++) {
           const pItem = procs[i];
           const pid = await iniciarProcedimentoRetorno(paciente, {
@@ -4671,9 +4605,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
             procItem: pItem,
             procIndex: i,
             sharedAgendaId,
-            onAgendaCreated: (id) => {
-              sharedAgendaId = id;
-            },
           });
           if (pid) listaPids.push(pid);
         }
@@ -5246,6 +5177,11 @@ function AppRefactoredInner({ onCanalAvisos }) {
       await handleConcluirRetorno();
       return;
     }
+    // O servidor recusa (403): avisa antes, porque com plano o retorno é agendado antes do encerrar.
+    if (!canManageAtendimentoProcedimento) {
+      toast.error('Você não tem permissão para encerrar a consulta: seu perfil não executa procedimento.');
+      return;
+    }
     if (finishJourneyLockRef.current) return;
     finishJourneyLockRef.current = true;
     setIsFinishing(true);
@@ -5303,6 +5239,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
     journeyState.nomeProcedimentoCatalogoId,
     journeyState.procedimentosSessao,
     setIsFinishing,
+    canManageAtendimentoProcedimento,
     termosExecucaoBloqueio.resolucao,
     toast,
   ]);
@@ -5529,17 +5466,20 @@ function AppRefactoredInner({ onCanalAvisos }) {
     );
   }
 
+  // Re-dispara o effect de descoberta (deps incluem orgDiscoveryNonce).
+  const reverClinicas = () => {
+    invalidateAuthMeCache();
+    setPostLoginGate('checking');
+    setOrgDiscoveryNonce((n) => n + 1);
+  };
+
   if (isLoggedIn && authReady && postLoginGate === 'profile') {
     return (
       <CompletarPerfil
         email={authUser?.email}
-        onComplete={() => {
-          // Re-dispara o effect de descoberta (deps incluem orgDiscoveryNonce).
-          // /me já terá nomeCompleto → não volta a profile; evita hardcode cadastrar-clinica.
-          invalidateAuthMeCache();
-          setPostLoginGate('checking');
-          setOrgDiscoveryNonce((n) => n + 1);
-        }}
+        // /me já terá nomeCompleto → não volta a profile; evita hardcode cadastrar-clinica.
+        onComplete={reverClinicas}
+        onSair={sairManual}
       />
     );
   }
@@ -5551,6 +5491,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
           if (organizacaoId) setOrgId(String(organizacaoId));
           setPostLoginGate('ready');
         }}
+        onVerificarDeNovo={reverClinicas}
+        onSair={sairManual}
       />
     );
   }
@@ -5562,6 +5504,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
         onComplete={() => {
           setPostLoginGate('ready');
         }}
+        onSair={sairManual}
       />
     );
   }
@@ -5576,9 +5519,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
         estado={estadoGate}
         onTentarDeNovo={() => {
           if (estadoGate === 'semClinica') {
-            invalidateAuthMeCache();
-            setPostLoginGate('checking');
-            setOrgDiscoveryNonce((n) => n + 1);
+            reverClinicas();
           } else {
             recarregarContextoOrg();
           }
@@ -5619,13 +5560,14 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
   return (
     <div className="flex min-h-dvh md:h-screen flex-col md:flex-row font-sans overflow-x-hidden bg-app-canvas text-app-ink md:overflow-hidden">
-      {/* Guard de alterações não salvas no Horário de Atendimento */}
+      {/* Guard de alterações não salvas (Configurações e Equipe) */}
       <UnsavedChangesModal
         isOpen={bloqueio.state === 'blocked'}
         onContinue={() => bloqueio.reset?.()}
         onDiscard={() => {
           setIsDirtyFicha(false);
           setIsDirtyHorarios(false);
+          setIsDirtyConfig(false);
           setIsDirtyEquipe(false);
           bloqueio.proceed?.();
         }}
@@ -5636,7 +5578,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
               ? 'Você tem alterações não salvas na ficha de anamnese. Deseja sair sem salvar?'
               : isDirtyEquipe
                 ? 'Você tem alterações não salvas na Gestão de equipe.'
-                : undefined
+                : isDirtyConfig
+                  ? 'Você tem alterações não salvas nesta configuração. Deseja sair sem salvar?'
+                  : undefined
         }
       />
 
@@ -5803,6 +5747,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
 
                       {currentStep === 3 && (
                         <Step3Termos
+                          somenteLeitura={!papelDoUsuario.canManageAtendimentoTermos}
                           atendimentoId={consultaServidor.atual?.id ?? null}
                           termoLido={journeyState.termoLido}
                           setTermoLido={journeyState.setTermoLido}
@@ -5885,6 +5830,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                           fotosAvaliacao={fotosAvaliacaoParaProcedimento}
                           onProcedureFotoCategoriaSync={cameraState.setProcedureFotoCategoria}
                           onProcedureAnnotatePhoto={openProcedurePhotoAnnotation}
+                          onProcedureLegendaFoto={cameraState.legendarFotoProcedimento}
                           urlArquivoReserva={urlArquivoReservaDaFoto}
                           mapaState={mapaAplicacaoState}
                           roleUserId={roleUserId}
@@ -5893,11 +5839,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                           planejamentoItemId={resolvePlanejamentoItemId(
                             journeyState.nomeProcedimentoCatalogoId,
                           )}
-                          planejamentoId={journeyState.journeyPlanejamentoCtx?.planejamentoId ?? null}
                           journeyPlanejamentoCtx={journeyState.journeyPlanejamentoCtx}
-                          procedimentosComPontos={
-                            journeyState.journeyPlanejamentoCtx?.procedimentosComPontos ?? []
-                          }
                           sidebarInsetPx={sidebarRailWidthPx}
                           pendingMapaCapture={pendingMapaAplicacaoCapture}
                           onMapaCaptureConsumed={() => setPendingMapaAplicacaoCapture(null)}
@@ -6000,9 +5942,13 @@ function AppRefactoredInner({ onCanalAvisos }) {
                   atendimentoId={consultaAtualServidor?.id || consultaServidor?.atual?.id || atendimentoIdConsultaRef.current || null}
                   procedimentosIniciais={
                     photoAnnotationScope === 'procedure'
-                      ? journeyState.procedimentosSessao || []
+                      ? procedimentosDaFoto
                       : procedimentosIniciaisAvaliacao
                   }
+                  hideProcedimentoPicker={photoAnnotationScope === 'procedure'}
+                  execucaoBloqueadaPorTermos={execucaoBloqueadaPorTermos}
+                  termosValidando={termosValidando}
+                  onIrParaTermosGate={handleIrParaTermosGate}
                   planoContexto={planoContextoAvaliacao}
                 />
               ) : null}
@@ -6136,6 +6082,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
                 variant="hub"
                 resumo={alertasClinicosConsulta.resumo}
                 isLoading={alertasClinicosConsulta.isLoading}
+                erro={alertasClinicosConsulta.erro}
+                onTentarNovamente={alertasClinicosConsulta.recarregar}
                 onSolicitarAnamnese={
                   consultaDeOutroPaciente
                     ? () => toast.error(AVISO_CONSULTA_DE_OUTRO_PACIENTE)
@@ -6351,6 +6299,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                 ) : null}
                 {consultaModule === 'termos' ? (
                   <Step3Termos
+                    somenteLeitura={!papelDoUsuario.canManageAtendimentoTermos}
                     atendimentoId={consultaServidor.atual?.id ?? null}
                     termosDaConsulta={termosDaConsulta}
                     gravarEstadoTermos={gravarEstadoTermos}
@@ -6434,6 +6383,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     fotosAvaliacao={fotosAvaliacaoParaProcedimento}
                     onProcedureFotoCategoriaSync={cameraState.setProcedureFotoCategoria}
                     onProcedureAnnotatePhoto={openProcedurePhotoAnnotation}
+                    onProcedureLegendaFoto={cameraState.legendarFotoProcedimento}
                     urlArquivoReserva={urlArquivoReservaDaFoto}
                     mapaState={mapaAplicacaoState}
                     roleUserId={roleUserId}
@@ -6441,10 +6391,6 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     planejamentoItemId={resolvePlanejamentoItemId(
                       journeyState.nomeProcedimentoCatalogoId,
                     )}
-                    planejamentoId={journeyState.journeyPlanejamentoCtx?.planejamentoId ?? null}
-                    procedimentosComPontos={
-                      journeyState.journeyPlanejamentoCtx?.procedimentosComPontos ?? []
-                    }
                     sidebarInsetPx={sidebarRailWidthPx}
                     pendingMapaCapture={pendingMapaAplicacaoCapture}
                     onMapaCaptureConsumed={() => setPendingMapaAplicacaoCapture(null)}
@@ -6683,9 +6629,13 @@ function AppRefactoredInner({ onCanalAvisos }) {
                 atendimentoId={consultaAtualServidor?.id || consultaServidor?.atual?.id || atendimentoIdConsultaRef.current || null}
                 procedimentosIniciais={
                   photoAnnotationScope === 'procedure'
-                    ? journeyState.procedimentosSessao || []
+                    ? procedimentosDaFoto
                     : procedimentosIniciaisAvaliacao
                 }
+                hideProcedimentoPicker={photoAnnotationScope === 'procedure'}
+                execucaoBloqueadaPorTermos={execucaoBloqueadaPorTermos}
+                termosValidando={termosValidando}
+                onIrParaTermosGate={handleIrParaTermosGate}
                 planoContexto={planoContextoAvaliacao}
               />
             ) : null}
@@ -6792,6 +6742,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
                       setStatusPlanoFilter={setStatusPlanoFilter}
                       anamneseDesatualizadaFilter={anamneseDesatualizadaFilter}
                       setAnamneseDesatualizadaFilter={setAnamneseDesatualizadaFilter}
+                      semRetornoFilter={patientState.semRetornoFilter}
+                      setSemRetornoFilter={patientState.setSemRetornoFilter}
                       semAgendamentoFuturoFilter={semAgendamentoFuturoFilter}
                       setSemAgendamentoFuturoFilter={setSemAgendamentoFuturoFilter}
                       ehNovoFilter={ehNovoFilter}
@@ -6851,6 +6803,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                       onDisponibilidadeInvalidate={handleDisponibilidadeInvalidate}
                       onDirtyHorariosChange={setIsDirtyHorarios}
                       onDirtyFichaChange={setIsDirtyFicha}
+                      onDirtyConfigChange={setIsDirtyConfig}
                     />
                   </RoleGuard>
                 )}
@@ -7124,7 +7077,9 @@ function AppRefactoredInner({ onCanalAvisos }) {
               retornosVinculados={scheduleCancelRetornosVinculados}
               onClose={() => setScheduleCancelRow(null)}
               onConfirm={handleScheduleConfirmCancelar}
-              isSubmitting={scheduleCancelSubmitting || scheduleCancelRetornosBuscando}
+              isSubmitting={scheduleCancelSubmitting}
+              buscandoRetornos={scheduleCancelRetornosBuscando}
+              falhaRetornos={scheduleCancelRetornosFalhou}
             />
           ) : null}
           {/* ReagendarAgendaModal removido — reagendar agora usa AgendaFormModal v8 em modo 'reagendar'. */}

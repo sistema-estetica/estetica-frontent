@@ -121,7 +121,7 @@ describe('usePatientState · debounce 300ms e boot sem search duplicado', () => 
 
     await passar(1);
     expect(state.search).toHaveBeenCalledTimes(1);
-    expect(state.search).toHaveBeenCalledWith('Mar');
+    expect(state.search).toHaveBeenCalledWith('Mar', expect.objectContaining({ page: 0, size: 20 }));
 
     // Bypass imediato quando limpa para ''
     state.list.mockClear();

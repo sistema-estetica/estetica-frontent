@@ -37,6 +37,12 @@ export function dtoIntervalMinutes(dto) {
   return { startMin: start, endMin: end };
 }
 
+/** `excluir`: um id ou uma lista deles (remarcar um grupo tira do lugar todas as agendas dele). */
+function agendaForaDaConta(id, excluir) {
+  const ids = Array.isArray(excluir) ? excluir : [excluir];
+  return ids.some((x) => x && String(x) === String(id));
+}
+
 function dtoDateIso(dto) {
   return dto?.dataAgendamento ? String(dto.dataAgendamento).slice(0, 10) : '';
 }
@@ -51,7 +57,7 @@ export function occupiedSegmentsFromAgendaDtos(dtos, opts = {}) {
   const segments = [];
   for (const dto of list) {
     if (!dto) continue;
-    if (excludeAgendaId && String(dto.id) === String(excludeAgendaId)) continue;
+    if (agendaForaDaConta(dto.id, excludeAgendaId)) continue;
     if (!isAgendaDtoActiveForOccupancy(dto)) continue;
     if (profissionalRoleUserId) {
       const dtoProf = dto.profissionalRoleUserId ?? dto.roleUserId;
@@ -130,7 +136,7 @@ export function occupiedIntervalsFromAgendaDtos(dtos, opts = {}) {
   const intervals = [];
   for (const dto of list) {
     if (!dto) continue;
-    if (excludeAgendaId && String(dto.id) === String(excludeAgendaId)) continue;
+    if (agendaForaDaConta(dto.id, excludeAgendaId)) continue;
     if (activeOnly) {
       if (!isAgendaDtoActiveForOccupancy(dto)) continue;
     } else if (excludeCancelled && dtoLooksCancelled(dto)) continue;

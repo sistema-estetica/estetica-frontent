@@ -323,7 +323,7 @@ describe("salvar cargo", () => {
     const onSalvarAcesso = vi
       .fn()
       .mockRejectedValueOnce(new Error(""))
-      .mockRejectedValue(new Error("x"));
+      .mockRejectedValue(new Error("[HTTP 403] x"));
     const r = montar({ onSalvarAcesso });
     act(() => h(r).setDraftRole("r2"));
     await act(async () => {

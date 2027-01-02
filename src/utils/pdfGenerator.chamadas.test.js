@@ -298,3 +298,38 @@ describe("generateFichaPacientePdf", () => {
     expect(textos()).toContain("Responsável técnico · Dra Lua · CRM 1");
   });
 });
+
+describe("ficha: alergias separadas e com reação", () => {
+  const textos = (perfilClinico) => {
+    chamadas.length = 0;
+    generateFichaPacientePdf({
+      clinicaCtx: {},
+      pacienteCtx: { nome: "Ana" },
+      canSeeProntuario: true,
+      perfilClinico,
+    });
+    return chamadas.filter((c) => c.op === "text").map((c) => c.valor);
+  };
+
+  it("látex sai do campo das alimentares e a reação aparece na medicamentosa", () => {
+    const t = textos({
+      alergias: [
+        { nome: "Ovo", tipoCodigo: "ALIMENTAR" },
+        { nome: "Látex", tipoCodigo: "LATEX" },
+      ],
+      alergiasPrincipioAtivo: [
+        { nome: "Dipirona", reacoes: [{ reacaoNome: "Coceira", criticidade: "BAIXA" }] },
+        { nome: "Amoxicilina", reacoes: [] },
+      ],
+    });
+    expect(t).toContain("Ovo");
+    expect(t).toContain("ALERGIAS AMBIENTAIS E OUTRAS");
+    expect(t).toContain("Látex");
+    expect(t).toContain("Dipirona — Coceira (BAIXA); Amoxicilina");
+  });
+
+  it("sem alergia não alimentar, o campo novo não aparece", () => {
+    const t = textos({ alergias: [{ nome: "Ovo", tipoCodigo: "ALIMENTAR" }] });
+    expect(t).not.toContain("ALERGIAS AMBIENTAIS E OUTRAS");
+  });
+});

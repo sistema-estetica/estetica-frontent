@@ -3,7 +3,7 @@ import {
   Activity, AlertTriangle, ArrowLeftRight, Bell, BookOpen,
   Cake, Calendar, ChevronDown, ChevronRight, ClipboardList,
   Clock, FileText, Image as ImageIcon, Images, Layers, Loader2,
-  Pencil, Play, Plus, Shield, Sparkles,
+  Pencil, Play, Plus, RotateCcw, Shield, Sparkles,
   Stethoscope, StickyNote, Trash2, User,
   X,
 } from 'lucide-react';
@@ -75,6 +75,8 @@ import {
   compressImageFileToJpegDataUrl,
 } from '../../utils/patientProfilePhoto.js';
 import { ProfileBreadcrumb } from './ProfileBreadcrumb.jsx';
+import { ReativarPacienteModal } from './ReativarPacienteModal.jsx';
+import { erroDeSenha } from './erroDeSenha.js';
 import { ProfileHero } from './ProfileHero.jsx';
 import { ProfileKpiStrip } from './ProfileKpiStrip.jsx';
 import { formatCreatedAtPtBr, formatDiasAtrasPtBr } from './profileDisplayUtils.js';
@@ -96,6 +98,7 @@ import {
   GALERIA_CATEGORIA,
   GALERIA_CATEGORIA_LABELS,
   formatDataSessaoPtBr,
+  formatPacienteGaleriaError,
 } from '../../utils/pacienteGaleria.js';
 import {
   GaleriaArquivoImage,
@@ -114,7 +117,7 @@ import { useAlertasClinicos } from '../../hooks/useAlertasClinicos.js';
 import { useSolicitarAnamneseConsulta } from '../consulta/useSolicitarAnamneseConsulta.jsx';
 import { buildGroupedChips } from './alertaGrouping.js';
 import { calcSessoesPlano } from '../../utils/planejamentoProfileMetrics.js';
-import { AlertasClinicosPanel, AlertasGroupCards } from './AlertasClinicosPanel.jsx';
+import { AlertasClinicosPanel, AlertasGroupCards, AvisoFalhaAlertas } from './AlertasClinicosPanel.jsx';
 import { DocumentosAssinadosTab } from './documentos/DocumentosAssinadosTab.jsx';
 import { OrientacaoEnvioCard, OrientacaoStatusBadge } from './OrientacaoEnvioCard.jsx';
 import { OrientacaoProvaModal } from './OrientacaoProvaModal.jsx';
@@ -132,6 +135,7 @@ import { AbasDoPerfil } from './AbasDoPerfil.jsx';
 import { GaleriaTab } from './galeria/GaleriaTab.jsx';
 import { DynamicQuestion } from '../anamnese/DynamicQuestion.jsx';
 import { mapGetToState as mapPerfilClinicoResponseToState } from '../../hooks/usePerfilClinico';
+import { AVISO_WHATSAPP_BLOQUEADO, reservarWhatsApp } from '../../utils/whatsapp.js';
 
 function msOuZero(iso) {
   const ms = instanteMs(iso);
@@ -172,6 +176,9 @@ function sexoForPatientFormSelect(patientSexoRaw) {
 
 const SEXO_DISPLAY_LABELS = { F: 'Feminino', M: 'Masculino', N: 'Prefiro não dizer' };
 /** Abas do perfil que buscam a galeria (a listagem grava a auditoria de visualização no back). */
+const SEM_FALHAS = { notas: false, procedimentos: false, avaliacoes: false, termos: false };
+/** Sessão, permissão ou rota inexistente não são falha de carga: o bloco só fica vazio. */
+const ehFalhaDeCarga = (status) => ![401, 403, 404].includes(status);
 const ABAS_COM_GALERIA = new Set(['planos', 'geral', 'avulsos', 'prontuario', 'galeria']);
 
 /**
@@ -493,7 +500,14 @@ export function PatientProfileView({
   avisoPlanosSomenteLeitura,
 }) {
   const toast = useToast();
-  const { canEditPacientes, canInativarPacientes, canStartAnamnese, canSeeRespostasAnamnese, canSeeProntuario, canCreateNotaPaciente, canSeeGaleria, canSeeDocumentos, canSeeOrcamentos } = usePapel();
+  const { canEditPacientes, canInativarPacientes, canReativarPacientes, canCreateAgenda, isNivel1, canStartAnamnese, canSeeRespostasAnamnese, canSeeProntuario, canCreateNotaPaciente, canSeeGaleria, canSeeDocumentos, canSeeOrcamentos, canExportPdf, canSeeAtendimentoAnamnese, canRealizarAtendimento } = usePapel();
+  /** Paciente inativo: a ficha abre só para leitura, com o botão Reativar. */
+  const isPerfilAtivo = (selectedPatient?.status || 'ativo') !== 'inativo';
+  const podeEditarCadastro = canEditPacientes && isPerfilAtivo;
+  const podeAnotar = canCreateNotaPaciente && isPerfilAtivo;
+  // Mesmas permissões que o servidor pede: sem elas a área some, em vez de mostrar erro de carga.
+  const podeVerAlertas = Boolean(canSeeProntuario || canSeeRespostasAnamnese || canSeeAtendimentoAnamnese);
+  const podeVerProcedimentos = Boolean(canSeeProntuario || canSeeOrcamentos || canSeeGaleria || canRealizarAtendimento);
   const [abaLocal, setAbaLocal] = useState('planos');
   const abaPedida = embutido ? (abaEmbutida ?? abaLocal) : patientDetailTabRota;
   const abaPadraoEmbutida = canSeeOrcamentos ? 'planos'
@@ -513,7 +527,7 @@ export function PatientProfileView({
   const { fuso, hojeIso, agoraMs } = useAgoraDaClinica();
   const { orgId } = useOrg();
   const patient = selectedPatient;
-  const alertasClinicos = useAlertasClinicos(selectedPatient?.id, {
+  const alertasClinicos = useAlertasClinicos(podeVerAlertas ? selectedPatient?.id : null, {
     refreshKey: patientListBump,
     sexoPaciente: selectedPatient?.sexo,
   });
@@ -542,6 +556,10 @@ export function PatientProfileView({
   const birthAlert = birthParts ? getBirthdayAlertInfo(birthParts, hojeIso) : null;
   const [birthdayModalOpen, setBirthdayModalOpen] = useState(false);
   const [apiNotes, setApiNotes] = useState([]);
+  /** Blocos da ficha que o servidor não devolveu: vazio por falha não pode parecer "não tem nada". */
+  const [falhasDetalhe, setFalhasDetalhe] = useState(SEM_FALHAS);
+  const [galeriaFalhou, setGaleriaFalhou] = useState(false);
+  const [tentativaDetalhe, setTentativaDetalhe] = useState(0);
   const [apiProcedures, setApiProcedures] = useState([]);
   const [apiAvaliacoes, setApiAvaliacoes] = useState([]);
   const [assinaturas, setAssinaturas] = useState([]);
@@ -564,11 +582,15 @@ export function PatientProfileView({
   const [alertasModalOpen, setAlertasModalOpen] = useState(false);
   const [manualAlerts, setManualAlerts] = useState([]);
   const [manualAlertsLoading, setManualAlertsLoading] = useState(false);
+  // a busca falhou: lista vazia aqui é "não sei", nunca "paciente sem alerta"
+  const [manualAlertsErro, setManualAlertsErro] = useState(false);
+  const manualAlertsBuscaRef = useRef(0);
   const [manualAlertEditorOpen, setManualAlertEditorOpen] = useState(false);
   const [manualAlertDraft, setManualAlertDraft] = useState({ id: null, titulo: '', descricao: '' });
   const [manualAlertSaving, setManualAlertSaving] = useState(false);
   /** `{ type:'delete', id }` | `{ type:'save-edit' }` para confirmação em edit/excluir */
   const [manualAlertConfirm, setManualAlertConfirm] = useState(null);
+  const [reativarModalOpen, setReativarModalOpen] = useState(false);
   const [inativarModalOpen, setInativarModalOpen] = useState(false);
   const [inativarMotivo, setInativarMotivo] = useState('');
   const [inativarSenha, setInativarSenha] = useState('');
@@ -620,15 +642,21 @@ export function PatientProfileView({
     const id = selectedPatient?.id;
     if (!id) return;
     const scopeKey = `${orgId ?? ''}|${id}|${patientListBump}`;
+    const geracao = ++geracaoGaleriaRef.current;
+    const velha = () => geracao !== geracaoGaleriaRef.current || pacienteAbertoIdRef.current !== id;
     try {
       const data = await pacientesGaleriaApi.list(id);
+      if (velha()) return;
+      setGaleriaFalhou(false);
       setApiGaleriaItems(normalizePacienteGaleriaResponse(data));
       setGaleriaBackend('api');
       galeriaLoadedIdRef.current = scopeKey;
     } catch (e) {
-      setApiGaleriaItems([]);
+      if (velha()) return;
       setGaleriaBackend('local');
       const st = e?.status;
+      // Releitura que falha mantém as fotos que já estão na tela.
+      if (galeriaLoadedIdRef.current !== scopeKey) setGaleriaFalhou(ehFalhaDeCarga(st));
       if (st != null && st !== 401 && st !== 403 && st !== 404) {
         console.warn('[PatientProfileView] Galeria API:', e.message);
       }
@@ -647,8 +675,14 @@ export function PatientProfileView({
     setApiProcedures([]);
     setApiAvaliacoes([]);
     setApiNotes([]);
+    setQuickNoteText('');
+    setFalhasDetalhe(SEM_FALHAS);
+    setApiGaleriaItems([]);
+    setGaleriaFalhou(false);
+    setReativarModalOpen(false);
     setManualAlerts([]);
     setManualAlertsLoading(false);
+    setManualAlertsErro(false);
     setManualAlertEditorOpen(false);
     setManualAlertDraft({ id: null, titulo: '', descricao: '' });
     setManualAlertConfirm(null);
@@ -694,6 +728,7 @@ export function PatientProfileView({
     if (!pacienteId || gerarPdfInFlightRef.current) return;
     gerarPdfInFlightRef.current = true;
     setGerarPdfBusy(true);
+    const RESUMO_FALHOU = Symbol('resumo');
     const ouPadrao = async (buscar, padrao) => {
       try {
         return await buscar();
@@ -730,8 +765,9 @@ export function PatientProfileView({
         galeriaBruta,
         pdfMod,
       ] = await Promise.all([
-        canSeeProntuario && alertasClinicos?.isLoading === true
-          ? ouPadrao(() => perfilClinicoApi.resumo(pacienteId), alertasClinicos?.resumo)
+        // resumo ainda carregando ou que falhou na tela: busca de novo (se falhar, não gera o PDF, ver abaixo)
+        canSeeProntuario && (alertasClinicos?.isLoading === true || alertasClinicos?.erro === true)
+          ? ouPadrao(() => perfilClinicoApi.resumo(pacienteId), RESUMO_FALHOU)
           : Promise.resolve(alertasClinicos?.resumo),
         canSeeProntuario
           ? ouPadrao(() => listarRelatosPorPaciente(pacienteId), [])
@@ -753,6 +789,12 @@ export function PatientProfileView({
           : Promise.resolve(null),
         import('../../utils/pdfGenerator'),
       ]);
+
+      // Sem PDF sem as declarações da anamnese: ficha sem alergia ≠ paciente sem alergia.
+      if (resumoClinico === RESUMO_FALHOU) {
+        toast.error('Não foi possível carregar os alertas clínicos do paciente. PDF não gerado.');
+        return;
+      }
 
       let perfilClinico = null;
       if (canSeeProntuario) {
@@ -810,7 +852,7 @@ export function PatientProfileView({
     selectedPatient, patient, hojeIso, fuso, orgId, toast, clinicaInfo,
     canSeeProntuario, canSeeDocumentos, canSeeGaleria,
     apiProcedures, ultimaVisitaCardDisplay, proximoRetornoKpiDisplay,
-    alertasClinicos?.resumo, alertasClinicos?.isLoading,
+    alertasClinicos?.resumo, alertasClinicos?.isLoading, alertasClinicos?.erro,
   ]);
 
   const applyProfilePhoto = useCallback(
@@ -894,7 +936,7 @@ export function PatientProfileView({
       } catch (err) {
         mergePatientById?.(selectedPatient.id, (prev) => ({ ...prev, fotoPerfilUrl: previousPhotoUrl }));
         URL.revokeObjectURL(volatileUrl);
-        toast.error(err?.message || 'Não foi possível enviar a foto.');
+        toast.error(formatPacienteGaleriaError(err));
       } finally {
         setProfilePhotoBusy(false);
       }
@@ -959,32 +1001,31 @@ export function PatientProfileView({
 
   const reloadManualAlerts = useCallback(async () => {
     const pacienteId = selectedPatient?.id;
-    if (!pacienteId) {
-      setManualAlerts([]);
+    // só a busca mais recente escreve na tela: a resposta atrasada de outro paciente é descartada
+    const busca = ++manualAlertsBuscaRef.current;
+    const atual = () => busca === manualAlertsBuscaRef.current;
+    if (!pacienteId || !podeVerAlertas) {
+      setManualAlerts((atuais) => (atuais.length ? [] : atuais));
+      setManualAlertsErro(false);
       setManualAlertsLoading(false);
       return;
     }
     setManualAlertsLoading(true);
     try {
       const data = await pacienteAlertasManuaisApi.list(pacienteId);
+      if (!atual()) return;
       const lista = normalizeListaAlertasManualApi(data)
         .map(normalizeAlertaManualItem)
         .filter(Boolean);
       setManualAlerts(lista);
-    } catch (e) {
-      if (e?.status === 404) {
-        setManualAlerts([]);
-      } else {
-        setManualAlerts([]);
-        const st = e?.status;
-        if (st != null && st !== 401 && st !== 403 && st !== 404) {
-          toast.error(e.message || 'Não foi possível carregar alertas manuais.');
-        }
-      }
+      setManualAlertsErro(false);
+    } catch {
+      // ficam os alertas já conhecidos deste paciente, com o aviso em cima
+      if (atual()) setManualAlertsErro(true);
     } finally {
-      setManualAlertsLoading(false);
+      if (atual()) setManualAlertsLoading(false);
     }
-  }, [selectedPatient?.id, toast]);
+  }, [selectedPatient?.id, podeVerAlertas]);
 
   useEffect(() => {
     reloadManualAlerts();
@@ -1223,6 +1264,7 @@ export function PatientProfileView({
       if (gerandoLegadoInFlightRef.current.has(procId)) return;
       gerandoLegadoInFlightRef.current.add(procId);
       setGerandoLegadoProcId(procId);
+      const aba = reservarWhatsApp();
       try {
         const criado = await orientacoesEnvioApi.criar({
           pacienteId: pacienteIdAlvo,
@@ -1231,12 +1273,16 @@ export function PatientProfileView({
           blocos: blocosLegado,
         });
         toast.success('Link de orientações gerado com sucesso.');
-        await carregarOrientacoesEnvios(pacienteIdAlvo);
-        if (criado?.urlWhatsApp) {
-          window.open(criado.urlWhatsApp, '_blank', 'noopener,noreferrer');
-          handleMarcarEnviadoOrientacao(criado);
+        if (!criado?.urlWhatsApp) {
+          aba.desistir();
+          toast.error('O paciente está sem um telefone válido. Confira no cadastro.');
         }
+        const abriu = Boolean(criado?.urlWhatsApp) && aba.abrir(criado.urlWhatsApp);
+        if (criado?.urlWhatsApp && !abriu) toast.error(AVISO_WHATSAPP_BLOQUEADO);
+        await carregarOrientacoesEnvios(pacienteIdAlvo);
+        if (abriu) handleMarcarEnviadoOrientacao(criado);
       } catch (e) {
+        aba.desistir();
         toast.error(getApiErrorDetail(e) || 'Não foi possível gerar o link de orientações.');
       } finally {
         gerandoLegadoInFlightRef.current.delete(procId);
@@ -1326,6 +1372,13 @@ export function PatientProfileView({
         const assinList = Array.isArray(assinRaw) ? assinRaw : assinRaw?.content ?? [];
         const avalList = avalResult.status === 'fulfilled' ? avalResult.value : [];
         setApiNotes(Array.isArray(notasList) ? notasList : []);
+        const falhou = (r) => r.status === 'rejected' && ehFalhaDeCarga(r.reason?.status);
+        setFalhasDetalhe((antes) => ({
+          notas: falhou(notasResult),
+          procedimentos: detalheAtual ? falhou(procResult) : antes.procedimentos,
+          avaliacoes: detalheAtual ? falhou(avalResult) : antes.avaliacoes,
+          termos: documentosAtual ? falhou(assinResult) : antes.termos,
+        }));
         if (detalheAtual) {
           setApiProcedures(Array.isArray(procList) ? procList : []);
           setApiAvaliacoes(Array.isArray(avalList) ? avalList : []);
@@ -1348,7 +1401,7 @@ export function PatientProfileView({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recarregar só ao trocar paciente ou permissão de prontuário
-  }, [selectedPatient?.id, patientListBump, canSeeProntuario]);
+  }, [selectedPatient?.id, patientListBump, canSeeProntuario, tentativaDetalhe]);
 
   /*
    * Rebusca por aviso do canal: uma por bloco, silenciosa (sem "Sincronizando...", sem limpar antes; erro mantém a
@@ -1372,9 +1425,11 @@ export function PatientProfileView({
     }
     if (procResult.status === 'fulfilled' && Array.isArray(procResult.value)) {
       setApiProcedures(procResult.value);
+      setFalhasDetalhe((antes) => (antes.procedimentos ? { ...antes, procedimentos: false } : antes));
     }
     if (avalResult.status === 'fulfilled' && Array.isArray(avalResult.value)) {
       setApiAvaliacoes(avalResult.value);
+      setFalhasDetalhe((antes) => (antes.avaliacoes ? { ...antes, avaliacoes: false } : antes));
     }
   }, [selectedPatient?.id, mergePatientById, fuso, hojeIso, canSeeProntuario]);
 
@@ -1392,6 +1447,7 @@ export function PatientProfileView({
     if (geracao !== geracaoDocumentosRef.current || pacienteAbertoIdRef.current !== id) return;
     const assinList = Array.isArray(assinRaw) ? assinRaw : assinRaw?.content ?? [];
     setAssinaturas(Array.isArray(assinList) ? assinList : []);
+    setFalhasDetalhe((antes) => (antes.termos ? { ...antes, termos: false } : antes));
   }, [selectedPatient?.id]);
 
   /** Galeria (aviso GALERIA): só nas abas que mostram a galeria; nas outras, abrir a aba já busca. */
@@ -1408,6 +1464,7 @@ export function PatientProfileView({
     }
     if (geracao !== geracaoGaleriaRef.current || pacienteAbertoIdRef.current !== id) return;
     setApiGaleriaItems(normalizePacienteGaleriaResponse(data));
+    setGaleriaFalhou(false);
     setGaleriaBackend('api');
     galeriaLoadedIdRef.current = scopeKey;
   }, [selectedPatient?.id, patientDetailTab, orgId, patientListBump]);
@@ -1474,12 +1531,14 @@ export function PatientProfileView({
         const data = await pacientesGaleriaApi.list(id);
         if (cancelled || geracao !== geracaoGaleriaRef.current) return;
         setApiGaleriaItems(normalizePacienteGaleriaResponse(data));
+        setGaleriaFalhou(false);
         setGaleriaBackend('api');
         galeriaLoadedIdRef.current = scopeKey;
       } catch (e) {
         if (cancelled || geracao !== geracaoGaleriaRef.current) return;
         setApiGaleriaItems([]);
         setGaleriaBackend('local');
+        setGaleriaFalhou(ehFalhaDeCarga(e?.status));
         // 401/403 = sessão/org; 404 = rota inexistente — fallback local sem alarme no console.
         const st = e?.status;
         if (st != null && st !== 401 && st !== 403 && st !== 404) {
@@ -1512,9 +1571,17 @@ export function PatientProfileView({
 
 
   const { alertasAnamnese, alertasPerfil } = alertasClinicos;
+  const alertasSemResposta = alertasClinicos.erro === true;
+  // as duas buscas do cartão Alertas falharam: um aviso só, com um botão que refaz as duas
+  const falhaNosDoisAlertas = manualAlertsErro && !manualAlertsLoading && alertasSemResposta;
+  const recarregarTodosAlertas = () => {
+    reloadManualAlerts();
+    alertasClinicos.recarregar?.();
+  };
   useEffect(() => {
     const pacienteId = selectedPatient?.id;
-    if (!pacienteId) return;
+    // busca com falha: a lista vazia não é resposta, não sobrescreve o que o paciente já tem
+    if (!pacienteId || alertasSemResposta) return;
     mergePatientById?.(pacienteId, (prev) => ({
       ...prev,
       alertasClinicosAtivos: [
@@ -1522,7 +1589,7 @@ export function PatientProfileView({
         ...alertasAnamnese.map((a) => ({ titulo: a.titulo, valor: a.valor, origem: 'anamnese' })),
       ],
     }));
-  }, [alertasPerfil, alertasAnamnese, selectedPatient?.id, mergePatientById]);
+  }, [alertasPerfil, alertasAnamnese, alertasSemResposta, selectedPatient?.id, mergePatientById]);
 
   const displayNotes = useMemo(() => {
     const fromApi = (apiNotes || []).map((n) => ({
@@ -1608,21 +1675,12 @@ export function PatientProfileView({
 
   const galeriaItemsForProcedure = useCallback(
     (proc) => {
-      const nome = (proc?.procedimentoNome || proc?.nome || '').trim();
       const pid = proc?.id != null && proc?.id !== '' ? String(proc.id) : '';
-      return (apiGaleriaItems || []).filter((it) => {
-        const feitoId = it.procedimentoFeitoId != null ? String(it.procedimentoFeitoId) : null;
-        if (pid && feitoId === pid) return true;
-        if (
-          nome &&
-          (it.procedimentoFeitoId == null || String(it.procedimentoFeitoId).trim() === '') &&
-          it.nomeProcedimento &&
-          String(it.nomeProcedimento).trim() === nome
-        ) {
-          return true;
-        }
-        return false;
-      });
+      if (!pid) return [];
+      // Só pelo vínculo: casar pelo nome repetia a mesma foto em toda sessão do mesmo procedimento.
+      return (apiGaleriaItems || []).filter(
+        (it) => it.procedimentoFeitoId != null && String(it.procedimentoFeitoId) === pid,
+      );
     },
     [apiGaleriaItems],
   );
@@ -1743,7 +1801,8 @@ export function PatientProfileView({
   const handleAddQuickNote = async () => {
     const text = quickNoteText.trim();
     if (!text) return;
-    if (selectedPatient?.id) {
+    const pacienteIdDaNota = selectedPatient?.id;
+    if (pacienteIdDaNota) {
       if (!roleUserId || !/^[0-9a-f-]{36}$/i.test(String(roleUserId))) {
         toast.warning(
           'Selecione o profissional na barra de contexto ou faça login com usuário vinculado à equipe para salvar a nota.'
@@ -1754,14 +1813,15 @@ export function PatientProfileView({
       notaRapidaInFlightRef.current = true;
       setNotaRapidaBusy(true);
       try {
-        await notasApi.create(selectedPatient.id, {
+        await notasApi.create(pacienteIdDaNota, {
           roleUserId,
           conteudo: text,
           autorNome: 'Nota rápida',
         });
-        const list = await notasApi.list(selectedPatient.id);
+        if (pacienteAbertoIdRef.current === pacienteIdDaNota) setQuickNoteText('');
+        const list = await notasApi.list(pacienteIdDaNota);
+        if (pacienteAbertoIdRef.current !== pacienteIdDaNota) return;
         setApiNotes(Array.isArray(list) ? list : []);
-        setQuickNoteText('');
       } catch (e) {
         toast.error(e.message || 'Erro ao salvar nota.');
       } finally {
@@ -1782,10 +1842,12 @@ export function PatientProfileView({
     setQuickNoteText('');
   };
   const handleDeleteNote = async (id) => {
-    if (!selectedPatient?.id) return;
+    const pacienteIdDaNota = selectedPatient?.id;
+    if (!pacienteIdDaNota) return;
     try {
       await notasApi.remove(id);
-      const list = await notasApi.list(selectedPatient.id);
+      const list = await notasApi.list(pacienteIdDaNota);
+      if (pacienteAbertoIdRef.current !== pacienteIdDaNota) return;
       setApiNotes(Array.isArray(list) ? list : []);
     } catch (e) {
       toast.error(e.message || 'Erro ao excluir nota.');
@@ -1793,7 +1855,12 @@ export function PatientProfileView({
   };
 
   const isEditing = editing != null;
-  const isPerfilAtivo = (patient.status || 'ativo') !== 'inativo';
+  const blocosComFalha = [
+    falhasDetalhe.notas && 'notas',
+    (falhasDetalhe.procedimentos || falhasDetalhe.avaliacoes) && 'histórico de atendimentos',
+    falhasDetalhe.termos && 'termos assinados',
+    galeriaFalhou && 'fotos',
+  ].filter(Boolean);
   /** Quem pode inativar é decidido pela função PACIENTE_INATIVAR do catálogo, não pelo nome do papel. */
   const showInativarPaciente = isPerfilAtivo && canInativarPacientes;
 
@@ -1821,13 +1888,8 @@ export function PatientProfileView({
       }
       refreshPatients?.();
     } catch (e) {
-      const st = e?.status;
       const detail = getApiErrorDetail(e);
-      const pwdWrong =
-        st === 401 ||
-        st === 403 ||
-        /senha|password|credencial|inválid|invalid/i.test(String(detail || ''));
-      if (pwdWrong) {
+      if (erroDeSenha(e)) {
         setInativarSenhaErro(detail || 'Senha incorreta.');
       } else {
         toast.error(detail || e.message || 'Não foi possível inativar o paciente.');
@@ -1891,6 +1953,52 @@ export function PatientProfileView({
           }}
         />
       )}
+      {isPerfilAtivo ? null : (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-semibold text-[#92400e]"
+        >
+          <span>Paciente inativo · só leitura</span>
+          {canReativarPacientes && selectedPatient.id ? (
+            <button
+              type="button"
+              onClick={() => setReativarModalOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#00a88e] px-3.5 text-[13px] font-semibold text-white hover:bg-[#00967f]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              Reativar
+            </button>
+          ) : null}
+        </div>
+      )}
+      {reativarModalOpen ? (
+        <ReativarPacienteModal
+          pacienteId={selectedPatient.id}
+          onClose={() => setReativarModalOpen(false)}
+          onReativado={() => {
+            mergePatientById?.(selectedPatient.id, { status: 'ativo' });
+            refreshPatients?.();
+          }}
+        />
+      ) : null}
+      {blocosComFalha.length > 0 ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-[13px] text-rose-800"
+        >
+          <span>Não foi possível carregar: {blocosComFalha.join(', ')}.</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (Object.values(falhasDetalhe).some(Boolean)) setTentativaDetalhe((n) => n + 1);
+              if (galeriaFalhou) refreshGaleriaFromApi();
+            }}
+            className="rounded-lg border border-rose-200 bg-white px-3 py-1 text-[12px] font-semibold text-rose-700 hover:bg-rose-50"
+          >
+            Tentar de novo
+          </button>
+        </div>
+      ) : null}
       <div className={embutido ? 'grid grid-cols-1 gap-5' : 'grid grid-cols-1 gap-5 lg:grid-cols-3'}>
         <div className={embutido ? 'flex min-w-0 flex-col gap-4' : 'flex flex-col gap-4 lg:col-span-2'}>
           <div className="mb-2 overflow-hidden rounded-[20px] border border-vivid-teal-700/55 shadow-agenda-glow">
@@ -1906,6 +2014,7 @@ export function PatientProfileView({
               onProfilePhotoClick={handleProfilePhotoFile}
               onStartAttendance={embutido ? undefined : onStartAttendance}
               onAgendar={handleAgendarPacienteClick}
+              podeAgendar={canCreateAgenda && !isNivel1}
               onEdit={openEditProfile}
               onCadastro={openEditProfile}
               onInativar={() => {
@@ -1918,6 +2027,7 @@ export function PatientProfileView({
               onAddResponsavel={openEditProfile}
               gerarPdfBusy={gerarPdfBusy}
               onGerarPdf={handleGerarPdf}
+              podeGerarPdf={canExportPdf}
               profileNav={embutido ? null : profileNav}
               onNavigatePrev={onProfileNavigatePrev}
               onNavigateNext={onProfileNavigateNext}
@@ -1955,7 +2065,7 @@ export function PatientProfileView({
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    {cadastroReadOnly && (
+                    {cadastroReadOnly && podeEditarCadastro && (
                       <button
                         type="button"
                         onClick={() => setCadastroReadOnly(false)}
@@ -2458,9 +2568,9 @@ export function PatientProfileView({
                                           semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
                                           fuso={fuso}
                                           onVerProva={setProvaOrientacaoModal}
-                                          onReenviar={handleReenviarOrientacao}
-                                          onRetificar={setRetificarOrientacaoModal}
-                                          onMarcarEnviado={handleMarcarEnviadoOrientacao}
+                                          onReenviar={isPerfilAtivo ? handleReenviarOrientacao : undefined}
+                                          onRetificar={isPerfilAtivo ? setRetificarOrientacaoModal : undefined}
+                                          onMarcarEnviado={isPerfilAtivo ? handleMarcarEnviadoOrientacao : undefined}
                                           reenviando={
                                             reenviandoOrientacaoId === envioOrientacaoProc.orientacaoEnvioId
                                           }
@@ -2474,8 +2584,10 @@ export function PatientProfileView({
                                           pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
                                           semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
                                           fuso={fuso}
-                                          onGerarLinkLegado={() =>
-                                            handleGerarLinkLegado(proc, blocosLegadoProc)
+                                          onGerarLinkLegado={
+                                            isPerfilAtivo
+                                              ? () => handleGerarLinkLegado(proc, blocosLegadoProc)
+                                              : undefined
                                           }
                                           gerandoLegado={gerandoLegadoProcId === procIdStr}
                                           toast={toast}
@@ -2635,9 +2747,9 @@ export function PatientProfileView({
                               semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
                               fuso={fuso}
                               onVerProva={setProvaOrientacaoModal}
-                              onReenviar={handleReenviarOrientacao}
-                              onRetificar={setRetificarOrientacaoModal}
-                              onMarcarEnviado={handleMarcarEnviadoOrientacao}
+                              onReenviar={isPerfilAtivo ? handleReenviarOrientacao : undefined}
+                              onRetificar={isPerfilAtivo ? setRetificarOrientacaoModal : undefined}
+                              onMarcarEnviado={isPerfilAtivo ? handleMarcarEnviadoOrientacao : undefined}
                               reenviando={reenviandoOrientacaoId === envio.orientacaoEnvioId}
                               toast={toast}
                             />
@@ -2657,6 +2769,7 @@ export function PatientProfileView({
                   roleUserId={roleUserId}
                   rota={embutido ? null : rota}
                   irPara={embutido ? null : irPara}
+                  somenteLeitura={!isPerfilAtivo}
                 />
               )}
 
@@ -2679,9 +2792,9 @@ export function PatientProfileView({
                   orientacoesEnvios={orientacoesEnvios}
                   semCpfOrientacoes={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
                   onVerProvaOrientacao={setProvaOrientacaoModal}
-                  onReenviarOrientacao={handleReenviarOrientacao}
-                  onRetificarOrientacao={setRetificarOrientacaoModal}
-                  onMarcarEnviadoOrientacao={handleMarcarEnviadoOrientacao}
+                  onReenviarOrientacao={isPerfilAtivo ? handleReenviarOrientacao : undefined}
+                  onRetificarOrientacao={isPerfilAtivo ? setRetificarOrientacaoModal : undefined}
+                  onMarcarEnviadoOrientacao={isPerfilAtivo ? handleMarcarEnviadoOrientacao : undefined}
                   reenviandoOrientacaoId={reenviandoOrientacaoId}
                   toastOrientacoes={toast}
                   onAgendarItem={(item, onSaved) =>
@@ -2701,7 +2814,12 @@ export function PatientProfileView({
                   onPlanoConcluido={() => onPlanoConcluido?.(selectedPatient)}
                 />
               )}
-              {patientDetailTab === 'avulsos' && (
+              {patientDetailTab === 'avulsos' && !podeVerProcedimentos && (
+                <p className="py-8 text-center text-[13px] text-[#64748b]">
+                  Seu perfil de acesso não inclui os atendimentos do paciente.
+                </p>
+              )}
+              {patientDetailTab === 'avulsos' && podeVerProcedimentos && (
                 <AtendimentosAvulsosTab
                   pacienteId={selectedPatient?.id ?? null}
                   paciente={selectedPatient}
@@ -2713,9 +2831,9 @@ export function PatientProfileView({
                   orientacoesEnvios={orientacoesEnvios}
                   semCpfOrientacoes={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
                   onVerProvaOrientacao={setProvaOrientacaoModal}
-                  onReenviarOrientacao={handleReenviarOrientacao}
-                  onRetificarOrientacao={setRetificarOrientacaoModal}
-                  onMarcarEnviadoOrientacao={handleMarcarEnviadoOrientacao}
+                  onReenviarOrientacao={isPerfilAtivo ? handleReenviarOrientacao : undefined}
+                  onRetificarOrientacao={isPerfilAtivo ? setRetificarOrientacaoModal : undefined}
+                  onMarcarEnviadoOrientacao={isPerfilAtivo ? handleMarcarEnviadoOrientacao : undefined}
                   reenviandoOrientacaoId={reenviandoOrientacaoId}
                   toastOrientacoes={toast}
                 />
@@ -2750,9 +2868,9 @@ export function PatientProfileView({
                     }
                     semCpf={!cpfTemOnzeDigitos(selectedPatient?.cpf)}
                     onVerProvaOrientacao={setProvaOrientacaoModal}
-                    onReenviarOrientacao={handleReenviarOrientacao}
-                    onRetificarOrientacao={setRetificarOrientacaoModal}
-                    onMarcarEnviadoOrientacao={handleMarcarEnviadoOrientacao}
+                    onReenviarOrientacao={isPerfilAtivo ? handleReenviarOrientacao : undefined}
+                    onRetificarOrientacao={isPerfilAtivo ? setRetificarOrientacaoModal : undefined}
+                    onMarcarEnviadoOrientacao={isPerfilAtivo ? handleMarcarEnviadoOrientacao : undefined}
                     reenviandoOrientacaoId={reenviandoOrientacaoId}
                     toast={toast}
                   />
@@ -2767,7 +2885,7 @@ export function PatientProfileView({
                 toast={toast}
               />
               <OrientacaoRetificarModal
-                key={retificarOrientacaoModal?.id || 'fechado'}
+                key={retificarOrientacaoModal?.orientacaoEnvioId || 'fechado'}
                 open={Boolean(retificarOrientacaoModal)}
                 blocosIniciais={retificarOrientacaoModal?.snapshot?.blocos}
                 pacienteNome={selectedPatient?.nome || selectedPatient?.nomeCompleto || ''}
@@ -2782,6 +2900,7 @@ export function PatientProfileView({
           <div
             ref={alertasCardRef}
             id="patient-profile-alertas-card"
+            hidden={!podeVerAlertas}
             className="overflow-hidden rounded-[14px] border border-[#fecaca] shadow-md"
           >
             <div className="flex items-center gap-2 bg-[#fef2f2] px-3 py-2">
@@ -2790,12 +2909,12 @@ export function PatientProfileView({
             </div>
             <div className="space-y-2 bg-white p-2.5">
               {/* Alertas manuais (CRUD) — paralelo aos alertas de anamnese */}
-              <div className="space-y-1.5 border-b border-slate-100 pb-2.5">
+              <div className={falhaNosDoisAlertas ? 'space-y-1.5' : 'space-y-1.5 border-b border-slate-100 pb-2.5'}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wide text-[#64748b]">
                     Alertas manuais
                   </span>
-                  {canCreateNotaPaciente && (
+                  {podeAnotar && (
                     <button
                       type="button"
                       disabled={!selectedPatient?.id}
@@ -2816,66 +2935,87 @@ export function PatientProfileView({
                     <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#dc2626]" aria-hidden />
                     Carregando alertas manuais…
                   </div>
-                ) : manualAlerts.length === 0 ? (
-                  <p className="text-[11px] font-medium leading-snug text-[#64748b]">Nenhum alerta manual.</p>
                 ) : (
-                  <ul className="space-y-1.5">
-                    {manualAlerts.map((ma) => (
-                      <li
-                        key={ma.id}
-                        className="rounded-lg border border-red-100/90 bg-[#fef2f2]/70 py-1.5 pl-2 pr-1"
-                      >
-                        <div className="flex items-start justify-between gap-1.5">
-                          <div className="min-w-0 flex-1">
-                            <p className="line-clamp-2 text-[11px] font-bold text-[#0f172a]">
-                              {ma.titulo || 'Alerta manual'}
-                            </p>
-                            <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap break-words text-[11px] text-[#475569]">
-                              {ma.descricao}
-                            </p>
-                          </div>
-                          {canCreateNotaPaciente && (
-                            <div className="flex shrink-0 gap-0.5">
-                              <button
-                                type="button"
-                                title="Editar"
-                                aria-label="Editar alerta manual"
-                                onClick={() => openManualAlertEdit(ma)}
-                                className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-[#64748b] hover:border-slate-200 hover:bg-white hover:text-[#0f172a]"
-                              >
-                                <Pencil className="h-3 w-3" strokeWidth={2.25} />
-                              </button>
-                              <button
-                                type="button"
-                                title="Excluir"
-                                aria-label="Excluir alerta manual"
-                                onClick={() => setManualAlertConfirm({ type: 'delete', id: ma.id })}
-                                className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-[#64748b] hover:border-red-200 hover:bg-[#fef2f2] hover:text-red-600"
-                              >
-                                <Trash2 className="h-3 w-3" strokeWidth={2.25} />
-                              </button>
+                  <>
+                    {manualAlertsErro ? (
+                      <AvisoFalhaAlertas
+                        titulo={
+                          falhaNosDoisAlertas
+                            ? 'Não foi possível carregar os alertas manuais nem os da anamnese.'
+                            : 'Não foi possível carregar os alertas manuais.'
+                        }
+                        texto={`Isso não quer dizer que o paciente não tem ${
+                          falhaNosDoisAlertas ? 'alerta ou alergia' : 'alerta'
+                        }. Tente de novo antes de qualquer procedimento.`}
+                        onTentarNovamente={falhaNosDoisAlertas ? recarregarTodosAlertas : reloadManualAlerts}
+                      />
+                    ) : manualAlerts.length === 0 ? (
+                      <p className="text-[11px] font-medium leading-snug text-[#64748b]">Nenhum alerta manual.</p>
+                    ) : null}
+                    {manualAlerts.length > 0 ? (
+                      <ul className="space-y-1.5">
+                        {manualAlerts.map((ma) => (
+                          <li
+                            key={ma.id}
+                            className="rounded-lg border border-red-100/90 bg-[#fef2f2]/70 py-1.5 pl-2 pr-1"
+                          >
+                            <div className="flex items-start justify-between gap-1.5">
+                              <div className="min-w-0 flex-1">
+                                <p className="line-clamp-2 text-[11px] font-bold text-[#0f172a]">
+                                  {ma.titulo || 'Alerta manual'}
+                                </p>
+                                <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap break-words text-[11px] text-[#475569]">
+                                  {ma.descricao}
+                                </p>
+                              </div>
+                              {podeAnotar && (
+                                <div className="flex shrink-0 gap-0.5">
+                                  <button
+                                    type="button"
+                                    title="Editar"
+                                    aria-label="Editar alerta manual"
+                                    onClick={() => openManualAlertEdit(ma)}
+                                    className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-[#64748b] hover:border-slate-200 hover:bg-white hover:text-[#0f172a]"
+                                  >
+                                    <Pencil className="h-3 w-3" strokeWidth={2.25} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="Excluir"
+                                    aria-label="Excluir alerta manual"
+                                    onClick={() => setManualAlertConfirm({ type: 'delete', id: ma.id })}
+                                    className="flex h-7 w-7 items-center justify-center rounded-md border border-transparent text-[#64748b] hover:border-red-200 hover:bg-[#fef2f2] hover:text-red-600"
+                                  >
+                                    <Trash2 className="h-3 w-3" strokeWidth={2.25} />
+                                  </button>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </>
                 )}
               </div>
 
-              <AlertasClinicosPanel
-                variant="sidebar"
-                isLoading={alertasClinicos.isLoading}
-                temAnamneseVigente={alertasClinicos.temAnamneseVigente}
-                vigenteEm={alertasClinicos.vigenteEm}
-                vigenteAssinada={alertasClinicos.vigenteAssinada}
-                pendenteAssinatura={Boolean(alertasClinicos.resumo?.pendenteAssinaturaId)}
-                alertasPerfil={alertasPerfil}
-                alertasAnamnese={alertasAnamnese}
-                onVerTodos={() => setAlertasModalOpen(true)}
-                onVerFicha={irPara && (canStartAnamnese || canSeeRespostasAnamnese) ? () => irPara(caminhos.paciente(selectedPatient.id, 'anamnese')) : undefined}
-                onSolicitarAnamnese={canStartAnamnese ? () => { setSolicitacaoAnamneseMontada(true); abrirSolicitacaoAnamnese(); } : undefined}
-              />
+              {falhaNosDoisAlertas ? null : (
+                <AlertasClinicosPanel
+                  variant="sidebar"
+                  isLoading={alertasClinicos.isLoading}
+                  erro={alertasClinicos.erro}
+                  onTentarNovamente={alertasClinicos.recarregar}
+                  temAnamneseVigente={alertasClinicos.temAnamneseVigente}
+                  vigenteEm={alertasClinicos.vigenteEm}
+                  vigenteAssinada={alertasClinicos.vigenteAssinada}
+                  pendenteAssinatura={Boolean(alertasClinicos.resumo?.pendenteAssinaturaId)}
+                  alertasPerfil={alertasPerfil}
+                  alertasAnamnese={alertasAnamnese}
+                  onVerTodos={() => setAlertasModalOpen(true)}
+                  onVerFicha={irPara && (canStartAnamnese || canSeeRespostasAnamnese) ? () => irPara(caminhos.paciente(selectedPatient.id, 'anamnese')) : undefined}
+                  onSolicitarAnamnese={canStartAnamnese && isPerfilAtivo ? () => { setSolicitacaoAnamneseMontada(true); abrirSolicitacaoAnamnese(); } : undefined}
+                />
+              )}
             </div>
           </div>
 
@@ -2897,13 +3037,13 @@ export function PatientProfileView({
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-[14px] border border-[#e2e8f0] shadow-md">
+          <div hidden={!canSeeProntuario} className="overflow-hidden rounded-[14px] border border-[#e2e8f0] shadow-md">
             <div className="flex items-center gap-2 bg-[#f8fafc] px-3 py-2">
               <StickyNote className="h-3.5 w-3.5 shrink-0 text-[#00a88e]" strokeWidth={2.25} aria-hidden />
               <h5 className="text-[12px] font-bold text-[#0f172a]">Notas Rápidas</h5>
             </div>
             <div className="space-y-2 bg-white p-2.5">
-              {canCreateNotaPaciente && (
+              {podeAnotar && (
                 <>
                   <textarea
                     value={quickNoteText}
@@ -2932,7 +3072,7 @@ export function PatientProfileView({
                         : 'border-emerald-100/90 bg-emerald-50/70'
                         }`}
                     >
-                      <p className="text-[13px] text-[#0f172a]">{nota.texto}</p>
+                      <p className="whitespace-pre-wrap break-words text-[13px] text-[#0f172a]">{nota.texto}</p>
                       <div className="mt-1 flex items-center justify-between gap-2">
                         <span className="text-[11px] text-[#94a3b8]">
                           {nota.autor}
@@ -2940,7 +3080,7 @@ export function PatientProfileView({
                         </span>
                         <div className="flex shrink-0 items-center gap-2">
                           <span className="text-[11px] text-[#94a3b8]">{nota.data}</span>
-                          {nota._fromApi && canCreateNotaPaciente ? (
+                          {nota._fromApi && podeAnotar ? (
                             <button
                               type="button"
                               onClick={() => setNotaParaExcluir(nota.id)}
@@ -2955,7 +3095,9 @@ export function PatientProfileView({
                     </div>
                   ))
                 ) : (
-                  <p className="text-[12px] text-[#94a3b8]">Nenhuma nota registrada</p>
+                  <p className="text-[12px] text-[#94a3b8]">
+                    {falhasDetalhe.notas ? 'Não foi possível carregar as notas' : 'Nenhuma nota registrada'}
+                  </p>
                 )}
               </div>
             </div>

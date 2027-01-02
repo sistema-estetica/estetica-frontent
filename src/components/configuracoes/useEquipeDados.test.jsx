@@ -6,15 +6,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   byRange: vi.fn(),
+  semAgendamento: vi.fn(),
   update: vi.fn(),
+  inativar: vi.fn(),
   buscar: vi.fn(),
 }));
 
 vi.mock("../../services/api", () => ({
   authHeadersForFetch: async () => ({ "X-Org-Id": "1" }),
   getApiErrorToastMessage: (err, padrao) => err?.message || padrao,
-  agendasApi: { byRange: mocks.byRange },
-  equipeApi: { update: mocks.update },
+  agendasApi: {
+    byRange: mocks.byRange,
+    atendimentosSemAgendamento: mocks.semAgendamento,
+  },
+  equipeApi: { update: mocks.update, inativar: mocks.inativar },
   perfilApi: { buscar: mocks.buscar },
 }));
 
@@ -119,6 +124,7 @@ beforeEach(() => {
   };
   status = {};
   mocks.byRange.mockReset().mockResolvedValue([]);
+  mocks.semAgendamento.mockReset().mockResolvedValue([]);
   mocks.update.mockReset().mockResolvedValue({});
   mocks.buscar.mockReset();
   instalarFetch();
@@ -264,6 +270,40 @@ describe("useEquipeDados: agenda", () => {
     await waitFor(() => expect(mocks.byRange).toHaveBeenCalledTimes(1));
     act(() => r.result.current.recarregarAgenda());
     await waitFor(() => expect(mocks.byRange).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("useEquipeDados: atendimentos sem agendamento", () => {
+  it("busca as consultas sem agendamento do mesmo período da agenda e guarda a lista", async () => {
+    mocks.semAgendamento.mockResolvedValue([{ id: "c1", semAgendamento: true }]);
+    const r = montar({ canSeeAgenda: true });
+    await waitFor(() =>
+      expect(r.result.current.atendimentosSemAgendamento).toEqual([
+        { id: "c1", semAgendamento: true },
+      ]),
+    );
+    const [inicio, fim, opcoes] = mocks.semAgendamento.mock.calls[0];
+    expect([inicio, fim]).toEqual(mocks.byRange.mock.calls[0].slice(0, 2));
+    expect(opcoes.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("quem não vê agenda não consulta", async () => {
+    const r = montar({ canSeeAgenda: false });
+    await act(async () => {});
+    expect(mocks.semAgendamento).not.toHaveBeenCalled();
+    expect(r.result.current.atendimentosSemAgendamento).toEqual([]);
+  });
+
+  it("falha da rota não mostra erro nem mexe na agenda: a lista só fica vazia", async () => {
+    mocks.byRange.mockResolvedValue([{ id: "a1" }]);
+    mocks.semAgendamento.mockRejectedValue(new Error("404"));
+    const r = montar({ canSeeAgenda: true });
+    await waitFor(() =>
+      expect(r.result.current.agenda).toEqual([{ id: "a1" }]),
+    );
+    await act(async () => {});
+    expect(r.result.current.atendimentosSemAgendamento).toEqual([]);
+    expect(r.result.current.agendaError).toBe("");
   });
 });
 
@@ -502,16 +542,21 @@ describe("useEquipeDados: gravações", () => {
   });
 
   describe("handleDeactivate", () => {
-    beforeEach(() => vi.spyOn(window, "confirm").mockReturnValue(true));
+    beforeEach(() => {
+      mocks.inativar.mockReset().mockResolvedValue(null);
+    });
 
-    it("usa DELETE, avisa e recarrega", async () => {
+    it("manda o motivo, avisa e recarrega, sem a caixa do navegador", async () => {
+      const caixa = vi.spyOn(window, "confirm");
       const r = montar();
       await carregado(r);
       await act(async () => {
-        await r.result.current.handleDeactivate(ANA);
+        await r.result.current.handleDeactivate(ANA, "Saiu da clínica");
       });
-      const del = chamadas.find((c) => c.opcoes.method === "DELETE");
-      expect(del.url.endsWith("/api/v1/equipe/ru-2")).toBe(true);
+      expect(caixa).not.toHaveBeenCalled();
+      expect(mocks.inativar.mock.calls).toEqual([
+        ["ru-2", { motivo: "Saiu da clínica" }],
+      ]);
       expect(r.args.toast.success).toHaveBeenCalledWith(
         "Acesso desativado com sucesso.",
       );
@@ -519,35 +564,38 @@ describe("useEquipeDados: gravações", () => {
       expect(r.args.onEquipeInvalidate).toHaveBeenCalledTimes(1);
     });
 
-    it("recusa da API: mostra a mensagem do servidor, com message antes de detail", async () => {
+    it("sem motivo manda corpo vazio", async () => {
       const r = montar();
       await carregado(r);
-      status["/api/v1/equipe/ru-2"] = false;
-      globalThis.fetch.mockImplementationOnce(async () =>
-        resposta({ detail: "detalhe", message: "mensagem" }, false),
-      );
       await act(async () => {
         await r.result.current.handleDeactivate(ANA);
       });
-      expect(r.args.toast.error).toHaveBeenCalledWith("mensagem");
+      expect(mocks.inativar).toHaveBeenCalledWith("ru-2", {});
     });
 
-    it("não desativa a si mesmo, o Dono, sem permissão ou sem confirmar", async () => {
+    it("recusa da API: o erro sobe para a janela, sem aviso de sucesso nem recarga", async () => {
+      mocks.inativar.mockRejectedValue(new Error("mensagem"));
       const r = montar();
       await carregado(r);
-      const antes = chamadas.length;
-      await act(async () => {
-        await r.result.current.handleDeactivate({ ...ANA, id: "ru-1" });
-        await r.result.current.handleDeactivate({
-          ...ANA,
-          perfilAcessoCodigo: "DONO",
-        });
-      });
-      window.confirm.mockReturnValue(false);
-      await act(async () => {
-        await r.result.current.handleDeactivate(ANA);
-      });
-      expect(chamadas).toHaveLength(antes);
+      await expect(r.result.current.handleDeactivate(ANA)).rejects.toThrow(
+        "mensagem",
+      );
+      expect(r.args.toast.success).not.toHaveBeenCalled();
+      expect(naRota(ROTAS.equipe)).toHaveLength(1);
+    });
+
+    it("a si mesmo, o Dono ou sem permissão: recusa com erro e não chama o servidor", async () => {
+      const r = montar();
+      await carregado(r);
+      const inativar = r.result.current.handleDeactivate;
+      await expect(inativar({ ...ANA, id: "ru-1" })).rejects.toThrow();
+      await expect(
+        inativar({ ...ANA, perfilAcessoCodigo: "DONO" }),
+      ).rejects.toThrow();
+      const sem = montar({ canDeleteUsers: false });
+      await carregado(sem);
+      await expect(sem.result.current.handleDeactivate(ANA)).rejects.toThrow();
+      expect(mocks.inativar).not.toHaveBeenCalled();
     });
   });
 

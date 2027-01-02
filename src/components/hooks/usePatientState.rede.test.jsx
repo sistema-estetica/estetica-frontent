@@ -122,10 +122,40 @@ describe("rede · usePatientState", () => {
     await act(async () => {
       await new Promise((x) => setTimeout(x, 20));
     });
-    expect(result.current.semAgendamentoFuturoFilter).toBeFalsy();
-    expect(
-      state.list.mock.calls.at(-1)[0].semAgendamentoFuturo,
-    ).toBeUndefined();
+    // Ordenar por aniversário mantém o filtro: o servidor aplica os dois juntos.
+    expect(result.current.semAgendamentoFuturoFilter).toBe(true);
+    expect(state.list.mock.calls.at(-1)[0].semAgendamentoFuturo).toBe(true);
+  });
+
+  it("menor de idade é filtrado pelo servidor, não na página carregada", async () => {
+    const { result } = await montar();
+    act(() => result.current.setPatientQuickFilter("menor"));
+    await act(async () => {
+      await new Promise((x) => setTimeout(x, 20));
+    });
+    expect(state.list.mock.calls.at(-1)[0].menorIdade).toBe(true);
+  });
+
+  it("busca por texto leva ao servidor os filtros marcados, a ordem e a página", async () => {
+    const { result } = await montar();
+    await act(async () => {
+      result.current.setEhNovoFilter(true);
+      result.current.setStatusPlanoFilter("sem_plano");
+      result.current.setPatientListSortBy("idade-desc");
+    });
+    await act(async () => result.current.setPatientSearchQuery("Maria"));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 350)); // espera a digitação parar (300 ms)
+    });
+    expect(state.search).toHaveBeenLastCalledWith(
+      "Maria",
+      expect.objectContaining({
+        page: 0,
+        size: 20,
+        ehNovo: true,
+        statusPlano: "sem_plano",
+      }),
+    );
   });
 
   it("filtro sem retorno vai ao servidor e setPatients/setSelectedPatientCpf funcionam", async () => {

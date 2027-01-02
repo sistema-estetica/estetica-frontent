@@ -5,6 +5,7 @@ import {
   estadoParaAjuste,
   limitarAjuste,
   momentoDaFoto,
+  ordenarParaComparar,
   origemDaFoto,
   planosDasFotos,
   procedimentosDasFotos,
@@ -210,5 +211,26 @@ describe('proporcaoDoQuadro', () => {
     expect(proporcaoDoQuadro(900, 3000)).toBeCloseTo(9 / 16);
     expect(proporcaoDoQuadro(3000, 900)).toBeCloseTo(16 / 9);
     expect(proporcaoDoQuadro(0, 0)).toBeCloseTo(4 / 5);
+  });
+});
+
+describe('ordenarParaComparar', () => {
+  const f = (id, dia, momento, createdAt) => ({ id, dia, momento, createdAt });
+  const ids = (a, b) => ordenarParaComparar(a, b).map((x) => x.id);
+  it('a mais antiga vem primeiro', () => {
+    expect(ids(f('nova', '2026-12-20', 'antes'), f('velha', '2026-12-01', 'depois'))).toEqual(['velha', 'nova']);
+  });
+  it('no mesmo dia, o Antes vem primeiro; empatou, vale a hora do registro', () => {
+    expect(ids(f('pos', '2026-12-01', 'pos_imediato', '2026-12-01T10:00'), f('antes', '2026-12-01', 'antes', '2026-12-01T11:00'))).toEqual(['antes', 'pos']);
+    expect(ids(f('2a', '2026-12-01', 'depois', '2026-12-01T11:00'), f('1a', '2026-12-01', 'depois', '2026-12-01T09:00'))).toEqual(['1a', '2a']);
+  });
+});
+
+describe('período da galeria', () => {
+  it('"Últimos 30 dias" vai até 30 dias atrás, não 31', () => {
+    const filtros = { ...FILTROS_GALERIA_INICIAIS, periodo: '30d' };
+    const passa = (dia) => passaNosFiltros({ dia }, filtros, '2026-12-31');
+    expect(passa('2026-12-01')).toBe(true);
+    expect(passa('2026-11-30')).toBe(false);
   });
 });

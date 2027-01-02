@@ -112,6 +112,19 @@ describe('pedidoDoTermo — adaptador único das 3 origens', () => {
     expect(res.assinaturaProfissionalBruta).toBe('');
   });
 
+  it.each([
+    ['PENDENTE', 'Aguardando assinatura'],
+    ['CANCELADO', 'Cancelado'],
+  ])('termo %s sem assinatura do paciente não sai como Assinado', (statusCodigo, situacao) => {
+    const res = normalizarPedidoTermo({
+      titulo: 'Termo',
+      conteudo: 'Corpo',
+      assinaturaProfissional: 'data:image/png;base64,' + 'A'.repeat(64),
+      metadados: { statusCodigo, dataHora: '01/12/2026 10:00', ipAddress: '10.0.0.1' },
+    });
+    expect(res.situacao).toBe(situacao);
+  });
+
   it('termo recusado limpa assinatura do paciente e marca situação Recusado pelo paciente', () => {
     const res = normalizarPedidoTermo({
       titulo: 'Termo',

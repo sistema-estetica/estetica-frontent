@@ -35,21 +35,22 @@ describe('textoDasFotosNaoEnviadas (com e sem origem)', () => {
 
 describe('textoDaConsultaAbandonada', () => {
   const BASE = 'Esta consulta foi encerrada porque ninguém respondeu ao aviso de 4 h. O que não tinha sido salvo se perdeu.';
+  const CONFIRA = 'Confira no perfil do paciente se os procedimentos ficaram registrados.';
 
-  it('n=0: só a frase base', () => {
-    expect(textoDaConsultaAbandonada(0)).toBe(BASE);
+  it('n=0: a base e onde conferir', () => {
+    expect(textoDaConsultaAbandonada(0)).toBe(`${BASE} ${CONFIRA}`);
   });
 
   it('n=1: singular ("chegou")', () => {
     expect(textoDaConsultaAbandonada(1))
-      .toBe(`${BASE} 1 alteração feita neste aparelho não chegou ao servidor.`);
+      .toBe(`${BASE} 1 alteração feita neste aparelho não chegou ao servidor. ${CONFIRA}`);
   });
 
   it('n≥2: plural ("chegaram")', () => {
     expect(textoDaConsultaAbandonada(2))
-      .toBe(`${BASE} 2 alterações feitas neste aparelho não chegaram ao servidor.`);
+      .toBe(`${BASE} 2 alterações feitas neste aparelho não chegaram ao servidor. ${CONFIRA}`);
     expect(textoDaConsultaAbandonada(5))
-      .toBe(`${BASE} 5 alterações feitas neste aparelho não chegaram ao servidor.`);
+      .toBe(`${BASE} 5 alterações feitas neste aparelho não chegaram ao servidor. ${CONFIRA}`);
   });
 });
 

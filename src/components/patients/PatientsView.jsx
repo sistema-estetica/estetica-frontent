@@ -1,3 +1,4 @@
+import { Loader2 } from 'lucide-react';
 import { PatientProfileView } from './PatientProfileView';
 import { PatientsListView } from './PatientsListView';
 import { PatientCreateView } from './PatientCreateView';
@@ -115,9 +116,13 @@ export function PatientsView(props) {
       );
     }
     return (
-      <p role="status" className="text-sm font-medium text-slate-600">
+      <div
+        role="status"
+        className="flex items-center justify-center gap-2 rounded-lg border border-[#e2e8f0] bg-white px-4 py-12 text-[14px] font-medium text-[#64748b] shadow-sm"
+      >
+        <Loader2 className="h-4 w-4 animate-spin text-[#00a88e]" aria-hidden />
         Carregando paciente...
-      </p>
+      </div>
     );
   }
 

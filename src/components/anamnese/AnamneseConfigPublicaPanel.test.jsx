@@ -153,13 +153,68 @@ describe("AnamneseConfigPublicaPanel", () => {
     expect(salvarBtn()).toBeEnabled();
   });
 
-  it("erro ao carregar avisa e mostra o formulario com valores iniciais", async () => {
-    acessoPublicoApi.buscar.mockRejectedValue(new Error("x"));
-    await montar();
-    expect(toast.error).toHaveBeenCalledWith(
-      "Erro ao carregar configurações de acesso público.",
-    );
-    expect(screen.getByText("Slug não configurado")).toBeInTheDocument();
+  describe("erro ao carregar (card 08)", () => {
+    const erroNaTela = () => screen.findByRole("alert");
+
+    for (const quem of ["configuracao", "fichas"]) {
+      it(`falha em ${quem}: avisa, nao mostra o formulario e nao grava nada`, async () => {
+        const chamada =
+          quem === "fichas" ? anamneseApi.listarFichas : acessoPublicoApi.buscar;
+        chamada.mockRejectedValue(new Error("x"));
+        const { container } = render(<AnamneseConfigPublicaPanel />);
+        expect(await erroNaTela()).toHaveTextContent(
+          "Não foi possível carregar as configurações do portal.",
+        );
+        expect(toast.error).toHaveBeenCalledWith(
+          "Erro ao carregar configurações de acesso público.",
+        );
+        expect(screen.queryByText("Endereço público")).toBeNull();
+        expect(screen.queryByRole("combobox")).toBeNull();
+        expect(screen.queryByRole("switch")).toBeNull();
+        expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+        expect(
+          screen.getByRole("button", { name: "Abrir portal" }),
+        ).toBeDisabled();
+        fireEvent.submit(container.querySelector("form"));
+        expect(acessoPublicoApi.atualizar).not.toHaveBeenCalled();
+      });
+    }
+
+    it("tentar novamente traz a configuracao real e salva so o que mudou", async () => {
+      acessoPublicoApi.buscar.mockRejectedValueOnce(new Error("x"));
+      render(<AnamneseConfigPublicaPanel />);
+      await erroNaTela();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Tentar novamente" }),
+      );
+      await screen.findByText(LINK);
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByRole("combobox")).toHaveValue("f-2");
+      await userEvent.click(screen.getByRole("button", { name: "1 ano" }));
+      await userEvent.click(salvarBtn());
+      expect(acessoPublicoApi.atualizar.mock.calls).toEqual([
+        [{ ...CFG, validadeAnamneseDias: 365 }],
+      ]);
+    });
+
+    it("tentar novamente com nova falha continua sem formulario", async () => {
+      acessoPublicoApi.buscar.mockRejectedValue(new Error("x"));
+      render(<AnamneseConfigPublicaPanel />);
+      await erroNaTela();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Tentar novamente" }),
+      );
+      await erroNaTela();
+      expect(acessoPublicoApi.buscar).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText("Endereço público")).toBeNull();
+    });
+
+    it("enviar o formulario durante a carga nao grava", () => {
+      acessoPublicoApi.buscar.mockReturnValue(new Promise(() => {}));
+      const { container } = render(<AnamneseConfigPublicaPanel />);
+      fireEvent.submit(container.querySelector("form"));
+      expect(acessoPublicoApi.atualizar).not.toHaveBeenCalled();
+    });
   });
 
   it("listarFichas null vira lista vazia", async () => {

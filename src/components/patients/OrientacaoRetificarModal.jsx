@@ -16,9 +16,16 @@ function clonarBlocos(blocos) {
 /**
  * Modal de retificação de orientações pós-procedimento.
  * Gera nova versão imutável (`POST /api/v1/orientacoes-envios`) preservando o histórico anterior.
+ *
+ * Fechada, a janela não guarda nada: cada abertura começa do texto do envio que a abriu,
+ * e não do que foi editado na correção anterior (de outro envio).
  */
-export function OrientacaoRetificarModal({
-  open,
+export function OrientacaoRetificarModal({ open, ...props }) {
+  if (!open) return null;
+  return <OrientacaoRetificarConteudo {...props} />;
+}
+
+function OrientacaoRetificarConteudo({
   blocosIniciais,
   pacienteNome = '',
   salvando = false,
@@ -52,7 +59,6 @@ export function OrientacaoRetificarModal({
   };
 
   useEffect(() => {
-    if (!open) return undefined;
     const handleKey = (e) => {
       if (e.key === 'Escape' && !salvando) {
         // com a pergunta aberta, o Esc é dela (continua editando)
@@ -69,11 +75,14 @@ export function OrientacaoRetificarModal({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, salvando, onClose, temAlteracao, confirmarSaida]);
+  }, [salvando, onClose, temAlteracao, confirmarSaida]);
 
-  if (!open) return null;
-
-  const totalTopicos = blocos.reduce((acc, b) => acc + b.itens.length, 0);
+  /** O que está digitado no campo também vale, mesmo sem tocar em "Adicionar". */
+  const comDigitado = blocos.map((b, idx) => {
+    const texto = String(novosTextos[idx] || '').trim();
+    return texto ? { ...b, itens: [...b.itens, texto] } : b;
+  });
+  const totalTopicos = comDigitado.reduce((acc, b) => acc + b.itens.length, 0);
 
   const handleAdicionar = (bIdx) => {
     const texto = String(novosTextos[bIdx] || '').trim();
@@ -93,7 +102,7 @@ export function OrientacaoRetificarModal({
   };
 
   const handleSalvar = () => {
-    const payload = blocos
+    const payload = comDigitado
       .map((b) => ({
         procedimentoNome: b.procedimentoNome,
         itens: b.itens.map((x) => x.trim()).filter(Boolean),

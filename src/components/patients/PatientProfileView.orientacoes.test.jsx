@@ -128,7 +128,7 @@ describe('OrientacaoEnvioCard, OrientacaoProvaModal e OrientacaoRetificarModal',
 
   it('abre WhatsApp sincronamente e dispara onMarcarEnviado sem chamar onReenviar quando pendente válido', async () => {
     const user = userEvent.setup();
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => ({}));
     const onMarcarEnviado = vi.fn();
     const onReenviar = vi.fn();
     const envioPendente = {
@@ -150,7 +150,7 @@ describe('OrientacaoEnvioCard, OrientacaoProvaModal e OrientacaoRetificarModal',
     );
 
     await user.click(screen.getByRole('button', { name: /Enviar no WhatsApp/i }));
-    expect(openSpy).toHaveBeenCalledWith(envioPendente.urlWhatsApp, '_blank', 'noopener,noreferrer');
+    expect(openSpy).toHaveBeenCalledWith(envioPendente.urlWhatsApp, '_blank');
     expect(onMarcarEnviado).toHaveBeenCalledWith(envioPendente);
     expect(onReenviar).not.toHaveBeenCalled();
     openSpy.mockRestore();
@@ -160,7 +160,7 @@ describe('OrientacaoEnvioCard, OrientacaoProvaModal e OrientacaoRetificarModal',
     const user = userEvent.setup();
     const onToggle = vi.fn();
     const onMarcarEnviado = vi.fn();
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => ({}));
     const envioPendente = {
       ...ENVIO_CONFIRMADO,
       status: 'PENDENTE',
@@ -183,7 +183,7 @@ describe('OrientacaoEnvioCard, OrientacaoProvaModal e OrientacaoRetificarModal',
 
     expect(screen.getByText('Orientações pós desta visita')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Enviar WhatsApp/i }));
-    expect(openSpy).toHaveBeenCalledWith(envioPendente.urlWhatsApp, '_blank', 'noopener,noreferrer');
+    expect(openSpy).toHaveBeenCalledWith(envioPendente.urlWhatsApp, '_blank');
     expect(onMarcarEnviado).toHaveBeenCalledWith(envioPendente);
     await user.click(screen.getByRole('button', { name: /Ver orientações/i }));
     expect(onToggle).toHaveBeenCalled();

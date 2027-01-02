@@ -68,7 +68,7 @@ function getTipoMeta(tipo) {
   );
 }
 
-function NotificacaoCard({ notificacao, onAction, onDelete, deletando }) {
+function NotificacaoCard({ notificacao, fuso, onAction, onDelete, deletando }) {
   const { Icon, iconClass } = getTipoMeta(notificacao.tipo);
   const unread = !notificacao.lida;
   const dados = lerPayload(notificacao.payload);
@@ -112,7 +112,7 @@ function NotificacaoCard({ notificacao, onAction, onDelete, deletando }) {
           {formatarMensagemNotificacao(notificacao)}
         </p>
         {chipMotivo}
-        <p className="mt-1 text-[12px] text-[#64748b]">{formatarTempoRelativo(notificacao.criadoEm)}</p>
+        <p className="mt-1 text-[12px] text-[#64748b]">{formatarTempoRelativo(notificacao.criadoEm, undefined, fuso)}</p>
       </div>
       <span
         role="button"
@@ -133,6 +133,14 @@ function NotificacaoCard({ notificacao, onAction, onDelete, deletando }) {
       </span>
     </button>
   );
+}
+
+/** Devolve à lista atual só o que falhou ao excluir, na posição de antes; o que já saiu nesse meio-tempo não volta. */
+function devolverNaPosicao(atual, devolvidos, ordemAntes) {
+  const presentes = new Set(atual.map((it) => it.id));
+  const posicao = new Map(ordemAntes.map((it, i) => [it.id, i]));
+  return [...atual, ...devolvidos.filter((it) => !presentes.has(it.id))]
+    .sort((a, b) => (posicao.get(a.id) ?? -1) - (posicao.get(b.id) ?? -1));
 }
 
 export default function NotificacoesView({
@@ -206,8 +214,8 @@ export default function NotificacoesView({
         setNaoLidasCount((c) => Math.max(0, c - 1));
         onNotificacoesChanged?.();
       } catch {
+        // Continua não lida, mas a pessoa chega aonde queria ir.
         toastError('Erro ao marcar como lida');
-        return;
       }
     }
 
@@ -231,15 +239,14 @@ export default function NotificacoesView({
       return next;
     });
     const prevItems = items;
-    const prevCount = naoLidasCount;
     setItems((prev) => prev.filter((it) => it.id !== n.id));
     if (!n.lida) setNaoLidasCount((c) => Math.max(0, c - 1));
     try {
       await notificacoesApi.deletar(n.id);
       onNotificacoesChanged?.();
     } catch {
-      setItems(prevItems);
-      setNaoLidasCount(prevCount);
+      setItems((prev) => devolverNaPosicao(prev, [n], prevItems));
+      if (!n.lida) setNaoLidasCount((c) => c + 1);
       toastError('Erro ao excluir notificação');
     } finally {
       setDeletandoIds((prev) => {
@@ -262,7 +269,7 @@ export default function NotificacoesView({
       await notificacoesApi.limparLidas();
       onNotificacoesChanged?.();
     } catch {
-      setItems(prevItems);
+      setItems((prev) => devolverNaPosicao(prev, prevItems.filter((it) => it.lida), prevItems));
       toastError('Erro ao limpar notificações lidas');
     } finally {
       setLimpandoLidas(false);
@@ -371,6 +378,7 @@ export default function NotificacoesView({
                     <NotificacaoCard
                       key={n.id}
                       notificacao={n}
+                      fuso={fuso}
                       onAction={handleCardAction}
                       onDelete={handleDeletar}
                       deletando={deletandoIds.has(n.id)}

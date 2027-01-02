@@ -312,13 +312,18 @@ export function getStatusBadgePresentation(appointment) {
   );
 }
 
+/** Grupo do horário antigo: reagendado não tem bucket de status e cairia em "Parcial"/pendente. */
+function soReagendadas(appointments) {
+  return Boolean(appointments?.length) && appointments.every((a) => a?.status === 'reagendado');
+}
+
 /** Badge para grupo de agendas (status uniforme ou MISTO). */
 export function getGroupedStatusBadgePresentation(appointments) {
   const buckets = (appointments || [])
     .map((a) => getAppointmentStatusBucket(a))
     .filter(Boolean);
   const unique = [...new Set(buckets)];
-  if (unique.length === 1) {
+  if (unique.length === 1 || soReagendadas(appointments)) {
     return getStatusBadgePresentation({ ...appointments[0], tipo: 'atendimento', status: appointments[0]?.status });
   }
   const pending = buckets.filter((b) => b === 'pendente').length;
@@ -334,6 +339,7 @@ export function getGroupedStatusBadgePresentation(appointments) {
 }
 
 export function getGroupedRailStripeClass(appointments) {
+  if (soReagendadas(appointments)) return 'bg-ink-300';
   const bucket = getGroupedStatusBucketFromList(appointments);
   const map = {
     confirmado: 'bg-status-ok',

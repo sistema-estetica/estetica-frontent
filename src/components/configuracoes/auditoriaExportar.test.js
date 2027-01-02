@@ -34,4 +34,17 @@ describe("auditoriaExportar", () => {
     expect(csv).toContain("Cancelou agenda;Excluiu ou cancelou;Agenda");
     expect(csv).toContain('"Motivo; ""falta"""');
   });
+
+  it("CSV: texto que começa como fórmula vira texto, não conta no Excel", () => {
+    const linha = (nomeUsuario) =>
+      montarCsv([{ criadoEm: "2026-12-05T13:00:00Z", nomeUsuario }], "America/Sao_Paulo")
+        .split("\r\n")[1]
+        .split(";")[1];
+    expect(linha("=1+1")).toBe("'=1+1");
+    expect(linha("+55")).toBe("'+55");
+    expect(linha("-2")).toBe("'-2");
+    expect(linha("@SOMA")).toBe("'@SOMA");
+    expect(linha("\t=1")).toBe("'\t=1");
+    expect(linha("Ana = Bia")).toBe("Ana = Bia");
+  });
 });

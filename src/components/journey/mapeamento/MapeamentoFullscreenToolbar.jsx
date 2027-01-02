@@ -269,6 +269,8 @@ export function MapeamentoFullscreenToolbar({
   onAdicionarProcedimento,
   onArmar,
   onRemoverProcedimento,
+  /** (proc) => bool; sem ela, todo procedimento da lista pode ser removido. */
+  podeRemoverProcedimento,
   onMudarCorProcedimento,
   corLivre: _corLivre,
   onMudarCorLivre: _onMudarCorLivre,
@@ -665,7 +667,7 @@ export function MapeamentoFullscreenToolbar({
           ) : null}
 
           {/* BANDEJA DE CHIPS RÁPIDOS DO PLANO DE TRATAMENTO ATIVO (APENAS NÃO ADICIONADOS) */}
-          {!collapsed && procedimentosPlanoNaoAdicionados.length > 0 && (
+          {!collapsed && !hideProcedimentoPicker && procedimentosPlanoNaoAdicionados.length > 0 && (
             <div className="rounded-xl border border-teal-200/80 bg-gradient-to-br from-teal-50/70 to-cyan-50/50 p-2.5 shadow-2xs animate-in fade-in duration-200">
               <div className="mb-1 flex items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -872,6 +874,11 @@ export function MapeamentoFullscreenToolbar({
                                 {globalStats.doseTotal > 0 ? ` · ${globalStats.doseTotal} ${procUnidade}` : ''}
                               </p>
                             ) : null}
+                            {proc.foraDaConsulta ? (
+                              <span className="mt-1 inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600">
+                                Fora da consulta
+                              </span>
+                            ) : null}
                             {scope === 'procedure' ? (() => {
                               const catKey = proc.catalogoProcedimentoSaudeId || proc.catalogoId || proc.id;
                               const st = statusTermoPorProcedimento(catKey, resolucao);
@@ -894,7 +901,7 @@ export function MapeamentoFullscreenToolbar({
                           </div>
                         </div>
 
-                        {typeof onRemoverProcedimento === 'function' ? (
+                        {typeof onRemoverProcedimento === 'function' && (podeRemoverProcedimento?.(proc) ?? true) ? (
                           <button
                             type="button"
                             aria-label={`Remover ${proc.nome}`}

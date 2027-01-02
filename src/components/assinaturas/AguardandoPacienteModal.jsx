@@ -7,23 +7,14 @@ import { useAviso } from "../../contexts/useAviso.js";
 import { PREFIXO_AVISO } from "../../services/avisos/tiposAviso.js";
 import { useBuscaNoVencimento } from "../hooks/useBuscaNoVencimento.js";
 import { montarMensagemWhatsapp } from "./aguardandoPacienteHelpers.js";
+import { linkWhatsApp } from "../../utils/telefoneWhatsApp.js";
+
+const REPETIR_CONFERENCIA_MS = 10_000;
 
 const MENSAGEM_STATUS_ENCERRADO = {
   EXPIRADO: "Sessão expirada",
   CANCELADO: "Sessão cancelada",
 };
-
-function hrefWhatsappComTelefone(telefone, texto) {
-  const digitos = String(telefone || "").replace(/\D/g, "");
-  let numero = "";
-  if ((digitos.length === 12 || digitos.length === 13) && digitos.startsWith("55")) {
-    numero = digitos;
-  } else if (digitos.length === 10 || digitos.length === 11) {
-    numero = `55${digitos}`;
-  }
-  const base = numero ? `https://wa.me/${numero}` : "https://wa.me/";
-  return `${base}?text=${encodeURIComponent(texto)}`;
-}
 
 /**
  * @param {{ metodoCodigo: string, canalCodigo?: string|null }} escolha
@@ -52,6 +43,8 @@ export function AguardandoPacienteModal({
   const [expiraEm, setExpiraEm] = useState(null);
   const sessaoMonitoradaRef = useRef(null);
   const concluidoTimerRef = useRef(null);
+  /** A última conferência falhou: a tela avisa e confere de novo sozinha. */
+  const [semContato, setSemContato] = useState(false);
   const onAssinaturaConcluidaRef = useRef(onAssinaturaConcluida);
   useEffect(() => {
     onAssinaturaConcluidaRef.current = onAssinaturaConcluida;
@@ -73,6 +66,7 @@ export function AguardandoPacienteModal({
     sessaoMonitoradaRef.current = null;
     setSessaoMonitorada(null);
     setExpiraEm(null);
+    setSemContato(false);
   }, []);
 
   const verificarStatus = useCallback(async () => {
@@ -85,8 +79,10 @@ export function AguardandoPacienteModal({
           headers: { ...(await authHeadersForFetch({ needsOrg: false })) },
         },
       );
+      if (!res.ok) throw new Error(`Status ${res.status} ao conferir a assinatura`);
       const data = await res.json();
       if (sessaoMonitoradaRef.current !== sessaoId) return;
+      setSemContato(false);
       if (data?.expiraEm) setExpiraEm(data.expiraEm);
       if (data?.status === "CONCLUIDO") {
         pararMonitoramento();
@@ -124,12 +120,19 @@ export function AguardandoPacienteModal({
       }
     } catch (err) {
       console.error("Erro ao consultar status da assinatura remota", err);
+      if (sessaoMonitoradaRef.current === sessaoId) setSemContato(true);
     }
   }, [pararMonitoramento]);
 
   useAviso(PREFIXO_AVISO.TERMOS, verificarStatus, {
     registroId: sessaoMonitorada,
   });
+  // Só enquanto a conferência falha: com o canal de avisos de pé, nenhum outro aviso viria refazê-la.
+  useEffect(() => {
+    if (!semContato || !sessaoMonitorada) return undefined;
+    const timer = setInterval(verificarStatus, REPETIR_CONFERENCIA_MS);
+    return () => clearInterval(timer);
+  }, [semContato, sessaoMonitorada, verificarStatus]);
   useBuscaNoVencimento(sessaoMonitorada ? expiraEm : null, verificarStatus);
 
   useEffect(() => {
@@ -137,6 +140,7 @@ export function AguardandoPacienteModal({
       sessaoMonitoradaRef.current = null;
       setSessaoMonitorada(null);
       setExpiraEm(null);
+      setSemContato(false);
       setSessaoData(null);
       setError(null);
       setErrorFromCancel(false);
@@ -150,6 +154,7 @@ export function AguardandoPacienteModal({
     let vivo = true;
     setLoading(true);
     setSessaoData(null);
+    setSemContato(false);
     setError(null);
     setConcluido(false);
     setRecusado(false);
@@ -235,7 +240,7 @@ export function AguardandoPacienteModal({
   if (!open) return null;
 
   const textoWhatsapp = montarMensagemWhatsapp(sessaoData?.urlPublica, sessaoData?.otpCode);
-  const hrefWhatsapp = hrefWhatsappComTelefone(telefonePaciente, textoWhatsapp);
+  const hrefWhatsapp = linkWhatsApp(telefonePaciente, textoWhatsapp);
   const handleCopiarMensagem = async () => {
     if (!textoWhatsapp || !navigator.clipboard?.writeText) return;
     try {
@@ -301,8 +306,27 @@ export function AguardandoPacienteModal({
           >
             Aguardando Paciente
           </h2>
+          {semContato ? (
+            <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800">
+              Não foi possível conferir se o paciente já assinou. Tentando de novo…
+            </p>
+          ) : null}
           {isQr && sessaoData.urlPublica ? (
             <QRCodeSVG value={sessaoData.urlPublica} size={180} className="rounded-lg" />
+          ) : null}
+          {isQr && sessaoData.urlPublica && sessaoData.otpCode ? (
+            <div className="flex flex-col items-center gap-1 text-center">
+              <p className="text-sm text-slate-600">Código de verificação</p>
+              <p
+                data-testid="codigo-qr-termo"
+                className="font-mono text-3xl font-bold tracking-[0.25em] text-slate-900"
+              >
+                {sessaoData.otpCode}
+              </p>
+              <p className="text-xs text-slate-500">
+                O paciente digita este código no celular, depois de ler o QR Code.
+              </p>
+            </div>
           ) : null}
           {isWhatsApp && sessaoData.urlPublica ? (
             <>

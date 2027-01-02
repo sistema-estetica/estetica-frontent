@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -48,6 +48,17 @@ vi.mock('../anamnese/AnamneseDocumentoAssinadoView.jsx', () => ({
 }));
 
 import { AnamneseTab } from './patientProfileAnamnese.jsx';
+
+describe('AnamneseTab — a lista falha ao carregar', () => {
+  it('mostra a falha, nunca "Nenhuma anamnese", e "Tentar de novo" recupera', async () => {
+    apiMocks.listPaciente.mockRejectedValueOnce(new Error('x')).mockResolvedValue([]);
+    render(<AnamneseTab pacienteId="p1" roleUserId="r1" />);
+    expect(await screen.findByText('Não foi possível carregar as anamneses')).toBeInTheDocument();
+    expect(screen.queryByText('Nenhuma anamnese preenchida')).toBeNull();
+    await act(async () => { screen.getByRole('button', { name: 'Tentar de novo' }).click(); });
+    expect(await screen.findByText('Nenhuma anamnese preenchida')).toBeInTheDocument();
+  });
+});
 
 describe('AnamneseTab — F4 (P1-02)', () => {
   beforeEach(() => {
@@ -124,6 +135,28 @@ describe('AnamneseTab — F4 (P1-02)', () => {
     expect(screen.queryByTestId('anamnese-doc-view')).not.toBeInTheDocument();
     expect(documentoViews).toHaveLength(0);
     expect(apiMocks.getPaciente).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['com outra assinada', true],
+    ['sozinho', false],
+  ])('pedido cancelado em branco, %s: não diz que aguarda o paciente', async (_, comAssinada) => {
+    const cancelado = {
+      id: 'pedido-cancelado', anamneseId: 'tpl-1', anamneseNome: 'Ficha A', status: 'cancelada',
+      preenchidoPorPaciente: true, quantidadeRespostas: 0, dataHora: '2026-12-20T15:00:00Z',
+    };
+    const assinada = {
+      id: 'assinada-1', anamneseId: 'tpl-2', anamneseNome: 'Ficha B', status: 'finalizada',
+      preenchidoPorPaciente: true, quantidadeRespostas: 2, assinaturaPaciente: 'data:image/png;base64,a',
+      dataHora: '2026-12-20T15:01:00Z',
+    };
+    apiMocks.listPaciente.mockResolvedValue(comAssinada ? [assinada, cancelado] : [cancelado]);
+
+    render(<AnamneseTab pacienteId="pac-c" roleUserId="role-1" />);
+
+    if (comAssinada) expect(await screen.findByTestId('anamnese-doc-view')).toHaveTextContent('pac-c:assinada-1');
+    else expect(await screen.findByText('Nenhuma anamnese preenchida')).toBeInTheDocument();
+    expect(screen.queryByText(/aguardando/i)).not.toBeInTheDocument();
   });
 
   it('ao trocar de paciente sem desmontar: limpa estado anterior e não vaza escolhidaLocal', async () => {
@@ -295,5 +328,99 @@ describe('AnamneseTab — F4 (P1-02)', () => {
 
     expect(screen.getByTestId('anamnese-doc-view')).toHaveTextContent('pac-estavel:anamnese-estavel');
     expect(screen.queryByText('Carregando anamneses...')).not.toBeInTheDocument();
+  });
+});
+
+describe('AnamneseTab — segunda edição parte da correção, não do texto antigo (card 402)', () => {
+  const LINHA = {
+    id: 'an-1',
+    anamneseId: 'tpl-1',
+    anamneseNome: 'Anamnese Facial',
+    status: 'aguardando_assinatura',
+    preenchidoPorPaciente: false,
+    quantidadeRespostas: 3,
+    dataHora: '2026-12-20T15:00:00Z',
+  };
+  const detalheCom = (observacoes) => ({ ...LINHA, observacoes, respostas: [] });
+  const campoObservacoes = () =>
+    screen.getByPlaceholderText('Observações ou queixa principal...');
+  const ultimoDocumento = () => documentoViews[documentoViews.length - 1];
+  const modificar = async () => {
+    await waitFor(() => {
+      expect(screen.getByTestId('anamnese-doc-view')).toBeInTheDocument();
+      expect(ultimoDocumento().onModificar).toBeTypeOf('function');
+    });
+    act(() => ultimoDocumento().onModificar());
+  };
+  const corrigirESalvar = async (texto) => {
+    fireEvent.change(campoObservacoes(), { target: { value: texto } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
+    await waitFor(() => expect(apiMocks.editPaciente).toHaveBeenCalled());
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    documentoViews.length = 0;
+    apiMocks.listPaciente.mockResolvedValue([LINHA]);
+    apiMocks.getFicha.mockResolvedValue({ id: 'tpl-1', itens: [] });
+    apiMocks.getPaciente.mockResolvedValue(detalheCom('texto antigo'));
+  });
+
+  it('depois de salvar, "Modificar" de novo abre com o que o servidor devolveu no salvar', async () => {
+    apiMocks.editPaciente.mockResolvedValue(detalheCom('texto corrigido'));
+    render(<AnamneseTab pacienteId="pac-1" roleUserId="role-1" />);
+
+    await modificar();
+    expect(campoObservacoes()).toHaveValue('texto antigo');
+    await corrigirESalvar('texto corrigido');
+
+    await modificar();
+    expect(campoObservacoes()).toHaveValue('texto corrigido');
+  });
+
+  it('salvar sem detalhe na resposta: rebusca no servidor e só libera "Modificar" com o detalhe novo', async () => {
+    let entregarDetalheNovo;
+    apiMocks.editPaciente.mockResolvedValue(undefined);
+    render(<AnamneseTab pacienteId="pac-1" roleUserId="role-1" />);
+
+    await modificar();
+    apiMocks.getPaciente.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          entregarDetalheNovo = () => resolve(detalheCom('texto corrigido'));
+        }),
+    );
+    await corrigirESalvar('texto corrigido');
+
+    // Enquanto o detalhe novo não chega, não há como abrir o formulário com dado velho ou vazio.
+    await waitFor(() => expect(entregarDetalheNovo).toBeTypeOf('function'));
+    expect(ultimoDocumento().onModificar).toBeUndefined();
+
+    await act(async () => entregarDetalheNovo());
+    await modificar();
+    expect(campoObservacoes()).toHaveValue('texto corrigido');
+  });
+
+  it('pelo endereço (.../editar): a segunda edição também abre com a correção', async () => {
+    apiMocks.editPaciente.mockResolvedValue(detalheCom('texto corrigido'));
+    const irPara = vi.fn();
+    const rota = (editar) => ({ anamneseId: 'an-1', editar });
+    const { rerender } = render(
+      <AnamneseTab pacienteId="pac-1" roleUserId="role-1" rota={rota(true)} irPara={irPara} />,
+    );
+
+    await waitFor(() => expect(campoObservacoes()).toHaveValue('texto antigo'));
+    await corrigirESalvar('texto corrigido');
+    await waitFor(() => expect(irPara).toHaveBeenCalled());
+
+    rerender(
+      <AnamneseTab pacienteId="pac-1" roleUserId="role-1" rota={rota(false)} irPara={irPara} />,
+    );
+    await waitFor(() => expect(screen.getByTestId('anamnese-doc-view')).toBeInTheDocument());
+    rerender(
+      <AnamneseTab pacienteId="pac-1" roleUserId="role-1" rota={rota(true)} irPara={irPara} />,
+    );
+
+    await waitFor(() => expect(campoObservacoes()).toHaveValue('texto corrigido'));
   });
 });

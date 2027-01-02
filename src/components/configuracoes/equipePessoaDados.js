@@ -111,6 +111,10 @@ export function timeMinutes(hhmm) {
   return Number.isNaN(minutos) ? null : minutos;
 }
 export const status = (a) => String(a?.statusCodigo || "").toUpperCase();
+const SEM_LINHAS = [];
+const porDiaEHora = (a, b) =>
+  String(a.dataAgendamento).localeCompare(String(b.dataAgendamento)) ||
+  String(a.horaInicio || "").localeCompare(String(b.horaInicio || ""));
 const ROTULO_STATUS = {
   REALIZADO: "Realizado",
   FALTOU: "Faltou",
@@ -220,6 +224,7 @@ export function useEquipePessoaDados({
   loadingPermissoes,
   permissoesError,
   agenda,
+  atendimentosSemAgendamento = SEM_LINHAS,
   hojeIso,
   canManageUsers,
   canSeeAgenda,
@@ -319,16 +324,19 @@ export function useEquipePessoaDados({
             String(a.profissionalRoleUserId ?? a.roleUserId ?? "") ===
               String(pessoa.id) && a.pacienteId,
         )
-        .sort(
-          (a, b) =>
-            String(a.dataAgendamento).localeCompare(
-              String(b.dataAgendamento),
-            ) ||
-            String(a.horaInicio || "").localeCompare(
-              String(b.horaInicio || ""),
-            ),
-        ),
+        .sort(porDiaEHora),
     [agenda, pessoa.id],
+  );
+  // Consultas fechadas sem agendamento da pessoa: não são agenda (ficam fora de hoje, próximos e da grade),
+  // mas são atendimento realizado e entram no mês, no histórico, nos pacientes e no "o que mais faz".
+  const ownSemAgendamento = useMemo(
+    () =>
+      atendimentosSemAgendamento.filter(
+        (a) =>
+          String(a.profissionalRoleUserId ?? a.roleUserId ?? "") ===
+            String(pessoa.id) && a.pacienteId,
+      ),
+    [atendimentosSemAgendamento, pessoa.id],
   );
   const hoje7 = hojeIso ? addDias(hojeIso, 7) : "";
   const today = useMemo(
@@ -347,12 +355,12 @@ export function useEquipePessoaDados({
   );
   const monthDone = useMemo(
     () =>
-      ownAgenda.filter(
+      [...ownAgenda, ...ownSemAgendamento].filter(
         (a) =>
           status(a) === "REALIZADO" &&
           String(a.dataAgendamento).slice(0, 7) === String(hojeIso).slice(0, 7),
       ),
-    [ownAgenda, hojeIso],
+    [ownAgenda, ownSemAgendamento, hojeIso],
   );
   // Top 4 procedimentos realizados no mês de hoje (o seletor de período não mexe nisto).
   const topProcedimentos = useMemo(() => {
@@ -365,10 +373,10 @@ export function useEquipePessoaDados({
   const selectedPeriod = inicioDoPeriodo(hojeIso, periodo);
   const history = useMemo(
     () =>
-      ownAgenda.filter((a) =>
-        ["REALIZADO", "FALTOU", "FALTA"].includes(status(a)),
-      ),
-    [ownAgenda],
+      [...ownAgenda, ...ownSemAgendamento]
+        .filter((a) => ["REALIZADO", "FALTOU", "FALTA"].includes(status(a)))
+        .sort(porDiaEHora),
+    [ownAgenda, ownSemAgendamento],
   );
   const periodHistory = useMemo(
     () =>

@@ -17,6 +17,7 @@
  *   urlDe: (fotoId: string) => string | null,
  *   entra?: (foto: object) => boolean,
  *   categoriaDe?: (foto: object) => string | null,
+ *   legendaDe?: (foto: object) => string,
  *   versaoDe?: (fotoLocal: object) => string | null,
  *   pacienteId?: string | null,
  * }} opcoes `entra` escolhe quais fotos do servidor esta lista recebe; a saída sempre olha a lista inteira.
@@ -27,6 +28,7 @@ export function mergeFotosPorId(locais, doServidor, {
   urlDe,
   entra = () => true,
   categoriaDe,
+  legendaDe,
   overlayDe,
   versaoDe = versaoDaFotoLocal,
   pacienteId = null,
@@ -108,6 +110,7 @@ export function mergeFotosPorId(locais, doServidor, {
     const url = urlDe(String(f.id));
     if (!url || urlsLocais.has(url)) continue;
     const categoria = categoriaDe ? categoriaDe(f) : null;
+    const legendaTexto = legendaDe ? legendaDe(f) : '';
     const novaBase = {
       url,
       blob: null,
@@ -116,6 +119,7 @@ export function mergeFotosPorId(locais, doServidor, {
         atendimentoItemId: f.atendimentoItemId ?? null,
         tipoFotoCodigo: f.tipoFotoCodigo ?? null,
         ...(categoria ? { categoria } : {}),
+        ...(legendaTexto ? { legendaTexto } : {}),
         ...(f.arquivoAtualizadoEm ? { arquivoAtualizadoEm: f.arquivoAtualizadoEm } : {}),
         source: 'servidor',
       },

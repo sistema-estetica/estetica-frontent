@@ -289,7 +289,7 @@ describe("PublicSignatureFlow rede (contrato atualizado Card 03)", () => {
       ).toBeInTheDocument();
       expect(
         screen.getByText(
-          "Digite o código de 6 dígitos enviado para o seu celular.",
+          "Digite o código de 6 dígitos informado pela clínica.",
         ),
       ).toBeInTheDocument();
       expect(screen.getByText("Assinatura Segura")).toBeInTheDocument();

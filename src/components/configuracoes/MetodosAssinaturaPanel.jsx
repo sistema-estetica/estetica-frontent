@@ -6,6 +6,7 @@ import { useToast } from '../../contexts/useToast.js';
 import { useOrg } from '../../contexts/OrgContext.jsx';
 import { usePapel } from '../../hooks/usePapel.js';
 import { BarraSalvarConfig } from './BarraSalvarConfig.jsx';
+import { useAvisoNaoSalvo } from './useAvisoNaoSalvo.js';
 
 const CARTOES = [
   {
@@ -79,7 +80,7 @@ function CartaoMetodo({ cartao, ligado, aoAlternar }) {
   );
 }
 
-export function MetodosAssinaturaPanel() {
+export function MetodosAssinaturaPanel({ onDirtyChange }) {
   const { orgId } = useOrg();
   const { canSeeConfigClinica } = usePapel();
   const { success, error } = useToast();
@@ -127,6 +128,7 @@ export function MetodosAssinaturaPanel() {
   const algumLigado = Object.values(metodos).some(Boolean);
   const sujo =
     salvos !== null && Object.keys(metodos).some((chave) => metodos[chave] !== salvos[chave]);
+  useAvisoNaoSalvo(sujo && canSeeConfigClinica, onDirtyChange, 'metodos-assinatura');
   const descartar = () => {
     if (salvos) setMetodos(salvos);
   };

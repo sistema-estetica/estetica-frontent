@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { lerAnamneseEstetica, perfilParaFicha } from './patientProfileFicha.js';
+import { calcSessoesPlano } from '../../utils/planejamentoProfileMetrics.js';
+import {
+  documentosParaFicha,
+  lerAnamneseEstetica,
+  perfilParaFicha,
+  planoAtivoParaFicha,
+} from './patientProfileFicha.js';
 
 describe('patientProfileFicha — F3 (P1-01)', () => {
   it('não adiciona a chave declaracoesAnamnese quando resumoClinico está ausente ou vazio', () => {
@@ -50,7 +56,7 @@ describe('patientProfileFicha — F3 (P1-01)', () => {
     expect(resultado.gestacaoLactacao).toEqual([{ codigo: 'ant_gestacao', nome: 'Gestante' }]);
   });
 
-  it('lerAnamneseEstetica ignora pedido em branco do paciente ao escolher a ficha mais recente', async () => {
+  it('lerAnamneseEstetica usa só a anamnese assinada, mesmo com rascunho ou finalizada sem assinatura mais recente', async () => {
     const listar = vi.fn().mockResolvedValue([
       {
         id: 'pendente-branco',
@@ -60,7 +66,22 @@ describe('patientProfileFicha — F3 (P1-01)', () => {
         dataHora: '2026-12-20T12:00:00Z',
       },
       {
+        id: 'respondida-sem-assinatura',
+        status: 'aguardando_assinatura',
+        quantidadeRespostas: 5,
+        dataHora: '2026-12-18T10:00:00Z',
+        assinaturaPaciente: null,
+      },
+      {
+        id: 'finalizada-sem-assinatura',
+        status: 'finalizada',
+        quantidadeRespostas: 5,
+        dataHora: '2026-12-15T10:00:00Z',
+        assinaturaPaciente: '  ',
+      },
+      {
         id: 'assinada-valida',
+        assinaturaPaciente: 'data:image/png;base64,QQ==',
         status: 'finalizada',
         preenchidoPorPaciente: true,
         quantidadeRespostas: 5,
@@ -87,5 +108,71 @@ describe('patientProfileFicha — F3 (P1-01)', () => {
       queixaPrincipal: 'Manchas faciais',
       dataAtualizacaoDisplay: '10/12/2026',
     });
+  });
+
+  it('lerAnamneseEstetica não devolve nada, nem busca detalhe, quando nenhuma anamnese foi assinada', async () => {
+    const detalhar = vi.fn();
+    const out = await lerAnamneseEstetica({
+      listar: async () => [{ id: 'rascunho', status: 'aguardando_assinatura', quantidadeRespostas: 5, dataHora: '2026-12-18T10:00:00Z' }],
+      detalhar,
+      formatarData: () => '',
+    });
+    expect(out).toEqual({});
+    expect(detalhar).not.toHaveBeenCalled();
+  });
+});
+
+describe('documentosParaFicha: só o termo assinado sai como "Assinado"', () => {
+  const situacaoDe = (doc) => documentosParaFicha([doc], 'America/Sao_Paulo', () => '')[0].situacao;
+
+  it.each([
+    ['ASSINADO', 'Assinado'],
+    ['PENDENTE', 'Aguardando assinatura'],
+    ['RECUSADO', 'Recusado'],
+    ['CANCELADO', 'Cancelado'],
+    ['assinado', 'Assinado'],
+  ])('%s sai como "%s"', (statusCodigo, esperado) => {
+    expect(situacaoDe({ titulo: 'Termo', statusCodigo })).toBe(esperado);
+  });
+
+  it('termo assinado que já venceu ou foi utilizado continua "Assinado"', () => {
+    expect(
+      situacaoDe({ statusCodigo: 'ASSINADO', vigente: false, expiradaEm: '2026-12-01T10:00:00Z' }),
+    ).toBe('Assinado');
+  });
+
+  it('recusa registrada vale mesmo sem o código do estado', () => {
+    expect(situacaoDe({ recusadoEm: '2026-12-01T10:00:00Z' })).toBe('Recusado');
+  });
+
+  it('estado ausente ou desconhecido nunca vira "Assinado"', () => {
+    expect(situacaoDe({ titulo: 'Termo' })).toBe('Não informada');
+    expect(situacaoDe({ titulo: 'Termo', statusCodigo: 'OUTRO' })).toBe('Não informada');
+  });
+});
+
+describe('planoAtivoParaFicha: sessões com o plano no formato do servidor', () => {
+  // GET /planejamentos manda o estado do item em statusProcedimentoCodigo (PlanejamentoItemResumoDTO).
+  const plano = (itens) => [{ planejamentoId: 'pl', statusCodigo: 'ativo', itens }];
+  const item = (statusProcedimentoCodigo, sessoes = []) => ({
+    planejamentoItemId: 'i',
+    statusProcedimentoCodigo,
+    sessoes,
+  });
+  const ficha = (itens) => planoAtivoParaFicha(plano(itens), calcSessoesPlano, () => '');
+
+  it('plano com tudo feito mostra 2 de 2 (100%)', () => {
+    expect(ficha([item('finalizado'), item('finalizado')])).toMatchObject({
+      sessoesFeitas: 2,
+      sessoesTotal: 2,
+      percentualDisplay: '100%',
+    });
+  });
+
+  it('item cancelado sai da conta, pendente fica e retorno feito soma', () => {
+    const retorno = { statusCodigo: 'realizado', tipoProcedimentoCodigo: 'retorno' };
+    expect(
+      ficha([item('finalizado', [retorno]), item('pendente'), item(null), item('cancelado')]),
+    ).toMatchObject({ sessoesFeitas: 2, sessoesTotal: 4, percentualDisplay: '50%' });
   });
 });

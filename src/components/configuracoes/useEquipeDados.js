@@ -8,16 +8,13 @@ import {
 } from "../../services/api";
 import { resolveApiUrl } from "../../config/apiEnv";
 import { effectiveProfilePermissions } from "./equipePrototypeUtils";
+import { CAMPO_DA_FUNCAO } from "./gestaoUsuariosUtils";
 import { intervaloDaAgenda } from "./filtrosEquipe";
 
 // A API devolve lista pura ou página `{ content: [...] }`.
+const SEM_LINHAS = [];
 const listaDe = (corpo) =>
   Array.isArray(corpo) ? corpo : (corpo?.content ?? []);
-
-const CAMPO_DA_FUNCAO = {
-  AGENDA_APARECER: "apareceNaAgenda",
-  AGENDA_MULTI_VER: "agendaMultiVer",
-};
 
 const CARGAS_VAZIAS = {
   usuarios: [],
@@ -67,6 +64,8 @@ export function useEquipeDados({
   );
   const [permissionsByProfile, setPermissionsByProfile] = useState({});
   const [dadosAgenda, setDadosAgenda] = useState({ itens: null, erro: "" });
+  // Consultas fechadas sem agendamento do mesmo período (não são agenda: só entram nas contagens de atendimento).
+  const [atendimentosSemAgendamento, setAtendimentosSemAgendamento] = useState(SEM_LINHAS);
   const { itens: agenda, erro: agendaError } = dadosAgenda;
   const [agendaRodada, setAgendaRodada] = useState(0);
   const [estadoCarga, setEstadoCarga] = useState({ ocupado: true, erro: "" });
@@ -224,6 +223,18 @@ export function useEquipeDados({
     const { inicio, fim } = intervaloDaAgenda(hojeIso, periodo);
     const guardar = (dados) => descartada || setDadosAgenda(dados);
     setDadosAgenda({ itens: null, erro: "" });
+    setAtendimentosSemAgendamento(SEM_LINHAS);
+    // Falha aqui não derruba a tela: a contagem fica só com a agenda (servidor antigo não tem a rota).
+    Promise.resolve()
+      .then(() =>
+        agendasApi.atendimentosSemAgendamento(inicio, fim, {
+          signal: controle.signal,
+        }),
+      )
+      .then(
+        (itens) => descartada || setAtendimentosSemAgendamento(listaDe(itens)),
+        () => {},
+      );
     Promise.resolve(
       agendasApi.byRange(inicio, fim, {
         excluirCancelado: true,
@@ -308,31 +319,25 @@ export function useEquipeDados({
     onDisponibilidadeInvalidate?.({ scope: "role", roleUserId: pessoa.id });
   };
 
-  const handleDeactivate = async (pessoa) => {
-    if (!canDeleteUsers || String(pessoa.id) === String(currentRoleUserId))
-      return;
-    if (pessoa.perfilAcessoCodigo === "DONO") return;
-    const nome = pessoa.nomeCompleto || pessoa.usuarioNome || "esta pessoa";
-    // eslint-disable-next-line no-alert
-    if (!window.confirm(`Desativar o acesso de ${nome}?`)) return;
+  // Quem confirma é a janela com senha. O erro sobe para ela, que continua aberta e o mostra.
+  const handleDeactivate = async (pessoa, motivo) => {
+    if (
+      !canDeleteUsers ||
+      String(pessoa.id) === String(currentRoleUserId) ||
+      pessoa.perfilAcessoCodigo === "DONO"
+    )
+      throw new Error("Você não pode inativar esta pessoa.");
     try {
-      const res = await fetch(resolveApiUrl(`/api/v1/equipe/${pessoa.id}`), {
-        method: "DELETE",
-        headers: await fetchHeaders(),
-        credentials: "include",
-      });
-      if (!res.ok) {
-        const corpo = await res.json().catch(() => ({}));
-        throw new Error(
-          corpo.message || corpo.detail || "Erro ao desativar acesso.",
-        );
-      }
-      toast.success("Acesso desativado com sucesso.");
-      await loadData();
-      onEquipeInvalidate?.();
+      await equipeApi.inativar(pessoa.id, motivo ? { motivo } : {});
     } catch (err) {
-      toast.error(err?.message || "Erro ao desativar acesso.");
+      throw new Error(
+        getApiErrorToastMessage(err, "Erro ao desativar acesso."),
+        { cause: err },
+      );
     }
+    toast.success("Acesso desativado com sucesso.");
+    await loadData();
+    onEquipeInvalidate?.();
   };
 
   // O Dono logado (as opções de agenda dele ficam na faixa do perfil Dono).
@@ -358,20 +363,27 @@ export function useEquipeDados({
       setPermissionsByProfile((prev) => {
         const atuais = prev[donoLogado.perfilAcessoId] || [];
         const semEla = atuais.filter((id) => id !== funcao.permissaoId);
+        // Com outro Dono usando a função, ela continua no perfil.
+        const outroUsa = usuarios.some(
+          (u) =>
+            u.id !== donoLogado.id &&
+            u.perfilAcessoId === donoLogado.perfilAcessoId &&
+            u[CAMPO_DA_FUNCAO[codigo]] === true,
+        );
         return {
           ...prev,
-          [donoLogado.perfilAcessoId]: ligado
+          [donoLogado.perfilAcessoId]: ligado || outroUsa
             ? [...semEla, funcao.permissaoId]
             : semEla,
         };
       });
-      if (codigo === "AGENDA_APARECER") {
-        setUsuarios((prev) =>
-          prev.map((u) =>
-            u.id === donoLogado.id ? { ...u, apareceNaAgenda: ligado } : u,
-          ),
-        );
-      }
+      setUsuarios((prev) =>
+        prev.map((u) =>
+          u.id === donoLogado.id
+            ? { ...u, [CAMPO_DA_FUNCAO[codigo]]: ligado }
+            : u,
+        ),
+      );
       recarregarContextoOrg?.();
       recarregarAgenda();
       onEquipeInvalidate?.();
@@ -402,6 +414,7 @@ export function useEquipeDados({
     permissionsByProfile,
     setPermissionsByProfile,
     agenda,
+    atendimentosSemAgendamento,
     agendaError,
     recarregarAgenda,
     loading,

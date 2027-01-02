@@ -7,13 +7,15 @@ import { flushSync } from 'react-dom';
 import { ToastProvider } from '../../contexts/ToastContext.jsx';
 import { criarRotas } from '../../rotas/roteador.jsx';
 import { TermosManager } from '../../components/termos/TermosManager.jsx';
-import { termosApi } from '../../services/api';
+import { anamneseApi, termosApi } from '../../services/api';
 import { AnamneseFichasHome } from '../../components/anamnese/AnamneseFichasHome.jsx';
 
 vi.mock('../../services/api', () => ({
   termosApi: { list: vi.fn(async () => [{ id: 7, titulo: 'Termo Sete', conteudo: '<p>x</p>', ativo: true }]), update: vi.fn(async () => ({})), create: vi.fn(async () => ({})) },
   anamneseApi: { listFichas: vi.fn(async () => [{ id: 5, nome: 'Ficha Cinco', totalPerguntas: 1 }]) },
 }));
+const papel = vi.hoisted(() => ({ pode: true }));
+vi.mock('../../hooks/usePapel', () => ({ usePapel: () => ({ canEditConfigTermos: papel.pode, hasPerm: () => papel.pode, PERMISSOES: {} }) }));
 vi.mock('../../hooks/useProcedimentosOptions', () => ({ useProcedimentosOptions: () => ({ options: [], loading: false }) }));
 vi.mock('../../components/anamnese/AnamneseDocumentoEditor.jsx', () => ({
   AnamneseDocumentoEditor: ({ fichaId }) => <div>editor-ficha-{String(fichaId)}</div>,
@@ -28,7 +30,24 @@ const aqui = () => roteador.state.location.pathname;
 
 window.matchMedia ??= () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); papel.pode = true; });
+
+describe('quem só vê os modelos', () => {
+  it('não recebe botão de criar, editar nem excluir', async () => {
+    papel.pode = false;
+    montar(<TermosManager />, '/configuracoes/termos');
+    await screen.findByText('Termo Sete');
+    for (const nome of [/Novo Termo/, 'Editar', 'Excluir', 'Menu do termo']) {
+      expect(screen.queryByRole('button', { name: nome })).toBeNull();
+    }
+    cleanup();
+    montar(<AnamneseFichasHome />, '/configuracoes/fichas');
+    await screen.findByText('Ficha Cinco');
+    for (const nome of [/Nova Ficha/, 'Editar', 'Duplicar', 'Desativar']) {
+      expect(screen.queryByRole('button', { name: nome })).toBeNull();
+    }
+  });
+});
 
 describe('termos e fichas pelo endereço', () => {
   it('F5 em /configuracoes/termos/7 abre o termo', async () => {
@@ -112,9 +131,21 @@ describe('termos: histórico do navegador', () => {
     await waitFor(() => expect(termosApi.update).toHaveBeenCalled());
     await waitFor(() => expect(aqui()).toBe('/configuracoes/termos'));
     // salvar substitui o editor no histórico (Voltar não o reabre); reabrir mostra o salvo, não o rascunho
-    await screen.findByText('Termo Sete');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[0]);
+    // espera o botão da lista: o título também é texto do <textarea> do editor que está saindo
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Editar' }))[0]);
     await waitFor(() => expect(aqui()).toBe('/configuracoes/termos/7'));
     expect(await screen.findByDisplayValue('Termo Sete')).toBeTruthy();
+  });
+});
+
+describe('fichas: a lista falha ao carregar', () => {
+  it.each(['/configuracoes/fichas', '/configuracoes/fichas/5'])('%s mostra a falha, e não "nenhuma ficha" nem "Não encontrado"', async (caminho) => {
+    anamneseApi.listFichas.mockRejectedValueOnce(new Error('x'));
+    montar(<AnamneseFichasHome />, caminho);
+    expect(await screen.findByText('Não foi possível carregar as fichas')).toBeTruthy();
+    expect(screen.queryByText('Nenhuma ficha cadastrada')).toBeNull();
+    expect(screen.queryByText('Não encontrado')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText(caminho.endsWith('/5') ? 'editor-ficha-5' : 'Ficha Cinco')).toBeTruthy();
   });
 });

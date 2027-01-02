@@ -66,7 +66,7 @@ function abrePerfil() {
 }
 
 beforeEach(() => {
-  papel.atual = { canCreateNotaPaciente: true, canSeeOrcamentos: true, canSeeDocumentos: true, canEditPacientes: true };
+  papel.atual = { canCreateNotaPaciente: true, canSeeProntuario: true, canSeeOrcamentos: true, canSeeDocumentos: true, canEditPacientes: true };
   form.ultimo = null;
   notas.remove.mockReset().mockResolvedValue(undefined);
   notas.list.mockReset().mockResolvedValue([NOTA]);

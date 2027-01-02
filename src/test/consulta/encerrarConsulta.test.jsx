@@ -8,6 +8,7 @@
  */
 import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PERMISSOES } from '../../constants/permissoes.js';
 import { limparAmbienteSnapshot } from '../snapshotConsulta.jsx';
 import { IDS, agendaDto } from '../encerrar/cenariosEncerrar.js';
 import { PNG_A_BASE64, arquivoPng, limparMidia, prepararMidia } from '../encerrar/ambienteMidia.js';
@@ -326,6 +327,23 @@ describe('encerrar da consulta no servidor (Etapa 3)', () => {
     expect(screen.queryByText(/\[HTTP 422\]/)).toBeNull();
     expect(screen.queryByText(TOAST_SUCESSO)).toBeNull();
     expect(perguntasNaTela()).toEqual([]);
+    expect(emConsulta()).toBe(true);
+  }, TIMEOUT);
+
+  it('perfil que conduz mas não executa procedimento: avisa, não manda nada e a consulta fica aberta', async () => {
+    const estado = { dto: consultaDto() };
+    const srv = await montarApp({
+      agendas: [agendaDto({ id: IDS.AGENDA_1 })],
+      rotas: rotasDaConsulta(estado, () => resultado()),
+      permissoes: Object.values(PERMISSOES).filter((p) => p !== PERMISSOES.ATENDIMENTO_PROCEDIMENTO_EXECUTAR),
+    });
+    await iniciarPeloPaciente();
+    expect(emConsulta()).toBe(true);
+
+    await finalizarPeloHub();
+
+    expect(escritasDe(srv, 'POST', ENCERRAR)).toHaveLength(0);
+    expect(await screen.findByText(/Você não tem permissão para encerrar a consulta/)).toBeTruthy();
     expect(emConsulta()).toBe(true);
   }, TIMEOUT);
 });

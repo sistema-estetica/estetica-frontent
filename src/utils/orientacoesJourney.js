@@ -35,13 +35,6 @@ export function orientacoesTemplateSignature(itens) {
     .join('|');
 }
 
-/** Dígitos com DDI 55 para wa.me */
-export function normalizeWaPhoneDigits(raw) {
-  const d = String(raw || '').replace(/\D/g, '');
-  if (!d) return '';
-  if (d.startsWith('55')) return d;
-  return `55${d}`;
-}
 export const PREENCHIMENTO_ORIENTACOES = [
   "Nas primeiras uma ou duas noites, aplique frio no local.",
   "Não mexa na região por dois dias.",

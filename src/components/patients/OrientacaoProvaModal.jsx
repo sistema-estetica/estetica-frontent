@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, CheckCircle2, Copy, Download, Eye, ShieldCheck, X } from 'lucide-react';
 import { formatarInstante } from '../../utils/datasClinica.js';
 import { baixarOrientacoesPdf } from '../../utils/pdf/orientacoesPdf.js';
+import { copiarTexto } from '../../utils/copiarTexto.js';
 
 function formatarDataHora(iso, fuso) {
   if (!iso) return '—';
@@ -49,14 +50,13 @@ export function OrientacaoProvaModal({
 
   const handleCopiarHash = async () => {
     if (!envio?.snapshotHash) return;
-    try {
-      await navigator.clipboard?.writeText?.(envio.snapshotHash);
-      setHashCopiado(true);
-      toast?.success?.('Hash SHA-256 copiado.');
-      setTimeout(() => setHashCopiado(false), 2000);
-    } catch {
+    if (!(await copiarTexto(envio.snapshotHash))) {
       toast?.error?.('Não foi possível copiar o hash.');
+      return;
     }
+    setHashCopiado(true);
+    toast?.success?.('Hash SHA-256 copiado.');
+    setTimeout(() => setHashCopiado(false), 2000);
   };
 
   const handleBaixarPdf = () => {
@@ -180,7 +180,7 @@ export function OrientacaoProvaModal({
               <div className="flex items-start gap-1.5">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden />
                 <div>
-                  <dt className="text-[11.5px] font-semibold text-slate-500">Confirmado pela paciente</dt>
+                  <dt className="text-[11.5px] font-semibold text-slate-500">Recebimento confirmado</dt>
                   <dd className="text-[#334155]">
                     {envio.confirmadoEm
                       ? `${formatarDataHora(envio.confirmadoEm, fuso)}${envio.confirmadoIp ? ` · IP ${envio.confirmadoIp}` : ''}`

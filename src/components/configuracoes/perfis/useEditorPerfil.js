@@ -4,7 +4,7 @@ import { resolveApiUrl } from "../../../config/apiEnv";
 import { equipeApi, getApiErrorDetail } from "../../../services/api";
 import { useToast } from "../../../contexts/useToast";
 import { menuParaFuncoes } from "../../layout/navGrupos";
-import { conferirSenha } from "../conferirSenhaAtual";
+import { conferirSenha, erroDaConferencia } from "../conferirSenhaAtual";
 import {
   FUNCOES_PEDEM_SENHA,
   catalogFunctionTotal,
@@ -34,6 +34,7 @@ const CODIGOS_BASE = {
 const PRESETS_QUE_ATENDEM = ["PROFISSIONAL_CLINICO", "MEDICO", "BIOMEDICO"];
 const MSG_SEM_FUNCAO_COM_MEMBROS =
   "Este perfil tem membros. Deixe ao menos uma função.";
+const MSG_FUNCAO_ALHEIA = "Você só pode liberar funções";
 const MSG_REPETIDO = "Já existe um perfil com este nome nesta clínica.";
 const SEM_GUARDA = { semGuarda: true };
 const GRUPOS = [
@@ -610,7 +611,8 @@ export function useEditorPerfil(opcoes = {}) {
     if (resultado.permissoesOk) criadoRef.current = null;
     if (!resultado.permissoesOk) {
       toast.error(
-        resultado.erroPermissoes === MSG_SEM_FUNCAO_COM_MEMBROS
+        resultado.erroPermissoes === MSG_SEM_FUNCAO_COM_MEMBROS ||
+          resultado.erroPermissoes?.startsWith(MSG_FUNCAO_ALHEIA)
           ? resultado.erroPermissoes
           : "Perfil salvo, mas houve erro ao atribuir permissões.",
       );
@@ -702,15 +704,9 @@ export function useEditorPerfil(opcoes = {}) {
     setExcluindo(true);
     setErroExcluir("");
     try {
-      const conferida = await conferirSenha(senha);
-      if (conferida === "errada") {
-        setErroExcluir("Senha incorreta. Verifique e tente novamente.");
-        return;
-      }
-      if (conferida !== "ok") {
-        setErroExcluir(
-          "Não foi possível conferir sua senha. Entre de novo e tente outra vez.",
-        );
+      const erroSenha = erroDaConferencia(await conferirSenha(senha));
+      if (erroSenha) {
+        setErroExcluir(erroSenha);
         return;
       }
       const equipe = await equipeApi.list();
