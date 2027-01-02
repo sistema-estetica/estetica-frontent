@@ -48,9 +48,20 @@ export function PerfilLateralConsulta({
 
   useLayoutEffect(() => {
     const rolagem = rolagemRef.current;
-    const abas = rolagem?.querySelector('[data-abas-do-perfil]');
-    if (!toqueGaleria || !abas) return;
-    rolagem.scrollTop += abas.getBoundingClientRect().top - rolagem.getBoundingClientRect().top;
+    if (!toqueGaleria || !rolagem) return undefined;
+    const rolarAteAsAbas = () => {
+      const abas = rolagem.querySelector('[data-abas-do-perfil]');
+      if (!abas) return false;
+      rolagem.scrollTop += abas.getBoundingClientRect().top - rolagem.getBoundingClientRect().top;
+      return true;
+    };
+    if (rolarAteAsAbas()) return undefined;
+    // O perfil pode chegar depois do toque (tela baixada sob demanda): rola assim que as abas aparecerem.
+    const observador = new MutationObserver(() => {
+      if (rolarAteAsAbas()) observador.disconnect();
+    });
+    observador.observe(rolagem, { childList: true, subtree: true });
+    return () => observador.disconnect();
   }, [toqueGaleria]);
 
   const abrirNaAba = (key) => {
@@ -81,7 +92,8 @@ export function PerfilLateralConsulta({
           aberto ? `flex border-r border-app-border ${LARGURA_PAINEL}` : 'max-lg:hidden lg:w-0 lg:border-l-0'
         }`}
       >
-        <div className={`flex min-h-0 w-full flex-1 flex-col ${LARGURA_PAINEL}`}>
+        {/* Celular: quem rola ali é a página; sem este limite o painel cresce com a consulta e não rola por dentro. */}
+        <div className={`flex min-h-0 w-full flex-1 flex-col max-md:max-h-[calc(100dvh-9rem)] ${LARGURA_PAINEL}`}>
           <div className="flex shrink-0 items-center gap-2 border-b border-app-border bg-white px-4 py-3">
             <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800">
               Perfil do paciente
