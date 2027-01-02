@@ -12,6 +12,10 @@ import { resolverEstadoAssinatura } from './anamneseAssinaturaUiState.js';
 
 import { useAviso } from '../../contexts/useAviso.js';
 
+import { useToast } from '../../contexts/useToast.js';
+
+import { mensagemFalhaAoCancelarEnvio } from './solicitarAnamneseEnvio.js';
+
 import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 
 import { useBuscaNoVencimento } from '../hooks/useBuscaNoVencimento.js';
@@ -51,6 +55,8 @@ export function AnamneseAssinaturaActions({
   formatStamp,
 
 }) {
+
+  const { error: toastError } = useToast();
 
   const [escolhaOpen, setEscolhaOpen] = useState(false);
 
@@ -250,9 +256,15 @@ export function AnamneseAssinaturaActions({
 
       console.error('Erro ao cancelar envio da anamnese', err);
 
+      toastError(mensagemFalhaAoCancelarEnvio(err));
+
+      // O servidor recusou (ex.: o paciente já respondeu): mostra a situação real do documento.
+
+      if (err?.status) onDocumentoRefresh?.();
+
     }
 
-  }, [envioAtivo?.id, onDocumentoRefresh]);
+  }, [envioAtivo?.id, onDocumentoRefresh, toastError]);
 
 
 

@@ -8,10 +8,13 @@ const apiFalsa = vi.hoisted(() => ({
   contarNaoLidas: vi.fn(),
   listar: vi.fn(),
   marcarLida: vi.fn(),
+  deletar: vi.fn(),
 }));
 
+const toastFalso = vi.hoisted(() => ({ error: vi.fn() }));
+
 vi.mock('../../services/api.js', () => ({ notificacoesApi: apiFalsa }));
-vi.mock('../../contexts/useToast.js', () => ({ useToast: () => ({ error: vi.fn() }) }));
+vi.mock('../../contexts/useToast.js', () => ({ useToast: () => toastFalso }));
 vi.mock('../hooks/useFusoClinica.js', () => ({
   useFusoClinica: () => ({ fuso: 'America/Sao_Paulo' }),
 }));
@@ -84,5 +87,26 @@ describe('NotificacoesView: card de transferência', () => {
     fireEvent.click(mensagem);
     await waitFor(() => expect(irAgenda).toHaveBeenCalledTimes(1));
     expect(apiFalsa.marcarLida).not.toHaveBeenCalled();
+  });
+});
+
+describe('NotificacoesView: duas exclusões seguidas', () => {
+  it('a falha da primeira devolve só ela, no lugar de antes', async () => {
+    const item = (id, nome) => {
+      const t = transferencia({ id });
+      return { ...t, payload: { ...t.payload, pacienteNome: nome } };
+    };
+    apiFalsa.contarNaoLidas.mockResolvedValue({ count: 3 });
+    apiFalsa.listar.mockResolvedValue({ content: [item(1, 'Ana'), item(2, 'Bia'), item(3, 'Cris')] });
+    let falhar;
+    apiFalsa.deletar.mockImplementation((id) => (id === 1 ? new Promise((_, r) => { falhar = r; }) : Promise.resolve()));
+    render(<NotificacoesView />);
+    await screen.findByText(/de Ana em/);
+    fireEvent.click(screen.getAllByLabelText('Excluir notificação')[0]);
+    fireEvent.click(screen.getAllByLabelText('Excluir notificação')[0]);
+    await waitFor(() => expect(screen.queryByText(/de Bia em/)).toBeNull());
+    falhar(new Error('x'));
+    await screen.findByText(/de Ana em/);
+    expect(screen.getAllByText(/^Agendamento de/).map((e) => e.textContent.match(/de (\w+) em/)[1])).toEqual(['Ana', 'Cris']);
   });
 });

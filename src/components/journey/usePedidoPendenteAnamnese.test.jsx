@@ -168,6 +168,16 @@ describe('usePedidoPendenteAnamnese', () => {
     expect(result.current.pedido).toBeNull();
   });
 
+  it('cancelar que falha mantém o pedido na tela (o link continua valendo)', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    anamneseEnvioApi.cancelar.mockRejectedValue(new TypeError('x'));
+    const { result, onEncerrado } = montar();
+    await flush();
+    await act(async () => { await result.current.cancelar(); });
+    expect(result.current.pedido).not.toBeNull();
+    expect(onEncerrado).not.toHaveBeenCalled();
+  });
+
   it('cancelar sem confirmação não chama a API', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     const { result } = montar();

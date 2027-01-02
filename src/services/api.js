@@ -27,7 +27,7 @@ import {
 import { sanitizeOrgId, resolveApiUrl, shouldAttachApiAuthToFetchUrl } from '../config/apiEnv';
 import { supabase } from '../lib/supabaseClient';
 import { updateServerTimeOffset } from '../utils/serverTime';
-import { limparPrefixoTecnicoErro } from '../utils/apiErrorFormat';
+import { FRASES_PADRAO_HTTP, limparPrefixoTecnicoErro } from '../utils/apiErrorFormat';
 import { notifyCacheOrgChanged } from './orgCacheBus.js';
 
 const IS_TEST_MODE = import.meta.env?.MODE === 'test';
@@ -296,11 +296,23 @@ export function attemptTokenRefresh(tokenUsado) {
 
 /** Erro HTTP com `sessaoExpirada` só quando a renovação falhou de forma definitiva. */
 function erroHttp(res, body, sessaoExpirada) {
-  const err = new Error(buildApiErrorMessage(res.status, body, res.statusText));
+  const err = new Error(buildApiErrorMessage(body));
   err.status = res.status;
   err.body = body;
   if (sessaoExpirada && res.status === 401) err.sessaoExpirada = true;
   return err;
+}
+
+const MENSAGEM_SEM_CONEXAO = 'Sem conexão com a internet. Verifique e tente novamente.';
+
+/** `fetch` que não chegou ao servidor rejeita com TypeError em inglês ("Failed to fetch"); a tela mostra `message`. */
+async function buscar(url, opcoes) {
+  try {
+    return await fetch(url, opcoes);
+  } catch (e) {
+    if (e?.name !== 'TypeError') throw e;
+    throw new TypeError(MENSAGEM_SEM_CONEXAO, { cause: e });
+  }
 }
 
 async function requestDelete(path, { needsOrg = true } = {}) {
@@ -314,12 +326,12 @@ async function requestDelete(path, { needsOrg = true } = {}) {
   const url = path.startsWith('http') ? path : resolveApiUrl(path);
 
   let sessaoExpirada = false;
-  let res = await fetch(url, { method: 'DELETE', credentials: 'omit', headers });
+  let res = await buscar(url, { method: 'DELETE', credentials: 'omit', headers });
   if (res.status === 401) {
     const renovacao = await attemptTokenRefresh(token);
     if (renovacao.tipo === 'ok') {
       headers.Authorization = `Bearer ${renovacao.token}`;
-      res = await fetch(url, { method: 'DELETE', credentials: 'omit', headers });
+      res = await buscar(url, { method: 'DELETE', credentials: 'omit', headers });
     } else if (renovacao.tipo === 'definitiva') {
       sessaoExpirada = true;
     }
@@ -384,14 +396,16 @@ function getCpfFieldMessageFromBody(body) {
 const PACIENTE_CPF_DUPLICADO_USUARIO =
   'Este CPF já está cadastrado nesta clínica.';
 
-/** Texto de erro estável para UI e logs (sempre com código HTTP). */
-function buildApiErrorMessage(status, body, statusText) {
+/**
+ * `message` do erro HTTP, que muitas telas mostram direto: só o texto do servidor, sem código (o código fica em
+ * `err.status`). Sem texto do servidor fica vazia, e a tela usa a frase dela (`err.message || 'Erro ao…'`).
+ */
+function buildApiErrorMessage(body) {
   const validationText = getValidationErrorMessagesText(body);
-  if (validationText) return `[HTTP ${status}] ${validationText}`;
-  const detail =
-    (body && typeof body === 'object' && (body.message || body.error || body.detail)) || statusText || '';
-  const trimmed = String(detail).trim();
-  return trimmed ? `[HTTP ${status}] ${trimmed}` : `[HTTP ${status}]`;
+  if (validationText) return validationText;
+  const detail = (body && typeof body === 'object' && (body.message || body.error || body.detail)) || '';
+  const texto = String(detail).trim();
+  return FRASES_PADRAO_HTTP.has(texto.toLowerCase()) ? '' : texto;
 }
 
 /**
@@ -409,8 +423,8 @@ export function getApiErrorDetail(err) {
   if (msg) return msg;
   const det = body.detail != null ? String(body.detail).trim() : '';
   if (det) return det;
-  if (typeof body.error === 'string' && body.error.trim()) return body.error.trim();
-  return '';
+  const generico = typeof body.error === 'string' ? body.error.trim() : '';
+  return FRASES_PADRAO_HTTP.has(generico.toLowerCase()) ? '' : generico;
 }
 
 /**
@@ -449,7 +463,7 @@ export function getApiErrorToastMessage(err, fallback) {
   const rawMessage =
     err != null && typeof err === 'object' && typeof err.message === 'string' ? err.message.trim() : '';
   if (status == null && /failed to fetch|network ?error|load failed/i.test(rawMessage)) {
-    return 'Sem conexão com a internet. Verifique e tente novamente.';
+    return MENSAGEM_SEM_CONEXAO;
   }
 
   const fromApi = err != null && typeof err === 'object' ? getApiErrorDetail(err) : '';
@@ -523,7 +537,7 @@ async function request(path, { needsOrg = true, ...fetchOpts } = {}) {
 
     const url = path.startsWith('http') ? path : resolveApiUrl(path);
 
-    let res = await fetch(url, {
+    let res = await buscar(url, {
       ...fetchOpts,
       headers,
       credentials: 'omit',
@@ -539,7 +553,7 @@ async function request(path, { needsOrg = true, ...fetchOpts } = {}) {
           throw new DOMException('Aborted', 'AbortError');
         }
         headers.Authorization = `Bearer ${renovacao.token}`;
-        res = await fetch(url, {
+        res = await buscar(url, {
           ...fetchOpts,
           headers,
           credentials: 'omit',
@@ -602,7 +616,7 @@ async function requestForm(path, { needsOrg = true, method = 'POST', body, ...re
 
   const url = path.startsWith('http') ? path : resolveApiUrl(path);
 
-  let res = await fetch(url, {
+  let res = await buscar(url, {
     ...rest,
     method,
     body,
@@ -615,7 +629,7 @@ async function requestForm(path, { needsOrg = true, method = 'POST', body, ...re
     const renovacao = await attemptTokenRefresh(token);
     if (renovacao.tipo === 'ok') {
       headers.Authorization = `Bearer ${renovacao.token}`;
-      res = await fetch(url, {
+      res = await buscar(url, {
         ...rest,
         method,
         body,
@@ -676,12 +690,12 @@ async function requestBlob(path, { needsOrg = true } = {}) {
   const promise = (async () => {
     try {
       let sessaoExpirada = false;
-      let res = await fetch(url, { method: 'GET', credentials, headers });
+      let res = await buscar(url, { method: 'GET', credentials, headers });
       if (res.status === 401 && attachAuth) {
         const renovacao = await attemptTokenRefresh(token);
         if (renovacao.tipo === 'ok') {
           headers.Authorization = `Bearer ${renovacao.token}`;
-          res = await fetch(url, { method: 'GET', credentials, headers });
+          res = await buscar(url, { method: 'GET', credentials, headers });
         } else if (renovacao.tipo === 'definitiva') {
           sessaoExpirada = true;
         }
@@ -721,7 +735,7 @@ async function requestPublic(path, fetchOpts = {}) {
   cabecalhosPublicos['X-Requested-With'] = 'XMLHttpRequest';
   const headers = Object.assign(cabecalhosPublicos, fetchOpts.headers || {});
   const url = path.startsWith('http') ? path : resolveApiUrl(path);
-  const res = await fetch(url, {
+  const res = await buscar(url, {
     ...fetchOpts,
     headers,
     credentials: 'omit',
@@ -729,7 +743,7 @@ async function requestPublic(path, fetchOpts = {}) {
   if (res.status === 204) return null;
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    const err = new Error(buildApiErrorMessage(res.status, body, res.statusText));
+    const err = new Error(buildApiErrorMessage(body));
     err.status = res.status;
     err.body = body;
     throw err;
@@ -969,7 +983,7 @@ export const pacientesGaleriaApi = {
     if (isPresignedExternal) {
       const direto = fetch(raw, { method: 'GET', credentials: 'omit', cache: 'no-store' }).then((res) => {
         if (!res.ok) {
-          const err = new Error(`[HTTP ${res.status}]`);
+          const err = new Error('');
           err.status = res.status;
           throw err;
         }

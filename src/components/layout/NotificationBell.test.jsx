@@ -73,3 +73,16 @@ describe('NotificationBell — contagem pelo canal de avisos', () => {
     expect(notificacoesApi.contarNaoLidas).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('NotificationBell — falha ao carregar a lista', () => {
+  it('mostra a falha com "Tentar de novo", nunca "Nenhuma notificação"', async () => {
+    notificacoesApi.contarNaoLidas.mockResolvedValue({ count: 0 });
+    notificacoesApi.listar.mockRejectedValueOnce(new Error('x')).mockResolvedValue({ content: [] });
+    montar();
+    await act(async () => { screen.getByRole('button', { name: 'Notificações' }).click(); });
+    expect(screen.getByText('Não foi possível carregar as notificações')).toBeInTheDocument();
+    expect(screen.queryByText('Nenhuma notificação')).toBeNull();
+    await act(async () => { screen.getByRole('button', { name: 'Tentar de novo' }).click(); });
+    expect(screen.getByText('Nenhuma notificação')).toBeInTheDocument();
+  });
+});

@@ -49,6 +49,17 @@ vi.mock('../anamnese/AnamneseDocumentoAssinadoView.jsx', () => ({
 
 import { AnamneseTab } from './patientProfileAnamnese.jsx';
 
+describe('AnamneseTab — a lista falha ao carregar', () => {
+  it('mostra a falha, nunca "Nenhuma anamnese", e "Tentar de novo" recupera', async () => {
+    apiMocks.listPaciente.mockRejectedValueOnce(new Error('x')).mockResolvedValue([]);
+    render(<AnamneseTab pacienteId="p1" roleUserId="r1" />);
+    expect(await screen.findByText('Não foi possível carregar as anamneses')).toBeInTheDocument();
+    expect(screen.queryByText('Nenhuma anamnese preenchida')).toBeNull();
+    await act(async () => { screen.getByRole('button', { name: 'Tentar de novo' }).click(); });
+    expect(await screen.findByText('Nenhuma anamnese preenchida')).toBeInTheDocument();
+  });
+});
+
 describe('AnamneseTab — F4 (P1-02)', () => {
   beforeEach(() => {
     vi.clearAllMocks();

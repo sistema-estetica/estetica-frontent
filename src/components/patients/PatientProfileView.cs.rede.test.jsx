@@ -571,7 +571,7 @@ describe("anamnese: leitura e abertura da edicao", () => {
     await abrir("/pacientes/p1/anamnese");
     await espera(120);
     confere("anam|falha lista", {
-      texto: document.body.textContent.includes("Nenhuma anamnese preenchida"),
+      texto: document.body.textContent.includes("Não foi possível carregar as anamneses"),
     });
   });
 

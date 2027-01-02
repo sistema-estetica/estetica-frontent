@@ -3255,7 +3255,7 @@ describe("api.js: resposta e erro", () => {
     expect(err).toBeInstanceOf(Error);
     expect(err.status).toBe(400);
     expect(err.body).toEqual(body);
-    expect(err.message).toBe("[HTTP 400] CPF inválido; Nome obrigatório");
+    expect(err.message).toBe("CPF inválido; Nome obrigatório");
   });
   it("erro com message no corpo", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
@@ -3263,21 +3263,21 @@ describe("api.js: resposta e erro", () => {
     );
     const err = await api.pacientesApi.create({}).catch((e) => e);
     expect(err.status).toBe(409);
-    expect(err.message).toBe("[HTTP 409] Já existe");
+    expect(err.message).toBe("Já existe");
   });
-  it("erro sem JSON: corpo vira {} e a mensagem usa o statusText", async () => {
+  it("erro sem JSON: corpo vira {} e a mensagem fica vazia (a tela usa a frase dela)", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       resposta(502, { texto: "<html>", statusText: "Bad Gateway" }),
     );
     const err = await api.pacientesApi.get("p1").catch((e) => e);
     expect(err.status).toBe(502);
     expect(err.body).toEqual({});
-    expect(err.message).toBe("[HTTP 502] Bad Gateway");
+    expect(err.message).toBe("");
   });
-  it("erro sem texto nenhum: só o código", async () => {
+  it("erro sem texto nenhum: mensagem vazia, o código fica em status", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(resposta(500, { body: {} }));
     const err = await api.pacientesApi.get("p1").catch((e) => e);
-    expect(err.message).toBe("[HTTP 500]");
+    expect(err.message).toBe("");
   });
   it("erro em DELETE, multipart, blob e público tem o mesmo formato", async () => {
     const fns = [
@@ -3293,16 +3293,21 @@ describe("api.js: resposta e erro", () => {
       const err = await fn().catch((e) => e);
       expect(err.status).toBe(422);
       expect(err.body).toEqual({ message: "M" });
-      expect(err.message).toBe("[HTTP 422] M");
+      expect(err.message).toBe("M");
     }
   });
-  it("falha de rede propaga o erro do fetch, em qualquer cliente", async () => {
+  it("falha de rede continua TypeError, com a mensagem em português, em qualquer cliente", async () => {
     const falha = new TypeError("Failed to fetch");
     vi.mocked(fetch).mockRejectedValue(falha);
-    await expect(api.pacientesApi.get("p1")).rejects.toBe(falha);
-    await expect(api.pacientesApi.removeFotoPerfil("p1")).rejects.toBe(falha);
-    await expect(api.confirmacaoPublicaApi.buscar("t")).rejects.toBe(falha);
-    await expect(api.perfilApi.uploadFoto(new Blob(["x"]))).rejects.toBe(falha);
+    const traduzida = {
+      name: "TypeError",
+      message: "Sem conexão com a internet. Verifique e tente novamente.",
+      cause: falha,
+    };
+    await expect(api.pacientesApi.get("p1")).rejects.toMatchObject(traduzida);
+    await expect(api.pacientesApi.removeFotoPerfil("p1")).rejects.toMatchObject(traduzida);
+    await expect(api.confirmacaoPublicaApi.buscar("t")).rejects.toMatchObject(traduzida);
+    await expect(api.perfilApi.uploadFoto(new Blob(["x"]))).rejects.toMatchObject(traduzida);
   });
   it("401 com renovação ok repete o pedido uma vez com o token novo", async () => {
     estado.refresh = {

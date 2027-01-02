@@ -499,3 +499,34 @@ describe('AguardandoPacienteModal', () => {
     expect(await screen.findByText('Envio de link desabilitado para esta clínica')).toBeInTheDocument();
   });
 });
+
+describe('AguardandoPacienteModal: conferência que falha', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('avisa e confere de novo sozinho, sem depender de outro aviso', async () => {
+    vi.useFakeTimers();
+    let status = { ok: false, status: 503, json: async () => ({}) };
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (String(url).includes('/gerar')) return { ok: true, json: async () => ({ sessaoId: 's1', urlPublica: 'https://x/s1' }) };
+      if (String(url).includes('/status')) return status;
+      return { ok: true, json: async () => ({}) };
+    }));
+    render(
+      <AguardandoPacienteModal
+        open
+        onClose={vi.fn()}
+        escolha={{ metodoCodigo: 'DISPOSITIVO_PROPRIO_LOCAL', canalCodigo: null }}
+        sessaoExternaPayload={{ termoAssinaturaId: 't1' }}
+        onAssinaturaConcluida={vi.fn()}
+      />,
+    );
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByText(/Não foi possível conferir se o paciente já assinou/)).toBeInTheDocument();
+    status = { ok: true, json: async () => ({ status: 'CONCLUIDO' }) };
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(screen.getByText('Assinatura concluída')).toBeInTheDocument();
+  });
+});

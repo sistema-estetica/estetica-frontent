@@ -9,6 +9,8 @@ import { useBuscaNoVencimento } from "../hooks/useBuscaNoVencimento.js";
 import { montarMensagemWhatsapp } from "./aguardandoPacienteHelpers.js";
 import { linkWhatsApp } from "../../utils/telefoneWhatsApp.js";
 
+const REPETIR_CONFERENCIA_MS = 10_000;
+
 const MENSAGEM_STATUS_ENCERRADO = {
   EXPIRADO: "Sessão expirada",
   CANCELADO: "Sessão cancelada",
@@ -41,6 +43,8 @@ export function AguardandoPacienteModal({
   const [expiraEm, setExpiraEm] = useState(null);
   const sessaoMonitoradaRef = useRef(null);
   const concluidoTimerRef = useRef(null);
+  /** A última conferência falhou: a tela avisa e confere de novo sozinha. */
+  const [semContato, setSemContato] = useState(false);
   const onAssinaturaConcluidaRef = useRef(onAssinaturaConcluida);
   useEffect(() => {
     onAssinaturaConcluidaRef.current = onAssinaturaConcluida;
@@ -62,6 +66,7 @@ export function AguardandoPacienteModal({
     sessaoMonitoradaRef.current = null;
     setSessaoMonitorada(null);
     setExpiraEm(null);
+    setSemContato(false);
   }, []);
 
   const verificarStatus = useCallback(async () => {
@@ -74,8 +79,10 @@ export function AguardandoPacienteModal({
           headers: { ...(await authHeadersForFetch({ needsOrg: false })) },
         },
       );
+      if (!res.ok) throw new Error(`Status ${res.status} ao conferir a assinatura`);
       const data = await res.json();
       if (sessaoMonitoradaRef.current !== sessaoId) return;
+      setSemContato(false);
       if (data?.expiraEm) setExpiraEm(data.expiraEm);
       if (data?.status === "CONCLUIDO") {
         pararMonitoramento();
@@ -113,12 +120,19 @@ export function AguardandoPacienteModal({
       }
     } catch (err) {
       console.error("Erro ao consultar status da assinatura remota", err);
+      if (sessaoMonitoradaRef.current === sessaoId) setSemContato(true);
     }
   }, [pararMonitoramento]);
 
   useAviso(PREFIXO_AVISO.TERMOS, verificarStatus, {
     registroId: sessaoMonitorada,
   });
+  // Só enquanto a conferência falha: com o canal de avisos de pé, nenhum outro aviso viria refazê-la.
+  useEffect(() => {
+    if (!semContato || !sessaoMonitorada) return undefined;
+    const timer = setInterval(verificarStatus, REPETIR_CONFERENCIA_MS);
+    return () => clearInterval(timer);
+  }, [semContato, sessaoMonitorada, verificarStatus]);
   useBuscaNoVencimento(sessaoMonitorada ? expiraEm : null, verificarStatus);
 
   useEffect(() => {
@@ -126,6 +140,7 @@ export function AguardandoPacienteModal({
       sessaoMonitoradaRef.current = null;
       setSessaoMonitorada(null);
       setExpiraEm(null);
+      setSemContato(false);
       setSessaoData(null);
       setError(null);
       setErrorFromCancel(false);
@@ -139,6 +154,7 @@ export function AguardandoPacienteModal({
     let vivo = true;
     setLoading(true);
     setSessaoData(null);
+    setSemContato(false);
     setError(null);
     setConcluido(false);
     setRecusado(false);
@@ -290,6 +306,11 @@ export function AguardandoPacienteModal({
           >
             Aguardando Paciente
           </h2>
+          {semContato ? (
+            <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800">
+              Não foi possível conferir se o paciente já assinou. Tentando de novo…
+            </p>
+          ) : null}
           {isQr && sessaoData.urlPublica ? (
             <QRCodeSVG value={sessaoData.urlPublica} size={180} className="rounded-lg" />
           ) : null}

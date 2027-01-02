@@ -161,6 +161,9 @@ export function formatLongDate(iso, options = {}) {
   }).format(date);
 }
 
+const ERRO_SEMANA =
+  'Não foi possível carregar os agendamentos da semana: a grade abaixo pode não mostrar horários ocupados. Verifique a conexão e atualize a tela.';
+
 /** Domingo da semana que contém a data `iso` (YYYY-MM-DD); '' se inválida. */
 export function startOfWeekSundayIso(iso) {
   const k = toDateKey(iso);
@@ -398,6 +401,9 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
   /** Itens agendáveis do plano ativo do paciente selecionado */
   const [planoAgendavel, setPlanoAgendavel] = useState([]);
   const [planoAgendavelLoading, setPlanoAgendavelLoading] = useState(false);
+  /** Paciente cuja busca do plano falhou: a lista vazia não quer dizer "sem plano". */
+  const [falhaPlanoPacienteId, setFalhaPlanoPacienteId] = useState('');
+  const [erroSemana, setErroSemana] = useState('');
   /** Escolha do usuário no seletor de procedimentos do modal: { [catalogoId]: planejamentoItemId } */
   const [planoItemEscolhidoPorCatalogo, setPlanoItemEscolhidoPorCatalogo] = useState({});
   /** Token anti-corrida para descartar respostas assíncronas de pacientes anteriores */
@@ -1136,6 +1142,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
 
     const token = (planoLoadTokenRef.current += 1);
     setPlanoAgendavelLoading(true);
+    setFalhaPlanoPacienteId('');
 
     try {
       const res = await planejamentosApi.listarPorPaciente(id);
@@ -1186,6 +1193,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       if (token !== planoLoadTokenRef.current) return;
       console.warn('[useAgendaPage] Erro ao carregar plano agendável:', err);
       setPlanoAgendavel([]);
+      setFalhaPlanoPacienteId(id);
     } finally {
       if (token === planoLoadTokenRef.current) {
         setPlanoAgendavelLoading(false);
@@ -1849,6 +1857,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       semanaDentroDoMes,
   );
 
+  const erroDaTela = error || (viewMode === 'semana' && !semanaCobertaPeloMes ? erroSemana : '');
   const weekGridAppointments = useMemo(() => {
     if (semanaCobertaPeloMes) {
       return appointments.filter((row) => weekContainsIso(weekStartIso, weekEndIso, row.data));
@@ -1890,9 +1899,11 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
         });
         if (gen !== weekLoadGenRef.current) return;
         setFetchedWeekAppointments(rows);
+        setErroSemana('');
       } catch (e) {
         if (isAbortError(e) || gen !== weekLoadGenRef.current) return;
         setFetchedWeekAppointments([]);
+        setErroSemana(ERRO_SEMANA);
       }
     })();
     return () => {
@@ -1925,9 +1936,13 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       );
       if (gen !== weekLoadGenRef.current) return;
       setFetchedWeekAppointments(rows);
+      setErroSemana('');
     } catch (e) {
       if (isAbortError(e) || gen !== weekLoadGenRef.current) return;
-      if (opts?.silencioso !== true) setFetchedWeekAppointments([]);
+      if (opts?.silencioso !== true) {
+        setFetchedWeekAppointments([]);
+        setErroSemana(ERRO_SEMANA);
+      }
     }
   }, [authEnabled, viewMode, weekStartIso, weekEndIso, semanaCobertaPeloMes]);
 
@@ -3601,7 +3616,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       editingAppointment,
       foraDispModal,
       abrirConfirmacaoForaDisp,
-      error,
+      error: erroDaTela,
       form,
       formErrors,
       goNextMonth,
@@ -3648,6 +3663,8 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       grupoReagendarDuracoes,
       setPlanejamentoItemIdPorCatalogo,
       itensPlanoDisponiveis: planoAgendavel,
+      falhaPlanoPacienteId,
+      carregarPlanoAgendavel,
       planoAgendavelLoading,
       planoItemEscolhidoPorCatalogo,
       setPlanoItemEscolhidoPorCatalogo,
@@ -3743,7 +3760,7 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       editingAppointment,
       foraDispModal,
       abrirConfirmacaoForaDisp,
-      error,
+      erroDaTela,
       form,
       formErrors,
       goNextMonth,
@@ -3789,6 +3806,8 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       openReagendarModal,
       grupoReagendarDuracoes,
       planoAgendavel,
+      falhaPlanoPacienteId,
+      carregarPlanoAgendavel,
       planoAgendavelLoading,
       planoItemEscolhidoPorCatalogo,
       closeModal,

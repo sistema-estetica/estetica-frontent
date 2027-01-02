@@ -9,3 +9,11 @@ export function montarMensagemWhatsAppAnamnese({ pacienteNome, urlPublica, otpCo
 export function montarUrlWhatsAppAnamnese({ telefonePaciente, pacienteNome, urlPublica, otpCode }) {
   return linkWhatsApp(telefonePaciente, montarMensagemWhatsAppAnamnese({ pacienteNome, urlPublica, otpCode }));
 }
+
+/** O cancelamento falhou: o link segue valendo, e a pessoa precisa saber. */
+export function mensagemFalhaAoCancelarEnvio(err) {
+  const motivo = err?.status && err.status < 500 ? String(err.message || '').trim() : '';
+  return motivo
+    ? `O envio não foi cancelado: ${motivo}`
+    : 'Não foi possível cancelar o envio. O link continua valendo: tente de novo.';
+}

@@ -7,7 +7,7 @@ import { flushSync } from 'react-dom';
 import { ToastProvider } from '../../contexts/ToastContext.jsx';
 import { criarRotas } from '../../rotas/roteador.jsx';
 import { TermosManager } from '../../components/termos/TermosManager.jsx';
-import { termosApi } from '../../services/api';
+import { anamneseApi, termosApi } from '../../services/api';
 import { AnamneseFichasHome } from '../../components/anamnese/AnamneseFichasHome.jsx';
 
 vi.mock('../../services/api', () => ({
@@ -135,5 +135,17 @@ describe('termos: histórico do navegador', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: 'Editar' }))[0]);
     await waitFor(() => expect(aqui()).toBe('/configuracoes/termos/7'));
     expect(await screen.findByDisplayValue('Termo Sete')).toBeTruthy();
+  });
+});
+
+describe('fichas: a lista falha ao carregar', () => {
+  it.each(['/configuracoes/fichas', '/configuracoes/fichas/5'])('%s mostra a falha, e não "nenhuma ficha" nem "Não encontrado"', async (caminho) => {
+    anamneseApi.listFichas.mockRejectedValueOnce(new Error('x'));
+    montar(<AnamneseFichasHome />, caminho);
+    expect(await screen.findByText('Não foi possível carregar as fichas')).toBeTruthy();
+    expect(screen.queryByText('Nenhuma ficha cadastrada')).toBeNull();
+    expect(screen.queryByText('Não encontrado')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText(caminho.endsWith('/5') ? 'editor-ficha-5' : 'Ficha Cinco')).toBeTruthy();
   });
 });

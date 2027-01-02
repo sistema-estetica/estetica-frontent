@@ -154,6 +154,17 @@ describe('useAgendaPage — Regras de Vínculo entre Agenda e Plano de Tratament
     expect(createPayload.planejamentoItemId).toBeUndefined();
   });
 
+  it('falha ao buscar o plano fica exposta, e a nova busca limpa', async () => {
+    mockState.planejamentosListar.mockRejectedValueOnce(new Error('x'));
+    const canal = criarAvisosFalsos();
+    const { result } = renderHook(() => useAgendaPage({ authEnabled: true }), { wrapper: canal.Wrapper });
+    act(() => { result.current.openCreateModal('2029-10-25'); });
+    await act(async () => { result.current.selectPaciente('pac-1', { id: 'pac-1', nome: 'Ana' }); });
+    expect(result.current.falhaPlanoPacienteId).toBe('pac-1');
+    await act(async () => { await result.current.carregarPlanoAgendavel('pac-1'); });
+    expect(result.current.falhaPlanoPacienteId).toBe('');
+  });
+
   it('Cenário 2 (Com Plano Ativo): selecionar procedimento do plano envia planejamentoItemId e mantém isModoPlanejamento false', async () => {
     const planoMock = [
       {

@@ -19,6 +19,8 @@ import { QuadroDaAssinatura } from '../PublicSignature/assinaturaPublicaCaptura.
 import { possuiTracoValido } from '../PublicSignature/assinaturaPublicaHelpers.js';
 
 const MSG_HIDRATACAO_FALHOU = 'Não foi possível carregar as respostas da entrevista. Recarregue a página ou peça ajuda à recepção.';
+const MSG_RESPOSTAS_NAO_CARREGADAS = 'Não foi possível confirmar o carregamento das respostas da entrevista. Recarregue a página e tente novamente.';
+const MSG_SEM_CONEXAO = 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
 const MSG_ERRO_ENVIO = 'Erro ao enviar respostas. Tente novamente.';
 // Ficha sem declaração própria usa o texto padrão (decisão do Johnn, 06/12): o paciente sempre declara antes de assinar.
 export const DECLARACAO_PADRAO = 'Declaro que as informações prestadas são verdadeiras e completas.';
@@ -89,6 +91,16 @@ function somenteDigitos(valor) {
   return String(valor || '').replace(/\D/g, '');
 }
 
+// Código ou nome interno do servidor (HYDRATION_INCOMPLETA, perguntaIdsVisiveis, escopo…) não é texto para o paciente.
+const TEXTO_INTERNO = /^[A-Z0-9_]{4,}$|perguntaId|\b[Ee]scopo\b/;
+
+function mensagemParaOPaciente(status, doServidor) {
+  if (status === LIMITE_ESTOURADO) return MSG_MUITAS_TENTATIVAS;
+  if (doServidor === 'HYDRATION_INCOMPLETA') return MSG_RESPOSTAS_NAO_CARREGADAS;
+  if (status === 409 && !doServidor) return 'Não há solicitação ativa de anamnese. Peça à recepção para liberar o acesso.';
+  return !doServidor || status >= 500 || TEXTO_INTERNO.test(doServidor) ? MSG_ERRO_ENVIO : doServidor;
+}
+
 async function lerMensagemDeErro(res) {
   try {
     const corpoErro = await res.json();
@@ -118,6 +130,9 @@ function semAlternativasRetiradas(respostas, modelo) {
 function respostaDa(respostas, pergunta) {
   return respostas[pergunta.id] ?? respostas[String(pergunta.id)];
 }
+
+// `fetch` que nem chegou ao servidor rejeita com TypeError ("Failed to fetch").
+const textoDaFalha = (falha) => (falha instanceof TypeError ? MSG_SEM_CONEXAO : falha.message);
 
 function CaixaDeErro({ texto }) {
   return texto ? <div className={ESTILO.erro}>{texto}</div> : null;
@@ -404,7 +419,7 @@ export function AnamnesePage() {
       setEstado(data.status === 'INEXISTENTE' ? 'SEM_SOLICITACAO' : 'FORMULARIO');
       return data.status !== 'INEXISTENTE';
     } catch (falha) {
-      setErrorMsg(String(falha.message));
+      setErrorMsg(textoDaFalha(falha));
     } finally {
       setLoading(false);
     }
@@ -437,7 +452,7 @@ export function AnamnesePage() {
       if (lookupData?.preenchimentoId) apagarRascunho(lookupData.preenchimentoId);
       setEstado('SEM_SOLICITACAO');
     } catch (err) {
-      setErrorMsg(err.message);
+      setErrorMsg(textoDaFalha(err));
     } finally {
       setLoading(false);
       setConfirmandoRecusa(false);
@@ -544,20 +559,12 @@ export function AnamnesePage() {
           if (recarregou) setErrorMsg(MSG_FICHA_ATUALIZADA);
           return;
         }
-        let msg = doServidor || MSG_ERRO_ENVIO;
-        if (doServidor === 'HYDRATION_INCOMPLETA') {
-          msg = 'Não foi possível confirmar o carregamento das respostas da entrevista. Recarregue a página e tente novamente.';
-        }
-        if (res.status === 409 && msg === MSG_ERRO_ENVIO) {
-          msg = 'Não há solicitação ativa de anamnese. Peça à recepção para liberar o acesso.';
-        }
-        if (res.status === LIMITE_ESTOURADO) msg = MSG_MUITAS_TENTATIVAS;
-        throw new Error(msg);
+        throw new Error(mensagemParaOPaciente(res.status, doServidor));
       }
       if (lookupData.preenchimentoId) apagarRascunho(lookupData.preenchimentoId);
       setEstado('SUCESSO');
-    } catch ({ message }) {
-      setErrorMsg(message);
+    } catch (falha) {
+      setErrorMsg(textoDaFalha(falha));
     } finally {
       setLoading(false);
     }
