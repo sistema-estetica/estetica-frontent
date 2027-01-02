@@ -157,11 +157,57 @@ describe('Step2Anamnese — Solicitar ao paciente', () => {
     expect(screen.queryByTestId('documento-stub')).not.toBeInTheDocument();
   });
 
-  it('fallback sem quantidadeRespostas: o documento recebe o branco (comportamento de hoje)', async () => {
+  it('fallback sem quantidadeRespostas: a assinada fica na tela e a outra é avisada', async () => {
     const { quantidadeRespostas: _q, ...brancoSemContagem } = emBranco;
     anamneseApi.listPaciente.mockResolvedValue([brancoSemContagem, assinada]);
     renderStep2();
-    expect(await screen.findByTestId('documento-stub')).toHaveTextContent('pre-branco');
+    expect(await screen.findByTestId('documento-stub')).toHaveTextContent('pre-assinada');
+    expect(avisoSemAssinatura()).toBeInTheDocument();
+  });
+
+  const semAssinar = {
+    ...emBranco, id: 'pre-rascunho', status: 'aguardando_assinatura', preenchidoPorPaciente: false, quantidadeRespostas: 4,
+  };
+  const avisoSemAssinatura = () => screen.queryByTestId('aviso-ficha-sem-assinatura');
+
+  it('ficha sem assinatura mais nova: a assinada fica na tela, com aviso para ver a outra e voltar', async () => {
+    const user = userEvent.setup();
+    anamneseApi.listPaciente.mockResolvedValue([semAssinar, assinada]);
+    renderStep2();
+    expect(await screen.findByTestId('documento-stub')).toHaveTextContent('pre-assinada');
+    expect(avisoSemAssinatura()).toHaveTextContent('Há uma ficha de 01/09/2026 sem assinatura');
+    const documentoDaAssinada = screen.getByTestId('documento-stub');
+    await user.click(screen.getByRole('button', { name: 'Ver essa ficha' }));
+    expect(screen.getByTestId('documento-stub')).toHaveTextContent('pre-rascunho');
+    // Documento novo: a resposta atrasada da assinada não pode cair na tela da outra ficha.
+    expect(documentoDaAssinada).not.toBeInTheDocument();
+    expect(avisoSemAssinatura()).toHaveTextContent('A que vale é a de 01/08/2026');
+    await user.click(screen.getByRole('button', { name: 'Ver a que vale' }));
+    expect(screen.getByTestId('documento-stub')).toHaveTextContent('pre-assinada');
+  });
+
+  it('a ficha salva nesta consulta continua na tela ao reabrir, marcada', async () => {
+    anamneseApi.listPaciente.mockResolvedValue([semAssinar, assinada]);
+    renderStep2({ getPreenchimentoAnamneseId: () => 'pre-rascunho' });
+    expect(await screen.findByTestId('documento-stub')).toHaveTextContent('pre-rascunho');
+    expect(avisoSemAssinatura()).toHaveTextContent('Sem assinatura, esta ficha ainda não vale');
+  });
+
+  it('rascunho vazio que nasce do texto da Avaliação não esconde a assinada nem avisa', async () => {
+    const vazio = { ...semAssinar, status: 'rascunho', quantidadeRespostas: 0 };
+    anamneseApi.listPaciente.mockResolvedValue([vazio, assinada]);
+    const { ref } = renderStep2({ getPreenchimentoAnamneseId: () => 'pre-rascunho' });
+    expect(await screen.findByTestId('documento-stub')).toHaveTextContent('pre-assinada');
+    expect(avisoSemAssinatura()).not.toBeInTheDocument();
+    expect(ref.current.validateObrigatorias()).toEqual({ ok: true, faltando: [] });
+  });
+
+  it('só ficha sem assinatura: aparece na tela e não trava', async () => {
+    anamneseApi.listPaciente.mockResolvedValue([semAssinar]);
+    const { ref } = renderStep2();
+    expect(await screen.findByTestId('documento-stub')).toHaveTextContent('pre-rascunho');
+    expect(avisoSemAssinatura()).not.toBeInTheDocument();
+    expect(ref.current.validateObrigatorias()).toEqual({ ok: true, faltando: [] });
   });
 });
 

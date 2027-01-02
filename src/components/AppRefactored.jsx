@@ -185,6 +185,7 @@ import {
 import { AlteracoesNaoEntraram } from './consulta/AlteracoesNaoEntraram.jsx';
 import { useTermosConsulta } from './hooks/useTermosConsulta.js';
 import { comTentativas, useEnvioFotosConsulta } from './hooks/useEnvioFotosConsulta.js';
+import { useConfirmarRemocaoFoto } from './consulta/useConfirmarRemocaoFoto.jsx';
 import { useAnotacaoFotoProcedimento } from './hooks/useAnotacaoFotoProcedimento.js';
 import { useMapaRascunhoAutosave } from './hooks/useMapaRascunhoAutosave.js';
 import {
@@ -1866,6 +1867,15 @@ function AppRefactoredInner({ onCanalAvisos }) {
     fotoRemovida(retornoResultadoPhotos[idx]);
     removerFotoRetornoResultado(idx);
   };
+  const { pedir: pedirRemocaoFoto, janelaRemoverFoto } = useConfirmarRemocaoFoto(
+    {
+      avaliacao: cameraState.evaluationCapturedPhotos,
+      procedimento: cameraState.procedureCapturedPhotos,
+      resultado: retornoResultadoPhotos,
+    },
+    { avaliacao: removerFotoAvaliacao, procedimento: removerFotoProcedimento, resultado: removerFotoDoResultado },
+  );
+  const pedirRemocaoFotoProcedimento = (idx) => pedirRemocaoFoto('procedimento', idx);
   // Retorno reaberto com fotos de retoque já enviadas: a chave "Houve retoque" volta ligada, uma vez por consulta.
   const retoqueRestauradoRef = React.useRef(null);
   const { setHouveRetoque } = journeyState;
@@ -5908,7 +5918,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                             (execucaoBloqueadaPorTermos || termosValidando) ? undefined : cameraState.openPhotoModal
                           }
                           onClearMapaCaptureIntent={() => { mapaAplicacaoCaptureVistaRef.current = null; }}
-                          onProcedureRemovePhoto={removerFotoProcedimento}
+                          onProcedureRemovePhoto={pedirRemocaoFotoProcedimento}
                           step4Errors={journeyState.step4Errors}
                           setStep4Errors={journeyState.setStep4Errors}
                           fotosAvaliacao={fotosAvaliacaoParaProcedimento}
@@ -6262,10 +6272,10 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     evaluationCapturedPhotos={retornoResultadoPhotos}
                     evaluationPhotoMax={cameraState.EVALUATION_PHOTO_MAX}
                     onEvaluationUploadFiles={uploadRetornoResultadoFiles}
-                    onEvaluationRemovePhoto={removerFotoDoResultado}
+                    onEvaluationRemovePhoto={(idx) => pedirRemocaoFoto('resultado', idx)}
                     procedureCapturedPhotos={cameraState.procedureCapturedPhotos ?? []}
                     onProcedureUploadFiles={(files, cat) => cameraState.uploadProcedureFiles(files, cat)}
-                    onProcedureRemovePhoto={removerFotoProcedimento}
+                    onProcedureRemovePhoto={pedirRemocaoFotoProcedimento}
                     onProcedureOpenCamera={(cat) => {
                       if (cat) cameraState.setProcedureFotoCategoria(cat);
                       cameraState.openPhotoModal();
@@ -6345,7 +6355,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                     evaluationCapturedPhotos={cameraState.evaluationCapturedPhotos ?? []}
                     evaluationPhotoMax={cameraState.EVALUATION_PHOTO_MAX}
                     onEvaluationUploadFiles={cameraState.uploadPhotoFiles}
-                    onEvaluationRemovePhoto={removerFotoAvaliacao}
+                    onEvaluationRemovePhoto={(idx) => pedirRemocaoFoto('avaliacao', idx)}
                     onAnnotatePhoto={openEvaluationPhotoAnnotationForConsulta}
                     urlArquivoReserva={urlArquivoReservaDaFoto}
                     onConcluirAvaliacao={handleConcluirAvaliacao}
@@ -6461,7 +6471,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
                       (execucaoBloqueadaPorTermos || termosValidando) ? undefined : cameraState.openPhotoModal
                     }
                     onClearMapaCaptureIntent={() => { mapaAplicacaoCaptureVistaRef.current = null; }}
-                    onProcedureRemovePhoto={removerFotoProcedimento}
+                    onProcedureRemovePhoto={pedirRemocaoFotoProcedimento}
                     step4Errors={journeyState.step4Errors}
                     setStep4Errors={journeyState.setStep4Errors}
                     fotosAvaliacao={fotosAvaliacaoParaProcedimento}
@@ -7205,6 +7215,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
           ) : null}
         </>
       ) : null}
+      {janelaRemoverFoto}
     </div>
   );
 }
