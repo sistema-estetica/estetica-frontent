@@ -24,7 +24,7 @@ const NOME_COMPLETO = 'hidden max-w-full truncate whitespace-nowrap [@container_
 
 export function AbasDoPerfil({ abas, ativa, embutido, onTrocar }) {
   return (
-    <div className="sticky top-0 z-10 w-full min-w-0 border-b border-[#e2e8f0] bg-white [container-name:abas-perfil] [container-type:inline-size]">
+    <div data-abas-do-perfil={embutido ? '' : undefined} className="sticky top-0 z-10 w-full min-w-0 border-b border-[#e2e8f0] bg-white [container-name:abas-perfil] [container-type:inline-size]">
       <div className={FAIXA}>
         {abas.map(({ key, label, curto, title, icon }) => {
           const TabIcon = icon;
