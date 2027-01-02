@@ -9,7 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router';
-import { anamneseApi } from '../../services/api';
+import { anamneseApi, clinicaApi } from '../../services/api';
 import { useRotaAtual } from '../../rotas/useRotaAtual';
 import { caminhos } from '../../rotas/caminhos';
 import NaoEncontrado from '../../rotas/NaoEncontrado';
@@ -94,6 +94,19 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
   const editorFichaId = rota.fichaId != null ? rota.fichaId : novaFicha ? null : undefined;
   const [fichaParaExcluir, setFichaParaExcluir] = useState(null);
   const [excluindo, setExcluindo] = useState(false);
+  /** A ficha do diálogo é a padrão da clínica? null enquanto confere. */
+  const [situacaoPadrao, setSituacaoPadrao] = useState(null);
+  useEffect(() => {
+    setSituacaoPadrao(null);
+    if (!fichaParaExcluir) return undefined;
+    let vivo = true;
+    clinicaApi
+      .buscar()
+      .then((c) => String(c?.anamnesePadraoId ?? '') === String(fichaParaExcluir) ? 'padrao' : 'comum')
+      .catch(() => 'desconhecida')
+      .then((s) => { if (vivo) setSituacaoPadrao(s); });
+    return () => { vivo = false; };
+  }, [fichaParaExcluir]);
   const onDirtyFichaChangeRef = useRef(onDirtyFichaChange);
   const onFichaNomeChangeRef = useRef(onFichaNomeChange);
   onDirtyFichaChangeRef.current = onDirtyFichaChange;
@@ -222,6 +235,13 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
             <p className="text-[14px] font-medium leading-relaxed text-[#475569]">
               Deseja desativar esta ficha? Ela não estará mais disponível para novas consultas.
             </p>
+            {situacaoPadrao === 'padrao' || situacaoPadrao === 'desconhecida' ? (
+              <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium leading-relaxed text-amber-900">
+                {situacaoPadrao === 'padrao'
+                  ? 'Esta é a ficha padrão da clínica. Ao desativar, a clínica fica sem ficha padrão até você escolher outra.'
+                  : 'Não foi possível conferir se esta é a ficha padrão da clínica. Se for, a clínica fica sem ficha padrão.'}
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-col-reverse gap-3 px-5 pb-5 sm:flex-row sm:justify-end">
             <button
@@ -236,7 +256,7 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
             <button
               type="button"
               onClick={confirmarExcluir}
-              disabled={excluindo}
+              disabled={excluindo || situacaoPadrao === null}
               className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-500 px-5 py-3 text-[14px] font-bold text-white shadow-md hover:bg-red-600 disabled:opacity-60"
             >
               {excluindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}

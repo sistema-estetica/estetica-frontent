@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { feriadosApi, getApiErrorToastMessage } from '../../services/api.js';
 import { useToast } from '../../contexts/useToast.js';
@@ -150,6 +150,7 @@ export function FeriadosPanel() {
   const [novaData, setNovaData] = useState('');
   const [novoNome, setNovoNome] = useState('');
   const [saving, setSaving] = useState(false);
+  const enviandoSugestaoRef = useRef(false);
   const { success, error: toastError } = useToast();
 
   // BUG #8: bloqueia cadastrar feriado em data passada — "hoje" no calendário da clínica.
@@ -214,21 +215,26 @@ export function FeriadosPanel() {
       setSugestoes(listas.flat().filter((s) => s?.data >= hojeIso && s.data < limite));
     } catch (e) {
       setShowSugestoes(false);
-      toastError(getApiErrorToastMessage(e, 'Erro ao carregar sugestoes'));
+      toastError(getApiErrorToastMessage(e, 'Erro ao carregar sugestões'));
     }
   };
 
   const handleAdicionarSugestao = async (sugestao) => {
+    // Duplo toque: o segundo chega antes de a lista mostrar "JÁ ADICIONADO".
+    if (enviandoSugestaoRef.current) return;
+    enviandoSugestaoRef.current = true;
     try {
       await feriadosApi.criar({ data: sugestao.data, nome: sugestao.nome });
       success(`${sugestao.nome} adicionado`);
       await carregar();
     } catch (e) {
       if (e?.status === 409) {
-        toastError('Esse feriado ja esta cadastrado');
+        toastError('Esse feriado já está cadastrado');
       } else {
         toastError(getApiErrorToastMessage(e, 'Erro ao adicionar'));
       }
+    } finally {
+      enviandoSugestaoRef.current = false;
     }
   };
 

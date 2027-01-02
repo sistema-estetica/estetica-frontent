@@ -125,7 +125,7 @@ export function prepararFotos(itens, fuso) {
 
 function dentroDoPeriodo(f, periodo, hojeIso) {
   if (periodo === 'tudo' || !hojeIso) return true;
-  const limite = somarDias(hojeIso, periodo === '30d' ? -31 : periodo === '3m' ? -92 : -366);
+  const limite = somarDias(hojeIso, periodo === '30d' ? -30 : periodo === '3m' ? -92 : -366);
   return !limite || f.dia >= limite;
 }
 

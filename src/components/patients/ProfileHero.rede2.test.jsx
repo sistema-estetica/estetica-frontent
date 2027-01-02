@@ -147,26 +147,27 @@ const CENARIOS = {
   }),
 };
 
+// regravado 01/01 (card 36): o número do prontuário (CPF) passou a aparecer mascarado no topo.
 const ESPERADO = {
-  base: "029a3c3d70f6",
-  inativo: "875b7689b1b0",
-  semEdicao: "c92f30b0395c",
-  semAnamnese: "d0719ebecc13",
-  semAnamneseInativo: "25b4d8f701b6",
-  semInativar: "df081a1c1d1b",
-  comNavegacao: "fecc5cc04b40",
-  navegacaoNoInicio: "ccab0cccacef",
-  pdfOcupado: "a8074df44ab6",
-  fotoOcupada: "fd49e68b0d56",
-  semGerarPdf: "029a3c3d70f6",
-  semId: "c1cda165a69f",
-  semDados: "cd4fd3630189",
-  semDadosSemEdicao: "b978b31db4c9",
-  enderecoPorRua: "029a3c3d70f6",
-  enderecoLivre: "029a3c3d70f6",
-  telefoneComEspacos: "dffb8ec4cbd9",
+  base: "786ce216a760",
+  inativo: "df3903799301",
+  semEdicao: "429b4f71875b",
+  semAnamnese: "0fc8d8697c0d",
+  semAnamneseInativo: "41a90eda6d4f",
+  semInativar: "acef324d1d7a",
+  comNavegacao: "37258895179c",
+  navegacaoNoInicio: "528cc31b1ba4",
+  pdfOcupado: "fce148fd6dde",
+  fotoOcupada: "8b017215f8f7",
+  semGerarPdf: "786ce216a760",
+  semId: "a9f47b2f46e1",
+  semDados: "330c85584d46",
+  semDadosSemEdicao: "26bf79f580e8",
+  enderecoPorRua: "786ce216a760",
+  enderecoLivre: "786ce216a760",
+  telefoneComEspacos: "b5bc2d8f7aa8",
   // Sem onStartAttendance o "Iniciar atendimento" some (painel do perfil na consulta): igual a semAnamnese.
-  semCallbacks: "d0719ebecc13",
+  semCallbacks: "0fc8d8697c0d",
   botoes:
     '{"base":["Inativar paciente","Inativar paciente","Trocar foto do paciente","Responsável","Iniciar atendimento","Agendar","Cadastro","Gerar PDF"],"semEdicao":["Inativar paciente","Inativar paciente","Iniciar atendimento","Agendar","Gerar PDF"],"semAnamnese":["Inativar paciente","Inativar paciente","Trocar foto do paciente","Responsável","Agendar","Cadastro","Gerar PDF"],"pdfOcupado":["Inativar paciente","Inativar paciente","Trocar foto do paciente","Responsável","Iniciar atendimento","Agendar","Cadastro","Gerando..."],"semGerarPdf":["Inativar paciente","Inativar paciente","Trocar foto do paciente","Responsável","Iniciar atendimento","Agendar","Cadastro","Gerar PDF"]}',
   cliques:
@@ -259,7 +260,7 @@ describe("rede2 - ProfileHero: callbacks e botoes", () => {
     expect(screen.getByRole("status").textContent).toBe("Ativo");
     expect(container.textContent).toContain("34 anos");
     expect(container.textContent).toContain("3 de 10");
-    expect(container.textContent).toContain("#123.456.789-01");
+    expect(container.textContent).toContain("#•••.456.789-••");
     expect(screen.getAllByLabelText("Navegar entre pacientes")).toHaveLength(2);
     expect(screen.getAllByLabelText("Paciente anterior")[0].disabled).toBe(
       false,

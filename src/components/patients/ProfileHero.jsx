@@ -93,7 +93,10 @@ export function ProfileHero({
   const q = (janela, painel) => (noPainel ? painel : janela);
   const ladoPad = q(heroSideColPad, heroSideColPadPainel);
   const botaoSecundario = q(secondaryActionBtn, secondaryActionBtnPainel);
-  const cpfFormatted = patient.cpf ? maskCPF(String(patient.cpf).replace(/\D/g, '')) : '—';
+  // Número do prontuário = CPF. No topo da tela só o miolo; o CPF inteiro fica na aba Cadastro.
+  const prontuario = patient.cpf
+    ? `#${maskCPF(String(patient.cpf).replace(/\D/g, '')).replace(/^\d{3}/, '•••').replace(/\d{2}$/, '••')}`
+    : '—';
   const { fuso } = useFusoClinica();
   const cadastroEm = formatCreatedAtPtBr(patient.createdAt, fuso);
   const cityUf = formatCityUf(patient);
@@ -129,7 +132,7 @@ export function ProfileHero({
     <div className="font-mono text-[10.5px] uppercase tracking-wider text-white/75">
       Prontuário
       <span className="mt-0.5 block text-[13px] font-semibold normal-case tracking-normal text-white">
-        #{cpfFormatted}
+        {prontuario}
       </span>
     </div>
   );
@@ -254,7 +257,7 @@ export function ProfileHero({
               <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-1 text-[13px] text-white/90">
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 shrink-0 text-white/70" strokeWidth={2} aria-hidden />
-                  {patient.idade != null ? `${patient.idade} anos` : '—'}
+                  {patient.idade != null && patient.idade !== '' ? `${patient.idade} anos` : '—'}
                 </span>
                 <span className={`hidden h-1 w-1 rounded-full bg-white/40 ${q('sm:inline', 'painel-sm:inline')}`} aria-hidden />
                 <span className="inline-flex items-center gap-1.5">

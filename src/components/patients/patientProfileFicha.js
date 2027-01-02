@@ -64,7 +64,7 @@ function responsavelLegal(p, hojeIso) {
 export function contextoPacienteFicha(p, hojeIso) {
   const calculada = calculateAgeFromISODate(p.dataNascimento, hojeIso);
   let idadeDisplay = "";
-  if (p.idade != null) idadeDisplay = `${p.idade} anos`;
+  if (p.idade != null && p.idade !== "") idadeDisplay = `${p.idade} anos`;
   else if (calculada !== "" && calculada != null)
     idadeDisplay = `${calculada} anos`;
   const cidadeUf = juntar([p.enderecoCidade, p.enderecoEstado], "/");

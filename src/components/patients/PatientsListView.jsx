@@ -155,7 +155,7 @@ const PatientListCard = React.memo(function PatientListCard({ patient, selected,
   const hiddenStatusCount = Math.max(0, cardStatuses.length - visibleStatuses.length);
 
   const mutedInfoParts = [
-    patient.idade != null ? `${patient.idade} anos` : null,
+    patient.idade != null && patient.idade !== '' ? `${patient.idade} anos` : null,
     lastProc !== '—' ? lastProc : null,
   ].filter(Boolean);
 
@@ -651,7 +651,7 @@ export function PatientPreviewPanel({
   const waUrl = numeroWhatsApp(selectedPatient?.telefone) ? linkWhatsApp(selectedPatient.telefone) : null;
 
   const idadeLabel =
-    selectedPatient?.idade != null ? `${selectedPatient.idade} anos` : null;
+    selectedPatient?.idade != null && selectedPatient.idade !== '' ? `${selectedPatient.idade} anos` : null;
 
   const dataNascFormatted = formatarDataCalendario(selectedPatient?.dataNascimento) || null;
 

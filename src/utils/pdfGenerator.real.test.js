@@ -251,7 +251,7 @@ describe('pdfGenerator com jsPDF@4.2.1 REAL (V-08 / V-09)', () => {
     expect(doc).toBeTruthy();
     expect(typeof doc.then).toBe('undefined');
     const textosEmitidos = registro.textCalls.map((c) => c[0]);
-    expect(textosEmitidos).toContain('DECLARAÇÕES DA ANAMNESE ASSINADA (declarado pela paciente)');
+    expect(textosEmitidos).toContain('DECLARAÇÕES DA ANAMNESE ASSINADA (autodeclaração)');
     expect(textosEmitidos.some((t) => t.includes('Alergia a medicamentos: Dipirona (Coceira)'))).toBe(true);
     expect(textosEmitidos.some((t) => t.includes('Herpes labial recorrente'))).toBe(true);
     expect(doc.output('arraybuffer').byteLength).toBeGreaterThan(1000);

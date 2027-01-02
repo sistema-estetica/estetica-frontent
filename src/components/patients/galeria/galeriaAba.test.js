@@ -225,3 +225,12 @@ describe('ordenarParaComparar', () => {
     expect(ids(f('2a', '2026-12-01', 'depois', '2026-12-01T11:00'), f('1a', '2026-12-01', 'depois', '2026-12-01T09:00'))).toEqual(['1a', '2a']);
   });
 });
+
+describe('período da galeria', () => {
+  it('"Últimos 30 dias" vai até 30 dias atrás, não 31', () => {
+    const filtros = { ...FILTROS_GALERIA_INICIAIS, periodo: '30d' };
+    const passa = (dia) => passaNosFiltros({ dia }, filtros, '2026-12-31');
+    expect(passa('2026-12-01')).toBe(true);
+    expect(passa('2026-11-30')).toBe(false);
+  });
+});

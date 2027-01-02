@@ -583,7 +583,7 @@ export function desenharFicha(doc, pedido) {
         estilo(doc, { peso: "bold", tamanho: 6.8, cor: PALETA_PDF.alertAccent });
         escreverLinha(
           doc,
-          "DECLARAÇÕES DA ANAMNESE ASSINADA (declarado pela paciente)",
+          "DECLARAÇÕES DA ANAMNESE ASSINADA (autodeclaração)",
           MARGEM_X + 3.5,
           y + 0.8,
         );
@@ -599,7 +599,7 @@ export function desenharFicha(doc, pedido) {
         estilo(doc, { peso: "bold", tamanho: 6.8, cor: PALETA_PDF.alertAccent });
         escreverLinha(
           doc,
-          "DECLARAÇÕES DA ANAMNESE ASSINADA (declarado pela paciente)",
+          "DECLARAÇÕES DA ANAMNESE ASSINADA (autodeclaração)",
           MARGEM_X + 3.5,
           y + 0.8,
         );

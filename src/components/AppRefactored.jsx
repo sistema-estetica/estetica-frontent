@@ -5490,17 +5490,20 @@ function AppRefactoredInner({ onCanalAvisos }) {
     );
   }
 
+  // Re-dispara o effect de descoberta (deps incluem orgDiscoveryNonce).
+  const reverClinicas = () => {
+    invalidateAuthMeCache();
+    setPostLoginGate('checking');
+    setOrgDiscoveryNonce((n) => n + 1);
+  };
+
   if (isLoggedIn && authReady && postLoginGate === 'profile') {
     return (
       <CompletarPerfil
         email={authUser?.email}
-        onComplete={() => {
-          // Re-dispara o effect de descoberta (deps incluem orgDiscoveryNonce).
-          // /me já terá nomeCompleto → não volta a profile; evita hardcode cadastrar-clinica.
-          invalidateAuthMeCache();
-          setPostLoginGate('checking');
-          setOrgDiscoveryNonce((n) => n + 1);
-        }}
+        // /me já terá nomeCompleto → não volta a profile; evita hardcode cadastrar-clinica.
+        onComplete={reverClinicas}
+        onSair={sairManual}
       />
     );
   }
@@ -5512,6 +5515,8 @@ function AppRefactoredInner({ onCanalAvisos }) {
           if (organizacaoId) setOrgId(String(organizacaoId));
           setPostLoginGate('ready');
         }}
+        onVerificarDeNovo={reverClinicas}
+        onSair={sairManual}
       />
     );
   }
@@ -5523,6 +5528,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
         onComplete={() => {
           setPostLoginGate('ready');
         }}
+        onSair={sairManual}
       />
     );
   }
@@ -5537,9 +5543,7 @@ function AppRefactoredInner({ onCanalAvisos }) {
         estado={estadoGate}
         onTentarDeNovo={() => {
           if (estadoGate === 'semClinica') {
-            invalidateAuthMeCache();
-            setPostLoginGate('checking');
-            setOrgDiscoveryNonce((n) => n + 1);
+            reverClinicas();
           } else {
             recarregarContextoOrg();
           }

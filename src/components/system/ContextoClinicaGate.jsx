@@ -1,5 +1,27 @@
 import React from 'react';
 
+/** "Tentar de novo" e "Sair": a saída de toda tela em que a pessoa logada ainda não entrou numa clínica. */
+export function AcoesTentarOuSair({ onTentarDeNovo, onSair }) {
+  return (
+    <div className="flex gap-3">
+      <button
+        type="button"
+        onClick={onTentarDeNovo}
+        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#00a88e] py-3 text-[15px] font-bold text-white transition-colors hover:bg-[#00967f] disabled:opacity-60"
+      >
+        Tentar de novo
+      </button>
+      <button
+        type="button"
+        onClick={() => onSair()}
+        className="rounded-xl border border-gray-300 bg-white px-6 py-3 text-[15px] font-bold text-gray-600 transition-colors hover:bg-gray-50"
+      >
+        Sair
+      </button>
+    </div>
+  );
+}
+
 /** Tela exibida no lugar do shell enquanto o contexto da clínica não está pronto. */
 export function ContextoClinicaTela({ estado, onTentarDeNovo, onSair }) {
   if (estado === 'carregando') {
@@ -20,22 +42,7 @@ export function ContextoClinicaTela({ estado, onTentarDeNovo, onSair }) {
             ? 'Nenhuma clínica selecionada.'
             : 'Não foi possível carregar os dados da clínica.'}
         </p>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={onTentarDeNovo}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#00a88e] py-3 text-[15px] font-bold text-white transition-colors hover:bg-[#00967f] disabled:opacity-60"
-          >
-            Tentar de novo
-          </button>
-          <button
-            type="button"
-            onClick={() => onSair()}
-            className="rounded-xl border border-gray-300 bg-white px-6 py-3 text-[15px] font-bold text-gray-600 transition-colors hover:bg-gray-50"
-          >
-            Sair
-          </button>
-        </div>
+        <AcoesTentarOuSair onTentarDeNovo={onTentarDeNovo} onSair={onSair} />
       </div>
     </div>
   );

@@ -35,18 +35,20 @@ async function enviarPerfil({ nomeCompleto, email, telefone }) {
 
 /**
  * Exibe enquanto o usuário (Supabase) ainda não tem nome completo registrado no backend Java.
- * @param {{ onComplete: () => void, email: string }} props — email: sessão (ex.: authUser.email)
+ * @param {{ onComplete: () => void, email: string }} props — onSair: encerra a sessão; email: sessão (ex.: authUser.email)
  */
-export function CompletarPerfil({ onComplete, email }) {
+export function CompletarPerfil({ onComplete, email, onSair }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [nomeCompleto, setNomeCompleto] = useState('');
   const [telefone, setTelefone] = useState('');
   const [error, setError] = useState('');
+  const [falhaAoVerificar, setFalhaAoVerificar] = useState(false);
 
   const checkPerfil = useCallback(async () => {
     setLoading(true);
     setError('');
+    setFalhaAoVerificar(false);
     // Seguindo adiante, a tela fica no carregando até o pai trocar de portão (sem piscar o formulário).
     let seguiu = false;
     try {
@@ -77,6 +79,7 @@ export function CompletarPerfil({ onComplete, email }) {
       }
     } catch {
       setError('Não foi possível verificar seu cadastro.');
+      setFalhaAoVerificar(true);
     } finally {
       if (!seguiu) setLoading(false);
     }
@@ -181,6 +184,16 @@ export function CompletarPerfil({ onComplete, email }) {
             Continuar
           </button>
         </form>
+        <div className="mt-4 flex justify-center gap-2">
+          {falhaAoVerificar ? (
+            <button type="button" disabled={saving} onClick={checkPerfil} className="min-h-11 px-4 text-[13px] font-bold text-[#64748b] hover:text-[#00a88e] hover:underline">
+              Tentar de novo
+            </button>
+          ) : null}
+          <button type="button" disabled={saving} onClick={() => onSair()} className="min-h-11 px-4 text-[13px] font-bold text-[#64748b] hover:text-[#00a88e] hover:underline">
+            Sair
+          </button>
+        </div>
       </div>
     </div>
   );

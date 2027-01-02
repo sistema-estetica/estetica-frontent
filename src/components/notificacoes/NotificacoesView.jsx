@@ -68,7 +68,7 @@ function getTipoMeta(tipo) {
   );
 }
 
-function NotificacaoCard({ notificacao, onAction, onDelete, deletando }) {
+function NotificacaoCard({ notificacao, fuso, onAction, onDelete, deletando }) {
   const { Icon, iconClass } = getTipoMeta(notificacao.tipo);
   const unread = !notificacao.lida;
   const dados = lerPayload(notificacao.payload);
@@ -112,7 +112,7 @@ function NotificacaoCard({ notificacao, onAction, onDelete, deletando }) {
           {formatarMensagemNotificacao(notificacao)}
         </p>
         {chipMotivo}
-        <p className="mt-1 text-[12px] text-[#64748b]">{formatarTempoRelativo(notificacao.criadoEm)}</p>
+        <p className="mt-1 text-[12px] text-[#64748b]">{formatarTempoRelativo(notificacao.criadoEm, undefined, fuso)}</p>
       </div>
       <span
         role="button"
@@ -206,8 +206,8 @@ export default function NotificacoesView({
         setNaoLidasCount((c) => Math.max(0, c - 1));
         onNotificacoesChanged?.();
       } catch {
+        // Continua não lida, mas a pessoa chega aonde queria ir.
         toastError('Erro ao marcar como lida');
-        return;
       }
     }
 
@@ -371,6 +371,7 @@ export default function NotificacoesView({
                     <NotificacaoCard
                       key={n.id}
                       notificacao={n}
+                      fuso={fuso}
                       onAction={handleCardAction}
                       onDelete={handleDeletar}
                       deletando={deletandoIds.has(n.id)}

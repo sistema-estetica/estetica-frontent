@@ -144,7 +144,7 @@ describe("notificacaoFormat - rede", () => {
         payload: { pacienteNome: "Ana", dataAgendamento: "ontem" },
       }),
     ).toBe("Ana confirmou presença");
-    expect(msg({ tipo: "novo_tipo" })).toBe("novo_tipo");
+    expect(msg({ tipo: "novo_tipo" })).toBe("Nova notificação");
     expect(msg({})).toBe("");
     expect(msg(null)).toBe("");
     expect(msg(undefined)).toBe("");
@@ -187,8 +187,14 @@ describe("notificacaoFormat - rede", () => {
     expect(t(3599)).toBe("há 59 min");
     expect(t(3600)).toBe("há 1 h");
     expect(t(86399)).toBe("há 23 h");
-    expect(t(86400)).toBe("há 1 dias");
+    expect(t(86400)).toBe("há 1 dia");
     expect(t(86400 * 5)).toBe("há 5 dias");
+    expect(t(86400 * 7 - 1)).toBe("há 6 dias");
+    expect(t(86400 * 7)).toBe("26/02/2026");
+    // 02h UTC de 20/02 ainda é 19/02 na clínica
+    expect(
+      formatarTempoRelativo("2026-02-20T02:00:00Z", agora, "America/Sao_Paulo"),
+    ).toBe("19/02/2026");
     expect(formatarTempoRelativo("", agora)).toBe("");
     expect(formatarTempoRelativo(null, agora)).toBe("");
     expect(formatarTempoRelativo("lixo", agora)).toBe("");
