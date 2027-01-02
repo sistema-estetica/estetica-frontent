@@ -284,12 +284,6 @@ export function buildRespostaApiRows(pergunta, resposta) {
   return [];
 }
 
-/** @deprecated use buildRespostaApiRows — uma pergunta de catálogo vira N linhas. */
-export function buildRespostaApiRow(pergunta, resposta) {
-  const rows = buildRespostaApiRows(pergunta, resposta);
-  return rows.length === 1 ? rows[0] : rows.length > 1 ? rows : null;
-}
-
 /** Valor do Map público (escalar legado ou List `{tipo,valor}`). */
 export function serializeRespostaPublica(pergunta, resposta) {
   if (!isRespostaPreenchida(pergunta, resposta)) return undefined;

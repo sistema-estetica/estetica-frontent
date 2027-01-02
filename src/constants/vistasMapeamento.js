@@ -46,10 +46,6 @@ export const VISTAS_MAPEAMENTO = [
 
 
 
-export const VISTA_PADRAO = 'frontal';
-
-
-
 const LABEL_BY_CODIGO = Object.fromEntries(VISTAS_MAPEAMENTO.map((v) => [v.codigo, v.label]));
 
 const GRUPO_BY_CODIGO = Object.fromEntries(VISTAS_MAPEAMENTO.map((v) => [v.codigo, v.grupo]));
@@ -93,5 +89,3 @@ export function getGrupoLabel(grupo) {
   return grupo ?? '—';
 
 }
-
-

@@ -34,12 +34,6 @@ export async function fetchTiposProcedimentoCached() {
   return tiposFetchPromise;
 }
 
-/** Invalida cache (ex.: após deploy de novos tipos). */
-export function invalidateTiposProcedimentoCache() {
-  tiposCache = null;
-  tiposFetchPromise = null;
-}
-
 /**
  * @param {string} codigo
  * @returns {Promise<string|null>} tipoProcedimentoId ou null

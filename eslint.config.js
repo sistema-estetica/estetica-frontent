@@ -73,8 +73,6 @@ export default defineConfig([
       '**/components/agenda/PacienteSearchInput.jsx',
       '**/components/agenda/useAgendaPage.js',
       '**/components/agenda/CancelarAgendaModal.jsx',
-      '**/components/anamnese/AnamneseAdminView.jsx',
-      '**/components/journey/Step1CheckIn.jsx',
       '**/components/journey/Step3Evaluation.jsx',
     ],
     rules: {
@@ -94,7 +92,6 @@ export default defineConfig([
       '**/hooks/useProcedimentosOptions.js',
       '**/hooks/useAnamneseStatusPaciente.js',
       '**/hooks/agenda/useDisponibilidadeDoDia.js',
-      '**/hooks/agenda/useDiasComDisponibilidade.js',
       '**/components/agenda/AgendaDashboard.jsx',
       '**/components/agenda/AgendaFormModal.jsx',
     ],

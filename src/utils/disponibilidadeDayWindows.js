@@ -50,22 +50,6 @@ export function commercialWindowsForIso(iso) {
   return [{ ...COMMERCIAL_WEEKDAY_WINDOW }];
 }
 
-/**
- * Janelas do dia para renderização de slots.
- * Grade real; se não houver, janelas comerciais só visuais.
- *
- * @param {string} iso YYYY-MM-DD
- * @param {Array} grade
- * @returns {{ windows: Array<{startMin: number, endMin: number}>, isFallback: boolean }}
- */
-export function getDayWindowsWithFallback(iso, grade) {
-  const real = getDayWindowsForIso(iso, grade);
-  if (real.length > 0) {
-    return { windows: real, isFallback: false };
-  }
-  return { windows: commercialWindowsForIso(iso), isFallback: true };
-}
-
 /** Une intervalos sobrepostos ou adjacentes. */
 export function mergeMinuteWindows(windows) {
   const list = (Array.isArray(windows) ? windows : [])

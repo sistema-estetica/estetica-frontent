@@ -28,27 +28,6 @@ export function toCanvasCoords(clientX, clientY, rect, offsetX, offsetY, scale) 
 }
 
 /**
- * @param {MouseEvent|PointerEvent|TouchEvent|{ nativeEvent?: unknown }|{ clientX?: number, clientY?: number }} event
- * @param {HTMLCanvasElement} canvasEl
- * @param {number} offsetX
- * @param {number} offsetY
- * @param {number} scale
- * @returns {CanvasPoint2D | null}
- */
-export function toCanvasCoordsFromEvent(event, canvasEl, offsetX, offsetY, scale) {
-  const touchE = 'nativeEvent' in event && event.nativeEvent ? event.nativeEvent : event;
-  const te = /** @type {MouseEvent|PointerEvent|TouchEvent|{ clientX?: number, clientY?: number }} */ (
-    touchE
-  );
-  const touch = 'touches' in te && te.touches?.[0] ? te.touches[0] : 'changedTouches' in te && te.changedTouches?.[0] ? te.changedTouches[0] : te;
-  const clientX = touch && 'clientX' in touch ? touch.clientX : te.clientX;
-  const clientY = touch && 'clientY' in touch ? touch.clientY : te.clientY;
-  if (typeof clientX !== 'number' || typeof clientY !== 'number') return null;
-  const rect = canvasEl.getBoundingClientRect();
-  return toCanvasCoords(clientX, clientY, rect, offsetX, offsetY, scale);
-}
-
-/**
  * Conteúdo → coordenada local (px no bitmap do canvas, antes de CSS scaling extra).
  * @param {number} x
  * @param {number} y

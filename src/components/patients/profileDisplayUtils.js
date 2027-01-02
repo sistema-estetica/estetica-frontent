@@ -44,12 +44,3 @@ export function formatCityUf(patient) {
   if (uf) return uf;
   return '—';
 }
-
-export function displayField(val, emptyLabel = 'Não informado') {
-  const s = val != null ? String(val).trim() : '';
-  return s || emptyLabel;
-}
-
-export function isEmptyField(val) {
-  return !String(val ?? '').trim();
-}

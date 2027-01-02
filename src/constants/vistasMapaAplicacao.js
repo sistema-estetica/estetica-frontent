@@ -33,7 +33,3 @@ export {
   getVistaLabel,
   getVistasPorGrupo,
 };
-
-export function isVistaMapaAplicacao(codigo) {
-  return CODIGO_SET.has(String(codigo || '').trim());
-}

@@ -21,20 +21,6 @@ export function apagarFotosDePacienteDoAparelho() {
 }
 
 /**
- * Atributo crossOrigin para <img src={url}> quando a imagem vem da API com cookie (CORS).
- * @see backend docs — front e API em origens diferentes.
- */
-export function authenticatedImageCrossOrigin(url) {
-  if (!url || typeof url !== 'string') return undefined;
-  const t = url.trim();
-  if (t.startsWith('data:') || t.startsWith('blob:')) return undefined;
-  if (t.startsWith('http://') || t.startsWith('https://')) return 'use-credentials';
-  return undefined;
-}
-
-
-
-/**
  * Redimensiona e comprime JPEG (~centenas de KB).
  * @param {File} file
  * @param {number} maxEdge px no maior lado

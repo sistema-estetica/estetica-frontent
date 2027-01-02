@@ -98,19 +98,6 @@ export function canReagendarItem(plano, item) {
   return true;
 }
 
-export function planoProntoParaConcluir(plano) {
-  if (!plano || plano.statusCodigo !== 'ativo') return false;
-  const itens = Array.isArray(plano.itens) ? plano.itens : [];
-  if (itens.length === 0) return false;
-  const naoCancelados = itens.filter(
-    (item) => !isItemCancelado(item.statusItem ?? item.statusItemNome),
-  );
-  if (naoCancelados.length === 0) return false;
-  return naoCancelados.every((item) =>
-    isItemFinalizado(item.statusItem ?? item.statusItemNome),
-  );
-}
-
 export function getPlanoStatusPresentation(statusCodigo, statusNome) {
   const codigo = normalizeCodigo(statusCodigo);
   const preset = PLANO_STATUS[codigo];

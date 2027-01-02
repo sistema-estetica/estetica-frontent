@@ -1,4 +1,3 @@
-import { addMinutesToTime } from './agendaMapping.js';
 
 export { resolveActionTargetFromDayAppointments } from './agendaDayInsights.js';
 
@@ -95,41 +94,4 @@ export function scheduleRowFromTarget(target) {
     agenda: first,
     groupAppointments: items.length > 1 ? items : undefined,
   };
-}
-
-/** Reagenda grupo mantendo durações consecutivas a partir do payload base. */
-export async function reagendarAppointmentGroup(items, basePayload, handleReagendar) {
-  let startHm = String(basePayload.novaHoraInicio || '').slice(0, 5);
-  const date = basePayload.novaData;
-  const succeeded = [];
-  const failed = [];
-
-  for (let i = 0; i < items.length; i += 1) {
-    const item = items[i];
-    const dur = Number(item.duracaoMin) || 45;
-    const endHm = addMinutesToTime(startHm, dur);
-    try {
-      const ok = await handleReagendar(
-        item.agendaId,
-        {
-          ...basePayload,
-          novaData: date,
-          novaHoraInicio: startHm.length === 5 ? `${startHm}:00` : startHm,
-          novaHoraFim: endHm.length === 5 ? `${endHm}:00` : endHm,
-        },
-        {
-          successToast: false,
-          skipDashboardRefresh: true,
-        },
-      );
-      if (!ok) throw new Error('reagendar failed');
-      succeeded.push(item);
-      startHm = endHm;
-    } catch (error) {
-      failed.push({ item, error });
-      break;
-    }
-  }
-
-  return { succeeded, failed, partial: succeeded.length > 0 && failed.length > 0, allOk: failed.length === 0 };
 }

@@ -118,46 +118,9 @@ export function itemDataReferenciaISO(item, fuso) {
   return null;
 }
 
-/** YYYY-MM para filtros por mês. */
-export function itemMesReferenciaISO(item, fuso) {
-  const d = itemDataReferenciaISO(item, fuso);
-  return d ? d.slice(0, 7) : null;
-}
-
 export function formatDataSessaoPtBr(dataISO) {
   if (!dataISO || dataISO === 'sem-data') return '—';
   return formatarDataCalendario(dataISO) || String(dataISO);
-}
-
-export function formatMesAnoCurtoPt(dataISO) {
-  if (!dataISO || dataISO === 'sem-data') return '';
-  const month = parseInt(dataISO.slice(5, 7), 10);
-  const y = dataISO.slice(0, 4);
-  const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-  if (!month || month < 1 || month > 12) return y;
-  return `${meses[month - 1]}/${y}`;
-}
-
-/**
- * Filtro client-side antes de agrupar sessões.
- */
-export function filterGaleriaItemsForUi(items, filters) {
-  const categoria = filters?.categoria;
-  const mesAno = filters?.mesAno;
-  const procedimentoToken = filters?.procedimentoToken;
-  const fuso = filters?.fuso;
-  return (items || []).filter((it) => {
-    if (categoria && categoria !== 'all' && it.categoria !== categoria) return false;
-    if (mesAno && mesAno !== 'all') {
-      const m = itemMesReferenciaISO(it, fuso);
-      if (m !== mesAno) return false;
-    }
-    if (procedimentoToken && procedimentoToken !== 'all') {
-      const hay = `${it.nomeProcedimento || ''} ${it.descricaoLegenda || ''}`.toLowerCase();
-      if (!hay.includes(String(procedimentoToken).toLowerCase())) return false;
-    }
-    return true;
-  });
 }
 
 /**

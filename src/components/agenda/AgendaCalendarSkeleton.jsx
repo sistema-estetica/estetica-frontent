@@ -40,13 +40,3 @@ export function AgendaCalendarSkeleton({ variant = 'f3' }) {
     </div>
   );
 }
-
-export function AgendaKpiSkeleton() {
-  return (
-    <div className="grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-4">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="h-[52px] animate-pulse rounded-xl bg-slate-100" />
-      ))}
-    </div>
-  );
-}

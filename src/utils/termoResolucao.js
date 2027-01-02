@@ -19,11 +19,6 @@ export function idsFilaExigida(resolucao) {
     .filter(Boolean);
 }
 
-export function primeiroFaltante(resolucao) {
-  const ids = idsFilaExigida(resolucao);
-  return ids[0] || null;
-}
-
 export function temFaltantes(resolucao) {
   return idsFilaExigida(resolucao).length > 0;
 }
@@ -361,4 +356,3 @@ export function statusTermoPorProcedimento(catalogoId, resolucao) {
 
   return { status: 'dispensado', rotulo: 'Não requer termo de consentimento (Dispensado)' };
 }
-

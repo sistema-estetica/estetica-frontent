@@ -1,13 +1,5 @@
 /** Tailwind class bundles mirroring editor-ficha-v6_4.html tokens */
 
-export const TL = {
-  DEFAULT: '#0d9488',
-  DARK: '#0f766e',
-  LIGHT: '#14b8a6',
-  BG: '#f0fdfa',
-  BORDER: '#99f6e4',
-};
-
 export const DOC =
   'w-full min-w-0 overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-[0_4px_12px_rgba(15,23,42,0.06),0_1px_3px_rgba(15,23,42,0.04)]';
 
@@ -109,9 +101,6 @@ export const ADDSEC =
 
 export const SECEMPTY =
   'ml-4 rounded-xl border border-dashed border-[#cbd5e1] bg-[#fcfdfd] px-4 py-3.5 text-[12.5px] leading-relaxed text-[#64748b] sm:ml-[71px]';
-
-export const SAVEBAR =
-  'sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-[#e2e8f0] bg-white/90 px-4 py-[13px] backdrop-blur-[14px] sm:gap-3 sm:px-[30px]';
 
 export const BTN =
   'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#e2e8f0] bg-white px-4 text-[13px] font-semibold text-[#475569] transition-all hover:border-[#cbd5e1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-[0.42] sm:h-[37px] sm:min-h-0';

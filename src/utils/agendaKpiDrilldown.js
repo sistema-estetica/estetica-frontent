@@ -143,9 +143,3 @@ export async function fetchKpiDrilldownRows({
   rows = filterKpiCountableAppointments(rows);
   return sortDrilldownRows(rows);
 }
-
-export function kpiStatusTitle(status) {
-  if (status === 'confirmado') return 'Confirmados';
-  if (status === 'pendente') return 'Pendentes';
-  return 'Agendamentos';
-}
