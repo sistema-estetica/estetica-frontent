@@ -9,7 +9,7 @@ vi.mock('../../services/api', async (original) => ({
   anamneseApi: {},
   procedimentosApi: {},
 }));
-vi.mock('../../hooks/usePapel', () => ({ usePapel: () => ({}) }));
+vi.mock('../../hooks/usePapel', () => ({ usePapel: () => ({ canSeeRespostasAnamnese: true }) }));
 vi.mock('../planos/usePlanosPaciente.js', () => ({
   usePlanosPaciente: () => ({ planos: [], loading: false }),
 }));

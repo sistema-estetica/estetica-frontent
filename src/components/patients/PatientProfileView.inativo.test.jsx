@@ -85,6 +85,7 @@ const ESCRITA = ['Trocar foto do paciente', 'Responsável', 'Adicionar nota ráp
 
 describe('ficha de paciente inativo', () => {
   it('ativo mostra as ações e não mostra a faixa', async () => {
+    papel.atual = { ...TUDO, canSeeProntuario: true };
     await abrir(ANA);
     for (const nome of ESCRITA) expect(screen.getByRole('button', { name: nome })).toBeInTheDocument();
     expect(screen.queryByText('Paciente inativo · só leitura')).toBeNull();
@@ -165,6 +166,7 @@ describe('falha de carga não parece vazio', () => {
 
 describe('troca de paciente no meio de uma gravação', () => {
   it('a nota salva em um paciente não aparece no outro', async () => {
+    papel.atual = { ...TUDO, canSeeProntuario: true };
     let soltar;
     api.notasListar.mockImplementation((id) => Promise.resolve(id === 'p1' ? [{ id: 'n1', conteudo: 'nota da Ana' }] : []));
     api.notasCriar.mockReturnValue(new Promise((r) => { soltar = r; }));

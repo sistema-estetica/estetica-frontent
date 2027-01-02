@@ -11,6 +11,7 @@ vi.mock('../../hooks/usePapel', () => ({
   usePapel: () => ({
     isNivel1: false,
     canSeeProntuario: false,
+    canSeeRespostasAnamnese: true,
     canStartAnamnese: false,
     canDeleteAgenda: false,
   }),

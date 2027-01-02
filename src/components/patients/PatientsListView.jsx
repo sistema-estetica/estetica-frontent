@@ -257,8 +257,11 @@ const PatientListCard = React.memo(function PatientListCard({ patient, selected,
 
 function AlertasClinicosDrawerBlock({ patient, patientId }) {
   const [expanded, setExpanded] = useState(false);
+  const { canSeeProntuario, canSeeRespostasAnamnese, canSeeAtendimentoAnamnese } = usePapel();
+  const podeVerAlertas = Boolean(canSeeProntuario || canSeeRespostasAnamnese || canSeeAtendimentoAnamnese);
+  // Sem permissão não há busca: só aparece o que já veio no cadastro do paciente.
   const { alertasPerfil, alertasAnamnese, resumo, isLoading, erro, recarregar } = useAlertasClinicos(
-    patientId || patient?.id,
+    podeVerAlertas ? patientId || patient?.id : null,
   );
 
   if (isLoading) {
@@ -306,6 +309,7 @@ function AlertasClinicosDrawerBlock({ patient, patientId }) {
   const uniqueRiscos = [...new Set(totalRiscos.filter(Boolean))];
 
   const hasAlertas = uniqueAlergias.length > 0 || uniqueRiscos.length > 0;
+  if (!podeVerAlertas && !hasAlertas) return null;
 
   // a busca falhou: avisar. Nunca cair em "sem restrições ou alergias anotadas".
   // O que já está no cadastro do paciente continua aparecendo embaixo do aviso.
@@ -473,9 +477,11 @@ function AlertasClinicosDrawerBlock({ patient, patientId }) {
 }
 
 function PlanoAtivoDrawerBlock({ patientId }) {
-  const { planos, loading } = usePlanosPaciente({
+  const { canSeeAtendimentoPlanejamento, canRealizarAtendimento } = usePapel();
+  const podeVerPlanos = Boolean(canSeeAtendimentoPlanejamento || canRealizarAtendimento);
+  const { planos, loading, error, refresh } = usePlanosPaciente({
     pacienteId: patientId,
-    enabled: Boolean(patientId),
+    enabled: Boolean(patientId) && podeVerPlanos,
     swr: true,
   });
 
@@ -492,6 +498,28 @@ function PlanoAtivoDrawerBlock({ patientId }) {
       <div className="flex items-center gap-2 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-2.5 text-[12px] text-[#64748b]">
         <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00a88e]" />
         <span>Verificando planos de tratamento…</span>
+      </div>
+    );
+  }
+
+  if (!podeVerPlanos) return null;
+
+  // A busca falhou: avisar. Nunca cair em "Sem plano ativo".
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-[12px] font-medium text-[#92400e]"
+      >
+        <Activity className="h-3.5 w-3.5 shrink-0" />
+        <span>Não foi possível carregar o plano de tratamento.</span>
+        <button
+          type="button"
+          onClick={() => refresh()}
+          className="ml-auto shrink-0 rounded-md border border-amber-600 bg-white px-2 py-0.5 text-[11px] font-bold text-[#92400e] hover:bg-amber-100"
+        >
+          Tentar de novo
+        </button>
       </div>
     );
   }

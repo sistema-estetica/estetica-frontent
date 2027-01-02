@@ -72,4 +72,12 @@ describe('aba do endereço sem permissão', () => {
     expect(roteador.state.location.pathname).toBe('/pacientes/p1/avulsos');
     expect(roteador.state.historyAction).toBe('PUSH');
   });
+
+  it('perfil que só vê o cadastro não recebe erro: alertas e notas somem e os atendimentos explicam', () => {
+    papel.atual = {};
+    montar('/pacientes/p1/avulsos');
+    expect(document.getElementById('patient-profile-alertas-card').hidden).toBe(true);
+    expect(screen.getByText('Notas Rápidas').closest('[hidden]')).toBeTruthy();
+    expect(screen.getByText('Seu perfil de acesso não inclui os atendimentos do paciente.')).toBeTruthy();
+  });
 });

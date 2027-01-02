@@ -500,11 +500,14 @@ export function PatientProfileView({
   avisoPlanosSomenteLeitura,
 }) {
   const toast = useToast();
-  const { canEditPacientes, canInativarPacientes, canReativarPacientes, canCreateAgenda, isNivel1, canStartAnamnese, canSeeRespostasAnamnese, canSeeProntuario, canCreateNotaPaciente, canSeeGaleria, canSeeDocumentos, canSeeOrcamentos, canExportPdf } = usePapel();
+  const { canEditPacientes, canInativarPacientes, canReativarPacientes, canCreateAgenda, isNivel1, canStartAnamnese, canSeeRespostasAnamnese, canSeeProntuario, canCreateNotaPaciente, canSeeGaleria, canSeeDocumentos, canSeeOrcamentos, canExportPdf, canSeeAtendimentoAnamnese, canRealizarAtendimento } = usePapel();
   /** Paciente inativo: a ficha abre só para leitura, com o botão Reativar. */
   const isPerfilAtivo = (selectedPatient?.status || 'ativo') !== 'inativo';
   const podeEditarCadastro = canEditPacientes && isPerfilAtivo;
   const podeAnotar = canCreateNotaPaciente && isPerfilAtivo;
+  // Mesmas permissões que o servidor pede: sem elas a área some, em vez de mostrar erro de carga.
+  const podeVerAlertas = Boolean(canSeeProntuario || canSeeRespostasAnamnese || canSeeAtendimentoAnamnese);
+  const podeVerProcedimentos = Boolean(canSeeProntuario || canSeeOrcamentos || canSeeGaleria || canRealizarAtendimento);
   const [abaLocal, setAbaLocal] = useState('planos');
   const abaPedida = embutido ? (abaEmbutida ?? abaLocal) : patientDetailTabRota;
   const abaPadraoEmbutida = canSeeOrcamentos ? 'planos'
@@ -524,7 +527,7 @@ export function PatientProfileView({
   const { fuso, hojeIso, agoraMs } = useAgoraDaClinica();
   const { orgId } = useOrg();
   const patient = selectedPatient;
-  const alertasClinicos = useAlertasClinicos(selectedPatient?.id, {
+  const alertasClinicos = useAlertasClinicos(podeVerAlertas ? selectedPatient?.id : null, {
     refreshKey: patientListBump,
     sexoPaciente: selectedPatient?.sexo,
   });
@@ -1001,8 +1004,8 @@ export function PatientProfileView({
     // só a busca mais recente escreve na tela: a resposta atrasada de outro paciente é descartada
     const busca = ++manualAlertsBuscaRef.current;
     const atual = () => busca === manualAlertsBuscaRef.current;
-    if (!pacienteId) {
-      setManualAlerts([]);
+    if (!pacienteId || !podeVerAlertas) {
+      setManualAlerts((atuais) => (atuais.length ? [] : atuais));
       setManualAlertsErro(false);
       setManualAlertsLoading(false);
       return;
@@ -1022,7 +1025,7 @@ export function PatientProfileView({
     } finally {
       if (atual()) setManualAlertsLoading(false);
     }
-  }, [selectedPatient?.id]);
+  }, [selectedPatient?.id, podeVerAlertas]);
 
   useEffect(() => {
     reloadManualAlerts();
@@ -2811,7 +2814,12 @@ export function PatientProfileView({
                   onPlanoConcluido={() => onPlanoConcluido?.(selectedPatient)}
                 />
               )}
-              {patientDetailTab === 'avulsos' && (
+              {patientDetailTab === 'avulsos' && !podeVerProcedimentos && (
+                <p className="py-8 text-center text-[13px] text-[#64748b]">
+                  Seu perfil de acesso não inclui os atendimentos do paciente.
+                </p>
+              )}
+              {patientDetailTab === 'avulsos' && podeVerProcedimentos && (
                 <AtendimentosAvulsosTab
                   pacienteId={selectedPatient?.id ?? null}
                   paciente={selectedPatient}
@@ -2892,6 +2900,7 @@ export function PatientProfileView({
           <div
             ref={alertasCardRef}
             id="patient-profile-alertas-card"
+            hidden={!podeVerAlertas}
             className="overflow-hidden rounded-[14px] border border-[#fecaca] shadow-md"
           >
             <div className="flex items-center gap-2 bg-[#fef2f2] px-3 py-2">
@@ -3028,7 +3037,7 @@ export function PatientProfileView({
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-[14px] border border-[#e2e8f0] shadow-md">
+          <div hidden={!canSeeProntuario} className="overflow-hidden rounded-[14px] border border-[#e2e8f0] shadow-md">
             <div className="flex items-center gap-2 bg-[#f8fafc] px-3 py-2">
               <StickyNote className="h-3.5 w-3.5 shrink-0 text-[#00a88e]" strokeWidth={2.25} aria-hidden />
               <h5 className="text-[12px] font-bold text-[#0f172a]">Notas Rápidas</h5>
