@@ -67,9 +67,13 @@ export function usePlanoDraft() {
     return snapshot;
   }, [setDraftByPlanoId]);
 
+  /** Catálogo mais novo: uma gravação que começou antes de ele chegar ainda traz a lista vazia. */
+  const catalogoRef = useRef([]);
+
   /** O catálogo chegou depois do plano: dá o nome certo só a quem ficou sem, sem tocar no que foi editado. */
   const nomearItens = useCallback((catalogoOptions) => {
     if (!catalogoOptions?.length) return;
+    catalogoRef.current = catalogoOptions;
     const nomear = (itens) =>
       itens.map((item) => (draftItemSemNome(item) ? enriquecerDraftItemTipo(item, catalogoOptions) : item));
     setDraftByPlanoId((prev) => {
@@ -244,8 +248,9 @@ export function usePlanoDraft() {
     if (!plano) return;
 
     const observacao = String(plano.observacao ?? '').trim();
+    const catalogo = catalogoOptions?.length ? catalogoOptions : catalogoRef.current;
     const itens = (Array.isArray(plano.itens) ? plano.itens : []).map((raw) =>
-      enriquecerDraftItemTipo(planoItemToDraftItem(raw), catalogoOptions),
+      enriquecerDraftItemTipo(planoItemToDraftItem(raw), catalogo),
     );
 
     setDraftByPlanoId((prev) => {
