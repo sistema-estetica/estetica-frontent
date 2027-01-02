@@ -107,12 +107,12 @@ async function lerMensagemDeErro(res) {
   }
 }
 
-// `fetch` que nem chegou ao servidor rejeita com TypeError ("Failed to fetch").
-const textoDaFalha = (falha) => (falha instanceof TypeError ? MSG_SEM_CONEXAO : falha.message);
-
 function respostaDa(respostas, pergunta) {
   return respostas[pergunta.id] ?? respostas[String(pergunta.id)];
 }
+
+// `fetch` que nem chegou ao servidor rejeita com TypeError ("Failed to fetch").
+const textoDaFalha = (falha) => (falha instanceof TypeError ? MSG_SEM_CONEXAO : falha.message);
 
 function CaixaDeErro({ texto }) {
   return texto ? <div className={ESTILO.erro}>{texto}</div> : null;
