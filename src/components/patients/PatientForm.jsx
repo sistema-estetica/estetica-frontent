@@ -816,8 +816,8 @@ export function PatientForm({
               }}
               className={
                 modal
-                  ? "w-[4.25rem] min-w-0 shrink-0 truncate rounded-l-lg border-0 bg-transparent py-2.5 pl-2 pr-1 text-[13px] font-medium text-slate-700 outline-none sm:w-auto sm:max-w-[8.5rem] sm:shrink"
-                  : "w-[4.25rem] min-w-0 shrink-0 truncate rounded-l-xl border-0 bg-transparent py-3 pl-2 pr-1 text-[13px] font-medium outline-none sm:w-auto sm:max-w-[8.5rem] sm:shrink"
+                  ? "w-[3.25rem] min-w-0 shrink-0 truncate text-clip sm:text-ellipsis rounded-l-lg border-0 bg-transparent py-2.5 pl-2 pr-2 sm:pr-1 text-[13px] font-medium text-slate-700 outline-none sm:w-auto sm:max-w-[8.5rem] sm:shrink"
+                  : "w-[3.25rem] min-w-0 shrink-0 truncate text-clip sm:text-ellipsis rounded-l-xl border-0 bg-transparent py-3 pl-2 pr-2 sm:pr-1 text-[13px] font-medium outline-none sm:w-auto sm:max-w-[8.5rem] sm:shrink"
               }
             >
               {paises.map((c) => (
