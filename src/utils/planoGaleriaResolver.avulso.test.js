@@ -298,3 +298,31 @@ describe('Regressão Zero — Unificação Atômica de Fotos em Atendimento Avul
     expect(res2.atendimentosAvulsos[0].motivoTrocaProfissional).toBe('Atestado');
   });
 });
+
+describe('planoGaleriaResolver — plano e procedimento sem plano na mesma consulta', () => {
+  const planos = [
+    {
+      id: 'plano-1',
+      itens: [{ id: 'item-1', sessaoRealizada: { atendimentoId: 'at-1', procedimentoFeitoId: 'pf-plano' } }],
+    },
+  ];
+  const procedimentosFeitos = [
+    { id: 'pf-plano', atendimentoId: 'at-1', planejamentoItemId: 'item-1', procedimentoNome: 'Preenchimento', statusNome: 'Finalizado', horaInicio: '2027-01-02T09:22:30Z' },
+    { id: 'pf-avulso', atendimentoId: 'at-1', planejamentoItemId: null, procedimentoNome: 'Toxina', statusNome: 'Finalizado', horaInicio: '2027-01-02T09:22:31Z' },
+  ];
+  const foto = (id, procedimentoFeitoId) => ({
+    id, procedimentoFeitoId, atendimentoId: 'at-1', tipoFotoCodigo: 'POS_IMEDIATO', registradoEm: '2027-01-02T09:22:08Z',
+  });
+
+  it('a foto do procedimento sem plano fica nele, não no plano', () => {
+    const r = resolverFotosEPlanos(
+      planos,
+      [foto('f-plano', 'pf-plano'), foto('f-avulso', 'pf-avulso'), foto('f-sem-dono', null)],
+      procedimentosFeitos,
+      'America/Sao_Paulo',
+    );
+    expect(r.atendimentosAvulsos).toHaveLength(1);
+    expect(r.atendimentosAvulsos[0].fotos.map((f) => f.id)).toEqual(['f-avulso']);
+    expect(r.fotosPorPlanoId['plano-1'].map((f) => f.id)).toEqual(['f-plano', 'f-sem-dono']);
+  });
+});

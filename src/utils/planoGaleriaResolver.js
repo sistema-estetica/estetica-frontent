@@ -367,9 +367,16 @@ export function resolverFotosEPlanos(
       }
     }
 
+    // A foto já tem dono: um procedimento conhecido e fora de qualquer plano. Estar na mesma consulta
+    // (ou agenda) de um procedimento do plano não a leva para lá.
+    const pfDaFoto = effectivePfId ? pfByIdMap.get(effectivePfId) : null;
+    const ehDeProcedimentoSemPlano = Boolean(
+      pfDaFoto && !pfDaFoto.planejamentoItemId && !procedimentoFeitoToPlanoItemMap.has(effectivePfId)
+    );
+
     // 3. Match de contingência por agendaId (ex.: foto de avaliação diagnóstica sem procedimentoFeitoId)
     // Vincula ao plano no nível do plano, mantendo matchedItemId null para não virar foto de execução
-    if (!matchedPlanoId && foto.agendaId) {
+    if (!matchedPlanoId && !ehDeProcedimentoSemPlano && foto.agendaId) {
       const fAgId = String(foto.agendaId).trim();
       if (agendaIdToPlanoItemMap.has(fAgId)) {
         const match = agendaIdToPlanoItemMap.get(fAgId);
@@ -390,7 +397,7 @@ export function resolverFotosEPlanos(
     }
 
     // 3.5. Match de contingência por atendimentoId (ex.: foto de avaliação na mesma consulta do plano)
-    if (!matchedPlanoId && foto.atendimentoId) {
+    if (!matchedPlanoId && !ehDeProcedimentoSemPlano && foto.atendimentoId) {
       const fAtId = String(foto.atendimentoId).trim();
       if (atendimentoIdToPlanoMap.has(fAtId)) {
         matchedPlanoId = atendimentoIdToPlanoMap.get(fAtId);
