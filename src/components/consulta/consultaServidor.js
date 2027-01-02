@@ -152,6 +152,7 @@ export function linhaDoItemServidor(item) {
     catalogoProcedimentoSaudeId: cat,
     nomeProcedimentoCatalogoId: cat,
     planejamentoItemId: item?.planejamentoItemId ?? null,
+    ...(item?.agendaProcedimentoFeitoOrigemId ? { procedimentoFeitoOrigemId: item.agendaProcedimentoFeitoOrigemId } : {}),
     isAgendaRetorno: String(item?.agendaTipoProcedimentoCodigo || '').toLowerCase() === 'retorno',
     tipoAgendaCodigo: item?.agendaTipoProcedimentoCodigo ?? null,
     observacoesExecucao: texto(item?.observacaoExecucao),
