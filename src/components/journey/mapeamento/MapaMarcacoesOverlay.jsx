@@ -6,6 +6,7 @@ import {
   markerSizePx,
   normalizeTamanho,
 } from '../../../constants/mapeamentoMarcador.js';
+import { rotulosDasMarcacoes } from '../../../utils/contagemDoMapa.js';
 import { useUnidadesDoProcedimento } from '../../../utils/unidadeDoProcedimento.js';
 
 const DENSITY = {
@@ -78,6 +79,8 @@ export function MapaMarcacoesOverlay({
     }
     return true;
   };
+
+  const rotulos = rotulosDasMarcacoes(list);
 
   return (
     <>
@@ -193,7 +196,7 @@ export function MapaMarcacoesOverlay({
                         {p.nomeProcedimento || 'Procedimento'}
                       </span>
                       <span className="text-[10px] text-slate-300 font-mono leading-tight">
-                        Ponto #{p.ordemPonto ?? (idx + 1)} · {formatQuantidadeEtiqueta(p.quantidade, unidadeDoPonto(p))}
+                        {rotulos[idx]} · {formatQuantidadeEtiqueta(p.quantidade, unidadeDoPonto(p))}
                       </span>
                     </div>
                   </div>
@@ -212,7 +215,7 @@ export function MapaMarcacoesOverlay({
               {interactive ? (
                 <button
                   type="button"
-                  title={`${p.nomeProcedimento || ''} — Ponto #${p.ordemPonto ?? (idx + 1)} (${p.quantidade ?? ''})`.trim()}
+                  title={`${p.nomeProcedimento || ''} — ${rotulos[idx]} (${p.quantidade ?? ''})`.trim()}
                   className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-0 bg-transparent p-0 cursor-pointer select-none"
                   style={{
                     width: Math.max(26, sizePx + 12),
