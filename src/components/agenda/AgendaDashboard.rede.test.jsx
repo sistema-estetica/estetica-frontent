@@ -863,7 +863,7 @@ describe("AgendaDashboard rede: pedido de anamnese", () => {
     act(() => fn(pac, pac));
     expect(h.toast.error).toHaveBeenCalledTimes(1);
     expect(String(h.toast.error.mock.calls[0][0])).toMatch(
-      /^Para enviar a anamnese/,
+      /^Antes de enviar a anamnese/,
     );
     expect(h.cap.escolha.open).toBe(false);
     expect(h.cap.solicitar.payload ?? null).toBeNull();
@@ -1240,7 +1240,7 @@ describe("AgendaDashboard rede: anamnese pelo trilho", () => {
   it("sem slug avisa o erro do slug; sem paciente o erro do paciente vem antes do slug", () => {
     dispara(unico(apptA), { slug: "" });
     expect(h.toast.error).toHaveBeenCalledTimes(1);
-    expect(h.toast.error.mock.calls[0][0].length).toBe(105);
+    expect(h.toast.error.mock.calls[0][0]).toContain("endereço público");
     expect(h.cap.escolha.open).toBe(false);
     h.toast.error.mockClear();
     h.cap = {};

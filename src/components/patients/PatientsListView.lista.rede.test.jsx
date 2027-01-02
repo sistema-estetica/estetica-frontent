@@ -1007,7 +1007,7 @@ describe("PatientsListView", () => {
       render(<PatientsListView {...props({ clinicaInfo: null })} />);
       pedir({ pacienteId: "p1" });
       expect(h.toasts).toEqual([
-        "Para enviar a anamnese, primeiro configure o identificador (slug) da clínica em Configurações > Anamnese.",
+        "Antes de enviar a anamnese, crie o endereço público da clínica em Configurações > Anamnese > Acesso Público.",
       ]);
       expect(h.props.Escolha.open).toBe(false);
     });
