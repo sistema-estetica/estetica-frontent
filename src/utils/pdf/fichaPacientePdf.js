@@ -12,6 +12,7 @@ import {
   splitSeguro,
   tracoSeVazio,
 } from "./pdfLeiaute";
+import { nomeComReacoes, separarAlergias } from "../alergias.js";
 
 const RODAPE_SIGILO =
   "Documento sigiloso. O titular pode pedir cópia, correção ou portabilidade, conforme a lei de proteção de dados.";
@@ -70,6 +71,16 @@ function listaOuTraco(valor) {
     : [];
   if (typeof valor === "string" && valor.trim()) return valor.trim();
   return itens.length ? itens.join(", ") : "—";
+}
+
+/** Alergia a medicamento com as reações; havendo reação, ";" separa um medicamento do outro. */
+function medicamentosasOuTraco(valor) {
+  if (!Array.isArray(valor)) return listaOuTraco(valor);
+  const itens = valor
+    .map((item) => (item?.reacoes?.length ? nomeComReacoes(item) : nomeDeItem(item)).trim())
+    .filter(Boolean);
+  const temReacao = valor.some((item) => item?.reacoes?.length);
+  return itens.length ? itens.join(temReacao ? "; " : ", ") : "—";
 }
 
 function campo(rotulo, valor) {
@@ -152,7 +163,7 @@ function subtituloDaClinica(clinica = {}) {
 function corSituacaoDocumento(situacao) {
   const s = normalizarComparacao(situacao);
   if (s.includes("recusad")) return { peso: "bold", cor: PALETA_PDF.danger };
-  if (s.includes("pendent")) return { peso: "bold", cor: PALETA_PDF.alertAccent };
+  if (s.includes("pendent") || s.includes("aguardando")) return { peso: "bold", cor: PALETA_PDF.alertAccent };
   if (s.includes("assinad") || s.includes("concluid")) {
     return { peso: "bold", cor: PALETA_PDF.brandText };
   }
@@ -522,15 +533,21 @@ export function desenharFicha(doc, pedido) {
       Array.isArray(perfil.alergias) && perfil.alergias.length
         ? perfil.alergias
         : perfil.alergiasAlimentares;
+    const { alimentares, outras } = Array.isArray(alergiasGerais)
+      ? separarAlergias(alergiasGerais)
+      : { alimentares: alergiasGerais, outras: [] };
     desenharPares(
       [
-        campo("ALERGIAS ALIMENTARES", listaOuTraco(alergiasGerais)),
+        campo("ALERGIAS ALIMENTARES", listaOuTraco(alimentares)),
         campo(
           "ALERGIAS MEDICAMENTOSAS",
-          listaOuTraco(
+          medicamentosasOuTraco(
             perfil.alergiasMedicamentosas || perfil.alergiasPrincipioAtivo,
           ),
         ),
+        ...(outras.length
+          ? [campo("ALERGIAS AMBIENTAIS E OUTRAS", listaOuTraco(outras))]
+          : []),
         campo("MEDICAMENTOS EM USO", listaOuTraco(perfil.medicamentosEmUso)),
         campo(
           "ANTECEDENTES",
@@ -566,7 +583,7 @@ export function desenharFicha(doc, pedido) {
         estilo(doc, { peso: "bold", tamanho: 6.8, cor: PALETA_PDF.alertAccent });
         escreverLinha(
           doc,
-          "DECLARAÇÕES DA ANAMNESE ASSINADA (declarado pela paciente)",
+          "DECLARAÇÕES DA ANAMNESE ASSINADA (autodeclaração)",
           MARGEM_X + 3.5,
           y + 0.8,
         );
@@ -582,7 +599,7 @@ export function desenharFicha(doc, pedido) {
         estilo(doc, { peso: "bold", tamanho: 6.8, cor: PALETA_PDF.alertAccent });
         escreverLinha(
           doc,
-          "DECLARAÇÕES DA ANAMNESE ASSINADA (declarado pela paciente)",
+          "DECLARAÇÕES DA ANAMNESE ASSINADA (autodeclaração)",
           MARGEM_X + 3.5,
           y + 0.8,
         );
@@ -705,7 +722,7 @@ export function desenharFicha(doc, pedido) {
   if (pedido.canSeeDocumentos || documentos.length > 0) {
     desenharCabecalhoSecao(
       "03",
-      "DOCUMENTOS ASSINADOS",
+      "DOCUMENTOS",
       documentos.length
         ? `${documentos.length} ${documentos.length === 1 ? "documento" : "documentos"}`
         : "",
@@ -718,7 +735,7 @@ export function desenharFicha(doc, pedido) {
         { titulo: "SITUAÇÃO", x: MARGEM_X + 136, largura: 42 },
       ],
       linhas: documentos,
-      textoVazio: "Nenhum documento assinado registrado",
+      textoVazio: "Nenhum documento registrado",
       renderCelula: (d) => {
         const sit = d.situacao || d.tipo;
         return [

@@ -184,6 +184,7 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
   const [proporcao, setProporcao] = useState(PROPORCAO_PADRAO);
   const telaBaixa = useConsultaDeMidia(CONSULTA_TELA_BAIXA);
   const [a, b] = fotos;
+  const idsNosLados = useRef([a?.id, b?.id]);
 
   // mede o espaço que sobra para as fotos; os quadros são calculados em px para caber em qualquer tela
   useEffect(() => {
@@ -253,13 +254,13 @@ export function GaleriaComparar({ fotos, opcoes = [], rotuloPlano, pacienteId, o
     return () => window.removeEventListener('keydown', tecla);
   }, [trocando, ajustando, onFechar]);
 
-  // foto trocada: o ajuste daquele lado volta ao original
+  // foto trocada começa sem ajuste; a que ficou leva o dela, mesmo se mudou de lado (o Antes é sempre a mais antiga)
   useEffect(() => {
-    setGiros((g) => [GIRO_INICIAL, g[1]]);
-  }, [a?.id]);
-  useEffect(() => {
-    setGiros((g) => [g[0], GIRO_INICIAL]);
-  }, [b?.id]);
+    const antes = idsNosLados.current;
+    const agora = [a?.id, b?.id];
+    idsNosLados.current = agora;
+    setGiros((g) => agora.map((id) => g[antes.indexOf(id)] ?? GIRO_INICIAL));
+  }, [a?.id, b?.id]);
 
   // novo modo ou nova foto: os quadros mudam, começa enquadrado
   useEffect(() => {

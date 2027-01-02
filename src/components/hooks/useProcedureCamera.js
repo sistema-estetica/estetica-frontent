@@ -422,6 +422,13 @@ export function useProcedureCamera({ // camera do procedimento
     [selectedPatientCpf, cpf, setPatients]
   );
 
+  /** Texto digitado na foto do procedimento. `legendaEditada` = escrito neste aparelho: o envio grava no servidor. */
+  const legendarFotoProcedimento = useCallback((index, texto) => {
+    setProcedureCapturedPhotos((prev) =>
+      prev.map((f, i) => (i === index ? { ...f, meta: { ...(f.meta || {}), legendaTexto: texto, legendaEditada: true } } : f)),
+    );
+  }, []);
+
   /** Substitui um item da lista de fotos do procedimento preservando referências válidas */
   const replaceProcedureCapturedPhotoAt = useCallback((index, entry) => {
     const newUrl = entry?.url;
@@ -573,6 +580,6 @@ export function useProcedureCamera({ // camera do procedimento
     confirmPhoto, uploadPhotoFiles, stopCamera, procedureCapturedPhotos,
     setProcedureCapturedPhotos, resetProcedureCapturedPhotos, resetEvaluationPhotos, uploadProcedureFiles,
     procedureFotoCategoria, setProcedureFotoCategoria, removeProcedurePhoto, removeEvaluationPhoto,
-    replaceProcedureCapturedPhotoAt, replaceEvaluationCapturedPhotoAt, preferredFacing, toggleCameraFacing,
+    legendarFotoProcedimento, replaceProcedureCapturedPhotoAt, replaceEvaluationCapturedPhotoAt, preferredFacing, toggleCameraFacing,
   };
 }

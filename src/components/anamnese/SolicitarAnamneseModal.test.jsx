@@ -698,3 +698,15 @@ describe('montarUrlWhatsAppAnamnese', () => {
     expect(decodeURIComponent(montarUrlWhatsAppAnamnese(base))).not.toContain('Código de confirmação');
   });
 });
+
+describe('SolicitarAnamneseModal: respondeu, mas a ficha não pôde ser lida', () => {
+  it('não afirma que foi assinada', async () => {
+    vi.clearAllMocks();
+    anamneseEnvioApi.gerar.mockResolvedValue({ envioId: 'e1', urlPublica: 'https://x', preenchimentoAnamneseId: 'pre-1' });
+    anamneseEnvioApi.status.mockResolvedValue({ status: 'CONCLUIDO' });
+    anamneseApi.getPaciente.mockRejectedValue(new Error('x'));
+    render(<SolicitarAnamneseModal open escolha={{ canalCodigo: null }} payload={{ pacienteId: 'pac-1' }} onClose={() => {}} />);
+    expect(await screen.findByText('O paciente respondeu')).toBeInTheDocument();
+    expect(screen.queryByText('Anamnese recebida!')).toBeNull();
+  });
+});

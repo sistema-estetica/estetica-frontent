@@ -31,6 +31,7 @@ export function mapGetToState(respostaGet) {
                   reacaoNome: r.reacaoNome ?? null,
                   declaracaoReacaoId: r.declaracaoReacaoId ?? null,
                   escopo: r.escopo ?? null,
+                  criticidade: r.criticidade ?? null,
                 }))
             : [];
           const topId = item.reacaoAdversaId ?? reacoes[0]?.reacaoAdversaId ?? null;

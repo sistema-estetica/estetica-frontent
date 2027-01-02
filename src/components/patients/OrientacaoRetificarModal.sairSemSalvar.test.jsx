@@ -69,3 +69,22 @@ describe('retificar orientações: camada da pergunta', () => {
     expect(Number(camada.style.zIndex)).toBeGreaterThan(365);
   });
 });
+
+describe('retificar orientações: fechada, a janela não guarda a edição', () => {
+  it('reaberta para outro envio (mesma montagem), mostra o texto do outro envio', () => {
+    const props = { onClose: vi.fn(), onConfirmar: vi.fn() };
+    const { rerender } = render(<OrientacaoRetificarModal open blocosIniciais={BLOCOS} {...props} />);
+    digita();
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+    expect(screen.getByText('Evitar sol')).toBeInTheDocument();
+
+    // a ficha fecha a janela depois de gravar, sem passar pelo Cancelar
+    rerender(<OrientacaoRetificarModal open={false} blocosIniciais={undefined} {...props} />);
+    const outro = [{ procedimentoNome: 'Preenchimento Labial', itens: ['Gelo por 10 minutos'] }];
+    rerender(<OrientacaoRetificarModal open blocosIniciais={outro} {...props} />);
+
+    expect(screen.getByText('Gelo por 10 minutos')).toBeInTheDocument();
+    expect(screen.queryByText('Evitar sol')).toBeNull();
+    expect(screen.queryByText('Não deitar por 4 horas')).toBeNull();
+  });
+});

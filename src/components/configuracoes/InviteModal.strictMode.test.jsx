@@ -33,6 +33,8 @@ vi.mock("../../services/api", () => {
   return {
     getApiErrorToastMessage,
     authHeadersForFetch: vi.fn(),
+    getApiErrorDetail: ({ body }) => body?.message || "",
+    getOrgId: () => "org",
     equipeApi: { create: (...args) => dobles.equipeCreate(...args) },
   };
 });

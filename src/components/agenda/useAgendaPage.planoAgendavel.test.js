@@ -20,6 +20,8 @@ const mockState = vi.hoisted(() => ({
   planejamentosCriar: vi.fn(),
   pacientesListar: vi.fn(),
   toastInfo: vi.fn(),
+  toastError: vi.fn(),
+  isNivel1: false,
 }));
 
 vi.mock('../../contexts/OrgContext', () => ({ useOrg: () => mockState.org }));
@@ -27,11 +29,11 @@ vi.mock('../../contexts/useDisponibilidadeRevision.js', () => ({
   useDisponibilidadeRevision: () => ({ bumpRevision: vi.fn() }),
 }));
 vi.mock('../../contexts/useToast.js', () => ({
-  useToast: () => ({ success: vi.fn(), error: vi.fn(), info: mockState.toastInfo }),
+  useToast: () => ({ success: vi.fn(), error: mockState.toastError, info: mockState.toastInfo }),
 }));
 vi.mock('../../hooks/usePapel', () => ({
   usePapel: () => ({
-    isNivel1: false,
+    isNivel1: mockState.isNivel1,
     canSeeAgendaMulti: true,
     canSeeAgendaPropria: true,
     canEncaixarForaDisp: true,
@@ -150,6 +152,17 @@ describe('useAgendaPage — Regras de Vínculo entre Agenda e Plano de Tratament
     expect(createPayload.pacienteId).toBe('pac-1');
     expect(createPayload.catalogoProcedimentoSaudeId).toBe('cat-toxina');
     expect(createPayload.planejamentoItemId).toBeUndefined();
+  });
+
+  it('falha ao buscar o plano fica exposta, e a nova busca limpa', async () => {
+    mockState.planejamentosListar.mockRejectedValueOnce(new Error('x'));
+    const canal = criarAvisosFalsos();
+    const { result } = renderHook(() => useAgendaPage({ authEnabled: true }), { wrapper: canal.Wrapper });
+    act(() => { result.current.openCreateModal('2029-10-25'); });
+    await act(async () => { result.current.selectPaciente('pac-1', { id: 'pac-1', nome: 'Ana' }); });
+    expect(result.current.falhaPlanoPacienteId).toBe('pac-1');
+    await act(async () => { await result.current.carregarPlanoAgendavel('pac-1'); });
+    expect(result.current.falhaPlanoPacienteId).toBe('');
   });
 
   it('Cenário 2 (Com Plano Ativo): selecionar procedimento do plano envia planejamentoItemId e mantém isModoPlanejamento false', async () => {
@@ -406,6 +419,20 @@ describe('useAgendaPage — Regras de Vínculo entre Agenda e Plano de Tratament
     // Assert: O token anti-corrida descartou a resposta de A! Itens permanecem os do paciente B.
     expect(result.current.itensPlanoDisponiveis).toHaveLength(1);
     expect(result.current.itensPlanoDisponiveis[0].planejamentoItemId).toBe('22222222-2222-4222-8222-222222222222');
+  });
+
+  it('perfil sem permissão de agendar: avisa em vez de não fazer nada', () => {
+    mockState.isNivel1 = true;
+    try {
+      const { result } = renderHook(() => useAgendaPage({ authEnabled: true }), {
+        wrapper: criarAvisosFalsos().Wrapper,
+      });
+      act(() => result.current.openCreateModalForPatient({ id: 'pac-1', nome: 'Paciente' }));
+      expect(mockState.toastError).toHaveBeenCalledWith('Seu perfil de acesso não permite agendar.');
+      expect(result.current.modalMode).not.toBe('create');
+    } finally {
+      mockState.isNivel1 = false;
+    }
   });
 
   it('Cenário 6 (Preservação de Modo Travado de Origem): modal aberto a partir da aba Planos preserva isModoPlanejamento true', async () => {

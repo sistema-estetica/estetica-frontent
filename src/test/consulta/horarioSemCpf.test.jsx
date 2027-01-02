@@ -1,7 +1,7 @@
 /**
  * Horário de início sem CPF no storage (decisão de 11/10). O app não grava nem lê mais o horário numa chave com o CPF
  * do paciente; as chaves antigas são removidas na primeira leitura. Depois do F5, ao voltar pela barra, o horário de
- * início é o `iniciadoEm` da consulta no servidor, e o retorno avulso continua recebendo esse horário (agenda avulsa).
+ * início é o `iniciadoEm` da consulta no servidor. O retorno sem agendamento não cria agenda (regra de 03/12).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { limparAmbienteSnapshot } from '../snapshotConsulta.jsx';
@@ -67,8 +67,7 @@ describe('horário de início sem CPF no storage', () => {
     expect(chavesComCpf()).toEqual([]);
   }, TIMEOUT);
 
-  it('retorno avulso depois do F5 e de voltar pela barra: a agenda avulsa começa no iniciadoEm do servidor', async () => {
-    // iniciadoEm 12:30Z = 09:30 na clínica (America/Sao_Paulo); agora = 10:00.
+  it('retorno sem agendamento depois do F5 e de voltar pela barra: conclui sem criar agenda e sem chave com CPF', async () => {
     const retorno = consultaDto({
       modulo: 'retorno',
       tipoProcedimentoCodigo: 'retorno',
@@ -92,9 +91,12 @@ describe('horário de início sem CPF no storage', () => {
     clicarBotao(/^Concluir Retorno$/);
     await assentarMuito(6);
 
-    const avulsas = srv.escritas.filter((e) => e.method === 'POST' && /^\/api\/v1\/agendas(\?|$)/.test(e.path));
-    expect(avulsas).toHaveLength(1);
-    expect(avulsas[0].body).toMatchObject({ horaInicio: '09:30', horaFim: '10:00', statusCodigo: 'realizado' });
+    const naAgenda = srv.escritas.filter((e) => /^\/api\/v1\/agendas(\/|\?|$)/.test(e.path));
+    expect(naAgenda).toEqual([]);
+    const iniciar = srv.escritas.filter((e) => e.method === 'POST' && /^\/api\/v1\/procedimentos\/iniciar$/.test(e.path));
+    expect(iniciar).toHaveLength(1);
+    expect(iniciar[0].body).not.toHaveProperty('agendaId');
+    expect(iniciar[0].body.procedimentoFeitoOrigemId).toBe(PF_ORIGEM);
     expect(chavesComCpf()).toEqual([]);
   }, TIMEOUT);
 });

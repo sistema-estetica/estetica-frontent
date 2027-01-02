@@ -2,6 +2,7 @@
 // a diferença contra o perfil base e tudo o que grava (cargo, acesso direto ou decisão ao
 // salvar função personalizada). Sem JSX: devolve valores e ações para a aba Acesso, a barra
 // Salvar acesso e os modais.
+import { limparPrefixoTecnicoErro } from "../../utils/apiErrorFormat";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveApiUrl } from "../../config/apiEnv";
 import { authHeadersForFetch } from "../../services/api";
@@ -365,7 +366,10 @@ export function useEquipePessoaAcesso({
       mudarUi({ cargoSalvoSucesso: true });
       window.setTimeout(() => mudarUi({ cargoSalvoSucesso: false }), 3000);
     } catch (e) {
-      setSaveError(e?.message || "Não foi possível salvar o cargo.");
+      setSaveError(
+        limparPrefixoTecnicoErro(e?.message) ||
+          "Não foi possível salvar o cargo.",
+      );
     } finally {
       setGravando("");
     }
@@ -377,7 +381,10 @@ export function useEquipePessoaAcesso({
     try {
       await onSalvarAcesso?.(pessoa, { roleId, perfilAcessoId: perfilId });
     } catch (e) {
-      setSaveError(e?.message || "Não foi possível salvar o acesso.");
+      setSaveError(
+        limparPrefixoTecnicoErro(e?.message) ||
+          "Não foi possível salvar o acesso.",
+      );
     } finally {
       setGravando("");
     }
@@ -445,7 +452,9 @@ export function useEquipePessoaAcesso({
       mudarUi({ showDecisao: false });
     } catch (e) {
       mudarUi({
-        decisaoErro: e?.message || "Erro ao salvar alterações de acesso.",
+        decisaoErro:
+          limparPrefixoTecnicoErro(e?.message) ||
+          "Erro ao salvar alterações de acesso.",
       });
     } finally {
       mudarUi({ salvandoDecisao: false });

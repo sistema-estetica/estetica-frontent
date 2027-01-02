@@ -156,7 +156,7 @@ describe('usePatientState · aviso PACIENTE rebusca a página atual em silêncio
     await passar(1000);
 
     expect(state.search).toHaveBeenCalledTimes(1);
-    expect(state.search).toHaveBeenCalledWith('An');
+    expect(state.search).toHaveBeenCalledWith('An', expect.objectContaining({ page: 0, sort: 'nome_asc' }));
     expect(state.list).not.toHaveBeenCalled();
     expect(m.result.current.patientListItems.map((p) => p.nome)).toEqual(['Ana', 'Anita']);
     expect(m.loadings).not.toContain(true);
@@ -167,7 +167,11 @@ describe('usePatientState · aviso PACIENTE rebusca a página atual em silêncio
   // (segunda busca) também tem de ser silencioso.
   it('busca de texto na 2ª página que encolhe pelo aviso: volta para a 1ª página sem ligar o loading (T-FB-front)', async () => {
     const muitos = (n) => Array.from({ length: n }, (_, i) => pac(`p${String(i + 10).padStart(2, '0')}`, `An ${String(i).padStart(2, '0')}`));
-    state.search.mockResolvedValue({ content: muitos(25) });
+    const servidor = (total) => async (_q, { page, size }) => ({
+      content: muitos(total).slice(page * size, (page + 1) * size),
+      first: page === 0, last: (page + 1) * size >= total, totalPages: Math.ceil(total / size), number: page, totalElements: total,
+    });
+    state.search.mockImplementation(servidor(25));
     const m = await montar();
     act(() => m.result.current.setPatientSearchQuery('An'));
     await passar(350);
@@ -178,7 +182,7 @@ describe('usePatientState · aviso PACIENTE rebusca a página atual em silêncio
     limpar(m);
 
     // no servidor, 5 pacientes deixaram de casar com o termo: o resultado cabe em 1 página
-    state.search.mockResolvedValue({ content: muitos(20) });
+    state.search.mockImplementation(servidor(20));
     m.canal.emitirAviso(AVISO.PACIENTE.EDITADO, 'p10');
     await passar(1000);
 

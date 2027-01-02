@@ -193,4 +193,15 @@ describe('GaleriaTab', () => {
     expect(dialogExportar.parentElement).toBe(document.body);
     expect(container.contains(dialogExportar)).toBe(false);
   });
+
+  it('trocar o Antes por uma foto mais nova reordena: a mais antiga fica no Antes', () => {
+    montar({ itens: [...itens, { id: 'novissima', serverId: 'novissima', categoria: 'depois', dataReferencia: '2026-12-01', nomeProcedimento: 'Toxina' }] });
+    fireEvent.click(screen.getByRole('button', { name: /Toxina.*01\/11.*20\/11/i }));
+    const ids = () => ['quadro-antes', 'quadro-depois'].map((q) => within(screen.getByTestId(q)).getByTestId('foto').textContent);
+    const [, depois] = ids();
+    fireEvent.click(screen.getByRole('button', { name: 'Trocar a foto do antes' }));
+    const folha = screen.getByRole('dialog', { name: 'Trocar a foto do antes' });
+    fireEvent.click(within(folha).getByRole('button', { name: /01\/12\/2026/ }));
+    expect(ids()).toEqual([depois, 'novissima']);
+  });
 });

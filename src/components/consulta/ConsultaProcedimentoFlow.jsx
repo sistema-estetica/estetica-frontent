@@ -31,13 +31,12 @@ export function ConsultaProcedimentoFlow({
   fotosAvaliacao,
   onProcedureFotoCategoriaSync,
   onProcedureAnnotatePhoto,
+  onProcedureLegendaFoto,
   mapaState = null,
   roleUserId = null,
   procedimentoFeitoId = null,
   catalogoId = null,
   planejamentoItemId = null,
-  planejamentoId = null,
-  procedimentosComPontos = [],
   sidebarInsetPx = 0,
   pendingMapaCapture = null,
   onMapaCaptureConsumed = () => {},
@@ -121,13 +120,12 @@ export function ConsultaProcedimentoFlow({
         fotosAvaliacao={fotosAvaliacao}
         onProcedureFotoCategoriaSync={onProcedureFotoCategoriaSync}
         onProcedureAnnotatePhoto={onProcedureAnnotatePhoto}
+        onProcedureLegendaFoto={onProcedureLegendaFoto}
         mapaState={mapaState}
         roleUserId={roleUserId}
         procedimentoFeitoId={procedimentoFeitoId}
         catalogoId={catalogoId}
         planejamentoItemId={planejamentoItemId}
-        planejamentoId={planejamentoId}
-        procedimentosComPontos={procedimentosComPontos}
         sidebarInsetPx={sidebarInsetPx}
         pendingMapaCapture={pendingMapaCapture}
         onMapaCaptureConsumed={onMapaCaptureConsumed}

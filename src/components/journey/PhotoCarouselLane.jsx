@@ -4,6 +4,9 @@ import { GALERIA_CATEGORIA_LABELS, GALERIA_CATEGORIA } from '../../utils/pacient
 import { FotoCardImagem } from '../consulta/FotoCardImagem.jsx';
 import { chaveFotoLegenda } from './chaveFotoLegenda.js';
 
+/** Mesmo limite do servidor (LegendaDaFoto.TEXTO_MAX). */
+const LEGENDA_FOTO_MAX = 200;
+
 const STEP4_FOTO_OVERLAY_BADGE = {
   [GALERIA_CATEGORIA.ANTES]: 'bg-[#f59e0b]',
   [GALERIA_CATEGORIA.MAPA]: 'bg-[#a855f7]',
@@ -21,11 +24,13 @@ export function PhotoCarouselLane({
   title,
   category,
   items = [],
-  legendas,
-  setLegendas,
+  /** (indice, texto) => void; sem ela o campo não aparece (foto de mapa tem legenda do sistema). */
+  onLegenda,
   onUpload,
   onRemove,
   onAnnotate,
+  /** Texto do botão sobre a foto: "Ver foto" quando ela abre só para ver. */
+  rotuloAnotar = 'Anotar',
   /** F5: (photo) => path /arquivo da foto no servidor; o card nunca põe URL /api/ crua no <img>. */
   urlArquivoReserva = null,
   showUpload = true,
@@ -41,8 +46,11 @@ export function PhotoCarouselLane({
       <div className="flex flex-row overflow-x-auto flex-nowrap gap-3 pb-2 scroll-smooth overscroll-x-contain scrollbar-thin scrollbar-thumb-[#cbd5e1] scrollbar-track-transparent">
         
         {items.map(({ photo, originalIndex }) => {
-          // F5: a chave e a legenda seguem o fotoId (a url muda no aviso GALERIA); sem fotoId, a url como antes.
-          const chaveFoto = chaveFotoLegenda(photo, listaFotos, originalIndex);
+          // A foto tirada aqui ganha o fotoId enquanto a pessoa digita: a chave dela é a da captura, para o campo não
+          // perder o foco. F5: a que veio do servidor segue o fotoId (a url muda no aviso GALERIA).
+          const chaveFoto = photo.meta?.capturedAt
+            ? `${photo.meta.capturedAt}|${originalIndex}`
+            : chaveFotoLegenda(photo, listaFotos, originalIndex);
           const badgeCat = photo.meta?.categoria || category;
           const badgeBg =
             STEP4_FOTO_OVERLAY_BADGE[badgeCat] ||
@@ -66,7 +74,7 @@ export function PhotoCarouselLane({
                   className="absolute inset-0 z-[1] flex items-center justify-center bg-black/35 opacity-100 transition-all sm:bg-black/0 sm:opacity-0 sm:group-hover:bg-black/45 sm:group-hover:opacity-100"
                 >
                   <span className="rounded-lg bg-white px-3 py-2 text-[12px] font-bold text-[#0f172a] shadow sm:py-1.5">
-                    Anotar
+                    {rotuloAnotar}
                   </span>
                 </button>
               )}
@@ -75,7 +83,7 @@ export function PhotoCarouselLane({
                 <button
                   type="button"
                   onClick={() => onRemove(originalIndex)}
-                  className="absolute right-1 top-1 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-[#dc2626] text-white shadow-md active:bg-[#b91c1c] sm:h-7 sm:w-7 sm:hover:bg-[#b91c1c]"
+                  className="absolute right-1 top-1 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-[#dc2626] text-white shadow-md active:bg-[#b91c1c] sm:[@media(pointer:fine)]:h-7 sm:[@media(pointer:fine)]:w-7 sm:hover:bg-[#b91c1c]"
                   aria-label="Remover imagem"
                 >
                   <Trash2 className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -83,15 +91,17 @@ export function PhotoCarouselLane({
               )}
             </div>
             
-            <input
-              type="text"
-              value={legendas[chaveFoto] ?? ''}
-              onChange={(e) =>
-                setLegendas((prev) => ({ ...prev, [chaveFoto]: e.target.value }))
-              }
-              placeholder="Ex: Detalhe..."
-              className="w-full rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2 py-1 text-[11px] text-[#0f172a] outline-none placeholder:text-[#cbd5e1] focus:border-[#00a88e]"
-            />
+            {typeof onLegenda === 'function' && (
+              <input
+                type="text"
+                aria-label="Legenda da foto"
+                maxLength={LEGENDA_FOTO_MAX}
+                value={photo.meta?.legendaTexto ?? ''}
+                onChange={(e) => onLegenda(originalIndex, e.target.value)}
+                placeholder="Ex: Detalhe..."
+                className="w-full rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2 py-1 text-[11px] text-[#0f172a] outline-none placeholder:text-[#cbd5e1] focus:border-[#00a88e]"
+              />
+            )}
           </div>
           );
         })}

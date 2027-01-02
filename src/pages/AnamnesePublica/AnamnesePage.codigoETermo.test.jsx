@@ -156,6 +156,9 @@ describe("AnamnesePage codigo e termo", () => {
     const a = renderizar();
     await entrar();
     await userEvent.click(await screen.findByRole("button", { name: "Não desejo preencher" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sim, não desejo preencher" }),
+    );
     await waitFor(() => expect(chamadas("/recusar")).toHaveLength(1));
     expect(corpoDe(chamadas("/recusar")[0]).codigo).toBe(CODIGO);
     a.unmount();
@@ -218,7 +221,7 @@ describe("AnamnesePage codigo e termo", () => {
 
   it.each([
     [403, "Código incorreto ou pedido encerrado."],
-    [409, "O texto do termo mudou. Recarregue a página e leia o termo novamente."],
+    [409, "Não há solicitação ativa de anamnese."],
   ])("10. responder %i mostra a mensagem do servidor e nao vai ao sucesso", async (status, message) => {
     montarFetch({ responder: resp({ message }, status) });
     renderizar();
@@ -266,6 +269,9 @@ describe("AnamnesePage codigo e termo", () => {
     renderizar();
     await entrar();
     await userEvent.click(await screen.findByRole("button", { name: "Não desejo preencher" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sim, não desejo preencher" }),
+    );
     expect(await screen.findByText(texto)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Peça à recepção" })).toBeNull();
   });

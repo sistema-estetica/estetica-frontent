@@ -3,8 +3,10 @@ import { Bell, BellRing } from 'lucide-react';
 import { notificacoesApi } from '../../services/api.js';
 import { useToast } from '../../contexts/useToast.js';
 import { formatarMensagemNotificacao, formatarTempoRelativo } from '../../utils/notificacaoFormat.js';
+import { useFusoClinica } from '../hooks/useFusoClinica.js';
 import { useAviso } from '../../contexts/useAviso.js';
 import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
+import { AvisoFalhaCarga } from '../shared/AvisoFalhaCarga.jsx';
 
 export default function NotificationBell({
   variant = 'default',
@@ -17,7 +19,9 @@ export default function NotificationBell({
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [falhaLista, setFalhaLista] = useState(false);
   const { error: toastError } = useToast();
+  const { fuso } = useFusoClinica();
   const containerRef = useRef(null);
 
   const refreshCount = useCallback(async () => {
@@ -58,12 +62,13 @@ export default function NotificationBell({
     try {
       const page = await notificacoesApi.listar({ page: 0, size: 20 });
       setItems(Array.isArray(page?.content) ? page.content : []);
+      setFalhaLista(false);
     } catch {
-      toastError('Erro ao carregar notificações');
+      setFalhaLista(true);
     } finally {
       setLoading(false);
     }
-  }, [toastError]);
+  }, []);
 
   const handleToggle = async () => {
     if (!open) {
@@ -151,7 +156,11 @@ export default function NotificationBell({
 
           {loading ? <div className="p-4 text-center text-xs text-gray-500">Carregando...</div> : null}
 
-          {!loading && items.length === 0 ? (
+          {!loading && falhaLista ? (
+            <AvisoFalhaCarga className="m-3" titulo="Não foi possível carregar as notificações" onTentar={carregarLista} />
+          ) : null}
+
+          {!loading && !falhaLista && items.length === 0 ? (
             <div className="p-6 text-center text-sm text-gray-500">Nenhuma notificação</div>
           ) : null}
 
@@ -177,7 +186,7 @@ export default function NotificationBell({
                     ) : null}
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-gray-900">{formatarMensagemNotificacao(n)}</p>
-                      <p className="text-xs text-gray-500">{formatarTempoRelativo(n.criadoEm)}</p>
+                      <p className="text-xs text-gray-500">{formatarTempoRelativo(n.criadoEm, undefined, fuso)}</p>
                     </div>
                   </div>
                 </li>

@@ -21,6 +21,7 @@ export const EDITOR_ACTIONS = {
   SET_META: 'SET_META',
   SET_FICHA_ID: 'SET_FICHA_ID',
   SET_PADRAO: 'SET_PADRAO',
+  PADRAO_CONFERIDO: 'PADRAO_CONFERIDO',
   ADD_SECAO: 'ADD_SECAO',
   RENAME_SECAO: 'RENAME_SECAO',
   SET_SECAO_SEXO: 'SET_SECAO_SEXO',
@@ -113,6 +114,9 @@ export function editorDocumentoReducer(state, action) {
         padrao: Boolean(action.padrao),
         dirty: true,
       };
+    // Veio do servidor, não da pessoa: não conta como alteração por salvar.
+    case EDITOR_ACTIONS.PADRAO_CONFERIDO:
+      return { ...state, padrao: Boolean(action.padrao) };
     case EDITOR_ACTIONS.ADD_SECAO: {
       const nova = emptySecao(state.secoes.length + 1);
       return {

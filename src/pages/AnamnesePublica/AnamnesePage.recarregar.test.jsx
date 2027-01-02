@@ -179,7 +179,7 @@ describe("AnamnesePage: recarregar sem perder as respostas", () => {
   });
 
   it("3b. envio recusado pelo servidor mantem a chave (nao perde o preenchido)", async () => {
-    montarFetch(lookupDe({ preenchimentoId: "p1" }), { responder: resp({ message: "falhou" }, 500) });
+    montarFetch(lookupDe({ preenchimentoId: "p1" }), { responder: resp({ message: "falhou" }, 400) });
     renderizar();
     await entrar();
     await preencher();
@@ -195,8 +195,51 @@ describe("AnamnesePage: recarregar sem perder as respostas", () => {
     await preencher();
     await waitFor(() => expect(guardado("p1")).not.toBeNull());
     await userEvent.click(screen.getByRole("button", { name: "Não desejo preencher" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sim, não desejo preencher" }),
+    );
     await waitFor(() => expect(fetch.mock.calls.some((c) => String(c[0]).includes("/recusar"))).toBe(true));
     await waitFor(() => expect(window.sessionStorage.getItem(`${PREFIXO}p1`)).toBeNull());
+  });
+
+  it("3d. um toque em Não desejo preencher nao recusa nem apaga: pede confirmacao", async () => {
+    montarFetch(lookupDe({ preenchimentoId: "p1" }));
+    renderizar();
+    await entrar();
+    await preencher();
+    await waitFor(() => expect(guardado("p1")).not.toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Não desejo preencher" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("o que você já respondeu será apagado");
+    expect(fetch.mock.calls.some((c) => String(c[0]).includes("/recusar"))).toBe(false);
+    expect(guardado("p1").respostas).toBeTruthy();
+    // some o caminho para a assinatura enquanto a pergunta esta aberta: a pessoa decide uma coisa por vez
+    expect(screen.queryByRole("button", { name: "Continuar para assinatura" })).toBeNull();
+  });
+
+  it("3e. voltar da confirmacao mantem o digitado e a ficha segue como estava", async () => {
+    montarFetch(lookupDe({ preenchimentoId: "p1" }));
+    renderizar();
+    await entrar();
+    await preencher();
+    await userEvent.click(screen.getByRole("button", { name: "Não desejo preencher" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Voltar e continuar preenchendo" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByLabelText("campo-10")).toHaveValue(TEXTO);
+    expect(screen.getByRole("button", { name: "Continuar para assinatura" })).not.toBeDisabled();
+    expect(fetch.mock.calls.some((c) => String(c[0]).includes("/recusar"))).toBe(false);
+    expect(guardado("p1").respostas).toBeTruthy();
+  });
+
+  it("3f. modo confirmacao: Não concordo tambem pede confirmacao antes de cancelar a ficha", async () => {
+    montarFetch(lookupDe({ preenchimentoId: "p1", modoConfirmacao: true, documento: { id: "doc-1" } }));
+    renderizar();
+    await entrar(aguardarConfirmacao);
+    await userEvent.click(screen.getByRole("button", { name: "Não concordo com estas informações" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("A ficha preenchida na clínica será cancelada");
+    expect(fetch.mock.calls.some((c) => String(c[0]).includes("/recusar"))).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Voltar e conferir a ficha" }));
+    expect(screen.getByRole("button", { name: "Confirmar e assinar" })).toBeInTheDocument();
+    expect(fetch.mock.calls.some((c) => String(c[0]).includes("/recusar"))).toBe(false);
   });
 
   it("4. modo confirmacao nao guarda nem restaura", async () => {
@@ -274,5 +317,18 @@ describe("AnamnesePage: recarregar sem perder as respostas", () => {
     expect(screen.getByLabelText("campo-10")).toHaveValue(TEXTO);
     await enviar();
     expect(await screen.findByText("Enviado com sucesso!")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["erro 500", { responder: resp({ message: "Status ASSINADO não encontrado" }, 500) }, /Erro ao enviar respostas/],
+    ["campo interno", { responder: resp({ error: "x", message: "perguntaIdsVisiveis é obrigatório" }, 400) }, /Erro ao enviar respostas/],
+    ["texto para a pessoa", { responder: resp({ message: "A ficha está vazia." }, 400) }, /A ficha está vazia\./],
+  ])("falha ao enviar não mostra texto interno ao paciente: %s", async (_nome, respostas, esperado) => {
+    montarFetch(lookupDe({ preenchimentoId: "p1" }), respostas);
+    renderizar();
+    await entrar();
+    await preencher();
+    await enviar();
+    expect(await screen.findByText(esperado)).toBeInTheDocument();
   });
 });

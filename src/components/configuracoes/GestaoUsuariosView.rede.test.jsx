@@ -766,15 +766,20 @@ describe("GestaoUsuariosView: ficha da pessoa", () => {
   it("desativar: usa a pessoa recebida; sem pessoa (ou sem id) usa a da ficha", async () => {
     montar("/equipe/b");
     const outra = { id: "c" };
-    await agir(() => mocks.props.Ficha.onDesativar(outra));
-    expect(mocks.dados.handleDeactivate).toHaveBeenLastCalledWith(outra);
+    await agir(() => mocks.props.Ficha.onDesativar(outra, "Saiu"));
+    expect(mocks.dados.handleDeactivate).toHaveBeenLastCalledWith(
+      outra,
+      "Saiu",
+    );
     await agir(() => mocks.props.Ficha.onDesativar());
     expect(mocks.dados.handleDeactivate).toHaveBeenLastCalledWith(
       mocks.props.Ficha.pessoa,
+      undefined,
     );
     await agir(() => mocks.props.Ficha.onDesativar({}));
     expect(mocks.dados.handleDeactivate).toHaveBeenLastCalledWith(
       mocks.props.Ficha.pessoa,
+      undefined,
     );
     expect(mocks.dados.handleDeactivate).toHaveBeenCalledTimes(3);
   });

@@ -1,7 +1,7 @@
 // Auditoria refeita, onda 1 (só tela): paginação real, dia, ícone, filtros em chips,
 // números clicáveis, detalhe ao lado, "Para conferir" recolhido, exportar tudo e selo.
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   api: {
@@ -19,7 +19,7 @@ vi.mock("../../services/api", () => h.api);
 vi.mock("../../hooks/usePapel", () => ({ usePapel: () => h.papel }));
 vi.mock("../../contexts/useToast.js", () => ({ useToast: () => h.toast }));
 vi.mock("../hooks/useFusoClinica", () => ({
-  useFusoClinica: () => ({ fuso: "America/Sao_Paulo" }),
+  useFusoClinica: () => ({ fuso: "America/Sao_Paulo", pronto: true }),
 }));
 vi.mock("./auditoriaExportar", async (orig) => ({
   ...(await orig()),
@@ -134,7 +134,7 @@ describe("AuditoriaView · onda 1", () => {
     servidor([reg("a"), reg("b", { criadoEm: ANTIGO })]);
     await monta();
     expect(linhas()).toHaveLength(2);
-    expect(chamadas().at(-1)).not.toHaveProperty("de");
+    expect(chamadas().some((c) => c.de)).toBe(false);
 
     fireEvent.change(screen.getByRole("combobox", { name: "Período" }), {
       target: { value: "7" },
@@ -258,6 +258,49 @@ describe("AuditoriaView · onda 1", () => {
     );
   });
 
+  it("se a busca falha, a exportação não fica registrada", async () => {
+    servidor([reg("a")]);
+    await monta();
+    h.api.auditoriaApi.list.mockRejectedValue(new Error("x"));
+    fireEvent.click(screen.getByRole("button", { name: "Exportar" }));
+    fireEvent.click(screen.getByRole("button", { name: /Planilha/ }));
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalled());
+    expect(h.api.auditoriaApi.registrarExportacao).not.toHaveBeenCalled();
+    expect(h.csv).not.toHaveBeenCalled();
+  });
+
+  it("a contagem 'Para conferir' usa o período, a área e o tipo escolhidos", async () => {
+    servidor([reg("a", { suspeito: true })]);
+    await monta();
+    fireEvent.change(screen.getByRole("combobox", { name: "Período" }), {
+      target: { value: "hoje" },
+    });
+    await waitFor(() =>
+      expect(chamadas()).toContainEqual(
+        expect.objectContaining({ suspeito: true, de: expect.any(String), size: 30 }),
+      ),
+    );
+  });
+
+  it("com a tela aberta, 'Hoje' muda de dia na meia-noite", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      vi.setSystemTime(new Date("2027-01-02T02:58:00Z")); // 23:58 de 01/01 em São Paulo
+      servidor([reg("a")]);
+      render(<AuditoriaView />);
+      fireEvent.change(screen.getByRole("combobox", { name: "Período" }), {
+        target: { value: "hoje" },
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      const dias = () => chamadas().map((c) => c.de).filter(Boolean);
+      expect(dias().at(-1)).toBe("2027-01-01T03:00:00.000Z");
+      await act(() => vi.advanceTimersByTimeAsync(5 * 60 * 1000));
+      expect(dias().at(-1)).toBe("2027-01-02T03:00:00.000Z");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sem registrar a exportação, nada é exportado", async () => {
     servidor([reg("a")]);
     h.api.auditoriaApi.registrarExportacao.mockRejectedValue(new Error("x"));
@@ -320,5 +363,29 @@ describe("AuditoriaView · onda 1", () => {
 
     await monta({ roleUserId: "p1" });
     expect(screen.queryByRole("heading", { level: 2, name: "Auditoria" })).toBeNull();
+  });
+});
+
+describe("AuditoriaView · menus no celular", () => {
+  const medir = (right) => {
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(320);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ right });
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("recua o menu que passaria da borda direita", async () => {
+    servidor([reg("a")]);
+    await monta();
+    medir(423);
+    fireEvent.click(screen.getByRole("button", { name: "Área" }));
+    expect(screen.getByRole("group", { name: "Área" }).style.left).toBe("-119px");
+  });
+
+  it("não mexe no menu que já cabe", async () => {
+    servidor([reg("a")]);
+    await monta();
+    medir(256);
+    fireEvent.click(screen.getByRole("button", { name: "Tipo" }));
+    expect(screen.getByRole("group", { name: "Tipo" }).style.left).toBe("");
   });
 });

@@ -125,7 +125,7 @@ export function prepararFotos(itens, fuso) {
 
 function dentroDoPeriodo(f, periodo, hojeIso) {
   if (periodo === 'tudo' || !hojeIso) return true;
-  const limite = somarDias(hojeIso, periodo === '30d' ? -31 : periodo === '3m' ? -92 : -366);
+  const limite = somarDias(hojeIso, periodo === '30d' ? -30 : periodo === '3m' ? -92 : -366);
   return !limite || f.dia >= limite;
 }
 
@@ -245,8 +245,17 @@ export function paresSugeridos(fotos, limite = 6) {
   return [...pares.values()].slice(0, limite).map((p) => ({ ...p, procedimento: p.procedimentos.join(' + ') }));
 }
 
-/** Ordem de comparação: a mais antiga primeiro. */
-export const ordenarParaComparar = (a, b) => (a.dia <= b.dia ? [a, b] : [b, a]);
+const PESO_NO_DIA = { antes: 0, pos_imediato: 2, depois: 2 };
+const pesoNoDia = (f) => PESO_NO_DIA[f.momento] ?? 1;
+
+/** Ordem de comparação: a mais antiga primeiro; no mesmo dia, o "Antes" vem primeiro e depois vale a hora do registro. */
+export const ordenarParaComparar = (a, b) => {
+  const ordem =
+    a.dia.localeCompare(b.dia) ||
+    pesoNoDia(a) - pesoNoDia(b) ||
+    String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+  return ordem <= 0 ? [a, b] : [b, a];
+};
 
 /** Rótulo que vai na foto exportada e na comparação: "Antes · 12/03/2026". */
 export const rotuloDaFoto = (f) => `${ROTULO_MOMENTO[f.momento] || 'Foto'} · ${formatarDataCalendario(f.dia)}`;

@@ -370,7 +370,9 @@ describe("inativar (senha no Supabase e onDesativar)", () => {
   });
 
   it("senha errada: avisa e onDesativar não é chamado", async () => {
-    rede.entrar.mockResolvedValue({ error: new Error("invalid") });
+    rede.entrar.mockResolvedValue({
+      error: { code: "invalid_credentials" },
+    });
     const p = props();
     render(<EquipePessoaView {...p} />);
     await abrirConfirmacao();
@@ -381,6 +383,31 @@ describe("inativar (senha no Supabase e onDesativar)", () => {
     expect(
       await screen.findByText("Senha incorreta. Verifique e tente novamente."),
     ).toBeInTheDocument();
+    expect(p.onDesativar).not.toHaveBeenCalled();
+  });
+
+  it("limite de tentativas ou rede: não culpa a senha, não inativa e o motivo continua escrito", async () => {
+    rede.entrar.mockResolvedValue({
+      error: { code: "over_request_rate_limit", status: 429 },
+    });
+    const p = props();
+    render(<EquipePessoaView {...p} />);
+    await abrirConfirmacao();
+    fireEvent.change(screen.getByLabelText("Sua senha *"), {
+      target: { value: "certa" },
+    });
+    fireEvent.change(screen.getByLabelText("Motivo (opcional)"), {
+      target: { value: "Saiu" },
+    });
+    confirmarDesativar();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Muitas tentativas/,
+    );
+    rede.entrar.mockRejectedValue(new TypeError("Failed to fetch"));
+    confirmarDesativar();
+    expect(await screen.findByText(/Verifique a internet/)).toBeInTheDocument();
+    expect(screen.queryByText(/Senha incorreta/)).toBeNull();
+    expect(screen.getByLabelText("Motivo (opcional)")).toHaveValue("Saiu");
     expect(p.onDesativar).not.toHaveBeenCalled();
   });
 

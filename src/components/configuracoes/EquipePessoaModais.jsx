@@ -5,8 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Loader2, X } from "lucide-react";
-import { supabase } from "../../lib/supabaseClient";
 import { AtribuirPerfilModal } from "./AtribuirPerfilModal";
+import { conferirSenha, erroDaConferencia } from "./conferirSenhaAtual";
 import { useFocoPreso } from "./useFocoPreso";
 import DisponibilidadeProfissionalModal from "./DisponibilidadeProfissionalModal";
 import UsuarioCadastroModal from "./UsuarioCadastroModal";
@@ -86,20 +86,10 @@ function InativarColaboradorModal({ pessoa, first, onClose, onDesativar }) {
     setEnviando(true);
     setErroSenha("");
     try {
-      // Sem sessão com e-mail, ou sem o serviço de login, a conferência é pulada (herdado).
-      if (supabase?.auth) {
-        const { data } = await supabase.auth.getSession();
-        const email = data?.session?.user?.email;
-        if (email) {
-          const { error } = await supabase.auth.signInWithPassword({
-            email,
-            password: senha,
-          });
-          if (error) {
-            setErroSenha("Senha incorreta. Verifique e tente novamente.");
-            return;
-          }
-        }
+      const erro = erroDaConferencia(await conferirSenha(senha));
+      if (erro) {
+        setErroSenha(erro);
+        return;
       }
       const motivoLimpo = motivo.trim();
       if (motivoLimpo) await onDesativar?.(pessoa, motivoLimpo);

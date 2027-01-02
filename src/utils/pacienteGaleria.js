@@ -1,5 +1,6 @@
 import { resolveApiUrl } from '../config/apiEnv.js';
 import { diaDoInstante, formatarDataCalendario, instanteMs, normalizarDataCalendario } from './datasClinica.js';
+import { FRASES_PADRAO_HTTP } from './apiErrorFormat.js';
 import { getApiErrorDetail, MENSAGEM_SESSAO_EXPIRADA } from '../services/api.js';
 
 /** Chaves persistidas no prefixo da legenda: `[antes] …` (sem mudança no backend). */
@@ -393,32 +394,8 @@ export function normalizePacienteGaleriaItem(raw) {
   };
 }
 
-/**
- * Prefixo `[HTTP n]` que o api.js põe na `message` (buildApiErrorMessage e o download presigned).
- * A galeria nunca mostra esse prefixo.
- */
+/** Prefixo `[HTTP n]` de erros montados fora do api.js. A galeria nunca mostra esse prefixo. */
 const PREFIXO_HTTP_RE = /^\s*\[HTTP[^\]]*\]\s*/i;
-
-/** Só o código ou a frase padrão do status (statusText do HTTP/1.1, `error` do Spring): não serve como texto. */
-const FRASES_PADRAO_HTTP = new Set([
-  'bad request',
-  'unauthorized',
-  'forbidden',
-  'not found',
-  'method not allowed',
-  'request timeout',
-  'conflict',
-  'payload too large',
-  'request entity too large',
-  'content too large',
-  'unprocessable entity',
-  'unprocessable content',
-  'too many requests',
-  'internal server error',
-  'bad gateway',
-  'service unavailable',
-  'gateway timeout',
-]);
 
 function soCodigoOuVazio(texto) {
   const t = texto.trim();
@@ -457,6 +434,18 @@ export function formatPacienteGaleriaError(err) {
   return base || 'Erro ao usar a galeria.';
 }
 
+/**
+ * Legenda em minúsculas para decidir em que grupo a foto entra. Foto com tipo e categoria (`[antes] ...`)
+ * usa só a categoria: o resto é texto livre da profissional e não pode mudar a foto de grupo. Mapa e foto sem tipo ou
+ * sem categoria seguem pela legenda inteira, que é do sistema.
+ */
+export function legendaParaAgrupar(foto) {
+  const legenda = String(foto?.legenda || foto?.descricaoLegenda || '').toLowerCase();
+  const tipo = String(foto?.tipoFotoCodigo || foto?.tipo_foto_codigo || '').toUpperCase().trim();
+  if (!tipo || tipo === 'MAPA') return legenda;
+  return legenda.match(/^\s*\[[^\]]+\]/)?.[0].trim() ?? legenda;
+}
+
 /** Foto de referência da avaliação no atendimento; a foto da vista do mapa sobe como MAPA e não conta. */
 export function ehFotoReferenciaAvaliacao(foto, atendimentoId) {
   if (!foto || !atendimentoId) return false;
@@ -467,6 +456,6 @@ export function ehFotoReferenciaAvaliacao(foto, atendimentoId) {
   const tipoMapa = String(foto.mapaOverlay?.tipoMapaCodigo || '').toLowerCase();
   if (tipoMapa === 'procedimento' || tipoMapa === 'retorno') return false;
   if (code === 'AVALIACAO' || code === 'PLANEJAMENTO') return true;
-  const leg = String(foto.legenda || foto.descricaoLegenda || '').toUpperCase();
+  const leg = legendaParaAgrupar(foto).toUpperCase();
   return leg.includes('AVALIAÇÃO') || leg.includes('AVALIACAO');
 }

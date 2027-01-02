@@ -257,7 +257,9 @@ describe("EquipePessoaView em StrictMode", () => {
   });
 
   it("inativar com a senha errada mostra o erro e não chama onDesativar", async () => {
-    mocks.signInWithPassword.mockResolvedValue({ error: new Error("invalid") });
+    mocks.signInWithPassword.mockResolvedValue({
+      error: { code: "invalid_credentials" },
+    });
     const props = montar();
     fireEvent.click(
       screen.getByRole("button", { name: "Inativar colaborador" }),

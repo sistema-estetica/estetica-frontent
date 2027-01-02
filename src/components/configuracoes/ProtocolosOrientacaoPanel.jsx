@@ -9,7 +9,10 @@ import { useToast } from '../../contexts/useToast.js';
 import { usePapel } from '../../hooks/usePapel.js';
 import { PERMISSOES } from '../../constants/permissoes.js';
 import { ConfigFormSectionsSkeleton } from '../shared/ConfigPanelSkeletons';
+import { UnsavedChangesModal } from '../shared/UnsavedChangesModal';
+import { ViewportDialog } from '../shared/ViewportDialog.jsx';
 import { BarraSalvarConfig } from './BarraSalvarConfig.jsx';
+import { useAvisoNaoSalvo } from './useAvisoNaoSalvo.js';
 
 function normalizarCatalogoItem(item) {
   const proc = item?.procedimento || {};
@@ -34,7 +37,7 @@ function listasIguais(a, b) {
  * - Catálogo de procedimentos da clínica à esquerda; editor numerado (ZERO checkboxes) à direita.
  * - Leitura liberada para quem acessa a tela; edição (PUT/DELETE) gated por `CLINICA_CATALOGO_EDITAR`.
  */
-export function ProtocolosOrientacaoPanel() {
+export function ProtocolosOrientacaoPanel({ onDirtyChange }) {
   const { success, error: toastError } = useToast();
   const { hasPerm, isDono, isAdmin } = usePapel();
   const podeEditar = Boolean(isDono || isAdmin || hasPerm?.(PERMISSOES.CLINICA_CATALOGO_EDITAR));
@@ -49,6 +52,7 @@ export function ProtocolosOrientacaoPanel() {
   const [salvando, setSalvando] = useState(false);
   const [removendo, setRemovendo] = useState(false);
   const [trocaPendenteId, setTrocaPendenteId] = useState(null);
+  const [confirmandoLimpeza, setConfirmandoLimpeza] = useState(false);
   const salvandoRef = useRef(false);
 
   const carregar = useCallback(async () => {
@@ -115,6 +119,7 @@ export function ProtocolosOrientacaoPanel() {
   const salvoAtual = selecionadoId ? protocolosSalvos[selecionadoId]?.itens || [] : [];
   const sujo = selecionadoId != null && !listasIguais(itensEditando, salvoAtual);
   const temAlteracoesNaoSalvas = podeEditar && (sujo || novoTexto.trim().length > 0);
+  useAvisoNaoSalvo(temAlteracoesNaoSalvas, onDirtyChange, 'protocolos');
 
   const aplicarTrocaProcedimento = useCallback(
     (id) => {
@@ -189,6 +194,7 @@ export function ProtocolosOrientacaoPanel() {
   };
 
   const handleRemoverProtocolo = async () => {
+    setConfirmandoLimpeza(false);
     if (!podeEditar || !selecionadoId || removendo) return;
     setRemovendo(true);
     try {
@@ -302,7 +308,7 @@ export function ProtocolosOrientacaoPanel() {
                   {podeEditar && salvoAtual.length > 0 ? (
                     <button
                       type="button"
-                      onClick={handleRemoverProtocolo}
+                      onClick={() => setConfirmandoLimpeza(true)}
                       disabled={removendo}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50/70 px-2.5 py-1.5 text-[12px] font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
                     >
@@ -389,19 +395,14 @@ export function ProtocolosOrientacaoPanel() {
       )}
 
       {trocaPendenteId != null ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
-          onClick={() => {
+        <ViewportDialog
+          open
+          onDismiss={() => {
             if (!salvando) setTrocaPendenteId(null);
           }}
+          titleId="protocolo-nao-salvo-titulo"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="protocolo-nao-salvo-titulo"
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="p-5">
             <h3
               id="protocolo-nao-salvo-titulo"
               className="text-[16px] font-bold text-[#0f172a]"
@@ -423,6 +424,7 @@ export function ProtocolosOrientacaoPanel() {
               <button
                 type="button"
                 disabled={salvando}
+                data-dialog-initial-focus
                 onClick={() => setTrocaPendenteId(null)}
                 className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[13px] font-semibold text-[#334155] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -447,8 +449,18 @@ export function ProtocolosOrientacaoPanel() {
               </button>
             </div>
           </div>
-        </div>
+        </ViewportDialog>
       ) : null}
+
+      <UnsavedChangesModal
+        isOpen={confirmandoLimpeza}
+        title="Limpar protocolo?"
+        message={`O protocolo de ${procSelecionado?.nome || 'este procedimento'} será apagado para toda a clínica. Não dá para desfazer.`}
+        discardLabel="Limpar protocolo"
+        continueLabel="Cancelar"
+        onContinue={() => setConfirmandoLimpeza(false)}
+        onDiscard={handleRemoverProtocolo}
+      />
     </div>
   );
 }

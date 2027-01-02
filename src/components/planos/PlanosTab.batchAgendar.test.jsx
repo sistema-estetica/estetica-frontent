@@ -216,6 +216,64 @@ describe('PlanosTab — Agendar Juntos & Escolher na Agenda', () => {
     );
   });
 
+  it('itens gravados em dias diferentes (conflito no meio) guardam cada um a sua data', async () => {
+    const onAgendarItemMock = vi.fn((itens, onSaved) => {
+      // Simula salvar na agenda com data escolhida
+      onSaved({
+        dataAgendamento: '2026-11-15',
+        resultadosOk: [
+          { planejamentoItemId: '11111111-1111-1111-1111-111111111111', dataAgendamento: '2026-11-15' },
+          { planejamentoItemId: '22222222-2222-2222-2222-222222222222', dataAgendamento: '2026-11-16' },
+        ],
+      });
+    });
+
+    render(
+      <PlanosTab
+        variant="profile"
+        pacienteId={PACIENTE_ID}
+        paciente={{ id: PACIENTE_ID, nome: 'Paciente Teste' }}
+        roleUserId="ru-1"
+        onAgendarItem={onAgendarItemMock}
+      />
+    );
+
+    await esperar(60);
+
+    const btnSelecionar = screen.getAllByLabelText('Selecionar procedimento');
+    fireEvent.click(btnSelecionar[0]);
+    fireEvent.click(btnSelecionar[1]);
+    await esperar(30);
+
+    const btnAgendarJuntos = screen.getByRole('button', { name: /agendar juntos/i });
+    fireEvent.click(btnAgendarJuntos);
+    await esperar(30);
+
+    const btnEscolher = screen.getByText('Escolher na Agenda...');
+    fireEvent.click(btnEscolher);
+    await esperar(50);
+
+    expect(onAgendarItemMock).toHaveBeenCalled();
+    const calledItens = onAgendarItemMock.mock.calls[0][0];
+    expect(calledItens).toHaveLength(2);
+
+    expect(planejamentosApi.salvar).toHaveBeenCalledWith(
+      planoComDoisItens.id,
+      expect.objectContaining({
+        itens: expect.arrayContaining([
+          expect.objectContaining({
+            id: '11111111-1111-1111-1111-111111111111',
+            dataPlanejada: '2026-11-15',
+          }),
+          expect.objectContaining({
+            id: '22222222-2222-2222-2222-222222222222',
+            dataPlanejada: '2026-11-16',
+          }),
+        ]),
+      })
+    );
+  });
+
   it('ao clicar em preset "Hoje", delega para onAgendarItem com data calculada e persiste após confirmação', async () => {
     const onAgendarItemMock = vi.fn((itens, onSaved) => {
       onSaved({

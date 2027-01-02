@@ -53,17 +53,30 @@ export function agendamentosDaPessoa(agenda, u, cond = () => true) {
   return agenda.filter((a) => profissionalDe(a) === u.id && cond(a));
 }
 
-export const realizadosNoMes = (agenda, u, hojeIso) =>
-  agendamentosDaPessoa(agenda, u, (a) => realizadoNoMes(a, hojeIso));
+/**
+ * Atendimentos da pessoa no mês de hoje: as agendas realizadas mais as consultas fechadas sem agendamento
+ * (`semAgendamento`, que o servidor manda à parte porque atendimento sem agendamento nunca gera agenda).
+ * Uma consulta que tem agenda vem só na agenda; não há como contar duas vezes.
+ */
+export const realizadosNoMes = (agenda, u, hojeIso, semAgendamento = []) => {
+  if (!agenda) return [];
+  const noMes = (a) => realizadoNoMes(a, hojeIso);
+  return [
+    ...agendamentosDaPessoa(agenda, u, noMes),
+    ...agendamentosDaPessoa(semAgendamento, u, noMes),
+  ];
+};
 
 /** Números dos cartões do topo. */
-export function calcularStats(usuarios, agenda, hojeIso) {
+export function calcularStats(usuarios, agenda, hojeIso, semAgendamento = []) {
   const ativos = usuarios.filter((u) => u.ativo !== false);
   return {
     ativos: ativos.length,
     atendem: ativos.filter((u) => u.apareceNaAgenda === true).length,
     hoje: (agenda || []).filter((a) => a.dataAgendamento === hojeIso).length,
-    mes: (agenda || []).filter((a) => realizadoNoMes(a, hojeIso)).length,
+    mes:
+      (agenda || []).filter((a) => realizadoNoMes(a, hojeIso)).length +
+      (agenda ? (semAgendamento || []).filter((a) => realizadoNoMes(a, hojeIso)).length : 0),
     precisam: contarPrecisamDeVoce(usuarios),
   };
 }
@@ -100,6 +113,7 @@ export function filtrarEOrdenarEquipe(usuarios, f) {
     selectedAtendimentoFilters = [],
     statusFilter = "",
     agenda = null,
+    semAgendamento = [],
     hojeIso,
     sortOption = "hier",
     perfisAcesso = [],
@@ -156,14 +170,14 @@ export function filtrarEOrdenarEquipe(usuarios, f) {
     if (selectedAtendimentoFilters.includes("hoje") && agendamentosDaPessoa(agenda, u, doDia).length === 0) {
       return false;
     }
-    if (selectedAtendimentoFilters.includes("mes") && realizadosNoMes(agenda, u, hojeIso).length === 0) {
+    if (selectedAtendimentoFilters.includes("mes") && realizadosNoMes(agenda, u, hojeIso, semAgendamento).length === 0) {
       return false;
     }
 
     // Filtro legado de situação (agenda, hoje, mes): mesmos testes, por cima dos demais.
     if (statusFilter === "agenda" && !(ativo && u.apareceNaAgenda === true)) return false;
     if (statusFilter === "hoje" && agendamentosDaPessoa(agenda, u, doDia).length === 0) return false;
-    if (statusFilter === "mes" && realizadosNoMes(agenda, u, hojeIso).length === 0) return false;
+    if (statusFilter === "mes" && realizadosNoMes(agenda, u, hojeIso, semAgendamento).length === 0) return false;
     return true;
   });
 
@@ -175,7 +189,8 @@ export function filtrarEOrdenarEquipe(usuarios, f) {
     }
     if (sortOption === "atendimentos") {
       const diferenca =
-        realizadosNoMes(agenda, b, hojeIso).length - realizadosNoMes(agenda, a, hojeIso).length;
+        realizadosNoMes(agenda, b, hojeIso, semAgendamento).length -
+        realizadosNoMes(agenda, a, hojeIso, semAgendamento).length;
       return diferenca || ptBR(nameOf(a), nameOf(b));
     }
     return ptBR(nameOf(a), nameOf(b));

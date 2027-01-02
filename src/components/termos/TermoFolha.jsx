@@ -3,11 +3,12 @@ import ReactQuill from 'react-quill-new';
 import DOMPurify from 'dompurify';
 import { Shield } from 'lucide-react';
 import { formatarCpf, formatarTelefone } from '../../utils/formatters';
-import { replaceTermVariables } from '../../utils/replaceTermVariables';
+import { normalizeTermHtml, replaceTermVariables } from '../../utils/replaceTermVariables';
 import { normalizarEspacosHtml } from './modelosTermo.js';
 import 'react-quill-new/dist/quill.snow.css';
 
 const TOOLBAR_ID = 'termo-folha-toolbar';
+const PLACEHOLDER_TITULO = 'Ex: Termo de Consentimento — Toxina Botulínica';
 
 // Memoização module-level: referências estáveis entre renders (Quill re-inicializa se modules mudar).
 const EDIT_MODULES = { toolbar: { container: `#${TOOLBAR_ID}` } };
@@ -22,9 +23,14 @@ const VIEW_MODULES = { toolbar: false };
  * No edit a toolbar fica FORA do canvas cinza (barra própria acima), mas
  * continua dentro deste componente para remontar junto com o Quill (key) —
  * evita pickers duplicados. `quillRef` expõe o ReactQuill ao pai (insert no cursor).
+ *
+ * `previaModelo`: leitura do modelo em Configurações, sem paciente nem
+ * atendimento. Os campos ficam visíveis como no edit ([NOME DO PACIENTE]), em
+ * vez de sumirem e deixarem buracos no texto.
  */
 export function TermoFolha({
   editavel = false,
+  previaModelo = false,
   titulo,
   conteudo,
   onChangeConteudo,
@@ -40,6 +46,8 @@ export function TermoFolha({
 }) {
   const tituloExibicao = titulo || 'Termo de Consentimento LGPD';
 
+  const mostrarCampos = editavel || previaModelo;
+
   // Fallbacks para quando os contextos não são passados (ex: preview do manager)
   const clinica = clinicaCtx || {};
   const prof = profissionalCtx || {};
@@ -54,29 +62,33 @@ export function TermoFolha({
   const pacCpf = formatarCpf(pac.cpf);
   const pacTelefone = formatarTelefone(pac.telefone);
 
-  const textoClinica = editavel
+  const textoClinica = mostrarCampos
     ? `${clinicaNome || '[Nome da Clínica]'} — ${clinicaEndereco || '[Endereço da Clínica]'} — Contato: ${clinicaTelefone || '[Telefone da Clínica]'}`
     : [clinicaNome, clinicaEndereco, clinicaTelefone ? `Contato: ${clinicaTelefone}` : '']
         .filter(Boolean)
         .join(' — ');
 
-  const textoProfissional = editavel
+  const textoProfissional = mostrarCampos
     ? `${profNome || '[Nome do Profissional]'} — Registro/CPF: ${profRegistro || '[CPF/CRM do Profissional]'}`
     : [profNome, profRegistro ? `Registro/CPF: ${profRegistro}` : '']
         .filter(Boolean)
         .join(' — ');
 
-  const textoPaciente = editavel
+  const textoPaciente = mostrarCampos
     ? `${pacNome || '[Nome do Paciente]'} — CPF: ${pacCpf || '[CPF do Paciente]'} — Contato: ${pacTelefone || '[Telefone do Paciente]'}`
     : [pacNome, pacCpf ? `CPF: ${pacCpf}` : '', pacTelefone ? `Contato: ${pacTelefone}` : '']
         .filter(Boolean)
         .join(' — ');
 
-  // View: placeholders substituídos + sanitização. Edit: conteúdo cru (placeholders visíveis).
+  // View: placeholders substituídos (ou mantidos, na prévia do modelo) + sanitização. Edit: conteúdo cru (placeholders visíveis).
   const conteudoView = useMemo(() => {
     if (editavel) return '';
     const textoCru = normalizarEspacosHtml(conteudo).trim();
     const preservarHtml = /<\/?(p|div|ul|ol|li|h[1-6]|br)\b/i.test(textoCru);
+    if (previaModelo) {
+      const modelo = preservarHtml ? textoCru : normalizeTermHtml(textoCru);
+      return DOMPurify.sanitize(modelo, { ADD_ATTR: ['class'] });
+    }
     const substituido = replaceTermVariables(
       textoCru,
       {
@@ -92,6 +104,7 @@ export function TermoFolha({
     return DOMPurify.sanitize(substituido, { ADD_ATTR: ['class'] });
   }, [
     editavel,
+    previaModelo,
     conteudo,
     pacienteCtx,
     clinicaCtx,
@@ -104,8 +117,8 @@ export function TermoFolha({
   const valorExibido = editavel ? conteudo : conteudoView;
 
   const handleQuillChange = useCallback(
-    (val) => {
-      onChangeConteudo?.(normalizarEspacosHtml(val));
+    (val, _delta, origem) => {
+      onChangeConteudo?.(normalizarEspacosHtml(val), origem);
     },
     [onChangeConteudo],
   );
@@ -142,7 +155,7 @@ export function TermoFolha({
           </div>
         </div>
 
-        {/* Faixa de título — dentro do papel (input editável no edit, texto puro no view) */}
+        {/* Faixa de título — dentro do papel (campo editável que quebra linha no edit, texto puro no view) */}
         <div
           className={`bg-[#f0fdfa] px-6 py-4 text-center ${
             editavel && tituloError
@@ -151,14 +164,25 @@ export function TermoFolha({
           }`}
         >
           {editavel ? (
-            <input
-              type="text"
-              value={titulo ?? ''}
-              onChange={(e) => onChangeTitulo?.(e.target.value)}
-              placeholder="Ex: Termo de Consentimento — Toxina Botulínica"
-              aria-label="Nome do termo"
-              className="w-full border-none bg-transparent text-center text-[16px] font-bold uppercase tracking-wide text-[#0f172a] outline-none placeholder:font-normal placeholder:normal-case placeholder:text-[#94a3b8]"
-            />
+            // O ::after repete o texto na mesma célula do grid e dá a altura: o título longo quebra linha.
+            <div
+              data-texto={titulo || PLACEHOLDER_TITULO}
+              className={`grid grid-cols-1 text-[16px] leading-6 tracking-wide after:invisible after:whitespace-pre-wrap after:break-words after:content-[attr(data-texto)] after:[grid-area:1/1] ${
+                titulo ? 'after:font-bold after:uppercase' : ''
+              }`}
+            >
+              <textarea
+                rows={1}
+                value={titulo ?? ''}
+                onChange={(e) => onChangeTitulo?.(e.target.value.replace(/[\r\n]+/g, ' '))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.preventDefault();
+                }}
+                placeholder={PLACEHOLDER_TITULO}
+                aria-label="Nome do termo"
+                className="block w-full resize-none overflow-hidden break-words border-none bg-transparent p-0 text-center font-bold uppercase leading-6 tracking-wide text-[#0f172a] outline-none [grid-area:1/1] placeholder:font-normal placeholder:normal-case placeholder:text-[#94a3b8]"
+              />
+            </div>
           ) : (
             <h3 className="text-[16px] font-bold uppercase tracking-wide text-[#0f172a]">
               {tituloExibicao}

@@ -27,7 +27,7 @@ import {
 import { sanitizeOrgId, resolveApiUrl, shouldAttachApiAuthToFetchUrl } from '../config/apiEnv';
 import { supabase } from '../lib/supabaseClient';
 import { updateServerTimeOffset } from '../utils/serverTime';
-import { limparPrefixoTecnicoErro } from '../utils/apiErrorFormat';
+import { FRASES_PADRAO_HTTP, limparPrefixoTecnicoErro } from '../utils/apiErrorFormat';
 import { notifyCacheOrgChanged } from './orgCacheBus.js';
 
 const IS_TEST_MODE = import.meta.env?.MODE === 'test';
@@ -296,11 +296,23 @@ export function attemptTokenRefresh(tokenUsado) {
 
 /** Erro HTTP com `sessaoExpirada` só quando a renovação falhou de forma definitiva. */
 function erroHttp(res, body, sessaoExpirada) {
-  const err = new Error(buildApiErrorMessage(res.status, body, res.statusText));
+  const err = new Error(buildApiErrorMessage(body));
   err.status = res.status;
   err.body = body;
   if (sessaoExpirada && res.status === 401) err.sessaoExpirada = true;
   return err;
+}
+
+const MENSAGEM_SEM_CONEXAO = 'Sem conexão com a internet. Verifique e tente novamente.';
+
+/** `fetch` que não chegou ao servidor rejeita com TypeError em inglês ("Failed to fetch"); a tela mostra `message`. */
+async function buscar(url, opcoes) {
+  try {
+    return await fetch(url, opcoes);
+  } catch (e) {
+    if (e?.name !== 'TypeError') throw e;
+    throw new TypeError(MENSAGEM_SEM_CONEXAO, { cause: e });
+  }
 }
 
 async function requestDelete(path, { needsOrg = true } = {}) {
@@ -314,12 +326,12 @@ async function requestDelete(path, { needsOrg = true } = {}) {
   const url = path.startsWith('http') ? path : resolveApiUrl(path);
 
   let sessaoExpirada = false;
-  let res = await fetch(url, { method: 'DELETE', credentials: 'omit', headers });
+  let res = await buscar(url, { method: 'DELETE', credentials: 'omit', headers });
   if (res.status === 401) {
     const renovacao = await attemptTokenRefresh(token);
     if (renovacao.tipo === 'ok') {
       headers.Authorization = `Bearer ${renovacao.token}`;
-      res = await fetch(url, { method: 'DELETE', credentials: 'omit', headers });
+      res = await buscar(url, { method: 'DELETE', credentials: 'omit', headers });
     } else if (renovacao.tipo === 'definitiva') {
       sessaoExpirada = true;
     }
@@ -384,14 +396,16 @@ function getCpfFieldMessageFromBody(body) {
 const PACIENTE_CPF_DUPLICADO_USUARIO =
   'Este CPF já está cadastrado nesta clínica.';
 
-/** Texto de erro estável para UI e logs (sempre com código HTTP). */
-function buildApiErrorMessage(status, body, statusText) {
+/**
+ * `message` do erro HTTP, que muitas telas mostram direto: só o texto do servidor, sem código (o código fica em
+ * `err.status`). Sem texto do servidor fica vazia, e a tela usa a frase dela (`err.message || 'Erro ao…'`).
+ */
+function buildApiErrorMessage(body) {
   const validationText = getValidationErrorMessagesText(body);
-  if (validationText) return `[HTTP ${status}] ${validationText}`;
-  const detail =
-    (body && typeof body === 'object' && (body.message || body.error || body.detail)) || statusText || '';
-  const trimmed = String(detail).trim();
-  return trimmed ? `[HTTP ${status}] ${trimmed}` : `[HTTP ${status}]`;
+  if (validationText) return validationText;
+  const detail = (body && typeof body === 'object' && (body.message || body.error || body.detail)) || '';
+  const texto = String(detail).trim();
+  return FRASES_PADRAO_HTTP.has(texto.toLowerCase()) ? '' : texto;
 }
 
 /**
@@ -409,8 +423,8 @@ export function getApiErrorDetail(err) {
   if (msg) return msg;
   const det = body.detail != null ? String(body.detail).trim() : '';
   if (det) return det;
-  if (typeof body.error === 'string' && body.error.trim()) return body.error.trim();
-  return '';
+  const generico = typeof body.error === 'string' ? body.error.trim() : '';
+  return FRASES_PADRAO_HTTP.has(generico.toLowerCase()) ? '' : generico;
 }
 
 /**
@@ -449,7 +463,7 @@ export function getApiErrorToastMessage(err, fallback) {
   const rawMessage =
     err != null && typeof err === 'object' && typeof err.message === 'string' ? err.message.trim() : '';
   if (status == null && /failed to fetch|network ?error|load failed/i.test(rawMessage)) {
-    return 'Sem conexão com a internet. Verifique e tente novamente.';
+    return MENSAGEM_SEM_CONEXAO;
   }
 
   const fromApi = err != null && typeof err === 'object' ? getApiErrorDetail(err) : '';
@@ -523,7 +537,7 @@ async function request(path, { needsOrg = true, ...fetchOpts } = {}) {
 
     const url = path.startsWith('http') ? path : resolveApiUrl(path);
 
-    let res = await fetch(url, {
+    let res = await buscar(url, {
       ...fetchOpts,
       headers,
       credentials: 'omit',
@@ -539,7 +553,7 @@ async function request(path, { needsOrg = true, ...fetchOpts } = {}) {
           throw new DOMException('Aborted', 'AbortError');
         }
         headers.Authorization = `Bearer ${renovacao.token}`;
-        res = await fetch(url, {
+        res = await buscar(url, {
           ...fetchOpts,
           headers,
           credentials: 'omit',
@@ -602,7 +616,7 @@ async function requestForm(path, { needsOrg = true, method = 'POST', body, ...re
 
   const url = path.startsWith('http') ? path : resolveApiUrl(path);
 
-  let res = await fetch(url, {
+  let res = await buscar(url, {
     ...rest,
     method,
     body,
@@ -615,7 +629,7 @@ async function requestForm(path, { needsOrg = true, method = 'POST', body, ...re
     const renovacao = await attemptTokenRefresh(token);
     if (renovacao.tipo === 'ok') {
       headers.Authorization = `Bearer ${renovacao.token}`;
-      res = await fetch(url, {
+      res = await buscar(url, {
         ...rest,
         method,
         body,
@@ -676,12 +690,12 @@ async function requestBlob(path, { needsOrg = true } = {}) {
   const promise = (async () => {
     try {
       let sessaoExpirada = false;
-      let res = await fetch(url, { method: 'GET', credentials, headers });
+      let res = await buscar(url, { method: 'GET', credentials, headers });
       if (res.status === 401 && attachAuth) {
         const renovacao = await attemptTokenRefresh(token);
         if (renovacao.tipo === 'ok') {
           headers.Authorization = `Bearer ${renovacao.token}`;
-          res = await fetch(url, { method: 'GET', credentials, headers });
+          res = await buscar(url, { method: 'GET', credentials, headers });
         } else if (renovacao.tipo === 'definitiva') {
           sessaoExpirada = true;
         }
@@ -721,7 +735,7 @@ async function requestPublic(path, fetchOpts = {}) {
   cabecalhosPublicos['X-Requested-With'] = 'XMLHttpRequest';
   const headers = Object.assign(cabecalhosPublicos, fetchOpts.headers || {});
   const url = path.startsWith('http') ? path : resolveApiUrl(path);
-  const res = await fetch(url, {
+  const res = await buscar(url, {
     ...fetchOpts,
     headers,
     credentials: 'omit',
@@ -729,7 +743,7 @@ async function requestPublic(path, fetchOpts = {}) {
   if (res.status === 204) return null;
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    const err = new Error(buildApiErrorMessage(res.status, body, res.statusText));
+    const err = new Error(buildApiErrorMessage(body));
     err.status = res.status;
     err.body = body;
     throw err;
@@ -841,6 +855,7 @@ function buildPacientesListQuery(opts = {}) {
   if (opts.ehNovo === true) params.set('ehNovo', 'true');
   if (opts.ehAniversariante === true) params.set('ehAniversariante', 'true');
   if (opts.ehAniversarianteMes === true) params.set('ehAniversarianteMes', 'true');
+  if (opts.menorIdade === true) params.set('menorIdade', 'true');
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }
@@ -879,9 +894,13 @@ export const pacientesApi = {
   get: (id) => request(`/api/v1/pacientes/${idNaUrl(id)}`),
   listarProcedimentosFeitosRaiz: (pacienteId) =>
     request(`/api/v1/pacientes/${pacienteId}/procedimentos-feitos-raiz`),
-  /** Busca por nome, CPF ou telefone; devolve no mesmo formato de `list`. */
-  search: async (q) =>
-    normalizePacientesPage(await request(`/api/v1/pacientes/search?q=${encodeURIComponent(q ?? '')}`)),
+  /** Busca por nome, CPF ou telefone; aceita página, ordem e filtros de `list` e devolve no mesmo formato. */
+  search: async (q, opts) => {
+    const extras = opts ? `&${buildPacientesListQuery(opts).slice(1)}` : '';
+    return normalizePacientesPage(
+      await request(`/api/v1/pacientes/search?q=${encodeURIComponent(q ?? '')}${extras}`),
+    );
+  },
   create: (dados) => request('/api/v1/pacientes', enviar('POST', dados)),
   update: (id, dados) => request(`/api/v1/pacientes/${id}`, enviar('PUT', dados)),
   remove: (id) => request(`/api/v1/pacientes/${id}`, { method: 'DELETE' }),
@@ -962,7 +981,7 @@ export const pacientesGaleriaApi = {
     if (isPresignedExternal) {
       const direto = fetch(raw, { method: 'GET', credentials: 'omit' }).then((res) => {
         if (!res.ok) {
-          const err = new Error(`[HTTP ${res.status}]`);
+          const err = new Error('');
           err.status = res.status;
           throw err;
         }
@@ -1136,6 +1155,8 @@ export const equipeApi = {
   get: (id) => request(`/api/v1/equipe/${id}`),
   create: (data) => request('/api/v1/equipe', enviaJson('POST', data)),
   update: (id, data) => request(`/api/v1/equipe/${id}`, enviaJson('PUT', data)),
+  /** Corpo: `{ motivo }` (opcional), guardado na auditoria. */
+  inativar: (id, dados) => request(`/api/v1/equipe/${id}/inativar`, enviaJson('POST', dados ?? {})),
 };
 
 export const usuariosApi = {
@@ -1244,7 +1265,8 @@ export const perfilApi = {
 // ── Agenda ─────────────────────────────────────────────────
 
 const FORCAR = '?forcar=true';
-const querForcar = (opts) => (opts.forcar ? FORCAR : '');
+/** `forcar` já inclui o feriado: é a confirmação mais forte. */
+const querForcar = (opts) => (opts.forcar ? FORCAR : opts.confirmarFeriado ? '?confirmarFeriado=true' : '');
 
 export const agendasApi = {
   get: (id) => request(`/api/v1/agendas/${id}`),
@@ -1259,6 +1281,17 @@ export const agendasApi = {
       url += `&profissionalRoleUserId=${encodeURIComponent(String(opts.profissionalRoleUserId).trim())}`;
     }
     if (opts?.excluirCancelado) url += '&excluirCancelado=true';
+    return request(url, { signal: opts?.signal });
+  },
+  /**
+   * Consultas fechadas SEM agendamento do período, no formato das linhas de agenda (não são agendas e não
+   * entram na tela da Agenda). Servem às contagens de atendimento por profissional.
+   */
+  atendimentosSemAgendamento: (start, end, opts = {}) => {
+    let url = `/api/v1/agendas/atendimentos-sem-agendamento?start=${start}&end=${end}`;
+    if (opts?.profissionalRoleUserId) {
+      url += `&profissionalRoleUserId=${encodeURIComponent(String(opts.profissionalRoleUserId).trim())}`;
+    }
     return request(url, { signal: opts?.signal });
   },
   /** Ocupações do período para um profissional. */
@@ -1302,13 +1335,14 @@ function buildDisponibilidadeQuery(params) {
   if (params.roleUserId) qs.set('roleUserId', String(params.roleUserId));
   if (params.especialidadeId) qs.set('especialidadeId', String(params.especialidadeId));
   if (params.duracaoMinutos != null) qs.set('duracaoMinutos', String(params.duracaoMinutos));
+  if (params.ignorarAgendaIds?.length) qs.set('ignorarAgendaIds', params.ignorarAgendaIds.join(','));
   return qs.toString();
 }
 
 /** Disponibilidade agregada de slots (Agenda V2 — granularidade 1h). */
 export const agendaDisponibilidadeApi = {
-  slotsDoDia: ({ data, roleUserId, especialidadeId, duracaoMinutos = 30 } = {}) => {
-    const q = buildDisponibilidadeQuery({ data, roleUserId, especialidadeId, duracaoMinutos });
+  slotsDoDia: ({ data, roleUserId, especialidadeId, duracaoMinutos = 30, ignorarAgendaIds } = {}) => {
+    const q = buildDisponibilidadeQuery({ data, roleUserId, especialidadeId, duracaoMinutos, ignorarAgendaIds });
     return request(`/api/v1/agenda/disponibilidade/dia?${q}`);
   },
   diasDoMes: ({ ano, mes, roleUserId, especialidadeId } = {}) => {
@@ -1482,6 +1516,12 @@ export const atendimentosApi = {
       body: fd,
     });
   },
+  /** Texto da legenda da foto do procedimento (a categoria é do servidor); vazio limpa. */
+  legendaDaFoto: (id, fotoId, texto) =>
+    request(atendimentoPath(id, `/fotos/${encodeURIComponent(fotoId)}/legenda`), {
+      method: 'PATCH',
+      body: JSON.stringify({ texto }),
+    }),
   salvarMapa: (id, itemId, data) =>
     request(atendimentoPath(id, `/itens/${encodeURIComponent(itemId)}/mapa`), {
       method: 'PUT',
@@ -1552,6 +1592,9 @@ export const mapasApi = {
     request(`/api/v1/mapas/${encodeURIComponent(id)}`),
   buscarHistorico: (pacienteId, catalogoId) =>
     request(`/api/v1/mapas/historico?pacienteId=${encodeURIComponent(pacienteId)}&catalogoId=${encodeURIComponent(catalogoId)}`),
+  /** Mapa vivo da foto (null se não houver). */
+  buscarPorFotoGaleria: (fotoGaleriaId, tipoMapaCodigo) =>
+    request(`/api/v1/mapas?fotoGaleriaId=${encodeURIComponent(fotoGaleriaId)}&tipoMapaCodigo=${encodeURIComponent(tipoMapaCodigo)}`),
   limparPorFotoGaleria: (fotoGaleriaId, { tipoMapaCodigo = 'avaliacao', atendimentoId = null } = {}) => {
     const params = new URLSearchParams();
     if (tipoMapaCodigo) params.set('tipoMapaCodigo', tipoMapaCodigo);

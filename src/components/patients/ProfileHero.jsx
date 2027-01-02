@@ -21,10 +21,10 @@ import {
   formatBirthDatePtBr,
   formatCityUf,
   formatCreatedAtPtBr,
-  phoneDigitsForWa,
 } from './profileDisplayUtils.js';
 import { maskCPF } from '../utils/formatters';
 import { useFusoClinica } from '../hooks/useFusoClinica.js';
+import { numeroWhatsApp } from '../../utils/telefoneWhatsApp.js';
 
 function ContactChip({ href, onClick, children, className = '', placeholder = false }) {
   const base =
@@ -77,11 +77,13 @@ export function ProfileHero({
   onProfilePhotoClick,
   onStartAttendance,
   onAgendar,
+  podeAgendar = true,
   onCadastro,
   onInativar,
   onAddAddress,
   onAddResponsavel,
   onGerarPdf,
+  podeGerarPdf = true,
   gerarPdfBusy,
   profileNav,
   onNavigatePrev,
@@ -92,14 +94,17 @@ export function ProfileHero({
   const q = (janela, painel) => (noPainel ? painel : janela);
   const ladoPad = q(heroSideColPad, heroSideColPadPainel);
   const botaoSecundario = q(secondaryActionBtn, secondaryActionBtnPainel);
-  const cpfFormatted = patient.cpf ? maskCPF(String(patient.cpf).replace(/\D/g, '')) : '—';
+  // Número do prontuário = CPF. No topo da tela só o miolo; o CPF inteiro fica na aba Cadastro.
+  const prontuario = patient.cpf
+    ? `#${maskCPF(String(patient.cpf).replace(/\D/g, '')).replace(/^\d{3}/, '•••').replace(/\d{2}$/, '••')}`
+    : '—';
   const { fuso } = useFusoClinica();
   const cadastroEm = formatCreatedAtPtBr(patient.createdAt, fuso);
   const cityUf = formatCityUf(patient);
   const birthLabel = formatBirthDatePtBr(patient.dataNascimento);
   const telefone = String(patient.telefone ?? '').trim();
   const email = String(patient.email ?? '').trim();
-  const waDigits = phoneDigitsForWa(telefone);
+  const waDigits = numeroWhatsApp(telefone);
   const hasAddress =
     Boolean(String(patient.cep ?? '').trim()) ||
     Boolean(String(patient.enderecoRua ?? '').trim()) ||
@@ -128,7 +133,7 @@ export function ProfileHero({
     <div className="font-mono text-[10.5px] uppercase tracking-wider text-white/75">
       Prontuário
       <span className="mt-0.5 block text-[13px] font-semibold normal-case tracking-normal text-white">
-        #{cpfFormatted}
+        {prontuario}
       </span>
     </div>
   );
@@ -211,7 +216,7 @@ export function ProfileHero({
                   spinnerClassName="h-6 w-6"
                 />
               </div>
-              {canEditPacientes ? (
+              {canEditPacientes && isPerfilAtivo ? (
                 <button
                   type="button"
                   onClick={() => profilePhotoInputRef.current?.click()}
@@ -253,7 +258,7 @@ export function ProfileHero({
               <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-1 text-[13px] text-white/90">
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 shrink-0 text-white/70" strokeWidth={2} aria-hidden />
-                  {patient.idade != null ? `${patient.idade} anos` : '—'}
+                  {patient.idade != null && patient.idade !== '' ? `${patient.idade} anos` : '—'}
                 </span>
                 <span className={`hidden h-1 w-1 rounded-full bg-white/40 ${q('sm:inline', 'painel-sm:inline')}`} aria-hidden />
                 <span className="inline-flex items-center gap-1.5">
@@ -298,13 +303,13 @@ export function ProfileHero({
               <span className="max-w-[200px] truncate">{email}</span>
             </ContactChip>
           ) : null}
-          {!hasAddress && canEditPacientes ? (
+          {!hasAddress && canEditPacientes && isPerfilAtivo ? (
             <ContactChip placeholder onClick={onAddAddress}>
               <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
               Adicionar endereço
             </ContactChip>
           ) : null}
-          {canEditPacientes ? (
+          {canEditPacientes && isPerfilAtivo ? (
             <ContactChip placeholder onClick={onAddResponsavel}>
               <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
               Responsável
@@ -333,35 +338,39 @@ export function ProfileHero({
               <span className="truncate">Iniciar atendimento</span>
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={onAgendar}
-            disabled={!isPerfilAtivo || !patient?.id}
-            title={isPerfilAtivo ? 'Agendar' : 'Paciente inativado. Reative para agendar.'}
-            className={botaoSecundario}
-          >
-            <Calendar className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-            <span className="truncate">Agendar</span>
-          </button>
+          {podeAgendar ? (
+            <button
+              type="button"
+              onClick={onAgendar}
+              disabled={!isPerfilAtivo || !patient?.id}
+              title={isPerfilAtivo ? 'Agendar' : 'Paciente inativado. Reative para agendar.'}
+              className={botaoSecundario}
+            >
+              <Calendar className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+              <span className="truncate">Agendar</span>
+            </button>
+          ) : null}
           {canEditPacientes ? (
             <button type="button" onClick={onCadastro} className={botaoSecundario}>
               <FileText className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
               <span className="truncate">Cadastro</span>
             </button>
           ) : null}
-          <button type="button" onClick={onGerarPdf}
-            disabled={Boolean(gerarPdfBusy) || !patient?.id}
-            aria-busy={!!gerarPdfBusy}
-            className={botaoSecundario}
-            >{gerarPdfBusy ? (
-              <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden />
-            ) : (
-              <Download className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-            )}
-            <span className="truncate">
-              {gerarPdfBusy ? 'Gerando...' : 'Gerar PDF'}
-            </span>
-          </button>
+          {podeGerarPdf ? (
+            <button type="button" onClick={onGerarPdf}
+              disabled={Boolean(gerarPdfBusy) || !patient?.id}
+              aria-busy={!!gerarPdfBusy}
+              className={botaoSecundario}
+              >{gerarPdfBusy ? (
+                <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden />
+              ) : (
+                <Download className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+              )}
+              <span className="truncate">
+                {gerarPdfBusy ? 'Gerando...' : 'Gerar PDF'}
+              </span>
+            </button>
+          ) : null}
         </div>
       </div>
     </section>

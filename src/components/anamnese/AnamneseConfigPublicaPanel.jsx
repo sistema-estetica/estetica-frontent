@@ -12,6 +12,7 @@ import {
   Loader2,
   Printer,
   QrCode,
+  RefreshCw,
   Save,
 } from "lucide-react";
 import { acessoPublicoApi, anamneseApi } from "../../services/api";
@@ -20,6 +21,7 @@ import { usePapel } from "../../hooks/usePapel.js";
 import { PERMISSOES } from "../../constants/permissoes.js";
 import { ConfigFormSectionsSkeleton } from "../shared/ConfigPanelSkeletons";
 import { BarraSalvarConfig } from "../configuracoes/BarraSalvarConfig.jsx";
+import { useAvisoNaoSalvo } from "../configuracoes/useAvisoNaoSalvo.js";
 
 const VALIDADES = [
   { rotulo: "1 mês", dias: 30 },
@@ -140,7 +142,9 @@ function usePreferenciasPortal(podeEditar) {
   const [form, setForm] = useState(INICIAL);
   const [salvo, setSalvo] = useState(INICIAL);
   const [fichas, setFichas] = useState([]);
-  const [carregando, setCarregando] = useState(true);
+  // "erro" nunca mostra o formulário: salvar os valores iniciais apagaria a configuração da clínica.
+  const [carga, setCarga] = useState("carregando");
+  const [tentativa, setTentativa] = useState(0);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
@@ -156,25 +160,31 @@ function usePreferenciasPortal(podeEditar) {
         setForm(carregado);
         setSalvo(carregado);
         setFichas(modelos ?? []);
+        setCarga("pronta");
       } catch {
         if (descartado) return;
+        setCarga("erro");
         avisos.error("Erro ao carregar configurações de acesso público.");
       }
-      if (!descartado) setCarregando(false);
     }
     buscarTudo();
     return () => {
       descartado = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [tentativa]);
+
+  function tentarNovamente() {
+    setCarga("carregando");
+    setTentativa((n) => n + 1);
+  }
 
   const mudar = (campo, valor) =>
     setForm((anterior) => ({ ...anterior, [campo]: valor }));
 
   async function salvar(evento) {
     evento.preventDefault();
-    if (salvando || !podeEditar) return;
+    if (carga !== "pronta" || salvando || !podeEditar) return;
     setSalvando(true);
     try {
       await acessoPublicoApi.atualizar({
@@ -194,7 +204,17 @@ function usePreferenciasPortal(podeEditar) {
   const sujo = Object.keys(form).some((campo) => form[campo] !== salvo[campo]);
   const descartar = () => setForm(salvo);
 
-  return { form, fichas, carregando, salvando, sujo, mudar, salvar, descartar };
+  return {
+    form,
+    fichas,
+    carga,
+    salvando,
+    sujo,
+    mudar,
+    salvar,
+    descartar,
+    tentarNovamente,
+  };
 }
 
 function useCopiaDeLink(link) {
@@ -428,23 +448,54 @@ function Cabecalho({ travado, link }) {
   );
 }
 
-export function AnamneseConfigPublicaPanel() {
+function ErroDeCarga({ aoTentar }) {
+  return (
+    <div
+      role="alert"
+      className="rounded-xl border border-[#fecaca] bg-[#fef2f2] px-5 py-4 text-center"
+    >
+      <p className="text-sm font-semibold text-[#991b1b]">
+        Não foi possível carregar as configurações do portal.
+      </p>
+      <button
+        type="button"
+        onClick={aoTentar}
+        className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#fca5a5] bg-white px-3 py-2 text-[13px] font-bold text-[#b91c1c]"
+      >
+        <RefreshCw size={14} aria-hidden="true" />
+        Tentar novamente
+      </button>
+    </div>
+  );
+}
+
+export function AnamneseConfigPublicaPanel({ onDirtyChange }) {
   const { hasPerm } = usePapel();
   const podeEditar = hasPerm(PERMISSOES.ANAMNESE_MODELO_EDITAR);
-  const { form, fichas, carregando, salvando, sujo, mudar, salvar, descartar } =
-    usePreferenciasPortal(podeEditar);
+  const {
+    form,
+    fichas,
+    carga,
+    salvando,
+    sujo,
+    mudar,
+    salvar,
+    descartar,
+    tentarNovamente,
+  } = usePreferenciasPortal(podeEditar);
   const { slug } = form;
   const link = slug ? `${window.location.origin}/anamnese?clinic=${slug}` : "";
   const [copiado, copiar] = useCopiaDeLink(link);
+  useAvisoNaoSalvo(sujo && podeEditar, onDirtyChange, "portal-anamnese");
 
   return (
     <form className="flex h-full flex-col bg-slate-50" onSubmit={salvar}>
-      <Cabecalho travado={carregando} link={link} />
+      <Cabecalho travado={carga !== "pronta"} link={link} />
 
       <div className="flex-1 overflow-y-auto p-6">
-        {carregando ? (
-          <ConfigFormSectionsSkeleton sections={3} />
-        ) : (
+        {carga === "carregando" && <ConfigFormSectionsSkeleton sections={3} />}
+        {carga === "erro" && <ErroDeCarga aoTentar={tentarNovamente} />}
+        {carga === "pronta" && (
           <div className="rounded-2xl bg-white px-6 shadow-sm">
             <SecaoEndereco link={link} copiado={copiado} aoCopiar={copiar} />
             <SecaoFicha
@@ -468,13 +519,15 @@ export function AnamneseConfigPublicaPanel() {
         )}
       </div>
 
-      <BarraSalvarConfig
+      {carga !== "erro" && (
+        <BarraSalvarConfig
           sujo={sujo}
           salvando={salvando}
-          podeSalvar={!carregando && podeEditar}
+          podeSalvar={carga === "pronta" && podeEditar}
           onSalvar={() => salvar({ preventDefault() {} })}
           onCancelar={podeEditar ? descartar : undefined}
         />
+      )}
     </form>
   );
 }

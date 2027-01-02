@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { GaleriaArquivoImage } from '../patients/GaleriaArquivoImage.jsx';
 import { GaleriaMapaThumb } from '../patients/galeria/GaleriaMapaThumb.jsx';
-import { GALERIA_CATEGORIA_LABELS } from '../../utils/pacienteGaleria.js';
+import { GALERIA_CATEGORIA_LABELS, legendaParaAgrupar } from '../../utils/pacienteGaleria.js';
 import { GALERIA_CATEGORIA_BADGE_CLASS } from '../patients/galeria/galeriaUiConstants.js';
 import { formatValorBrl } from '../../utils/planejamentoDraftUtils.js';
 import { formatarDataCalendario, normalizarDataCalendario, somarDias, diaDoInstante, ehInstante, formatarInstante } from '../../utils/datasClinica.js';
@@ -298,7 +298,7 @@ function PlanoVisitaGaleria({
     fotos.forEach((f) => {
       const cat = String(f.categoria || '').toLowerCase().trim();
       const cod = String(f.tipoFotoCodigo || f.tipo_foto_codigo || '').toUpperCase().trim();
-      const leg = String(f.legenda || '').toLowerCase();
+      const leg = legendaParaAgrupar(f);
       const tipoMapaOverlay = String(f.mapaOverlay?.tipoMapaCodigo || '').toLowerCase().trim();
       const isRetornoOverlay = tipoMapaOverlay === 'retorno';
       const isRetornoMapa = isRetornoOverlay || leg.includes('mapa de retorno');
@@ -773,6 +773,57 @@ export function PlanoVisitasTimeline({
           }
         }
       }
+
+      // Retorno feito sem agendamento não tem linha na agenda (atendimento sem agendamento nunca gera agenda):
+      // a visita nasce do próprio registro do retorno, no dia em que ele foi feito.
+      pfsValidos.forEach((pf) => {
+        if (!pfEhRetorno(pf) || pf.agendaId || pf.agenda?.id) return;
+        const pfPlanItemId = pf.planejamentoItemId
+          ? String(pf.planejamentoItemId).replace(/_retorno$/, '').trim()
+          : null;
+        const pfId = String(pf.id || pf.procedimentoFeitoId || '').trim();
+        if (!pfId || pfPlanItemId !== basePlanejamentoItemId) return;
+        const dia = pf.criadoEm ? diaDoInstante(pf.criadoEm, fuso) : null;
+        if (!dia) return;
+        const jaTemSessao = sessoesRetorno.some(
+          (s) => String(s?.procedimentoFeitoId || '').trim() === pfId,
+        );
+        if (jaTemSessao) return;
+        // A sessão montada acima pelas fotos nasce sem o registro: ela vale por UM retorno daquele dia.
+        // O primeiro registro do dia assume essa sessão; um segundo retorno no mesmo dia vira outra visita.
+        const pfAtendimentoId = String(pf.atendimentoId || '').trim();
+        const idxDasFotos = sessoesRetorno.findIndex((s) => {
+          if (!s?.isSynthetic || String(s?.procedimentoFeitoId || '').trim()) return false;
+          if (String(s.dataAgendamento || '').slice(0, 10) !== dia) return false;
+          const sAtendimentoId = String(s.atendimentoId || '').trim();
+          return !sAtendimentoId || !pfAtendimentoId || sAtendimentoId === pfAtendimentoId;
+        });
+        if (idxDasFotos >= 0) {
+          sessoesRetorno = sessoesRetorno.map((s, i) =>
+            i === idxDasFotos
+              ? {
+                  ...s,
+                  atendimentoId: s.atendimentoId || pf.atendimentoId || null,
+                  procedimentoFeitoId: pfId,
+                  procedimentoFeitoOrigemId: pf.procedimentoFeitoOrigemId || null,
+                }
+              : s,
+          );
+          return;
+        }
+        sessoesRetorno = [
+          ...sessoesRetorno,
+          {
+            atendimentoId: pf.atendimentoId || null,
+            dataAgendamento: dia,
+            horaInicio: null,
+            statusCodigo: 'realizado',
+            procedimentoFeitoId: pfId,
+            procedimentoFeitoOrigemId: pf.procedimentoFeitoOrigemId || null,
+            isSynthetic: true,
+          },
+        ];
+      });
 
       sessoesRetorno.forEach((sessaoRetorno, sIdx) => {
         const isRetornoRealizado =

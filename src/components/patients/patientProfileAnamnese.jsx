@@ -10,10 +10,12 @@ import { anamneseApi } from "../../services/api";
 import {
   historicoTimestamp,
   isPreenchimentoEmBrancoDoPaciente,
+  resolveStatusCodigo,
   semPreenchimentosEmBranco,
 } from "../journey/step2Vigente.js";
 import { useToast } from "../../contexts/useToast.js";
 import { useAviso } from "../../contexts/useAviso.js";
+import { AvisoFalhaCarga } from "../shared/AvisoFalhaCarga.jsx";
 import { PREFIXO_AVISO } from "../../services/avisos/tiposAviso.js";
 import { formatarInstante } from "../../utils/datasClinica.js";
 import { caminhos } from "../../rotas/caminhos.js";
@@ -53,6 +55,11 @@ function idDoTemplate(detalhe, linha) {
     linha?.anamneseFichaId;
   return achado != null && achado !== "" ? String(achado) : null;
 }
+
+/** Pedido em branco já cancelado, recusado ou vencido: não há o que esperar do paciente. */
+const ehPedidoCancelado = (linha) =>
+  isPreenchimentoEmBrancoDoPaciente(linha) &&
+  resolveStatusCodigo(linha).toLowerCase() === "cancelada";
 
 function Carregando({ texto }) {
   return (
@@ -209,6 +216,8 @@ export function AnamneseTab({
   roleUserId,
   rota = null,
   irPara = null,
+  /** Paciente inativo: a ficha só pode ser lida. */
+  somenteLeitura = false,
 }) {
   const toast = useToast();
   const { fuso } = useFusoClinica();
@@ -220,7 +229,7 @@ export function AnamneseTab({
   const [estadoLista, setEstadoLista] = useState({ pacienteId: null, itens: [] });
   const mesmoPaciente = estadoLista.pacienteId === (pacienteId ?? null);
   const anamneses = useMemo(
-    () => (mesmoPaciente ? estadoLista.itens : []),
+    () => (mesmoPaciente ? estadoLista.itens.filter((a) => !ehPedidoCancelado(a)) : []),
     [mesmoPaciente, estadoLista.itens],
   );
   const anamnesesValidas = useMemo(
@@ -233,6 +242,9 @@ export function AnamneseTab({
   );
   const [detalhes, setDetalhes] = useState({});
   const [carregando, setCarregando] = useState(true);
+  /** A busca da lista falhou e não há lista deste paciente em mãos: não dá para dizer "nenhuma anamnese". */
+  const [falhaLista, setFalhaLista] = useState(false);
+  const listaDoPacienteRef = useRef(null);
   const carregandoEfetivo =
     Boolean(pacienteId) && (!mesmoPaciente || carregando);
   // Com rota, o endereço é a fonte (selecionada e modo editar); o estado local só vale sem rota.
@@ -245,7 +257,9 @@ export function AnamneseTab({
       : null;
   const [fichas, setFichas] = useState({});
   const [editandoLocal, setEditandoLocal] = useState(null);
-  const editandoId = emRota
+  const editandoId = somenteLeitura
+    ? null
+    : emRota
     ? rota.editar
       ? rota.anamneseId
       : null
@@ -268,6 +282,8 @@ export function AnamneseTab({
     setFichas((antes) => (Object.keys(antes).length === 0 ? antes : {}));
     setEditandoLocal(null);
     setFalhaCargaId(null);
+    setFalhaLista(false);
+    listaDoPacienteRef.current = null;
     if (!pacienteId) {
       setCarregando(false);
       return () => {
@@ -281,12 +297,14 @@ export function AnamneseTab({
         if (geracao !== geracaoRef.current) return;
         const lista = Array.isArray(dados) ? dados : [];
         const validas = semPreenchimentosEmBranco(lista);
+        listaDoPacienteRef.current = pacienteId;
         setEstadoLista({ pacienteId, itens: lista });
         setEscolhidaLocal(validas[0]?.id ?? null);
       })
       .catch((err) => {
         if (geracao === geracaoRef.current) {
           console.warn("Erro ao buscar anamneses:", err.message);
+          setFalhaLista(true);
           setEstadoLista({ pacienteId, itens: [] });
         }
       })
@@ -307,6 +325,8 @@ export function AnamneseTab({
       if (geracao !== geracaoRef.current) return;
       const lista = Array.isArray(dados) ? dados : [];
       const validas = semPreenchimentosEmBranco(lista);
+      setFalhaLista(false);
+      listaDoPacienteRef.current = pacienteId;
       setEstadoLista({ pacienteId, itens: lista });
       setEscolhidaLocal((atual) =>
         atual != null && validas.some((a) => a.id === atual)
@@ -315,6 +335,7 @@ export function AnamneseTab({
       );
     } catch {
       if (geracao === geracaoRef.current) {
+        if (listaDoPacienteRef.current !== pacienteId) setFalhaLista(true);
         setEstadoLista((prev) =>
           prev.pacienteId === pacienteId ? prev : { pacienteId, itens: [] },
         );
@@ -481,10 +502,19 @@ export function AnamneseTab({
     }
     setSalvando(true);
     try {
-      await anamneseApi.editPaciente(pacienteId, editandoId, roleUserId, {
-        respostas: linhas,
-        observacoes: observacoesEdicao,
-      });
+      const salvo = await anamneseApi.editPaciente(
+        pacienteId,
+        editandoId,
+        roleUserId,
+        { respostas: linhas, observacoes: observacoesEdicao },
+      );
+      // O detalhe guardado é o de antes do salvar: a próxima edição tem de partir do que ficou gravado.
+      // Sem o detalhe na resposta, a entrada sai e o efeito do detalhe rebusca no servidor.
+      setDetalhes(({ [editandoId]: _antigo, ...resto }) =>
+        Array.isArray(salvo?.respostas)
+          ? { ...resto, [editandoId]: salvo }
+          : resto,
+      );
       toast.success("Anamnese atualizada com sucesso!");
       sairDaEdicao(true);
     } catch (e) {
@@ -519,6 +549,18 @@ export function AnamneseTab({
   );
 
   if (carregandoEfetivo) return <Carregando texto="Carregando anamneses..." />;
+
+  if (falhaLista) {
+    return (
+      <AvisoFalhaCarga
+        titulo="Não foi possível carregar as anamneses"
+        onTentar={() => {
+          setCarregando(true);
+          rebuscarLista();
+        }}
+      />
+    );
+  }
 
   if (anamneses.length === 0) {
     return (
@@ -622,10 +664,12 @@ export function AnamneseTab({
         pacienteId={pacienteId}
         preenchimentoId={atual.id}
         pacienteTelefone={pacienteTelefone}
+        somenteLeitura={somenteLeitura}
         anamneseId={idDoTemplate(detalhe, atual)}
         onModificar={
-          !atual.preenchidoPorPaciente && fichas[atual.id]
-            ? () => iniciarEdicao(atual.id, detalhe)
+          // Só com o detalhe do servidor em mãos: a linha da lista não traz as respostas.
+          !atual.preenchidoPorPaciente && fichas[atual.id] && detalhes[atual.id]
+            ? () => iniciarEdicao(atual.id, detalhes[atual.id])
             : undefined
         }
       />

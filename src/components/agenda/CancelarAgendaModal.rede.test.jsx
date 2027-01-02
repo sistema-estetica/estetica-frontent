@@ -97,6 +97,7 @@ describe("CancelarAgendaModal (rede)", () => {
     abrir({ onConfirm, retornosVinculados: retornos });
     await screen.findByText("Paciente desistiu");
     expect(screen.getByText("Retorno vinculado detectado")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByLabelText("Paciente desistiu"));
     fireEvent.change(
       screen.getByPlaceholderText("Detalhes adicionais para a clínica"),
@@ -111,14 +112,13 @@ describe("CancelarAgendaModal (rede)", () => {
     });
   });
 
-  it("desmarcar o retorno manda lista vazia e texto vazio vira undefined", async () => {
+  it("sem marcar o retorno manda lista vazia e texto vazio vira undefined", async () => {
     const onConfirm = vi.fn();
     abrir({ onConfirm, retornosVinculados: [{ id: "r1" }, { id: "r2" }] });
     await screen.findByText("Paciente desistiu");
     expect(
       screen.getByText("Cancelar também os retornos com o mesmo motivo"),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByLabelText("Paciente desistiu"));
     fireEvent.click(screen.getByText("Confirmar cancelamento"));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));

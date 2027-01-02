@@ -15,6 +15,9 @@ import { PREFIXO_AVISO } from '../../services/avisos/tiposAviso.js';
 import { marcacoesApiToOverlayPontos } from '../journey/mapeamento/mapaMarcacoesOverlayUtils.js';
 
 const ESPERAS_MS = [2000, 4000, 8000];
+const MSG_LEGENDA_NAO_ENVIADA = 'A legenda da foto não foi salva. Escreva a legenda de novo.';
+/** Espera a pessoa parar de digitar antes de gravar a legenda. */
+const ESPERA_LEGENDA_MS = 600;
 
 /** Só a anotação não subiu: a foto já está no servidor (não entra no lote das que não foram enviadas). */
 const MSG_ANOTACAO_NAO_ENVIADA = 'A foto foi enviada, mas a anotação não. Escreva a anotação de novo.';
@@ -78,6 +81,13 @@ export function ehFotoDaVistaDoMapa(tipoFotoCodigo, legenda) {
   if (String(tipoFotoCodigo || '').trim().toUpperCase() !== 'MAPA' || typeof legenda !== 'string') return false;
   const m = legenda.match(PREFIXO_DA_LEGENDA);
   return Boolean(m) && m[1].trim().toLowerCase() === GALERIA_CATEGORIA.MAPA && legenda.slice(m[0].length).trim() !== '';
+}
+
+/** Texto que a profissional escreveu na foto: a legenda sem a categoria. A de avaliação e a de mapa são do sistema. */
+export function textoDaLegenda(tipoFotoCodigo, legenda) {
+  const tipo = String(tipoFotoCodigo || '').trim().toUpperCase();
+  if (tipo === 'MAPA' || tipo === 'AVALIACAO' || typeof legenda !== 'string') return '';
+  return legenda.replace(PREFIXO_DA_LEGENDA, '').trim();
 }
 
 class UploadAbortadoPorRemocao extends Error {}
@@ -241,6 +251,36 @@ export function useEnvioFotosConsulta({
     return { estado: 'salva', arquivoAtualizadoEm: versao };
   }, [gravarVersao]);
 
+  /** fotoId → último texto gravado (ou indo). Falhou: sai daqui e a próxima chamada tenta de novo. */
+  const legendasGravadasRef = useRef(new Map());
+  /** Uma gravação por vez por foto: a resposta atrasada de um texto velho nunca fica por cima do novo. */
+  const filaLegendasRef = useRef(new Map());
+
+  /** Grava as legendas escritas neste aparelho que o servidor ainda não tem. Foto ainda subindo espera o fotoId. */
+  const gravarLegendas = useCallback((atendimentoId) => {
+    for (const foto of fotosRef.current.procedimento || []) {
+      const fotoId = foto?.meta?.legendaEditada ? fotoIdDe(foto, fotoIdPorBlobRef.current) : null;
+      const texto = (foto?.meta?.legendaTexto ?? '').trim();
+      const gravadas = legendasGravadasRef.current;
+      if (!fotoId || gravadas.get(fotoId) === texto) continue;
+      gravadas.set(fotoId, texto);
+      const anterior = filaLegendasRef.current.get(fotoId) ?? Promise.resolve();
+      const envio = anterior.then(async () => {
+        if (gravadas.get(fotoId) !== texto) return; // já há um texto mais novo na fila
+        try {
+          await comTentativas(() => atendimentosApi.legendaDaFoto(atendimentoId, fotoId, texto), esperasRef.current);
+        } catch (err) {
+          console.warn('[consulta] Legenda da foto não enviada:', err?.message || err);
+          if (gravadas.get(fotoId) !== texto) return;
+          gravadas.delete(fotoId);
+          avisarRef.current?.(MSG_LEGENDA_NAO_ENVIADA);
+        }
+      });
+      filaLegendasRef.current.set(fotoId, envio);
+      rastrear(envio);
+    }
+  }, [rastrear]);
+
   const removerNoServidor = useCallback(async (atendimentoId, fotoId) => {
     try {
       await comTentativas(() => atendimentosApi.removerFoto(atendimentoId, fotoId), esperasRef.current);
@@ -343,6 +383,13 @@ export function useEnvioFotosConsulta({
   useEffect(() => {
     fotosRef.current = { avaliacao: fotosAvaliacao, procedimento: fotosProcedimento, sessao: procedimentosSessao };
   }, [fotosAvaliacao, fotosProcedimento, procedimentosSessao]);
+
+  // Legenda digitada: grava quando a pessoa para de digitar (e quando a foto, que ainda subia, ganha o fotoId).
+  useEffect(() => {
+    if (!consultaId || !(fotosProcedimento || []).some((f) => f?.meta?.legendaEditada)) return undefined;
+    const t = setTimeout(() => gravarLegendas(consultaId), ESPERA_LEGENDA_MS);
+    return () => clearTimeout(t);
+  }, [consultaId, fotosProcedimento, gravarLegendas]);
   useEffect(() => {
     if (!consultaId || !consultaPacienteId || !Array.isArray(fotosServidor)) return undefined;
     let cancelado = false;
@@ -424,6 +471,7 @@ export function useEnvioFotosConsulta({
         urlDe,
         entra: (f) => !ehAvaliacao(f) && donaDa(f) === aba && !noAparelho.has(String(f.id))
           && !foraDasFaixas.has(String(f.id)),
+        legendaDe: (f) => textoDaLegenda(f.tipoFotoCodigo, legendas.get(String(f.id))),
         categoriaDe: (f) => categoriaDaFotoDoServidor(f.tipoFotoCodigo, legendas.get(String(f.id)) ?? null),
         pacienteId: consultaPacienteId,
       });
@@ -461,19 +509,38 @@ export function useEnvioFotosConsulta({
   const sincronizarMapasGaleria = useCallback(async () => {
     if (!consultaPacienteId) return;
     try {
+      const gravadasAntes = new Map(legendasGravadasRef.current);
       const resp = await pacientesGaleriaApi.list(consultaPacienteId);
       const itens = normalizePacienteGaleriaResponse(resp);
       const mapaPorFotoId = new Map();
+      const legendaPorFotoId = new Map();
       const fotosGaleriaIds = new Set();
       for (const item of itens) {
         const fid = item?.serverId || item?.id;
         if (fid) {
           fotosGaleriaIds.add(String(fid));
           mapaPorFotoId.set(String(fid), item.mapaOverlay || null);
+          legendaPorFotoId.set(String(fid), textoDaLegenda(item.tipoFotoCodigo, item.legenda));
         }
       }
       if (fotosGaleriaIds.size === 0) return;
       const ap = aparelhoRef.current;
+      // Legenda escrita em outro aparelho. A que este aparelho escreveu e ainda não gravou (ou gravou durante a busca) fica.
+      ap?.setProcedureCapturedPhotos?.((prev) => {
+        if (!Array.isArray(prev)) return prev;
+        let mudou = false;
+        const next = prev.map((f) => {
+          const id = fotoIdDe(f, fotoIdPorBlobRef.current);
+          const doServidor = id ? legendaPorFotoId.get(String(id)) : undefined;
+          const local = (f?.meta?.legendaTexto ?? '').trim();
+          if (doServidor === undefined || doServidor === local) return f;
+          const gravada = legendasGravadasRef.current.get(id);
+          if (f.meta?.legendaEditada && (gravada !== local || gravadasAntes.get(id) !== gravada)) return f;
+          mudou = true;
+          return { ...f, meta: { ...(f.meta || {}), legendaTexto: doServidor, legendaEditada: false } };
+        });
+        return mudou ? next : prev;
+      });
       ap?.setEvaluationCapturedPhotos?.((prev) => {
         if (!Array.isArray(prev)) return prev;
         let mudou = false;
@@ -572,6 +639,11 @@ export function useEnvioFotosConsulta({
   const fotoAnotada = useCallback((foto, blobNovo, origem) => {
     if (!consultaId || !foto || !blobNovo) return Promise.resolve(PENDENTE);
     const fotoId = fotoIdDe(foto, fotoIdPorBlobRef.current);
+    const envio = foto.blob ? envioPorBlobRef.current.get(foto.blob) : null;
+    // Os pontos vivem no mapa, não na imagem: a mesma foto de volta não é regravada e o original no servidor fica intacto.
+    if (blobNovo === foto.blob && (fotoId || envio)) {
+      return Promise.resolve(fotoId ? { estado: 'salva', arquivoAtualizadoEm: foto.meta?.arquivoAtualizadoEm ?? null } : PENDENTE);
+    }
     if (fotoId) {
       vistosRef.current.add(blobNovo);
       fotoIdPorBlobRef.current.set(blobNovo, fotoId);
@@ -582,7 +654,6 @@ export function useEnvioFotosConsulta({
         throw err;
       });
     }
-    const envio = foto.blob ? envioPorBlobRef.current.get(foto.blob) : null;
     if (envio) {
       vistosRef.current.add(blobNovo);
       envio.anotadaCom = blobNovo;
@@ -600,9 +671,15 @@ export function useEnvioFotosConsulta({
    * @returns {Promise<number>}
    */
   const aguardarPendentes = useCallback(async () => {
-    while (pendentesRef.current.size > 0) {
-      await Promise.allSettled([...pendentesRef.current]);
-    }
+    const esperar = async () => {
+      while (pendentesRef.current.size > 0) {
+        await Promise.allSettled([...pendentesRef.current]);
+      }
+    };
+    await esperar();
+    // Depois dos envios: a foto que ainda subia já tem o fotoId para receber a legenda.
+    if (consultaId) gravarLegendas(consultaId);
+    await esperar();
     const { avaliacao, procedimento, sessao } = fotosRef.current;
     const naTela = [
       ...(avaliacao || []),
@@ -613,7 +690,7 @@ export function useEnvioFotosConsulta({
       naTela.filter((f) => f?.blob && !f.meta?.fotoId && naoEnviadasRef.current.has(f.blob)).map((f) => f.blob),
     );
     return naoEnviadas.size;
-  }, []);
+  }, [consultaId, gravarLegendas]);
 
   const obterFotoId = useCallback((foto) => fotoIdDe(foto, fotoIdPorBlobRef.current), []);
 

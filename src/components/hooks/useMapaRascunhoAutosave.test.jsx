@@ -567,4 +567,28 @@ describe('useMapaRascunhoAutosave: releitura ao voltar', () => {
     expect(atendimentosApi.salvarMapa).toHaveBeenCalledTimes(1);
     expect(avisarErro).not.toHaveBeenCalled();
   });
+
+  it('item esvaziado no servidor: mapa sem ponto espera e sai quando o item ganha procedimento', async () => {
+    const com = (cat) => ({ ...CONSULTA, itens: [{ id: 'item-1', catalogoProcedimentoSaudeId: cat }] });
+    const { result, rerender, avisarErro } = montar({ consulta: com(null) });
+    await assentar();
+    act(() => result.current.mapa.setFotoVista('FRONTAL', { fotoGaleriaId: 'f-1', displayUrl: 'blob:x' }));
+    await assentar();
+    expect(atendimentosApi.salvarMapa).not.toHaveBeenCalled();
+    expect(result.current.mapa.getDirtyVistas()).toEqual(['FRONTAL']);
+
+    rerender({ consultaAtual: com('11111111-1111-4111-8111-111111111111'), itemAtual: 'item-1' });
+    await assentar();
+    expect(atendimentosApi.salvarMapa).toHaveBeenCalledTimes(1);
+    expect(atendimentosApi.salvarMapa.mock.calls[0][2].fotoGaleriaIdPorVista).toEqual({ FRONTAL: 'f-1' });
+    expect(avisarErro).not.toHaveBeenCalled();
+  });
+
+  it('item esvaziado no servidor: mapa com ponto é enviado (o aviso do servidor não fica escondido)', async () => {
+    const { result } = montar({ consulta: { ...CONSULTA, itens: [{ id: 'item-1', catalogoProcedimentoSaudeId: null }] } });
+    await assentar();
+    act(() => result.current.mapa.adicionarPonto('FRONTAL', ponto(0.1)));
+    await assentar();
+    expect(atendimentosApi.salvarMapa).toHaveBeenCalledTimes(1);
+  });
 });

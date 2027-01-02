@@ -9,12 +9,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router';
-import { anamneseApi } from '../../services/api';
+import { anamneseApi, clinicaApi } from '../../services/api';
 import { useRotaAtual } from '../../rotas/useRotaAtual';
 import { caminhos } from '../../rotas/caminhos';
 import NaoEncontrado from '../../rotas/NaoEncontrado';
 import { useToast } from '../../contexts/useToast';
+import { usePapel } from '../../hooks/usePapel';
 import { ConfigTableSkeleton } from '../shared/ConfigPanelSkeletons';
+import { AvisoFalhaCarga } from '../shared/AvisoFalhaCarga.jsx';
 import { ViewportDialog } from '../shared/ViewportDialog.jsx';
 import { AnamneseDocumentoEditor } from './AnamneseDocumentoEditor.jsx';
 import { ehFichaConsultaBasica } from './anamneseFichaUtils.js';
@@ -32,15 +34,21 @@ function FichaAcoes({ onEditar, onDuplicar, onDesativar }) {
   const btn = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#64748b]';
   return (
     <div className="fichas-home__actions" onClick={(e) => e.stopPropagation()}>
-      <button type="button" onClick={onEditar} title="Editar" aria-label="Editar" className={`${btn} hover:bg-[#f0fdfa] hover:text-[#00a88e]`}>
-        <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
-      </button>
-      <button type="button" onClick={onDuplicar} title="Duplicar" aria-label="Duplicar" className={`${btn} hover:bg-violet-50 hover:text-violet-600`}>
-        <Copy className="h-3.5 w-3.5" strokeWidth={2} />
-      </button>
-      <button type="button" onClick={onDesativar} title="Desativar" aria-label="Desativar" className={`${btn} hover:bg-red-50 hover:text-red-500`}>
-        <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-      </button>
+      {onEditar ? (
+        <button type="button" onClick={onEditar} title="Editar" aria-label="Editar" className={`${btn} hover:bg-[#f0fdfa] hover:text-[#00a88e]`}>
+          <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
+      ) : null}
+      {onDuplicar ? (
+        <button type="button" onClick={onDuplicar} title="Duplicar" aria-label="Duplicar" className={`${btn} hover:bg-violet-50 hover:text-violet-600`}>
+          <Copy className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
+      ) : null}
+      {onDesativar ? (
+        <button type="button" onClick={onDesativar} title="Desativar" aria-label="Desativar" className={`${btn} hover:bg-red-50 hover:text-red-500`}>
+          <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -79,8 +87,13 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
   ref,
 ) {
   const toast = useToast();
+  const { hasPerm, PERMISSOES } = usePapel();
+  const canConfigModelosAnamnese = hasPerm(PERMISSOES.ANAMNESE_MODELO_EDITAR);
+  const canCreateModelosAnamnese = hasPerm(PERMISSOES.ANAMNESE_MODELO_CRIAR);
+  const canDeleteModelosAnamnese = hasPerm(PERMISSOES.ANAMNESE_MODELO_EXCLUIR);
   const [fichas, setFichas] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [falhaLista, setFalhaLista] = useState(false);
   const [busca, setBusca] = useState('');
   const rota = useRotaAtual();
   const navigate = useNavigate();
@@ -94,6 +107,19 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
   const editorFichaId = rota.fichaId != null ? rota.fichaId : novaFicha ? null : undefined;
   const [fichaParaExcluir, setFichaParaExcluir] = useState(null);
   const [excluindo, setExcluindo] = useState(false);
+  /** A ficha do diálogo é a padrão da clínica? null enquanto confere. */
+  const [situacaoPadrao, setSituacaoPadrao] = useState(null);
+  useEffect(() => {
+    setSituacaoPadrao(null);
+    if (!fichaParaExcluir) return undefined;
+    let vivo = true;
+    clinicaApi
+      .buscar()
+      .then((c) => String(c?.anamnesePadraoId ?? '') === String(fichaParaExcluir) ? 'padrao' : 'comum')
+      .catch(() => 'desconhecida')
+      .then((s) => { if (vivo) setSituacaoPadrao(s); });
+    return () => { vivo = false; };
+  }, [fichaParaExcluir]);
   const onDirtyFichaChangeRef = useRef(onDirtyFichaChange);
   const onFichaNomeChangeRef = useRef(onFichaNomeChange);
   onDirtyFichaChangeRef.current = onDirtyFichaChange;
@@ -102,9 +128,13 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
   const fetchDados = useCallback(async () => {
     setLoading(true);
     try {
-      const fs = await anamneseApi.listFichas().catch(() => []);
+      const fs = await anamneseApi.listFichas();
       // A "Consulta Básica" vazia do sistema não aparece na lista (segue no banco, sem uso nas telas).
       setFichas(Array.isArray(fs) ? fs.filter((f) => !ehFichaConsultaBasica(f)) : []);
+      setFalhaLista(false);
+    } catch (err) {
+      console.warn('[AnamneseFichasHome] Falha ao carregar as fichas:', err);
+      setFalhaLista(true);
     } finally {
       setLoading(false);
     }
@@ -179,7 +209,12 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
     }
   };
 
+  const avisoFalha = (
+    <AvisoFalhaCarga titulo="Não foi possível carregar as fichas" onTentar={fetchDados} />
+  );
+
   if (rota.fichaId != null && !fichaDoEndereco) {
+    if (!loading && falhaLista) return avisoFalha;
     if (!loading) return <NaoEncontrado />;
   } else if (view === 'editor') {
     return (
@@ -222,6 +257,13 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
             <p className="text-[14px] font-medium leading-relaxed text-[#475569]">
               Deseja desativar esta ficha? Ela não estará mais disponível para novas consultas.
             </p>
+            {situacaoPadrao === 'padrao' || situacaoPadrao === 'desconhecida' ? (
+              <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium leading-relaxed text-amber-900">
+                {situacaoPadrao === 'padrao'
+                  ? 'Esta é a ficha padrão da clínica. Ao desativar, a clínica fica sem ficha padrão até você escolher outra.'
+                  : 'Não foi possível conferir se esta é a ficha padrão da clínica. Se for, a clínica fica sem ficha padrão.'}
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-col-reverse gap-3 px-5 pb-5 sm:flex-row sm:justify-end">
             <button
@@ -236,7 +278,7 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
             <button
               type="button"
               onClick={confirmarExcluir}
-              disabled={excluindo}
+              disabled={excluindo || situacaoPadrao === null}
               className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-500 px-5 py-3 text-[14px] font-bold text-white shadow-md hover:bg-red-600 disabled:opacity-60"
             >
               {excluindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
@@ -258,23 +300,26 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
               className="w-full rounded-xl border border-slate-200 bg-[#f8fbfb] py-2.5 pl-11 pr-4 text-base font-medium outline-none focus:border-[#00a88e] focus:ring-4 focus:ring-[#00a88e]/20 sm:text-[14px]"
             />
           </div>
-          <button
-            type="button"
-            onClick={handleNovaFicha}
-            className="fichas-home__nova flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-[#00a88e] px-5 py-2.5 text-[13px] font-bold text-white shadow-md hover:bg-[#00967f]"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2.5} />
-            Nova Ficha
-          </button>
+          {canCreateModelosAnamnese ? (
+            <button
+              type="button"
+              onClick={handleNovaFicha}
+              className="fichas-home__nova flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-[#00a88e] px-5 py-2.5 text-[13px] font-bold text-white shadow-md hover:bg-[#00967f]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.5} />
+              Nova Ficha
+            </button>
+          ) : null}
         </div>
 
-        {fichasFiltradas.length === 0 ? (
+        {falhaLista ? avisoFalha : null}
+        {falhaLista && fichas.length === 0 ? null : fichasFiltradas.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-2 py-16 text-center text-[#94a3b8]">
             <FileText className="h-10 w-10 opacity-30" />
             <p className="text-[14px] font-medium">
               {busca ? `Nenhuma ficha coincide com "${busca}"` : 'Nenhuma ficha cadastrada'}
             </p>
-            {!busca && (
+            {!busca && canCreateModelosAnamnese && (
               <button
                 type="button"
                 onClick={handleNovaFicha}
@@ -318,9 +363,9 @@ export const AnamneseFichasHome = forwardRef(function AnamneseFichasHome(
                       <FichaPerguntasLabel total={totalPerguntas} />
                     </div>
                     <FichaAcoes
-                      onEditar={() => openEditor(ficha.id)}
-                      onDuplicar={(e) => handleDuplicar(ficha.id, e)}
-                      onDesativar={() => setFichaParaExcluir(ficha.id)}
+                      onEditar={canConfigModelosAnamnese ? () => openEditor(ficha.id) : undefined}
+                      onDuplicar={canCreateModelosAnamnese ? (e) => handleDuplicar(ficha.id, e) : undefined}
+                      onDesativar={canDeleteModelosAnamnese ? () => setFichaParaExcluir(ficha.id) : undefined}
                     />
                   </div>
                 );

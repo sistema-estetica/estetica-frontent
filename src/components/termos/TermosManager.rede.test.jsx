@@ -29,6 +29,9 @@ vi.mock("../../services/api", () => ({
   },
 }));
 
+vi.mock("../../hooks/usePapel", () => ({
+  usePapel: () => ({ canEditConfigTermos: true, hasPerm: () => true, PERMISSOES: {} }),
+}));
 vi.mock("../../hooks/useProcedimentosOptions", () => ({
   useProcedimentosOptions: () => ({
     options: [
@@ -64,6 +67,18 @@ describe("rede · termos", () => {
     expect(
       await screen.findByRole("button", { name: /Novo Termo/i }),
     ).toBeTruthy();
+  });
+
+  it("cada cartão diz a natureza uma vez só", async () => {
+    termosApi.list.mockResolvedValueOnce([
+      { id: 7, titulo: "Termo A", conteudo: "<p>x</p>", naturezaCodigo: "INSTITUCIONAL" },
+      { id: 8, titulo: "Termo B", conteudo: "<p>x</p>", naturezaCodigo: "PROCEDIMENTO" },
+    ]);
+    montar("/configuracoes/termos");
+    await screen.findByText("Termo A");
+    expect(screen.getAllByText("Institucional")).toHaveLength(1);
+    expect(screen.getAllByText("Vinculado a procedimento")).toHaveLength(1);
+    expect(screen.queryByText("Procedimento")).toBeNull();
   });
 
   it("o termo aberto mostra o marcador de nascimento", async () => {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, RotateCcw, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { pacientesApi, getApiErrorDetail } from '../../services/api';
 import { maskCPF } from '../utils/formatters';
 import { useToast } from '../../contexts/useToast.js';
@@ -8,7 +8,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { ConfigCardStackSkeleton, ConfigTableRowsSkeleton } from '../shared/ConfigPanelSkeletons';
 import { formatarInstante } from '../../utils/datasClinica';
 import { useFusoClinica } from '../hooks/useFusoClinica';
-import { NoViewport } from '../shared/NoViewport.jsx';
+import { ReativarPacienteModal } from '../patients/ReativarPacienteModal.jsx';
 
 const CLASSES_REATIVAR = [
   'inline-flex items-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc]',
@@ -41,10 +41,24 @@ function formatDataPt(isoOrRaw, fuso) {
   return formatarInstante(isoOrRaw, fuso, 'data') || String(isoOrRaw);
 }
 
+/** O nome abre a ficha (só leitura) quando quem usa a tela pode ver pacientes. */
+function NomeDoPaciente({ linha, onAbrir }) {
+  if (typeof onAbrir !== 'function') return linha.nome;
+  return (
+    <button
+      type="button"
+      onClick={() => onAbrir({ id: linha.id, cpf: linha.cpfDigits, nome: linha.nome })}
+      className="max-w-full truncate text-left font-semibold hover:text-[#00a88e] hover:underline"
+    >
+      {linha.nome}
+    </button>
+  );
+}
+
 /**
  * @param {{ onPacientesCatalogRefresh?: () => void }} props
  */
-export function PacientesInativadosPanel({ onPacientesCatalogRefresh }) {
+export function PacientesInativadosPanel({ onPacientesCatalogRefresh, onAbrirPaciente }) {
   const toast = useToast();
   const { fuso } = useFusoClinica();
   const papel = usePapel();
@@ -59,9 +73,6 @@ export function PacientesInativadosPanel({ onPacientesCatalogRefresh }) {
   });
   const [rows, setRows] = useState([]);
   const [reativarId, setReativarId] = useState(null);
-  const [reativarSenha, setReativarSenha] = useState('');
-  const [reativarSenhaErro, setReativarSenhaErro] = useState('');
-  const [reativarSaving, setReativarSaving] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -92,59 +103,6 @@ export function PacientesInativadosPanel({ onPacientesCatalogRefresh }) {
 
   const abrirReativar = (id) => {
     setReativarId(id);
-    setReativarSenha('');
-    setReativarSenhaErro('');
-  };
-
-  const closeReativarModal = () => {
-    setReativarId(null);
-    setReativarSenha('');
-    setReativarSenhaErro('');
-  };
-
-  // ESC fecha a confirmação (fora do salvamento), como nos demais modais de Configurações.
-  useEffect(() => {
-    if (!reativarId || reativarSaving) return undefined;
-    const aoTeclar = (evento) => {
-      if (evento.key !== 'Escape') return;
-      evento.preventDefault();
-      setReativarId(null);
-      setReativarSenha('');
-      setReativarSenhaErro('');
-    };
-    window.addEventListener('keydown', aoTeclar);
-    return () => window.removeEventListener('keydown', aoTeclar);
-  }, [reativarId, reativarSaving]);
-
-  const handleConfirmReativar = async () => {
-    if (!reativarId) return;
-    setReativarSenhaErro('');
-    if (!String(reativarSenha || '').trim()) {
-      setReativarSenhaErro('Informe sua senha para confirmar.');
-      return;
-    }
-    setReativarSaving(true);
-    try {
-      await pacientesApi.reativar(reativarId, { senha: String(reativarSenha).trim() });
-      toast.success('Paciente reativado.');
-      closeReativarModal();
-      onPacientesCatalogRefresh?.();
-      await load();
-    } catch (e) {
-      const st = e?.status;
-      const detail = getApiErrorDetail(e);
-      const pwdWrong =
-        st === 401 ||
-        st === 403 ||
-        /senha|password|credencial|inválid|invalid/i.test(String(detail || ''));
-      if (pwdWrong) {
-        setReativarSenhaErro(detail || 'Senha incorreta.');
-      } else {
-        toast.error(detail || e.message || 'Não foi possível reativar.');
-      }
-    } finally {
-      setReativarSaving(false);
-    }
   };
 
   return (
@@ -183,7 +141,7 @@ export function PacientesInativadosPanel({ onPacientesCatalogRefresh }) {
                   rows.map((r) => (
                     <tr key={r.id} className="bg-white">
                       <td className="max-w-[200px] truncate px-4 py-3 font-semibold text-[#0f172a]" title={r.nome}>
-                        {r.nome}
+                        <NomeDoPaciente linha={r} onAbrir={onAbrirPaciente} />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-[13px] text-[#475569]">
                         {maskCpfDigits(r.cpfDigits)}
@@ -227,7 +185,7 @@ export function PacientesInativadosPanel({ onPacientesCatalogRefresh }) {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-semibold text-[#0f172a]" title={r.nome}>
-                      {r.nome}
+                      <NomeDoPaciente linha={r} onAbrir={onAbrirPaciente} />
                     </p>
                     <p className="mt-0.5 font-mono text-[12px] text-[#475569]">
                       CPF: {maskCpfDigits(r.cpfDigits)}
@@ -293,81 +251,14 @@ export function PacientesInativadosPanel({ onPacientesCatalogRefresh }) {
       </div>
 
       {reativarId ? (
-        <NoViewport>
-        <div
-          className="fixed inset-0 z-[240] flex items-center justify-center bg-black/55 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reativar-paciente-title"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !reativarSaving) closeReativarModal();
+        <ReativarPacienteModal
+          pacienteId={reativarId}
+          onClose={() => setReativarId(null)}
+          onReativado={() => {
+            onPacientesCatalogRefresh?.();
+            return load();
           }}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <h3 id="reativar-paciente-title" className="text-[17px] font-bold text-[#0f172a]">
-                Reativar paciente?
-              </h3>
-              <button
-                type="button"
-                onClick={closeReativarModal}
-                disabled={reativarSaving}
-                className="rounded-lg border border-[#e2e8f0] p-1.5 text-[#64748b]"
-                aria-label="Fechar"
-              >
-                <X className="h-4 w-4" strokeWidth={2.5} />
-              </button>
-            </div>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#64748b]">
-              Informe sua senha para confirmar a reativação. O paciente voltará a aparecer na listagem principal.
-            </p>
-            <div className="mt-4">
-              <label htmlFor="reativar-senha" className="mb-1 block text-[12px] font-semibold text-[#475569]">
-                Senha <span className="text-red-600">*</span>
-              </label>
-              <input
-                id="reativar-senha"
-                type="password"
-                autoComplete="current-password"
-                value={reativarSenha}
-                onChange={(e) => {
-                  setReativarSenha(e.target.value);
-                  if (reativarSenhaErro) setReativarSenhaErro('');
-                }}
-                className={`w-full rounded-lg border px-3 py-2 text-[14px] outline-none focus:border-[#00a88e]/40 ${
-                  reativarSenhaErro ? 'border-red-400 bg-red-50/40' : 'border-[#e2e8f0]'
-                }`}
-                disabled={reativarSaving}
-              />
-              {reativarSenhaErro ? (
-                <p className="mt-1 text-[12px] font-medium text-red-600">{reativarSenhaErro}</p>
-              ) : null}
-            </div>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                disabled={reativarSaving}
-                onClick={closeReativarModal}
-                className="rounded-lg border border-[#e2e8f0] px-4 py-2.5 text-[14px] font-semibold text-[#64748b]"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={reativarSaving}
-                onClick={handleConfirmReativar}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#00a88e] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#00967f] disabled:opacity-60"
-              >
-                {reativarSaving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                Confirmar
-              </button>
-            </div>
-          </div>
-        </div>
-        </NoViewport>
+        />
       ) : null}
     </div>
   );

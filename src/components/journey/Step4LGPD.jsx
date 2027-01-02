@@ -60,6 +60,7 @@ import {
   mesclarResolucoesTermos,
   procedimentosSemTermoExigido,
 } from "../../utils/termoResolucao";
+import { procedimentosAnotaveisNaFoto } from "../../utils/procedimentosAnotaveisNaFoto.js";
 import {
   alternarTermoNaFila,
   idsAssinadosNestaJornada,
@@ -74,7 +75,6 @@ import {
   GALERIA_CATEGORIA_LABELS,
 } from "../../utils/pacienteGaleria.js";
 import { PhotoCarouselLane } from "./PhotoCarouselLane.jsx";
-import { chaveFotoLegenda } from "./chaveFotoLegenda.js";
 import { criarItemProcedimentoSessao } from "../../utils/procedimentoSessaoFactory.js";
 import { PlanoFotoLightbox } from "../planos/PlanoFotoLightbox.jsx";
 import { GaleriaMapaThumb } from "../patients/galeria/GaleriaMapaThumb.jsx";
@@ -364,6 +364,8 @@ export function Step3Termos({
   termosDaConsulta,
   gravarEstadoTermos,
   enviarAssinaturaPelaFila,
+  // Quem só pode ver termos: lê os termos e os PDFs, sem escolher, coletar nem assinar.
+  somenteLeitura = false,
 }) {
   const toast = useToast();
   const [termosDisponiveis, setTermosDisponiveis] = useState([]);
@@ -700,6 +702,7 @@ export function Step3Termos({
 
   useEffect(() => {
     if (
+      somenteLeitura ||
       !profissionalAssinaturaDataUrl ||
       (!termoAssinaturaDataUrl && !pacienteRecusou) ||
       !termoSelecionadoId ||
@@ -796,6 +799,7 @@ export function Step3Termos({
 
     salvar();
   }, [
+    somenteLeitura,
     profissionalAssinaturaDataUrl,
     termoAssinaturaDataUrl,
     termoSelecionadoId,
@@ -1089,7 +1093,7 @@ export function Step3Termos({
       ? termoConteudo.trim()
       : "";
 
-  const podeExibirAssinaturas = Boolean(termoSelecionadoId);
+  const podeExibirAssinaturas = Boolean(termoSelecionadoId) && !somenteLeitura;
   const tituloExibicao =
     tituloDoTermoId(termoSelecionadoId) ??
     termoSelecionado?.titulo ??
@@ -1158,7 +1162,8 @@ export function Step3Termos({
           (t) =>
             String(t?.termoId) === idAberto && (t.lido === true || t.lidoEm),
         );
-      if (!jaLidoNoServidor && !termosLidosAbertosRef.current.has(idAberto)) {
+      // "Lido" é a leitura de quem vai assinar; a consulta de quem só vê não conta.
+      if (!somenteLeitura && !jaLidoNoServidor && !termosLidosAbertosRef.current.has(idAberto)) {
         termosLidosAbertosRef.current.add(idAberto);
         if (typeof setTermoLido === "function") setTermoLido(true);
         setGravarTick((n) => n + 1);
@@ -1173,6 +1178,7 @@ export function Step3Termos({
       setTermoAssinado,
       idsAssinadosJornada,
       termosDaConsulta,
+      somenteLeitura,
     ],
   );
 
@@ -1284,7 +1290,7 @@ export function Step3Termos({
   }, []);
 
   useEffect(() => {
-    if (profissionalAssinaturaDataUrl) return;
+    if (somenteLeitura || profissionalAssinaturaDataUrl) return;
     if (!termoSelecionado?.autoAssinarProfissional) return;
     let cancelled = false;
     (async () => {
@@ -1300,6 +1306,7 @@ export function Step3Termos({
       cancelled = true;
     };
   }, [
+    somenteLeitura,
     profissionalAssinaturaDataUrl,
     termoSelecionado,
     fetchAssinaturaPadrao,
@@ -1657,6 +1664,10 @@ export function Step3Termos({
 
   const handleConcluirClick = () => {
     if (typeof onConcluir !== "function") return;
+    if (somenteLeitura) {
+      onConcluir();
+      return;
+    }
     const nenhumAssinado =
       termosAssinados.length === 0 &&
       (consentimentosAguardando || []).length === 0;
@@ -1692,11 +1703,23 @@ export function Step3Termos({
               Termos de consentimento
             </h3>
             <p className="text-[14px] font-medium text-[#64748b]">
-              Leitura e assinaturas (profissional e paciente)
+              {somenteLeitura
+                ? "Somente leitura"
+                : "Leitura e assinaturas (profissional e paciente)"}
             </p>
           </div>
         </div>
       </div>
+
+      {somenteLeitura ? (
+        <p
+          role="status"
+          className="mb-6 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3 text-[13px] font-medium text-[#64748b]"
+        >
+          Você pode ler os termos, mas não coletar assinaturas. Quem libera é o
+          responsável pela clínica, em Configurações → Equipe.
+        </p>
+      ) : null}
 
       {consentimentosAguardando.length > 0 ? (
         <div className="mb-6 space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
@@ -1791,6 +1814,7 @@ export function Step3Termos({
           })}
         </div>
       ) : null}
+      {somenteLeitura ? null : (
       <div className="relative mb-6" ref={termoMenuRef}>
         <p className="mb-2 text-[13px] font-medium text-[#64748b]">
           {ROTULO_DROPDOWN_TERMOS}
@@ -1963,6 +1987,7 @@ export function Step3Termos({
           </>
         )}
       </div>
+      )}
 
       <ListaTermosAguardando
         ids={termosPendentesFila}
@@ -1970,6 +1995,7 @@ export function Step3Termos({
         idsFilaExigida={idsFilaExigidaAtual}
         tituloDe={tituloDoTermoId}
         onAbrir={abrirTermoParaAssinatura}
+        somenteLeitura={somenteLeitura}
       />
       {!termosLoading && termosDisponiveis.length === 0 ? (
         <div className="mb-6 rounded-xl border border-[#fde68a] bg-[#fffbeb] px-4 py-4 text-[13px] font-medium text-[#92400e]">
@@ -2386,7 +2412,7 @@ export function Step3Termos({
             onClick={handleConcluirClick}
             className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#00a88e] px-6 py-3 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-[#00967f]"
           >
-            Concluir Termos
+            {somenteLeitura ? "Continuar" : "Concluir Termos"}
           </button>
         </div>
       ) : null}
@@ -2458,6 +2484,8 @@ export function Step4Procedimento({
   fotosAvaliacao = [],
   onProcedureFotoCategoriaSync = () => {},
   onProcedureAnnotatePhoto,
+  /** (indice, texto) => void: a legenda mora na foto (`meta.legendaTexto`) e o envio a grava no servidor. */
+  onProcedureLegendaFoto = () => {},
   mapaState = null,
   roleUserId = null,
   procedimentoFeitoId = null,
@@ -2475,8 +2503,6 @@ export function Step4Procedimento({
   setActiveProcedimentoIndex = null,
   journeyPlanejamentoCtx = null,
   planejamentoItemId = null,
-  planejamentoId = null,
-  procedimentosComPontos = [],
   sidebarInsetPx = 0,
   pendingMapaCapture = null,
   onMapaCaptureConsumed = () => {},
@@ -3315,8 +3341,6 @@ export function Step4Procedimento({
     await handleAdicionarItemDoPlano(item);
   }, [modalDecisaoPlano, handleAdicionarItemDoPlano, setModalDecisaoPlano]);
 
-  /** Legenda por foto; chave = `ph.url` (estável ao remover; índice não é). */
-  const [legendas, setLegendas] = React.useState({});
   const [fotoCategoria, setFotoCategoria] = React.useState(
     GALERIA_CATEGORIA.ANTES,
   );
@@ -3370,36 +3394,13 @@ export function Step4Procedimento({
     return () => window.removeEventListener("keydown", onKey);
   }, [laneMenuOpen]);
 
-  React.useEffect(() => {
-    // F5: mesma chave do PhotoCarouselLane (calculada por faixa de categoria, com o índice original).
-    const todas = procedureCapturedPhotos || [];
-    const faixas = { antes: [], pos_imediato: [], mapa: [], produto_etiqueta: [] };
-    todas.forEach((photo, originalIndex) => {
-      const faixa = classificarFaixaStep4(photo.meta?.categoria);
-      faixas[faixa].push({ photo, originalIndex });
-    });
-    const urls = new Set();
-    Object.values(faixas).forEach((faixa) => {
-      const lista = faixa.map((it) => it.photo);
-      faixa.forEach(({ photo, originalIndex }) => {
-        const k = chaveFotoLegenda(photo, lista, originalIndex);
-        if (k) urls.add(k);
-      });
-    });
-    setLegendas((prev) => {
-      const next = { ...prev };
-      let changed = false;
-      Object.keys(next).forEach((u) => {
-        if (!urls.has(u)) {
-          delete next[u];
-          changed = true;
-        }
-      });
-      return changed ? next : prev;
-    });
-  }, [procedureCapturedPhotos]);
-
   const photos = procedureCapturedPhotos || [];
+  const rotuloAnotarFoto =
+    !execucaoBloqueadaPorTermos &&
+    !termosValidando &&
+    procedimentosAnotaveisNaFoto({ procedimentosSessao, catalogoId, nomeProcedimento, resolucao }).length > 0
+      ? "Anotar"
+      : "Ver foto";
 
   const groupedPhotos = React.useMemo(() => {
     const groups = { antes: [], pos_imediato: [], mapa: [], produto_etiqueta: [] };
@@ -3433,35 +3434,6 @@ export function Step4Procedimento({
       setLaneMenuOpen(true);
     }
   };
-
-  const handleAdicionarProcedimentoDoMapa = React.useCallback(
-    (proc) => {
-      if (!proc) return;
-      const catId = String(
-        proc.catalogoProcedimentoSaudeId || proc.catalogoId || proc.id || "",
-      ).trim();
-      const nome = String(proc.nome || proc.nomeProcedimento || "").trim();
-      if (!catId && !nome) return;
-      const jaExiste = (procedimentosSessao || []).some(
-        (p) =>
-          !ehLinhaConsultaSemCatalogo(p) &&
-          String(
-            p.catalogoProcedimentoSaudeId ||
-              p.catalogoId ||
-              p.nomeProcedimentoCatalogoId ||
-              p.id ||
-              "",
-          ).trim() === catId,
-      );
-      if (jaExiste) return;
-      handleToggleProcedimento({
-        id: catId,
-        nome: nome,
-        unidadeMedida: proc.unidadeMedida,
-      });
-    },
-    [procedimentosSessao, handleToggleProcedimento],
-  );
 
   return (
     <div className="min-w-0">
@@ -3910,15 +3882,11 @@ export function Step4Procedimento({
         title={GALERIA_CATEGORIA_LABELS.antes}
         category={GALERIA_CATEGORIA.ANTES}
         items={groupedPhotos.antes}
-        legendas={legendas}
-        setLegendas={setLegendas}
+        onLegenda={onProcedureLegendaFoto}
         onUpload={handleLaneUploadClick}
         onRemove={onProcedureRemovePhoto}
-        onAnnotate={
-          execucaoBloqueadaPorTermos || termosValidando || acaoProcedimentoBusy
-            ? undefined
-            : onProcedureAnnotatePhoto
-        }
+        onAnnotate={acaoProcedimentoBusy ? undefined : onProcedureAnnotatePhoto}
+        rotuloAnotar={rotuloAnotarFoto}
         urlArquivoReserva={urlArquivoReserva}
         showUpload={!execucaoBloqueadaPorTermos && !termosValidando}
         emptyHint={`Nenhuma foto '${GALERIA_CATEGORIA_LABELS.antes}' adicionada.`}
@@ -3929,16 +3897,9 @@ export function Step4Procedimento({
           title="Mapa de Aplicação (Legado)"
           category={GALERIA_CATEGORIA.MAPA}
           items={groupedPhotos.mapa}
-          legendas={legendas}
-          setLegendas={setLegendas}
           onRemove={onProcedureRemovePhoto}
-          onAnnotate={
-            execucaoBloqueadaPorTermos ||
-            termosValidando ||
-            acaoProcedimentoBusy
-              ? undefined
-              : onProcedureAnnotatePhoto
-          }
+          onAnnotate={acaoProcedimentoBusy ? undefined : onProcedureAnnotatePhoto}
+          rotuloAnotar={rotuloAnotarFoto}
           urlArquivoReserva={urlArquivoReserva}
           showUpload={false}
           emptyHint="Sem fotos mapa (Legado)"
@@ -3956,11 +3917,8 @@ export function Step4Procedimento({
             nomeProcedimento={nomeProcedimento}
             procedimentosSessao={procedimentosSessaoMapa}
             onMudarCorProcedimento={handleMudarCorProcedimento}
-            onAdicionarProcedimento={handleAdicionarProcedimentoDoMapa}
             onRemoverProcedimento={handleRemoverProcedimento}
             planejamentoItemId={planejamentoItemId}
-            planejamentoId={planejamentoId}
-            procedimentosComPontos={procedimentosComPontos}
             sidebarInsetPx={sidebarInsetPx}
             pendingCapture={pendingMapaCapture}
             onCaptureConsumed={onMapaCaptureConsumed}
@@ -3994,15 +3952,11 @@ export function Step4Procedimento({
           title={GALERIA_CATEGORIA_LABELS.pos_imediato}
           category={GALERIA_CATEGORIA.POS_IMEDIATO}
           items={groupedPhotos.pos_imediato}
-          legendas={legendas}
-          setLegendas={setLegendas}
+          onLegenda={onProcedureLegendaFoto}
           onUpload={handleLaneUploadClick}
           onRemove={onProcedureRemovePhoto}
-          onAnnotate={
-            execucaoBloqueadaPorTermos || termosValidando || acaoProcedimentoBusy
-              ? undefined
-              : onProcedureAnnotatePhoto
-          }
+          onAnnotate={acaoProcedimentoBusy ? undefined : onProcedureAnnotatePhoto}
+          rotuloAnotar={rotuloAnotarFoto}
           urlArquivoReserva={urlArquivoReserva}
           showUpload={!execucaoBloqueadaPorTermos && !termosValidando}
           emptyHint={`Nenhuma foto '${GALERIA_CATEGORIA_LABELS.pos_imediato}' adicionada.`}
@@ -4012,15 +3966,11 @@ export function Step4Procedimento({
           title={GALERIA_CATEGORIA_LABELS.produto_etiqueta}
           category={GALERIA_CATEGORIA.PRODUTO_ETIQUETA}
           items={groupedPhotos.produto_etiqueta}
-          legendas={legendas}
-          setLegendas={setLegendas}
+          onLegenda={onProcedureLegendaFoto}
           onUpload={handleLaneUploadClick}
           onRemove={onProcedureRemovePhoto}
-          onAnnotate={
-            execucaoBloqueadaPorTermos || termosValidando || acaoProcedimentoBusy
-              ? undefined
-              : onProcedureAnnotatePhoto
-          }
+          onAnnotate={acaoProcedimentoBusy ? undefined : onProcedureAnnotatePhoto}
+          rotuloAnotar={rotuloAnotarFoto}
           urlArquivoReserva={urlArquivoReserva}
           showUpload={!execucaoBloqueadaPorTermos && !termosValidando}
           emptyHint={`Nenhuma foto '${GALERIA_CATEGORIA_LABELS.produto_etiqueta}' adicionada.`}

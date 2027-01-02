@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- funções utilitárias exportadas para testes e canvas */
-import React, { useCallback, useRef, useState, useMemo, useEffect } from 'react';
+import React, { useCallback, useRef, useState, useMemo, useEffect, useReducer } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -19,6 +19,7 @@ import {
   ImageIcon,
   Sparkles,
   Layers,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   usePacienteGaleriaArquivoBlobUrl,
@@ -52,6 +53,20 @@ import { lerRegistrarDose, salvarRegistrarDose } from './preferenciaRegistrarDos
 // Padrão estável: `= []` no parâmetro cria lista nova a cada render e re-dispara efeitos que dependem dela.
 const LISTA_VAZIA = [];
 const COR_PADRAO_AVALIACAO = '#0d9488';
+const MENSAGEM_FALHA_AO_SALVAR =
+  'Não foi possível salvar o mapa. As marcações continuam na tela: confira a internet e toque em Salvar de novo.';
+
+// Estado "alterado" com revisão. `true` = nova alteração (sobe a revisão); `false` = descarta;
+// `{ salvouRevisao }` = o envio daquela revisão terminou: só limpa se nada mudou depois dela.
+const ALTERACAO_INICIAL = { dirty: false, rev: 0 };
+function reduzirAlteracao(estado, acao) {
+  if (acao === true) return { dirty: true, rev: estado.rev + 1 };
+  if (acao === false) return estado.dirty ? { ...estado, dirty: false } : estado;
+  if (acao && typeof acao === 'object' && 'salvouRevisao' in acao) {
+    return estado.dirty && estado.rev === acao.salvouRevisao ? { ...estado, dirty: false } : estado;
+  }
+  return estado;
+}
 
 /**
  * Normaliza qualquer objeto de procedimento para o formato uniforme consumido pela UI e pelo canvas.
@@ -221,6 +236,8 @@ export function MapeamentoFullscreenOverlay({
   // Modo controlado (quando os handlers de pontos vêm de fora, ex: MapeamentoFacialPanel / ConsultaRetornoFlow)
   const isControlledMode = typeof propOnAddPonto === 'function';
   const isEvaluationMultiFoto = !isControlledMode && scope === 'evaluation';
+  // Foto Antes/Depois/Produto: só recebe ponto dos procedimentos da consulta que vêm em `procedimentosIniciais`.
+  const isFotoProcedimento = !isControlledMode && scope === 'procedure';
 
   const sessionEpochRef = useRef(0);
   const saveQueueRef = useRef(Promise.resolve());
@@ -252,14 +269,35 @@ export function MapeamentoFullscreenOverlay({
   const [internalPontos, setInternalPontos] = useState(() => {
     return activePhoto?.mapaOverlay?.pontos || activePhoto?.pontos || [];
   });
-  const [isDirty, setIsDirty] = useState(false);
+  // Cada alteração local sobe a revisão: o salvamento só baixa o "alterado" se nada mudou durante o envio.
+  const [estadoAlteracao, setIsDirty] = useReducer(reduzirAlteracao, ALTERACAO_INICIAL);
+  const isDirty = estadoAlteracao.dirty;
+  const revisao = estadoAlteracao.rev;
+  const revisaoRef = useRef(revisao);
   const [isSaving, setIsSaving] = useState(false);
+  // Fotos cujo último salvamento falhou (índices). Enquanto houver alguma, a tela mostra "Não salvo".
+  const indicesComFalhaRef = useRef(new Set());
+  const falhaAvisadaRef = useRef(false);
+  const [falhaAoSalvar, setFalhaAoSalvar] = useState(false);
+  const [confirmarSaidaOpen, setConfirmarSaidaOpen] = useState(false);
+
+  useEffect(() => {
+    revisaoRef.current = revisao;
+  }, [revisao]);
 
   const prevActiveIndexRef = useRef(activeIndex);
   const prevOverlaySigRef = useRef('');
   const prevPacienteIdRef = useRef(pacienteId);
   const removedProcIdsRef = useRef(new Set());
   const [catalogoMap, setCatalogoMap] = useState(() => new Map());
+
+  const procedimentosDaConsulta = useMemo(
+    () =>
+      isFotoProcedimento
+        ? deduplicarProcedimentosPorCatalogo(normalizarListaProcedimentos(procedimentosIniciais, catalogoMap))
+        : LISTA_VAZIA,
+    [isFotoProcedimento, procedimentosIniciais, catalogoMap],
+  );
 
   useEffect(() => {
     removedProcIdsRef.current.clear();
@@ -382,7 +420,7 @@ export function MapeamentoFullscreenOverlay({
         }
         return fonteExterna;
       }
-      if (!Array.isArray(prev) || prev.length === 0) return prev;
+      if (!Array.isArray(prev) || (prev.length === 0 && !isFotoProcedimento)) return prev;
       const getKey = (p) => String(p?.catalogoProcedimentoSaudeId || p?.catalogoId || p?.id || '').trim();
       const mapPrev = new Map(prev.map((p) => [getKey(p), p]));
       let mudou = false;
@@ -406,15 +444,36 @@ export function MapeamentoFullscreenOverlay({
       }
       return mudou ? deduplicarProcedimentosPorCatalogo(merged) : prev;
     });
-  }, [procedimentosUsados, procedimentosIniciais, catalogoMap, isControlledMode, scope]);
+  }, [procedimentosUsados, procedimentosIniciais, catalogoMap, isControlledMode, isFotoProcedimento, scope]);
 
   const listaProcedimentos = useMemo(() => {
+    if (isFotoProcedimento) {
+      const chave = (p) => String(p?.catalogoProcedimentoSaudeId || '').trim();
+      const locais = new Map(procedimentosLocais.map((p) => [chave(p), p]));
+      const daConsulta = procedimentosDaConsulta.map((p) => {
+        const local = locais.get(chave(p));
+        return {
+          ...p,
+          corHex: local?.corHex || p.corHex,
+          planejamentoItemId: p.planejamentoItemId || local?.planejamentoItemId || null,
+          foraDaConsulta: false,
+        };
+      });
+      // Procedimento que saiu da consulta mas ainda tem ponto nesta foto: continua visível para ser apagado. Sem ele, o
+      // salvar mandaria os pontos dele como se fossem de outro procedimento.
+      const idsDaConsulta = new Set(daConsulta.map(chave));
+      const idsComPonto = new Set(internalPontos.map(chave));
+      const foraDaConsulta = procedimentosLocais
+        .filter((p) => chave(p) && !idsDaConsulta.has(chave(p)) && idsComPonto.has(chave(p)))
+        .map((p) => ({ ...p, foraDaConsulta: true }));
+      return [...daConsulta, ...foraDaConsulta];
+    }
     if (procedimentosLocais.length > 0) return procedimentosLocais;
     if (procedimentoArmado?.id && !removedProcIdsRef.current.has(String(procedimentoArmado.id).trim())) {
       return [procedimentoArmado];
     }
     return [];
-  }, [procedimentosLocais, procedimentoArmado]);
+  }, [isFotoProcedimento, procedimentosDaConsulta, internalPontos, procedimentosLocais, procedimentoArmado]);
 
   const [activeProcedimentoId, setActiveProcedimentoId] = useState(
     () => procedimentoArmado?.id || listaProcedimentos[0]?.id || null
@@ -437,6 +496,16 @@ export function MapeamentoFullscreenOverlay({
     }
     return (procedimentoArmado?.id ? procedimentoArmado : null) || listaProcedimentos[0] || null;
   }, [listaProcedimentos, activeProcedimentoId, procedimentoArmado]);
+
+  // Sem procedimento liberado, a foto do procedimento abre só para ver (zoom), com o motivo na tela.
+  const termoPendente = Boolean(execucaoBloqueadaPorTermos);
+  const somenteVer =
+    isFotoProcedimento && (termoPendente || Boolean(termosValidando) || procedimentosDaConsulta.length === 0);
+  const avisoSomenteVer = termoPendente
+    ? 'Assine o termo obrigatório para anotar na foto.'
+    : termosValidando
+      ? 'Conferindo os termos do procedimento…'
+      : 'Selecione um procedimento para anotar na foto.';
 
   // Carregamento resiliente dos procedimentos do Plano Ativo do paciente com Catálogo em paralelo
   const [procedimentosDoPlano, setProcedimentosDoPlano] = useState([]);
@@ -636,14 +705,15 @@ export function MapeamentoFullscreenOverlay({
   };
 
   const handleMudarCorProcedimento = (procId, novaCor) => {
-    const alvo = procedimentosLocais.find((p) => matchProcId(p, procId));
+    const lista = isFotoProcedimento ? listaProcedimentos : procedimentosLocais;
+    const alvo = lista.find((p) => matchProcId(p, procId));
     const corAntigaAlvo = alvo?.corHex;
-    const outroAfetado = procedimentosLocais.find(
+    const outroAfetado = lista.find(
       (p) => !matchProcId(p, procId) && (p.corHex || corParaProcedimento(p.id)).toLowerCase() === novaCor?.toLowerCase()
     );
 
     setProcedimentosLocais((prev) =>
-      prev.map((p) => {
+      (isFotoProcedimento ? lista : prev).map((p) => {
         if (matchProcId(p, procId)) return { ...p, corHex: novaCor };
         if (outroAfetado && matchProcId(p, outroAfetado.id)) return { ...p, corHex: corAntigaAlvo };
         return p;
@@ -941,13 +1011,32 @@ export function MapeamentoFullscreenOverlay({
       setInternalPontos([]);
       setIsDirty(false);
       setAnguloOverrides({});
+      indicesComFalhaRef.current.clear();
+      falhaAvisadaRef.current = false;
+      setFalhaAoSalvar(false);
+      setConfirmarSaidaOpen(false);
     }
   }, [pacienteId]);
 
+  // Falha de gravação nunca fica só no console: selo "Não salvo" + aviso (um por sequência de falhas
+  // do salvamento automático; sempre quando a pessoa mandou salvar, fechar ou trocar de foto).
+  const avisarFalhaAoSalvar = useCallback(
+    ({ explicito = false } = {}) => {
+      setFalhaAoSalvar(true);
+      if (explicito || !falhaAvisadaRef.current) {
+        toast?.error?.(MENSAGEM_FALHA_AO_SALVAR);
+      }
+      falhaAvisadaRef.current = true;
+    },
+    [toast],
+  );
+  const executarSalvarRef = useRef(null);
+
   // ── SALVAMENTO CANÔNICO & AUTOSAVE (Fila sequencial, 1 mapa por foto e defesa contra 404/SSE) ──
   const executarSalvar = useCallback(
-    ({ fecharApos = false, destino = 'plano', sincronizarPlano = false } = {}) => {
+    ({ fecharApos = false, destino = 'plano', sincronizarPlano = false, aoConcluir = null } = {}) => {
       const epochAtStart = sessionEpochRef.current;
+      const revisaoSnapshot = revisao;
       const targetIndex = activeIndex;
       const photoSnapshot = activePhoto;
       const pontosSnapshot = Array.isArray(internalPontos) ? [...internalPontos] : [];
@@ -961,6 +1050,8 @@ export function MapeamentoFullscreenOverlay({
         if (epochAtStart !== sessionEpochRef.current) return;
         pendingSavesRef.current += 1;
         setIsSaving(true);
+        const indicesTentados = new Set();
+        const indicesFalhos = new Set();
         try {
           if (typeof aguardarFotosPendentes === 'function') {
             try {
@@ -980,6 +1071,7 @@ export function MapeamentoFullscreenOverlay({
             procsAlvo,
             atualizarProcsLocais = false,
           }) => {
+            indicesTentados.add(idxAlvo);
             let resolvedFotoId =
               fotoAlvo?.serverId ||
               fotoAlvo?.fotoGaleriaId ||
@@ -1016,7 +1108,10 @@ export function MapeamentoFullscreenOverlay({
                   }
                 }
               } catch (errUp) {
+                // Sem a foto na galeria o mapa ficaria solto (sem vínculo com a foto): conta como falha e não grava.
                 console.warn('[MapeamentoFullscreenOverlay] Falha ao subir foto base para galeria:', errUp);
+                indicesFalhos.add(idxAlvo);
+                return;
               }
             }
 
@@ -1165,6 +1260,8 @@ export function MapeamentoFullscreenOverlay({
                 savedMapa = await mapasApi.salvar(mapaPayload);
               } catch (errSalvar) {
                 console.warn('[MapeamentoFullscreenOverlay] Erro ao salvar mapa:', errSalvar);
+                indicesFalhos.add(idxAlvo);
+                return;
               }
             } else if (resolvedFotoId && typeof mapasApi.limparPorFotoGaleria === 'function') {
               try {
@@ -1175,6 +1272,8 @@ export function MapeamentoFullscreenOverlay({
                 savedMapa = null;
               } catch (errLimpar) {
                 console.warn('[MapeamentoFullscreenOverlay] Erro ao limpar mapa da foto:', errLimpar);
+                indicesFalhos.add(idxAlvo);
+                return;
               }
             }
 
@@ -1261,14 +1360,45 @@ export function MapeamentoFullscreenOverlay({
           }
 
           if (epochAtStart !== sessionEpochRef.current) return;
-          if (activeIndexRef.current === targetIndex) {
-            setIsDirty(false);
+
+          const tinhaFalhaAntes = indicesComFalhaRef.current.size > 0;
+          indicesTentados.forEach((i) => indicesComFalhaRef.current.delete(i));
+          indicesFalhos.forEach((i) => indicesComFalhaRef.current.add(i));
+          if (indicesFalhos.size > 0) {
+            // Não finge que salvou: mantém as marcações na tela, não fecha e avisa.
+            avisarFalhaAoSalvar({ explicito: fecharApos || typeof aoConcluir === 'function' });
+            return;
+          }
+          if (indicesComFalhaRef.current.size === 0) {
+            setFalhaAoSalvar(false);
+            if (tinhaFalhaAntes && falhaAvisadaRef.current) toast?.success?.('Mapa salvo.');
+            falhaAvisadaRef.current = false;
+          }
+
+          const continuaNaMesmaFoto = activeIndexRef.current === targetIndex;
+          const mudouDuranteEnvio = revisaoRef.current !== revisaoSnapshot;
+          if (continuaNaMesmaFoto) {
+            // Só baixa o "alterado" se nada foi marcado depois do retrato enviado.
+            setIsDirty({ salvouRevisao: revisaoSnapshot });
+          }
+          const temSaida = fecharApos || typeof aoConcluir === 'function';
+          if (temSaida && mudouDuranteEnvio && continuaNaMesmaFoto) {
+            // Marcação feita enquanto o envio ia: grava de novo, com ela, antes de sair.
+            executarSalvarRef.current?.({ fecharApos, destino, sincronizarPlano, aoConcluir });
+            return;
+          }
+          if (typeof aoConcluir === 'function') {
+            aoConcluir();
           }
           if (fecharApos) {
             onClose?.();
           }
         } catch (err) {
           console.error('[MapeamentoFullscreenOverlay] Erro ao persistir anotações:', err);
+          if (epochAtStart === sessionEpochRef.current) {
+            indicesComFalhaRef.current.add(targetIndex);
+            avisarFalhaAoSalvar({ explicito: fecharApos || typeof aoConcluir === 'function' });
+          }
         } finally {
           pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
           if (pendingSavesRef.current === 0) {
@@ -1303,8 +1433,15 @@ export function MapeamentoFullscreenOverlay({
       procedimentosDoPlano,
       catalogoMap,
       onClose,
+      revisao,
+      avisarFalhaAoSalvar,
+      toast,
     ],
   );
+
+  useEffect(() => {
+    executarSalvarRef.current = executarSalvar;
+  }, [executarSalvar]);
 
   // Iniciação do fluxo de salvamento com guarda do Destino Clínico
   const handleIniciarSalvar = useCallback(
@@ -1361,14 +1498,20 @@ export function MapeamentoFullscreenOverlay({
     [isControlledMode, scope, photos, activeIndex, internalPontos, procedimentosDoPlano, listaProcedimentos, catalogoMap, planoContexto?.id, executarSalvar],
   );
 
-  // Autosave 700ms debounced — NUNCA toca no plano de tratamento em segundo plano
+  // Autosave 700ms debounced — NUNCA toca no plano de tratamento em segundo plano.
+  // Cada revisão é enviada uma vez; se a gravação falhou, tenta de novo sozinho a cada 5 s
+  // (a rede voltando, o mapa se salva e o "Não salvo" some sem a pessoa fazer nada).
+  const revisaoAutosaveRef = useRef(-1);
   useEffect(() => {
     if (isControlledMode || !isDirty) return undefined;
+    const jaEnviada = revisaoAutosaveRef.current === revisao;
+    if (jaEnviada && !falhaAoSalvar) return undefined;
     const timer = setTimeout(() => {
+      revisaoAutosaveRef.current = revisao;
       executarSalvar({ fecharApos: false, destino: 'avulso', sincronizarPlano: false });
-    }, 700);
+    }, jaEnviada ? 5000 : 700);
     return () => clearTimeout(timer);
-  }, [isControlledMode, isDirty, executarSalvar]);
+  }, [isControlledMode, isDirty, executarSalvar, revisao, falhaAoSalvar]);
 
   const handleResetView = useCallback(() => {
     if (transformWrapperRef.current?.resetTransform) {
@@ -1376,7 +1519,40 @@ export function MapeamentoFullscreenOverlay({
     }
   }, []);
 
+  // Toda saída da tela cheia passa por aqui: com alteração pendente salva antes; se a última gravação
+  // falhou, pergunta em vez de sair calado ou prender a pessoa na tela.
+  const handleFechar = useCallback(() => {
+    if (isControlledMode) {
+      onClose?.();
+      return;
+    }
+    if (falhaAoSalvar) {
+      setConfirmarSaidaOpen(true);
+      return;
+    }
+    if (isDirty) {
+      handleIniciarSalvar();
+    } else {
+      onClose?.();
+    }
+  }, [isControlledMode, falhaAoSalvar, isDirty, handleIniciarSalvar, onClose]);
+
+  const handleSairSemSalvar = useCallback(() => {
+    setConfirmarSaidaOpen(false);
+    indicesComFalhaRef.current.clear();
+    falhaAvisadaRef.current = false;
+    setFalhaAoSalvar(false);
+    // Descarta o que não foi gravado: ao reabrir, a tela volta a mostrar o último mapa salvo.
+    prevOverlaySigRef.current = '';
+    setIsDirty(false);
+    onClose?.();
+  }, [onClose]);
+
   const handleEscape = useCallback(() => {
+    if (confirmarSaidaOpen) {
+      setConfirmarSaidaOpen(false);
+      return;
+    }
     if (confirmRemoverProc) {
       setConfirmRemoverProc(null);
       return;
@@ -1393,18 +1569,14 @@ export function MapeamentoFullscreenOverlay({
       setResumoModalOpen(false);
       return;
     }
-    if (isDirty) {
-      handleIniciarSalvar();
-    } else {
-      onClose?.();
-    }
-  }, [confirmRemoverProc, modalDestinoOpen, configPopoverOpen, resumoModalOpen, isDirty, handleIniciarSalvar, onClose]);
+    handleFechar();
+  }, [confirmarSaidaOpen, confirmRemoverProc, modalDestinoOpen, configPopoverOpen, resumoModalOpen, handleFechar]);
 
   useMapeamentoFullscreenKeyboardShortcuts({
     enabled: open,
-    blocked: Boolean(confirmRemoverProc || modalDestinoOpen),
+    blocked: Boolean(confirmRemoverProc || modalDestinoOpen || confirmarSaidaOpen),
     onSetModo: setModo,
-    onDesfazer: handleDesfazerUltimo,
+    onDesfazer: somenteVer ? undefined : handleDesfazerUltimo,
     onResetZoom: handleResetView,
     onToggleDoses: () => setMostrarValores((v) => !v),
     onEscape: handleEscape,
@@ -1414,6 +1586,7 @@ export function MapeamentoFullscreenOverlay({
 
   return createPortal(
     <div className="fixed inset-0 z-[140] flex min-w-0 flex-row overflow-hidden bg-slate-300 text-slate-800 select-none">
+      {somenteVer ? null : (
       <MapeamentoFullscreenToolbar
         vistaAtual={vistaAtual}
         toolbarWidthPx={toolbarWidthPx}
@@ -1426,13 +1599,14 @@ export function MapeamentoFullscreenOverlay({
         onAdicionarProcedimento={handleAdicionarProcedimento}
         onArmar={onArmar}
         onRemoverProcedimento={handleRemoverProcedimento}
+        podeRemoverProcedimento={isFotoProcedimento ? (p) => p.foraDaConsulta === true : undefined}
         onMudarCorProcedimento={handleMudarCorProcedimento}
         corLivre={corLivre}
         onMudarCorLivre={setCorLivre}
         getProcedimentoStats={getProcedimentoStats}
         getProcedimentoStatsGlobal={isControlledMode ? getProcedimentoStatsGlobal : undefined}
         countPontosVista={countPontosTotal}
-        onClose={onClose}
+        onClose={handleFechar}
         configMarcacao={configMarcacao}
         setConfigMarcacao={setConfigMarcacao}
         unidadeMedida={activeUnidade}
@@ -1473,10 +1647,11 @@ export function MapeamentoFullscreenOverlay({
         resolucao={resolucao}
         onIrParaTermosGate={onIrParaTermosGate}
       />
+      )}
 
       {/* ── ÁREA DA FOTO E ILHA FLUTUANTE DE FERRAMENTAS (Mesa de Luz Clínica) ── */}
       <main ref={mainContainerRef} className="relative flex min-h-0 min-w-0 flex-1 flex-col p-0 overflow-hidden bg-slate-300">
-        {!isMdUp && !sidebarOpen ? (
+        {!isMdUp && !sidebarOpen && !somenteVer ? (
           <button
             type="button"
             aria-label="Abrir menu de ferramentas"
@@ -1489,7 +1664,7 @@ export function MapeamentoFullscreenOverlay({
         ) : null}
 
         {/* Barra Superior Discreta Flutuante */}
-        <div className="absolute top-3.5 left-14 md:left-4 right-4 z-40 pointer-events-none flex items-center justify-between gap-2">
+        <div className={`absolute top-3.5 ${somenteVer ? 'left-4' : 'left-14 md:left-4'} right-4 z-40 pointer-events-none flex items-center justify-between gap-2`}>
           <div className="pointer-events-auto flex items-center gap-2 rounded-xl bg-white/95 px-3 py-1.5 backdrop-blur-xl border border-slate-200/90 shadow-md text-slate-800 max-w-[70%] overflow-x-auto">
             {isEvaluationMultiFoto ? (
               <select
@@ -1540,7 +1715,7 @@ export function MapeamentoFullscreenOverlay({
                 Foto {activeIndex + 1} de {photos.length}
               </span>
             )}
-            {activeProc?.nome && (
+            {activeProc?.nome && !somenteVer && (
               <span
                 className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-bold border shadow-2xs"
                 style={{
@@ -1556,7 +1731,17 @@ export function MapeamentoFullscreenOverlay({
           </div>
 
           <div className="pointer-events-auto flex items-center gap-2">
-            {!isControlledMode && (
+            {falhaAoSalvar && !isSaving && (
+              <span
+                role="status"
+                title="A última gravação falhou. As marcações continuam na tela; toque em Salvar para tentar de novo."
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-50 text-red-700 text-xs font-bold border border-red-200 shadow-md"
+              >
+                <AlertTriangle className="h-4 w-4" />
+                <span>Não salvo</span>
+              </span>
+            )}
+            {!isControlledMode && !somenteVer && (
               <button
                 type="button"
                 onClick={handleIniciarSalvar}
@@ -1571,13 +1756,7 @@ export function MapeamentoFullscreenOverlay({
 
             <button
               type="button"
-              onClick={() => {
-                if (isDirty) {
-                  handleIniciarSalvar();
-                } else {
-                  onClose?.();
-                }
-              }}
+              onClick={handleFechar}
               title="Fechar tela cheia (Esc)"
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/95 hover:bg-white text-slate-700 hover:text-slate-950 text-xs font-bold shadow-md border border-slate-300 backdrop-blur-xl transition-all scale-100 active:scale-95 cursor-pointer"
             >
@@ -1587,7 +1766,30 @@ export function MapeamentoFullscreenOverlay({
           </div>
         </div>
 
+        {somenteVer ? (
+          <div
+            role="status"
+            data-testid="foto-somente-ver-aviso"
+            className="absolute left-1/2 top-16 z-40 flex w-max max-w-[92%] -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-[13px] font-semibold text-amber-950 shadow-md"
+          >
+            <span>{avisoSomenteVer}</span>
+            {termoPendente && typeof onIrParaTermosGate === 'function' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose?.();
+                  onIrParaTermosGate();
+                }}
+                className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer"
+              >
+                Assinar termo
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
         {/* BOLINHA FLUTUANTE ASSISTIVETOUCH (Idêntica ao Procedimento) */}
+        {somenteVer ? null : (
         <AssistiveTouchToolbar
           modo={modo}
           setModo={setModo}
@@ -1608,10 +1810,12 @@ export function MapeamentoFullscreenOverlay({
           }}
           containerRef={mainContainerRef}
         />
+        )}
 
         {/* DEFESA 3: Canvas Nativo Consolidado com normalização de URL */}
         <FotoVistaCanvasCore
           transformWrapperRef={transformWrapperRef}
+          readOnly={somenteVer}
           vistaAtual={vistaAtual}
           pacienteId={pacienteId || activePhoto?.pacienteId || null}
           foto={{
@@ -1637,16 +1841,21 @@ export function MapeamentoFullscreenOverlay({
           onUnidadeMedidaChange={onUnidadeMedidaChange}
           presets={presets}
           passo={passo}
-          externalModo={modo}
+          externalModo={somenteVer ? 'mover' : modo}
           onModoChange={setModo}
           configMarcacao={configMarcacao}
           mostrarValores={mostrarDosesNaFoto}
-          desenhoBloqueado={Boolean(scope === 'procedure' && (execucaoBloqueadaPorTermos || termosValidando))}
+          desenhoBloqueado={Boolean(
+            activeProc?.foraDaConsulta ||
+              (scope === 'procedure' && (execucaoBloqueadaPorTermos || termosValidando)),
+          )}
           onDesenhoBloqueadoClick={() =>
             toast.warning(
-              termosValidando
-                ? 'Aguarde a validação dos termos de consentimento.'
-                : 'Assine os termos pendentes antes de desenhar no mapa.'
+              activeProc?.foraDaConsulta
+                ? `${activeProc.nome} não está mais na consulta. Escolha outro procedimento para marcar.`
+                : termosValidando
+                  ? 'Aguarde a validação dos termos de consentimento.'
+                  : 'Assine os termos pendentes antes de desenhar no mapa.'
             )
           }
         />
@@ -1660,11 +1869,16 @@ export function MapeamentoFullscreenOverlay({
                 type="button"
                 onClick={() => {
                   if (idx === activeIndex) return;
-                  if (isDirty) {
-                    executarSalvar({ fecharApos: false, destino: 'avulso', sincronizarPlano: false });
+                  const trocar = () => {
+                    if (typeof onSelectCapturedPhoto === 'function') onSelectCapturedPhoto(idx);
+                    if (typeof setEditingIndex === 'function') setEditingIndex(idx);
+                  };
+                  if (isDirty || falhaAoSalvar) {
+                    // Só troca depois de gravar: se falhar, fica na foto e as marcações não se perdem.
+                    executarSalvar({ fecharApos: false, destino: 'avulso', sincronizarPlano: false, aoConcluir: trocar });
+                    return;
                   }
-                  if (typeof onSelectCapturedPhoto === 'function') onSelectCapturedPhoto(idx);
-                  if (typeof setEditingIndex === 'function') setEditingIndex(idx);
+                  trocar();
                 }}
                 className={`relative h-12 w-12 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${idx === activeIndex
                     ? 'border-teal-500 scale-105 shadow-md'
@@ -1756,6 +1970,56 @@ export function MapeamentoFullscreenOverlay({
                 <button
                   type="button"
                   onClick={() => setModalDestinoOpen(false)}
+                  className="mt-1 text-center text-[11px] font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                >
+                  Voltar para a Foto
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Saída com gravação que falhou: nunca sai calado nem prende a pessoa na tela */}
+        {confirmarSaidaOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mapa-nao-salvo-titulo"
+            className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm animate-fadeIn"
+          >
+            <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-100 flex flex-col">
+              <div className="p-6">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+                  <AlertTriangle className="h-6 w-6 stroke-[2]" />
+                </div>
+                <h3 id="mapa-nao-salvo-titulo" className="text-base font-bold text-slate-800">
+                  O mapa não foi salvo
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                  A gravação falhou e as últimas marcações ainda não estão guardadas. Se sair agora, elas serão perdidas.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 bg-slate-50 p-4 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmarSaidaOpen(false);
+                    handleIniciarSalvar();
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 py-2.5 text-xs font-bold text-white shadow-md hover:bg-teal-500 active:scale-98 transition-all cursor-pointer"
+                >
+                  <span>Tentar salvar de novo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSairSemSalvar}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-white py-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 active:scale-98 transition-all cursor-pointer"
+                >
+                  <span>Sair sem salvar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmarSaidaOpen(false)}
                   className="mt-1 text-center text-[11px] font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
                 >
                   Voltar para a Foto

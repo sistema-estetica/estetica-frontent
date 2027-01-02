@@ -42,6 +42,11 @@ describe("rede · herói da ficha", () => {
     ).toBeInTheDocument();
   });
 
+  it("sem permissão de exportar, não oferece o PDF", () => {
+    desenhar({ isPerfilAtivo: true, podeGerarPdf: false });
+    expect(screen.queryByRole("button", { name: "Gerar PDF" })).toBeNull();
+  });
+
   it("inativado desliga iniciar e agendar e guarda o aviso no título", () => {
     desenhar({ isPerfilAtivo: false });
     expect(

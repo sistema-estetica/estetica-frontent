@@ -3,6 +3,27 @@
  * removendo prefixos técnicos como `[HTTP 409]` e códigos `PLANO_ATIVO_EXISTENTE:`.
  */
 
+/** Frase padrão do status (statusText do HTTP/1.1, `error` do Spring): não serve como texto. */
+export const FRASES_PADRAO_HTTP = new Set([
+  'bad request',
+  'unauthorized',
+  'forbidden',
+  'not found',
+  'method not allowed',
+  'request timeout',
+  'conflict',
+  'payload too large',
+  'request entity too large',
+  'content too large',
+  'unprocessable entity',
+  'unprocessable content',
+  'too many requests',
+  'internal server error',
+  'bad gateway',
+  'service unavailable',
+  'gateway timeout',
+]);
+
 /**
  * Remove prefixo `[HTTP nnn]` e código técnico em `SCREAMING_SNAKE_CASE:` do início da mensagem.
  * @param {unknown} msg

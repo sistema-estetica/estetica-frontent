@@ -13,7 +13,7 @@ function marca(valor) {
 }
 
 const CORES = ["red", "amber", "blue", "purple"];
-const FAIXA = ["ali", "pa", "med", "ant", "ana"];
+const FAIXA = ["ali", "out", "pa", "med", "ant", "ana"];
 
 describe("rede - tabelas do alerta e da faixa", () => {
   it("bordas e rotulos por cor", () => {
@@ -45,13 +45,13 @@ describe("rede - tabelas do alerta e da faixa", () => {
     });
     expect(marca(estilo.FAIXA_CELL)).toEqual({
       chaves: FAIXA,
-      tamanho: 115,
-      hash: "2dfa66cf",
+      tamanho: 138,
+      hash: "64110393",
     });
     expect(marca(estilo.FAIXA_GROUP_NAME)).toEqual({
       chaves: [...FAIXA, "ctx"],
-      tamanho: 138,
-      hash: "305d0121",
+      tamanho: 161,
+      hash: "766db82f",
     });
   });
 
@@ -60,6 +60,7 @@ describe("rede - tabelas do alerta e da faixa", () => {
       "alergiasPrincipioAtivo",
       "antecedentes",
       "alergias",
+      "alergiasOutras",
       "medicamentos",
     ]);
     Object.values(estilo.SECAO_STYLE).forEach((s) => {

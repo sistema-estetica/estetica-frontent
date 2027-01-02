@@ -19,10 +19,15 @@ import { QuadroDaAssinatura } from '../PublicSignature/assinaturaPublicaCaptura.
 import { possuiTracoValido } from '../PublicSignature/assinaturaPublicaHelpers.js';
 
 const MSG_HIDRATACAO_FALHOU = 'Não foi possível carregar as respostas da entrevista. Recarregue a página ou peça ajuda à recepção.';
+const MSG_RESPOSTAS_NAO_CARREGADAS = 'Não foi possível confirmar o carregamento das respostas da entrevista. Recarregue a página e tente novamente.';
+const MSG_SEM_CONEXAO = 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
 const MSG_ERRO_ENVIO = 'Erro ao enviar respostas. Tente novamente.';
 // Ficha sem declaração própria usa o texto padrão (decisão do Johnn, 06/12): o paciente sempre declara antes de assinar.
 export const DECLARACAO_PADRAO = 'Declaro que as informações prestadas são verdadeiras e completas.';
 const declaracaoDaFicha = (modelo) => (modelo?.textoDeclaracao?.trim() ? modelo.textoDeclaracao : DECLARACAO_PADRAO);
+const MSG_FICHA_ATUALIZADA = 'A clínica atualizou esta ficha enquanto você respondia. Suas respostas foram mantidas: confira a versão atual e assine de novo.';
+// 409 em que o servidor pede para recarregar: a ficha ou a declaração mudou depois que o paciente abriu.
+const pedeRecarregar = (status, mensagem) => status === 409 && /recarregue a página/i.test(mensagem);
 const MSG_CPF_INVALIDO = 'CPF inválido. Digite 11 números.';
 // O servidor responde igual para código errado e para CPF sem pedido: a mensagem cobre os dois.
 const MSG_CODIGO_INCORRETO = 'Código incorreto ou pedido encerrado. Confira os 6 dígitos ou peça um novo à recepção.';
@@ -86,18 +91,48 @@ function somenteDigitos(valor) {
   return String(valor || '').replace(/\D/g, '');
 }
 
+// Código ou nome interno do servidor (HYDRATION_INCOMPLETA, perguntaIdsVisiveis, escopo…) não é texto para o paciente.
+const TEXTO_INTERNO = /^[A-Z0-9_]{4,}$|perguntaId|\b[Ee]scopo\b/;
+
+function mensagemParaOPaciente(status, doServidor) {
+  if (status === LIMITE_ESTOURADO) return MSG_MUITAS_TENTATIVAS;
+  if (doServidor === 'HYDRATION_INCOMPLETA') return MSG_RESPOSTAS_NAO_CARREGADAS;
+  if (status === 409 && !doServidor) return 'Não há solicitação ativa de anamnese. Peça à recepção para liberar o acesso.';
+  return !doServidor || status >= 500 || TEXTO_INTERNO.test(doServidor) ? MSG_ERRO_ENVIO : doServidor;
+}
+
 async function lerMensagemDeErro(res) {
   try {
     const corpoErro = await res.json();
-    return corpoErro?.message || '';
+    // o servidor manda o motivo em `detail` (ProblemDetail) ou em `error`, conforme quem trata o erro
+    return corpoErro?.message || corpoErro?.detail || corpoErro?.error || '';
   } catch {
     return '';
   }
 }
 
+// Alternativa que a clínica retirou não pode seguir marcada sem aparecer na tela.
+function semAlternativasRetiradas(respostas, modelo) {
+  const limpas = { ...respostas };
+  (modelo?.categorias || []).flatMap((cat) => cat.perguntas || []).forEach((p) => {
+    const atual = limpas[p.perguntaId];
+    if (!atual) return;
+    const existe = (id) => (p.opcoes || []).some((o) => String(o.opcaoId) === String(id));
+    if (p.tipo === 'escolha_unica' && atual.perguntaOpcaoId && !existe(atual.perguntaOpcaoId)) {
+      delete limpas[p.perguntaId];
+    } else if (p.tipo === 'multipla_escolha' && Array.isArray(atual.opcoesSelecionadas)) {
+      limpas[p.perguntaId] = { ...atual, opcoesSelecionadas: atual.opcoesSelecionadas.filter(existe) };
+    }
+  });
+  return limpas;
+}
+
 function respostaDa(respostas, pergunta) {
   return respostas[pergunta.id] ?? respostas[String(pergunta.id)];
 }
+
+// `fetch` que nem chegou ao servidor rejeita com TypeError ("Failed to fetch").
+const textoDaFalha = (falha) => (falha instanceof TypeError ? MSG_SEM_CONEXAO : falha.message);
 
 function CaixaDeErro({ texto }) {
   return texto ? <div className={ESTILO.erro}>{texto}</div> : null;
@@ -272,6 +307,27 @@ function apagarRascunhosDeOutros(preenchimentoIdAtual) {
   }
 }
 
+// Recusar encerra o pedido no servidor e apaga o que foi digitado: nunca com um toque só.
+// O botão de voltar vem primeiro para um toque repetido no mesmo lugar não confirmar a recusa.
+function ConfirmacaoDaRecusa({ modoConfirmacao, ocupado, aoVoltar, aoConfirmar }) {
+  const titulo = modoConfirmacao ? 'Tem certeza de que não concorda?' : 'Tem certeza de que não deseja preencher?';
+  const consequencia = modoConfirmacao
+    ? 'A ficha preenchida na clínica será cancelada e a entrevista terá de ser refeita. Se for só um dado errado, avise a recepção.'
+    : 'O pedido será encerrado e o que você já respondeu será apagado. Para preencher depois, a clínica terá de enviar um novo pedido.';
+  return (
+    <div role="alertdialog" aria-labelledby="recusa-titulo" aria-describedby="recusa-texto" className={`${ESTILO.alerta} flex select-none flex-col gap-3`}>
+      <p id="recusa-titulo" className="text-[15px] font-bold">{titulo}</p>
+      <p id="recusa-texto">{consequencia}</p>
+      <button type="button" autoFocus disabled={ocupado} onClick={aoVoltar} className={`${ESTILO.principal} disabled:opacity-70`}>
+        {modoConfirmacao ? 'Voltar e conferir a ficha' : 'Voltar e continuar preenchendo'}
+      </button>
+      <button type="button" disabled={ocupado} onClick={aoConfirmar} className={`${ESTILO.secundario} bg-white`}>
+        {modoConfirmacao ? 'Sim, não concordo' : 'Sim, não desejo preencher'}
+      </button>
+    </div>
+  );
+}
+
 export function AnamnesePage() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const clinicSlug = params.get('clinic');
@@ -283,6 +339,7 @@ export function AnamnesePage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [respostas, setRespostas] = useState({});
   const [aceiteTermo, setAceiteTermo] = useState(false);
+  const [confirmandoRecusa, setConfirmandoRecusa] = useState(false);
   const quadroRef = useRef(null);
   // Desmarcar a declaração fecha o quadro: a assinatura some junto com o canvas desmontado.
   const marcarDeclaracao = (marcado) => {
@@ -354,12 +411,15 @@ export function AnamnesePage() {
       const preenchimentoId = data.preenchimentoId;
       apagarRascunhosDeOutros(preenchimentoId);
       const local = preenchimentoId && !data.modoConfirmacao ? lerRascunho(preenchimentoId) : null;
-      setRespostas(local?.respostas ? { ...hidratado.respostas, ...local.respostas } : hidratado.respostas);
+      setRespostas(local?.respostas
+        ? semAlternativasRetiradas({ ...hidratado.respostas, ...local.respostas }, data.modelo)
+        : hidratado.respostas);
       if (Array.isArray(local?.vinculosReacao)) setVinculosReacao(local.vinculosReacao);
       setHydrationStatus(hidratado.hydrationStatus);
       setEstado(data.status === 'INEXISTENTE' ? 'SEM_SOLICITACAO' : 'FORMULARIO');
+      return data.status !== 'INEXISTENTE';
     } catch (falha) {
-      setErrorMsg(String(falha.message));
+      setErrorMsg(textoDaFalha(falha));
     } finally {
       setLoading(false);
     }
@@ -392,9 +452,10 @@ export function AnamnesePage() {
       if (lookupData?.preenchimentoId) apagarRascunho(lookupData.preenchimentoId);
       setEstado('SEM_SOLICITACAO');
     } catch (err) {
-      setErrorMsg(err.message);
+      setErrorMsg(textoDaFalha(err));
     } finally {
       setLoading(false);
+      setConfirmandoRecusa(false);
     }
   };
 
@@ -492,20 +553,18 @@ export function AnamnesePage() {
       });
       if (!res.ok) {
         const doServidor = await lerMensagemDeErro(res);
-        let msg = doServidor || MSG_ERRO_ENVIO;
-        if (doServidor === 'HYDRATION_INCOMPLETA') {
-          msg = 'Não foi possível confirmar o carregamento das respostas da entrevista. Recarregue a página e tente novamente.';
+        if (pedeRecarregar(res.status, doServidor)) {
+          setAceiteTermo(false);
+          const recarregou = await continuar(codigo);
+          if (recarregou) setErrorMsg(MSG_FICHA_ATUALIZADA);
+          return;
         }
-        if (res.status === 409 && msg === MSG_ERRO_ENVIO) {
-          msg = 'Não há solicitação ativa de anamnese. Peça à recepção para liberar o acesso.';
-        }
-        if (res.status === LIMITE_ESTOURADO) msg = MSG_MUITAS_TENTATIVAS;
-        throw new Error(msg);
+        throw new Error(mensagemParaOPaciente(res.status, doServidor));
       }
       if (lookupData.preenchimentoId) apagarRascunho(lookupData.preenchimentoId);
       setEstado('SUCESSO');
-    } catch ({ message }) {
-      setErrorMsg(message);
+    } catch (falha) {
+      setErrorMsg(textoDaFalha(falha));
     } finally {
       setLoading(false);
     }
@@ -537,17 +596,28 @@ export function AnamnesePage() {
             fuso={fusoPublico}
           />
         )}
-        <button
-          type="button"
-          disabled={loading || semDocumento}
-          onClick={handleGoToSignature}
-          className={`${ESTILO.principal} mt-2 disabled:opacity-70`}
-        >
-          {loading ? <div className={ESTILO.girando} /> : <>Confirmar e assinar</>}
-        </button>
-        <button type="button" disabled={loading} onClick={handleRecusar} className={ESTILO.secundario}>
-          Não concordo com estas informações
-        </button>
+        {confirmandoRecusa ? (
+          <ConfirmacaoDaRecusa
+            modoConfirmacao
+            ocupado={loading}
+            aoVoltar={() => setConfirmandoRecusa(false)}
+            aoConfirmar={handleRecusar}
+          />
+        ) : (
+          <>
+            <button
+              type="button"
+              disabled={loading || semDocumento}
+              onClick={handleGoToSignature}
+              className={`${ESTILO.principal} mt-2 disabled:opacity-70`}
+            >
+              {loading ? <div className={ESTILO.girando} /> : <>Confirmar e assinar</>}
+            </button>
+            <button type="button" disabled={loading} onClick={() => setConfirmandoRecusa(true)} className={ESTILO.secundario}>
+              Não concordo com estas informações
+            </button>
+          </>
+        )}
       </div>
       </Moldura>
     );
@@ -591,17 +661,27 @@ export function AnamnesePage() {
             </div>
           </section>
         ))}
-        <button
-          type="button"
-          onClick={handleGoToSignature}
-          disabled={loading || hydrationStatus === 'failed'}
-          className={`${ESTILO.principal} mt-4 disabled:opacity-70`}
-        >
-          Continuar para assinatura
-        </button>
-        <button type="button" disabled={loading} onClick={handleRecusar} className={ESTILO.secundario}>
-          Não desejo preencher
-        </button>
+        {confirmandoRecusa ? (
+          <ConfirmacaoDaRecusa
+            ocupado={loading}
+            aoVoltar={() => setConfirmandoRecusa(false)}
+            aoConfirmar={handleRecusar}
+          />
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={handleGoToSignature}
+              disabled={loading || hydrationStatus === 'failed'}
+              className={`${ESTILO.principal} mt-4 disabled:opacity-70`}
+            >
+              Continuar para assinatura
+            </button>
+            <button type="button" disabled={loading} onClick={() => setConfirmandoRecusa(true)} className={ESTILO.secundario}>
+              Não desejo preencher
+            </button>
+          </>
+        )}
       </div>
       </Moldura>
     );

@@ -1,5 +1,5 @@
 import { inicioSemanaNoFuso, isoDateNoFuso } from './dateLimits.js';
-import { hojeDaClinica, instanteMs } from './datasClinica.js';
+import { formatarInstante, hojeDaClinica, instanteMs } from './datasClinica.js';
 
 export const TIPO_VERBO = {
   paciente_confirmou: 'confirmou presença',
@@ -128,11 +128,12 @@ export function formatarMensagemNotificacao(n) {
       return `Paciente confirmou recebimento das orientações pós-procedimento${sufixoProc}`;
     }
     default:
-      return TIPO_VERBO[n?.tipo] || n?.tipo || '';
+      return TIPO_VERBO[n?.tipo] || (n?.tipo ? 'Nova notificação' : '');
   }
 }
 
-export function formatarTempoRelativo(iso, agoraMs = Date.now()) {
+/** Até 6 dias, o tempo passado; de uma semana em diante, a data no fuso da clínica. */
+export function formatarTempoRelativo(iso, agoraMs = Date.now(), fuso = undefined) {
   if (!iso) return '';
   try {
     const ms = instanteMs(iso);
@@ -141,7 +142,9 @@ export function formatarTempoRelativo(iso, agoraMs = Date.now()) {
     if (diff < 60) return 'agora há pouco';
     if (diff < 3600) return `há ${Math.floor(diff / 60)} min`;
     if (diff < 86400) return `há ${Math.floor(diff / 3600)} h`;
-    return `há ${Math.floor(diff / 86400)} dias`;
+    const dias = Math.floor(diff / 86400);
+    if (dias >= 7) return formatarInstante(iso, fuso, { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return dias === 1 ? 'há 1 dia' : `há ${dias} dias`;
   } catch {
     return '';
   }

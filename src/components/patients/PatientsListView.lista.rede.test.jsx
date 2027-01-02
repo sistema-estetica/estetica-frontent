@@ -204,6 +204,7 @@ function props(extra = {}) {
     anamneseDesatualizadaFilter: false,
     setAnamneseDesatualizadaFilter: r("setAnamneseDesatualizadaFilter"),
     semAgendamentoFuturoFilter: false,
+    setSemRetornoFilter: r("setSemRetornoFilter"),
     setSemAgendamentoFuturoFilter: r("setSemAgendamentoFuturoFilter"),
     ehNovoFilter: false,
     setEhNovoFilter: r("setEhNovoFilter"),
@@ -351,12 +352,13 @@ describe("PatientsListView", () => {
     render(<PatientsListView {...p} />);
     const ctx = h.props.Chips.ctx;
     expect(ctx).toEqual({
-      isSearching: true,
       patientListSortBy: "nome-asc",
       statusPlanoFilter: "",
       setStatusPlanoFilter: p.setStatusPlanoFilter,
       anamneseDesatualizadaFilter: false,
       setAnamneseDesatualizadaFilter: p.setAnamneseDesatualizadaFilter,
+      semRetornoFilter: false,
+      setSemRetornoFilter: p.setSemRetornoFilter,
       semAgendamentoFuturoFilter: true,
       setSemAgendamentoFuturoFilter: p.setSemAgendamentoFuturoFilter,
       ehNovoFilter: false,
@@ -372,11 +374,10 @@ describe("PatientsListView", () => {
     expect(h.props.Sheet.onFilterChange).toBe(h.props.Chips.onFilterChange);
   });
 
-  it("sem busca isSearching é falso; sem setPatientQuickFilter o contexto ganha uma função vazia", () => {
+  it("sem setPatientQuickFilter o contexto ganha uma função vazia", () => {
     render(
       <PatientsListView {...props({ setPatientQuickFilter: undefined })} />,
     );
-    expect(h.props.Chips.ctx.isSearching).toBe(false);
     expect(typeof h.props.Chips.ctx.setQuickFilter).toBe("function");
     expect(h.props.Chips.ctx.setQuickFilter("x")).toBeUndefined();
   });
@@ -496,6 +497,7 @@ describe("PatientsListView", () => {
         ["setStatusPlanoFilter", ""],
         ["setAnamneseDesatualizadaFilter", false],
         ["setSemAgendamentoFuturoFilter", false],
+        ["setSemRetornoFilter", false],
         ["setEhNovoFilter", false],
         ["setEhAniversarianteFilter", false],
         ["setPatientQuickFilter", "todos"],
@@ -515,7 +517,7 @@ describe("PatientsListView", () => {
         h.props.Kpi.onActivateFilter("novos");
       });
       expect(reg.at(-1)).toEqual(["setEhNovoFilter", true]);
-      expect(reg).toHaveLength(7);
+      expect(reg).toHaveLength(8);
       expect(h.props.Kpi.activeCard).toBe("novos");
       reg.length = 0;
       act(() => {

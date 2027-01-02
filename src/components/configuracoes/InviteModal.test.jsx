@@ -55,6 +55,8 @@ vi.mock("../../services/api", () => ({
   equipeApi: { create: dobles.equipeCreate },
   getApiErrorToastMessage: (err, padrao) => err?.message || padrao,
   authHeadersForFetch: vi.fn(),
+  getApiErrorDetail: ({ body }) => body?.message || "",
+  getOrgId: () => "org",
 }));
 
 import { InviteModal } from "./InviteModal";

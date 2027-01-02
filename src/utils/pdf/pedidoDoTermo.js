@@ -152,6 +152,8 @@ export function normalizarPedidoTermo(entrada = {}) {
   );
   let situacao = '';
   if (recusado) situacao = 'Recusado pelo paciente';
+  else if (statusCodigo === 'PENDENTE' && !assinaturaPacienteBruta) situacao = 'Aguardando assinatura';
+  else if (statusCodigo === 'CANCELADO' && !assinaturaPacienteBruta) situacao = 'Cancelado';
   else if (temAssinaturaOuConclusao) situacao = 'Assinado';
 
   return {

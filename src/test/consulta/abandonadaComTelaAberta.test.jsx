@@ -32,6 +32,7 @@ const MODULO = new RegExp(`^/api/v1/atendimentos/${ATENDIMENTO_ID}/modulo$`);
 const ITENS = new RegExp(`^/api/v1/atendimentos/${ATENDIMENTO_ID}/itens$`);
 const TOAST_NAO_ENCONTRADA = 'Consulta não encontrada no servidor. Recarregue a página.';
 const BASE = 'Esta consulta foi encerrada porque ninguém respondeu ao aviso de 4 h. O que não tinha sido salvo se perdeu.';
+const CONFIRA = 'Confira no perfil do paciente se os procedimentos ficaram registrados.';
 const FORA = () => ({ status: 503, corpo: { message: 'Fora do ar' } });
 
 async function esperar(ms) {
@@ -88,7 +89,7 @@ describe('consulta abandonada com a tela aberta (item 2)', () => {
 
     expect(naTelaDaConsulta()).toBe(false);
     expect(ultimoRoteador().state.location.pathname).toBe(`/pacientes/${IDS.PACIENTE}/avulsos`);
-    expect(await screen.findByText(BASE)).toBeTruthy();
+    expect(await screen.findByText(`${BASE} ${CONFIRA}`)).toBeTruthy();
     expect(screen.queryByText(/alteraç(ão|ões) feita/)).toBeNull();
     expect(screen.queryByText(TOAST_NAO_ENCONTRADA)).toBeNull();
     expect(screen.queryByText(/foi fechada porque/)).toBeNull();
@@ -109,7 +110,7 @@ describe('consulta abandonada com a tela aberta (item 2)', () => {
 
     expect(naTelaDaConsulta()).toBe(false);
     expect(ultimoRoteador().state.location.pathname).toBe(`/pacientes/${IDS.PACIENTE}/avulsos`);
-    expect(await screen.findByText(`${BASE} 1 alteração feita neste aparelho não chegou ao servidor.`)).toBeTruthy();
+    expect(await screen.findByText(`${BASE} 1 alteração feita neste aparelho não chegou ao servidor. ${CONFIRA}`)).toBeTruthy();
     expect(entradasGuardadas()).toEqual([]);
     expect(screen.queryByText(TOAST_NAO_ENCONTRADA)).toBeNull();
   }, TIMEOUT);
@@ -128,7 +129,7 @@ describe('consulta abandonada com a tela aberta (item 2)', () => {
 
     expect(naTelaDaConsulta()).toBe(false);
     expect(ultimoRoteador().state.location.pathname).toBe(`/pacientes/${IDS.PACIENTE}/avulsos`);
-    expect(await screen.findByText(`${BASE} 2 alterações feitas neste aparelho não chegaram ao servidor.`)).toBeTruthy();
+    expect(await screen.findByText(`${BASE} 2 alterações feitas neste aparelho não chegaram ao servidor. ${CONFIRA}`)).toBeTruthy();
     expect(entradasGuardadas()).toEqual([]);
     expect(screen.queryByText(TOAST_NAO_ENCONTRADA)).toBeNull();
   }, TIMEOUT);

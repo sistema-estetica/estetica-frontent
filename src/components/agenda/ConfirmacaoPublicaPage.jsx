@@ -25,6 +25,16 @@ function formatarDataAgendamento(val) {
   return s;
 }
 
+/**
+ * Tela a mostrar para o que o servidor devolveu. `agendamentoEncerrado` = a clínica já cancelou, remarcou
+ * ou realizou o agendamento; o link ainda existe, mas não confirma nem recusa mais.
+ */
+function estadoDaConfirmacao(data) {
+  if (data?.status === 'aguardando') return data.agendamentoEncerrado ? 'encerrado' : 'aguardando';
+  if (data?.status === 'sem_resposta') return 'expirado';
+  return 'respondido';
+}
+
 function InfoRow({ icon, label, value }) {
   const Icon = icon;
   return (
@@ -62,13 +72,7 @@ export function ConfirmacaoPublicaPage() {
       .then((data) => {
         if (!alive) return;
         setInfo(data);
-        if (data?.status === 'aguardando') {
-          setEstado('aguardando');
-        } else if (data?.status === 'sem_resposta') {
-          setEstado('expirado');
-        } else {
-          setEstado('respondido');
-        }
+        setEstado(estadoDaConfirmacao(data));
       })
       .catch((e) => {
         if (!alive) return;
@@ -93,6 +97,18 @@ export function ConfirmacaoPublicaPage() {
       setInfo(atualizado);
       setEstado('respondido');
     } catch (e) {
+      // 410 = o link deixou de valer com a página aberta (cancelado, remarcado, já respondido, expirado):
+      // relê a situação e troca de tela, em vez de deixar os botões com um erro embaixo.
+      if (e?.status === 410) {
+        try {
+          const atual = await confirmacaoPublicaApi.buscar(token);
+          setInfo(atual);
+          setEstado(estadoDaConfirmacao(atual));
+          return;
+        } catch {
+          // segue para a mensagem de erro abaixo
+        }
+      }
       setErroMsg(getApiErrorToastMessage(e, 'Erro ao registrar resposta. Tente novamente.'));
     } finally {
       setRespondendo(false);
@@ -177,6 +193,16 @@ export function ConfirmacaoPublicaPage() {
               {info.status === 'confirmado'
                 ? 'Te esperamos no horário combinado.'
                 : 'Sem problemas. Entraremos em contato para reagendar.'}
+            </p>
+          </div>
+        )}
+
+        {estado === 'encerrado' && (
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <AlertCircle className="h-12 w-12 text-[#f59e0b]" />
+            <h1 className="text-lg font-bold text-[#0f172a]">Esse agendamento não está mais ativo</h1>
+            <p className="text-sm text-[#64748b]">
+              Ele pode ter sido remarcado ou cancelado. Em caso de dúvida, fale com a clínica.
             </p>
           </div>
         )}

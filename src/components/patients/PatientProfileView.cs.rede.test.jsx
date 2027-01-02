@@ -14,7 +14,7 @@ import {
 } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider, useNavigate } from "react-router";
 import { flushSync } from "react-dom";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -427,7 +427,8 @@ function prepararAnamnese({
   api.anamneseApi.getFicha.mockImplementation(async () => ficha);
   api.anamneseApi.editPaciente = vi
     .fn()
-    .mockImplementation(edicao || (async () => ({})));
+    // O PUT devolve o detalhe gravado, como o servidor (AnamneseService.editarAnamnese).
+    .mockImplementation(edicao || (async () => detalhe));
 }
 const lugar = () =>
   `${ctx.roteador.state.location.pathname}|${ctx.roteador.state.historyAction}`;
@@ -570,7 +571,7 @@ describe("anamnese: leitura e abertura da edicao", () => {
     await abrir("/pacientes/p1/anamnese");
     await espera(120);
     confere("anam|falha lista", {
-      texto: document.body.textContent.includes("Nenhuma anamnese preenchida"),
+      texto: document.body.textContent.includes("Não foi possível carregar as anamneses"),
     });
   });
 
@@ -1313,10 +1314,11 @@ const ORG_OK = [
   },
 ];
 
+const TRACO = "data:image/png;base64,QQ==";
 const ANAMNESES = [
-  { id: "an1", dataHora: "2026-10-02T12:00:00Z" },
-  { id: "an2", dataHora: "2026-10-05T15:30:00Z" },
-  { id: "an3" },
+  { id: "an1", dataHora: "2026-10-02T12:00:00Z", assinaturaPaciente: TRACO },
+  { id: "an2", dataHora: "2026-10-05T15:30:00Z", assinaturaPaciente: TRACO },
+  { id: "an3", assinaturaPaciente: TRACO },
 ];
 
 function ricos() {
@@ -1573,7 +1575,9 @@ describe("PDF da ficha: montagem do pedido", () => {
       }),
     "anamnese vazia": () => api.anamneseApi.listPaciente.mockResolvedValue([]),
     "anamnese sem data": () =>
-      api.anamneseApi.listPaciente.mockResolvedValue([{ id: "an3" }]),
+      api.anamneseApi.listPaciente.mockResolvedValue([
+        { id: "an3", assinaturaPaciente: TRACO },
+      ]),
     "anamnese detalhe sem data": () =>
       api.anamneseApi.getPaciente.mockResolvedValue({ id: "an2" }),
     "anamnese detalhe nulo": () =>
@@ -2067,6 +2071,102 @@ describe("lateral: avisos, notas e alertas", () => {
       toasts: toast.error.mock.calls,
       html: dom("lat_manuais_500", lateral()),
     });
+  });
+
+  // alerta que existe não pode virar "Nenhum alerta manual" porque a busca falhou
+  it.each([
+    ["sem internet", undefined],
+    ["sessão", 401],
+    ["sem permissão", 403],
+    ["não achou o paciente", 404],
+    ["servidor", 500],
+  ])("alertas manuais com falha (%s): avisa, não diz que não há", async (_n, status) => {
+    api.pacienteAlertasManuaisApi.list.mockRejectedValue(
+      Object.assign(new TypeError("Failed to fetch"), { status }),
+    );
+    await abrir("/pacientes/p1");
+    await espera(80);
+    expect(screen.queryByText("Nenhum alerta manual.")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar os alertas manuais. Isso não quer dizer que o paciente não tem alerta.",
+    );
+  });
+
+  it("alertas manuais: Tentar de novo traz o alerta e tira o aviso", async () => {
+    api.pacienteAlertasManuaisApi.list
+      .mockReset()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue([{ id: "m1", titulo: "Marca-passo", descricao: "D" }]);
+    await abrir("/pacientes/p1");
+    await espera(80);
+    fireEvent.click(botao("Tentar de novo"));
+    expect(await screen.findByText("Marca-passo")).toBeInTheDocument();
+    expect(screen.queryByText(/carregar os alertas manuais/)).toBeNull();
+  });
+
+  it("alertas manuais e da anamnese falham juntos: um aviso só, que busca os dois", async () => {
+    const recarregar = vi.fn();
+    alertas.atual = {
+      alertasPerfil: [],
+      alertasAnamnese: [],
+      alertasAlergia: [],
+      resumo: null,
+      isLoading: false,
+      erro: true,
+      recarregar,
+    };
+    api.pacienteAlertasManuaisApi.list.mockRejectedValue(
+      new TypeError("Failed to fetch"),
+    );
+    await abrir("/pacientes/p1");
+    await espera(80);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar os alertas manuais nem os da anamnese. Isso não quer dizer que o paciente não tem alerta ou alergia.",
+    );
+    const antes = api.pacienteAlertasManuaisApi.list.mock.calls.length;
+    fireEvent.click(botao("Tentar de novo"));
+    await espera(80);
+    expect(recarregar).toHaveBeenCalledTimes(1);
+    expect(api.pacienteAlertasManuaisApi.list.mock.calls).toHaveLength(antes + 1);
+  });
+
+  it("alertas manuais: falha ao atualizar a lista mantém os já conhecidos, com o aviso", async () => {
+    await abrirLateral({
+      manuais: [{ id: "m1", titulo: "Marca-passo", descricao: "D" }],
+    });
+    api.pacienteAlertasManuaisApi.list.mockRejectedValue(
+      new TypeError("Failed to fetch"),
+    );
+    fireEvent.click(botao("Excluir alerta manual"));
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+    await espera(100);
+    expect(screen.getByText("Marca-passo")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar os alertas manuais.",
+    );
+  });
+
+  it("alertas manuais: resposta atrasada de outro paciente não entra neste", async () => {
+    let responderP1;
+    api.pacienteAlertasManuaisApi.list.mockImplementation((id) =>
+      id === "p1"
+        ? new Promise((ok) => {
+            responderP1 = ok;
+          })
+        : Promise.resolve([{ id: "m2", titulo: "Alerta do P2", descricao: "D" }]),
+    );
+    await abrir("/pacientes/p1");
+    ctx.paciente = { id: "p2", nome: "Bia Lima" };
+    await act(async () => {
+      await ctx.roteador.navigate("/pacientes/p2");
+    });
+    expect(await screen.findByText("Alerta do P2")).toBeInTheDocument();
+    await act(async () => {
+      responderP1([{ id: "m1", titulo: "Alerta do P1", descricao: "D" }]);
+    });
+    expect(screen.queryByText("Alerta do P1")).toBeNull();
+    expect(screen.getByText("Alerta do P2")).toBeInTheDocument();
   });
 
   it("alertas manuais sem paciente no servidor", async () => {
@@ -2579,11 +2679,70 @@ const CASOS_RESPOSTAS = {
   "sem respostas": undefined,
 };
 
+// card "Erro ao carregar mostra o paciente como sem alergia"
+describe("PDF da ficha: alertas clínicos que não carregaram", () => {
+  const COM_FALHA = {
+    alertasPerfil: [],
+    alertasAnamnese: [],
+    alertasAlergia: [],
+    resumo: null,
+    isLoading: false,
+    erro: true,
+  };
+
+  afterEach(() => {
+    delete api.perfilClinicoApi.resumo;
+  });
+
+  it("busca o resumo de novo e, se falhar, não gera o PDF", async () => {
+    api.perfilClinicoApi.resumo = vi
+      .fn()
+      .mockRejectedValue(new Error("falha resumo"));
+    const arg = await gerarPdf({ cpf: "1" }, () => {
+      alertas.atual = { ...COM_FALHA };
+    });
+    expect(api.perfilClinicoApi.resumo).toHaveBeenCalledWith("p1");
+    expect(arg).toBeNull();
+    expect(toast.error).toHaveBeenCalledWith(
+      "Não foi possível carregar os alertas clínicos do paciente. PDF não gerado.",
+    );
+  });
+
+  it("busca o resumo de novo e, dando certo, o PDF leva as declarações", async () => {
+    api.perfilClinicoApi.resumo = vi.fn().mockResolvedValue({
+      temVigente: true,
+      declaracoesCriticas: ["Alergia a dipirona"],
+    });
+    const arg = await gerarPdf({ cpf: "1" }, () => {
+      alertas.atual = { ...COM_FALHA };
+    });
+    expect(arg).not.toBeNull();
+    expect(JSON.stringify(arg.perfilClinico)).toContain("Alergia a dipirona");
+  });
+
+  it("resumo que carregou na tela não é buscado de novo", async () => {
+    api.perfilClinicoApi.resumo = vi.fn();
+    const arg = await gerarPdf({ cpf: "1" }, () => {
+      alertas.atual = {
+        ...COM_FALHA,
+        erro: false,
+        resumo: { declaracoesCriticas: ["Alergia a dipirona"] },
+      };
+    });
+    expect(api.perfilClinicoApi.resumo).not.toHaveBeenCalled();
+    expect(JSON.stringify(arg.perfilClinico)).toContain("Alergia a dipirona");
+  });
+});
+
 describe("PDF da ficha: estética vinda da anamnese", () => {
   it.each(Object.keys(CASOS_RESPOSTAS))("%s", async (nome) => {
     const arg = await gerarPdf({ cpf: "1" }, () => {
       api.anamneseApi.listPaciente.mockResolvedValue([
-        { id: "an1", dataHora: "2026-10-02T12:00:00Z" },
+        {
+          id: "an1",
+          dataHora: "2026-10-02T12:00:00Z",
+          assinaturaPaciente: TRACO,
+        },
       ]);
       api.anamneseApi.getPaciente.mockResolvedValue({
         id: "an1",
@@ -2597,9 +2756,18 @@ describe("PDF da ficha: estética vinda da anamnese", () => {
   it("a anamnese mais recente e a escolhida", async () => {
     const arg = await gerarPdf({ cpf: "1" }, () => {
       api.anamneseApi.listPaciente.mockResolvedValue([
-        { id: "velha", dataHora: "2026-01-02T12:00:00Z" },
-        { id: "nova", dataHora: "2026-10-02T12:00:00Z" },
-        { id: "sem" },
+        {
+          id: "velha",
+          dataHora: "2026-01-02T12:00:00Z",
+          assinaturaPaciente: TRACO,
+        },
+        {
+          id: "nova",
+          dataHora: "2026-10-02T12:00:00Z",
+          assinaturaPaciente: TRACO,
+        },
+        { id: "sem", assinaturaPaciente: TRACO },
+        { id: "rascunho", dataHora: "2026-12-02T12:00:00Z" },
       ]);
     });
     confere("resp|escolha", {

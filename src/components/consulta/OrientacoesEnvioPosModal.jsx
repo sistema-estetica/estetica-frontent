@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, CheckCircle2, Copy, ExternalLink, MessageCircle, X } from 'lucide-react';
 import { orientacoesEnvioApi } from '../../services/api.js';
+import { copiarTexto } from '../../utils/copiarTexto.js';
+import { AVISO_WHATSAPP_BLOQUEADO, abrirWhatsApp } from '../../utils/whatsapp.js';
 
 /**
  * Modal exibido logo após o encerramento da consulta (ou geração no Retorno) quando o backend
@@ -66,21 +68,23 @@ export function OrientacoesEnvioPosModal({
 
   const handleEnviarWhatsApp = () => {
     if (!urlWhatsApp) return;
-    window.open(urlWhatsApp, '_blank', 'noopener,noreferrer');
+    if (!abrirWhatsApp(urlWhatsApp)) {
+      toast?.error?.(AVISO_WHATSAPP_BLOQUEADO);
+      return;
+    }
     registrarDisparoBestEffort();
   };
 
   const handleCopiar = async () => {
     if (!mensagem) return;
-    try {
-      await navigator.clipboard?.writeText?.(mensagem);
-      setCopiadoId(envioKey);
-      toast?.success?.('Mensagem copiada para a área de transferência.');
-      registrarDisparoBestEffort();
-      setTimeout(() => setCopiadoId((prev) => (prev === envioKey ? null : prev)), 2500);
-    } catch {
+    if (!(await copiarTexto(mensagem))) {
       toast?.error?.('Não foi possível copiar automaticamente.');
+      return;
     }
+    setCopiadoId(envioKey);
+    toast?.success?.('Mensagem copiada para a área de transferência.');
+    registrarDisparoBestEffort();
+    setTimeout(() => setCopiadoId((prev) => (prev === envioKey ? null : prev)), 2500);
   };
 
   const handleIrProntuario = () => {

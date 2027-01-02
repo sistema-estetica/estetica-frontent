@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Building2, Loader2 } from 'lucide-react';
 import { resolveApiUrl } from '../../config/apiEnv';
 import { authHeadersForFetch } from '../../services/api';
+import { AcoesTentarOuSair } from '../system/ContextoClinicaGate.jsx';
 
 // Mesma chave que o OrgContext grava (OrgContext.jsx); o AppRefactored já entra direto nela quando existe.
 const ultimaUsada = () => {
@@ -23,11 +24,12 @@ const ordenarPelaUltima = (lista) => {
 /**
  * Lista organizações do usuário e persiste a escolha em OrgContext via setOrgId.
  */
-export function SelecionarClinica({ setOrgId, onComplete }) {
+export function SelecionarClinica({ setOrgId, onComplete, onSair }) {
   const [loading, setLoading] = useState(true);
   const [orgs, setOrgs] = useState([]);
   const [error, setError] = useState('');
   const [selecting, setSelecting] = useState(null);
+  const [tentativa, setTentativa] = useState(0);
   const onCompleteRef = useRef(onComplete);
   const setOrgIdRef = useRef(setOrgId);
   onCompleteRef.current = onComplete;
@@ -67,7 +69,8 @@ export function SelecionarClinica({ setOrgId, onComplete }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [tentativa]);
+  const tentarDeNovo = () => setTentativa((n) => n + 1);
 
   const handleSelect = (org) => {
     const id = org?.id ?? org?.organizacaoSaudeId;
@@ -89,9 +92,12 @@ export function SelecionarClinica({ setOrgId, onComplete }) {
   if (error) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#f0fdfa] to-[#f8fbfb] px-4">
-        <p className="max-w-md rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-[14px] font-medium text-red-800">
-          {error}
-        </p>
+        <div className="w-full max-w-md">
+          <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-[14px] font-medium text-red-800">
+            {error}
+          </p>
+          <AcoesTentarOuSair onTentarDeNovo={tentarDeNovo} onSair={onSair} />
+        </div>
       </div>
     );
   }
@@ -99,7 +105,10 @@ export function SelecionarClinica({ setOrgId, onComplete }) {
   if (orgs.length === 0) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#f0fdfa] to-[#f8fbfb] px-4">
-        <p className="text-center text-[14px] font-medium text-[#64748b]">Nenhuma clínica vinculada à sua conta.</p>
+        <div className="w-full max-w-md">
+          <p className="mb-4 text-center text-[14px] font-medium text-[#64748b]">Nenhuma clínica vinculada à sua conta.</p>
+          <AcoesTentarOuSair onTentarDeNovo={tentarDeNovo} onSair={onSair} />
+        </div>
       </div>
     );
   }
@@ -153,6 +162,11 @@ export function SelecionarClinica({ setOrgId, onComplete }) {
             );
           })}
         </ul>
+        <div className="mt-4 text-center">
+          <button type="button" onClick={() => onSair()} className="min-h-11 px-4 text-[13px] font-bold text-[#64748b] hover:text-[#00a88e] hover:underline">
+            Sair
+          </button>
+        </div>
       </div>
     </div>
   );

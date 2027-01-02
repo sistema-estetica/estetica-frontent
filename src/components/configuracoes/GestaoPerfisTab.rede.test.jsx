@@ -838,7 +838,7 @@ describe("GestaoPerfisTab · rede · aviso de excluir perfil", () => {
 
   it("erro: alerta com ícone, aria-invalid verdadeiro", async () => {
     const { d } = await abrir({
-      signIn: async () => ({ error: { message: "Invalid" } }),
+      signIn: async () => ({ error: { code: "invalid_credentials" } }),
     });
     const campo = within(d).getByLabelText("Sua senha, para confirmar");
     fireEvent.change(campo, { target: { value: "x" } });

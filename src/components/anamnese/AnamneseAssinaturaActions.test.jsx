@@ -11,6 +11,9 @@ vi.mock('../../services/api', () => ({
   anamneseApi: { getPaciente: vi.fn() },
 }));
 
+const toastErro = vi.hoisted(() => vi.fn());
+vi.mock('../../contexts/useToast.js', () => ({ useToast: () => ({ error: toastErro }) }));
+
 import { anamneseEnvioApi } from '../../services/api';
 
 const flush = () => act(async () => {});
@@ -96,5 +99,19 @@ describe('AnamneseAssinaturaActions — status do envio pelo canal de avisos', (
     canal.emitirAviso(AVISO.ANAMNESE.ENVIO_ALTERADO, null);
     await passar(1000);
     expect(anamneseEnvioApi.status).not.toHaveBeenCalled();
+  });
+});
+
+describe('AnamneseAssinaturaActions — cancelar envio que falha', () => {
+  it('avisa que o link continua valendo', async () => {
+    vi.clearAllMocks();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    anamneseEnvioApi.status.mockResolvedValue({ status: 'PENDENTE' });
+    anamneseEnvioApi.cancelar.mockRejectedValue(new TypeError('x'));
+    const { getByText, onDocumentoRefresh } = montar();
+    await flush();
+    await act(async () => { getByText('Cancelar envio e voltar a editar').click(); });
+    expect(toastErro).toHaveBeenCalledWith(expect.stringContaining('O link continua valendo'));
+    expect(onDocumentoRefresh).not.toHaveBeenCalled();
   });
 });
