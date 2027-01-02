@@ -117,4 +117,20 @@ describe("TermoVisualizacao", () => {
       "Segundo paragrafo.",
     ]);
   });
+
+  it("troca o espaço não quebrável por espaço comum e mantém parágrafos e listas", () => {
+    const { container } = montar({
+      conteudo:
+        "<p>Trata\u00A0dados&nbsp;pessoais&nbsp;de&nbsp;[NOME&nbsp;DO&nbsp;PACIENTE]</p><p>Lei&nbsp;13.709/2018</p><ol><li>Um&nbsp;item</li><li>Outro</li></ol>",
+      pacienteCtx: { nome: "Ana" },
+    });
+    const corpo = container.querySelector(".ql-editor");
+    expect(corpo.innerHTML).not.toMatch(/&nbsp;|\u00A0/);
+    expect([...corpo.querySelectorAll("p, li")].map((el) => el.textContent)).toEqual([
+      "Trata dados pessoais de Ana",
+      "Lei 13.709/2018",
+      "Um item",
+      "Outro",
+    ]);
+  });
 });
