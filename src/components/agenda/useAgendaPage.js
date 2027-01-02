@@ -119,7 +119,6 @@ import {
 import { resolveAgendaCreateModalPatch } from '../../utils/agendaCreateModalOpts.js';
 import {
   ALL_STATUS_FILTERS,
-  countAppointmentsByStatusBucket,
   filterAppointmentsByStatusFilters,
 } from '../../utils/agendaDayInsights.js';
 
@@ -2601,11 +2600,6 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
     [weekGridAppointments, statusFilters],
   );
 
-  const statusFilterCounts = useMemo(
-    () => countAppointmentsByStatusBucket(filterKpiCountableAppointments(appointments)),
-    [appointments],
-  );
-
   const allStatusFiltersActive = statusFilters.size === ALL_STATUS_FILTERS.size;
 
   const toggleStatusFilter = useCallback((key) => {
@@ -3739,7 +3733,6 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       statusFilters,
       toggleStatusFilter,
       toggleAllStatusFilters,
-      statusFilterCounts,
       allStatusFiltersActive,
     }),
     [
@@ -3878,7 +3871,6 @@ export function useAgendaPage({ patients = EMPTY_PATIENTS, authEnabled = false, 
       statusFilters,
       toggleStatusFilter,
       toggleAllStatusFilters,
-      statusFilterCounts,
       allStatusFiltersActive,
     ],
   );

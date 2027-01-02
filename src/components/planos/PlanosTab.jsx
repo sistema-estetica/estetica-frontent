@@ -365,7 +365,7 @@ function PlanoItemRow({
             Iniciar
           </button>
         ) : null}
-        {canCrud && plano.statusCodigo === 'ativo' ? (
+        {canCrud && plano.statusCodigo === 'ativo' && !isItemFinalizado(statusCodigo) ? (
           <button
             type="button"
             disabled={mutating}

@@ -154,7 +154,6 @@ function agendaBase(extra) {
     weekDayIsos: [],
     appointmentsByDate: {},
     statusFilters: [],
-    statusFilterCounts: {},
     weekRangeLabel: "SEMANA-X",
     monthLabel: "MES-X",
     daySheetOpen: false,

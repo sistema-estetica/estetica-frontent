@@ -30,12 +30,15 @@ import { buildAdvanceOffersByAgendaId } from '../../utils/agendaAdvanceOffer.js'
 import { getConsultaEmAndamento } from '../../utils/agendaCardActions.js';
 import { addMinutesToTime, mapAgendaDtoToAppointment } from '../../utils/agendaMapping.js';
 import {
+  countAppointmentsByStatusBucket,
   formatListDayCountLabel,
   formatListDayPreviewEntry,
   getEntryPrimaryAppointment,
   getNextAppointmentEntry,
   groupConsecutiveAppointments,
 } from '../../utils/agendaDayInsights.js';
+import { filterKpiCountableAppointments } from '../../utils/agendaKpiDrilldown.js';
+import { isAgendamentoHojePassado } from '../../utils/sortAgendamentosHojePulse.js';
 import { toDateKey } from '../../utils/agendaDateUtils.js';
 import { loteDasLinhas } from '../../utils/loteAgendasDoPaciente.js';
 import {
@@ -308,8 +311,14 @@ export function AgendaDashboard({
   const pessoasNaAgenda = (agenda.equipeList || []).filter((pessoa) => pessoa?.apareceNaAgenda !== false);
   const showProfissional = agenda.canSeeAgendaMulti === true && pessoasNaAgenda.length > 1;
 
-  const { minutos: localNowMinutes } = useAgoraDaClinica(30000);
+  const { minutos: localNowMinutes, fuso, agoraMs } = useAgoraDaClinica(30000);
   const effectiveNowMinutes = agenda.nowMinutes ?? localNowMinutes;
+
+  const statusCounts = React.useMemo(
+    () => countAppointmentsByStatusBucket(filterKpiCountableAppointments(agenda.appointments), (item) =>
+      isAgendamentoHojePassado(item, fuso, new Date(agoraMs))),
+    [agenda.appointments, fuso, agoraMs],
+  );
 
   const todayAppointments = React.useMemo(() => {
     return agenda.appointments.filter((item) => String(item.data) === String(agenda.todayIso));
@@ -830,7 +839,7 @@ export function AgendaDashboard({
           statusFilters={agenda.statusFilters}
           onToggleStatus={agenda.toggleStatusFilter}
           onToggleAll={agenda.toggleAllStatusFilters}
-          statusCounts={agenda.statusFilterCounts}
+          statusCounts={statusCounts}
           nextAppointment={nextAppointment}
           firstFilterRef={firstFilterRef}
         />

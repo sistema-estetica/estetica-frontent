@@ -102,6 +102,8 @@ export function formatAgendamentoApiError(err, opts = {}) {
   }
 
   if (status === 409 || isAgendaSlotOverlapError(err)) {
+    // O servidor já diz o que fazer (encerrar a consulta antes); os textos genéricos abaixo falariam de outra coisa.
+    if (msg.includes('consulta em andamento')) return limparPrefixoTecnicoErro(raw);
     if (isAgendaForaDisponibilidadeError(err)) {
       if (opts.context === 'bloqueio') {
         return 'Profissional não atende neste horário. Bloqueie apenas dentro do horário de trabalho.';
