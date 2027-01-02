@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom";
 
 const papel = vi.hoisted(() => ({ atual: {} }));
-const perfil = vi.hoisted(() => ({ props: [] }));
+const perfil = vi.hoisted(() => ({ props: [], semAbas: false }));
 vi.mock("../../hooks/usePapel.js", () => ({ usePapel: () => papel.atual }));
 vi.mock("../patients/PatientProfileView.jsx", () => ({
   PatientProfileView: (props) => {
     perfil.props.push(props);
-    return <div data-testid="perfil-mock" data-aba={props.abaEmbutida}><AbasDoPerfil abas={[]} embutido /></div>;
+    return <div data-testid="perfil-mock" data-aba={props.abaEmbutida}>{perfil.semAbas ? null : <AbasDoPerfil abas={[]} embutido />}</div>;
   },
 }));
 
@@ -49,6 +49,7 @@ const botaoPerfil = () => screen.getByRole("button", { name: "Abrir o perfil do 
 describe("perfil do paciente na lateral da consulta", () => {
   beforeEach(() => {
     perfil.props = [];
+    perfil.semAbas = false;
     papel.atual = {
       canSeeOrcamentos: true,
       canSeeGaleria: true,
@@ -165,6 +166,23 @@ describe("perfil do paciente na lateral da consulta", () => {
     rolagem.scrollTop = 0;
     fireEvent.click(screen.getByRole("button", { name: "Galeria de Fotos" }));
     expect(rolagem.scrollTop).toBe(600);
+    medida.mockRestore();
+  });
+
+  it("atalho Galeria: se o perfil chega depois do toque, rola quando as abas aparecem", async () => {
+    const medida = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function () {
+      return { top: this.hasAttribute("data-abas-do-perfil") ? 700 : 100 };
+    });
+    perfil.semAbas = true;
+    montar();
+    fireEvent.click(screen.getByRole("button", { name: "Galeria de Fotos" }));
+    const rolagem = screen.getByTestId("perfil-mock").parentElement;
+    expect(rolagem.scrollTop).toBe(0);
+    const abas = document.createElement("div");
+    abas.setAttribute("data-abas-do-perfil", "");
+    rolagem.appendChild(abas);
+    await vi.waitFor(() => expect(rolagem.scrollTop).toBe(600));
+    abas.remove();
     medida.mockRestore();
   });
 
